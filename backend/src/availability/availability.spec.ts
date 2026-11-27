@@ -197,7 +197,7 @@ describe('Availability', () => {
     });
 
     it('GET /availability/apartment/:id no devuelve etiquetas', async () => {
-        prisma.apartment.findUnique.mockResolvedValue({ id: piso });
+        prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'u1' });
         prisma.user.findMany.mockResolvedValue([
             {
                 id: 'u1',
@@ -212,9 +212,12 @@ describe('Availability', () => {
         expect(JSON.stringify(res.body)).not.toContain('label');
     });
 
-    it('GET /availability/apartment/:id devuelve 404 si no existe el piso', async () => {
-        prisma.apartment.findUnique.mockResolvedValue(null);
-        await request(app.getHttpServer()).get(`/availability/apartment/${piso}`).expect(404);
+    // UT1017 · PA-1017.01. Un piso que no existe da la misma respuesta que uno ajeno
+    it('GET /availability/apartment/:id devuelve 403 si no vive en el piso (o no existe)', async () => {
+        prisma.userApartment.findUnique.mockResolvedValue(null);
+        const res = await request(app.getHttpServer()).get(`/availability/apartment/${piso}`).expect(403);
+        expect(res.body.message).toBe('No perteneces a este piso');
+        expect(prisma.user.findMany).not.toHaveBeenCalled();
     });
 
     it('incluye la hora de la asignación manual en el calendario compartido', async () => {

@@ -166,8 +166,22 @@ function crearBaseFalsa(filas: Tarea[]) {
     },
   };
 
+  // Quien crea la tarea vive en HOGAR y en OTRO_HOGAR, en ningún otro (UT1017, PA-1017.01)
+  const userApartment = {
+    findUnique: ({
+      where,
+    }: {
+      where: { user_id_apartment_id: { user_id: string; apartment_id: string } };
+    }) => {
+      const { user_id, apartment_id } = where.user_id_apartment_id;
+      return Promise.resolve(
+        [HOGAR, OTRO_HOGAR].includes(apartment_id) ? { user_id } : null,
+      );
+    },
+  };
+
   return {
-    prisma: { task },
+    prisma: { task, userApartment },
     filas,
     registro,
     insertarSinConfirmar(fila: Tarea) {
@@ -418,6 +432,35 @@ describe('POST /tasks: crear tareas (UT1005)', () => {
 
     it('la base de datos tiene el nombre de la tarea único por hogar', () => {
       expect(modeloTask()).toMatch(/@@unique\(\[apartment_id, title\]\)/);
+    });
+  });
+
+  describe('PA-1017.01: bloqueo de acceso a una casa a la que no pertenece', () => {
+    const AJENO = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+
+    it('no crea una tarea en un hogar del que no es miembro: 403 sin tocar la base de datos', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/tasks')
+        .send({ apartment_id: AJENO, title: 'Colada', frequency: 'weekly' })
+        .expect(403);
+
+      expect(response.body.message).toBe('No perteneces a este piso');
+      expect(base.registro).toEqual([]);
+    });
+
+    it('no lista las tareas de un hogar del que no es miembro', async () => {
+      await request(app.getHttpServer())
+        .get('/tasks')
+        .query({ apartment_id: AJENO })
+        .expect(403);
+
+      expect(base.registro).toEqual([]);
+    });
+
+    it('sin apartment_id responde 400 en vez de listar las tareas de todos los hogares', async () => {
+      await request(app.getHttpServer()).get('/tasks').expect(400);
+
+      expect(base.registro).toEqual([]);
     });
   });
 });

@@ -275,6 +275,10 @@ export class TransactionsService {
   }
 
   async findUsersTransactions(apartmentId: string | undefined, userId: string) {
+    // UT1017 (PA-1017.01): las deudas de una casa solo las pide alguien de esa casa. Antes quien
+    // no era del piso recibía 200 con una lista vacía
+    if (apartmentId) await this.asegurarMiembro(apartmentId, userId);
+
     const transactions = await this.prisma.transaction.findMany({
       where: this.userTransactionsFilter(apartmentId, userId),
       include: {
@@ -307,6 +311,26 @@ export class TransactionsService {
   async getPagoMinimo(apartmentId: string): Promise<Pago[]> {
     const balances = await this.calcularAllBalances(apartmentId);
     return calcularMinimosPagos(balances);
+  }
+
+  // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero (un aviso
+  // de pago sin confirmar no cuenta en el balance, así que esa deuda sigue en pie), o tiene un
+  // aviso de pago por confirmar, como quien paga o como quien cobra. Quien sale de la casa ya no
+  // ve ni confirma sus pagos, así que nadie podría saldar esa cuenta con él
+  async tieneCuentasPendientes(apartmentId: string, userId: string): Promise<boolean> {
+    const deudas = await this.getPagoMinimo(apartmentId);
+    if (deudas.some((pago) => pago.deudorId === userId || pago.acreedorId === userId)) {
+      return true;
+    }
+
+    const avisos = await this.prisma.transaction.count({
+      where: {
+        apartment_id: apartmentId,
+        category: TransactionCategory.pending,
+        OR: [{ from_user_id: userId }, { to_user_id: userId }],
+      },
+    });
+    return avisos > 0;
   }
 
   async getPersonalSummary(
@@ -724,12 +748,14 @@ export class TransactionsService {
   ) {
     const aviso = await this.prisma.transaction.findUnique({
       where: { id: transactionId },
-      select: { category: true, to_user_id: true },
+      select: { apartment_id: true, category: true, to_user_id: true },
     });
 
     if (!aviso) {
       throw new NotFoundException('Transaction not found');
     }
+    // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
+    await this.asegurarMiembro(aviso.apartment_id, userId);
     if (aviso.category !== TransactionCategory.pending) {
       throw new ConflictException(
         'Este pago ya no está pendiente de confirmar',

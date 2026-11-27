@@ -45,9 +45,12 @@ export class TasksService {
     @Optional() private readonly events?: EventEmitter2,
   ) { }
 
-  findAll(apartmentId?: string) {
+  // UT1017 (PA-1017.01): las tareas de una casa solo las ve alguien de esa casa. Antes era
+  // anónimo y, sin apartment_id, devolvía las tareas de todas las casas
+  async findAll(apartmentId: string, currentUserId: string) {
+    await this.asegurarMiembro(apartmentId, currentUserId);
     return this.prisma.task.findMany({
-      where: apartmentId ? { apartment_id: apartmentId } : undefined,
+      where: { apartment_id: apartmentId },
       include: {
         assignments: {
           include: { user: { select: { id: true, full_name: true } } },
@@ -58,7 +61,10 @@ export class TasksService {
     });
   }
 
-  async create(createTaskDto: CreateTaskDto) {
+  async create(createTaskDto: CreateTaskDto, currentUserId: string) {
+    // UT1017 (PA-1017.01): solo alguien de la casa crea tareas en ella. Antes era anónimo
+    await this.asegurarMiembro(createTaskDto.apartment_id, currentUserId);
+
     const title = createTaskDto.title.trim();
     if (!title) {
       throw new BadRequestException('El nombre de la tarea es obligatorio');
@@ -100,7 +106,7 @@ export class TasksService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, currentUserId: string) {
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: {
@@ -114,6 +120,8 @@ export class TasksService {
     if (!task) {
       throw new NotFoundException('Tarea no encontrada');
     }
+    // UT1017 (PA-1017.01): el detalle de una tarea solo lo ve alguien de su casa
+    await this.asegurarMiembro(task.apartment_id, currentUserId);
 
     return task;
   }

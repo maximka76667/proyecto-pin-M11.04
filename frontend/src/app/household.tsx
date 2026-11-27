@@ -14,6 +14,8 @@ export default function Household() {
     mode?: string;
     inviteCode?: string;
     householdSetupFailed?: string;
+    // Nombre de la casa que se acaba de abandonar (UT1017), para el aviso de arriba
+    left?: string;
   }>();
   const [mode, setMode] = useState<Mode>(params.mode === 'join' ? 'join' : 'create');
 
@@ -84,6 +86,12 @@ export default function Household() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        {params.left ? (
+          <View style={styles.notice} accessibilityLiveRegion="polite">
+            <Text style={styles.noticeText}>Has abandonado {params.left}</Text>
+          </View>
+        ) : null}
+
         <View style={styles.header}>
           <Eyebrow>Configuremos tu hogar</Eyebrow>
           <Text style={styles.title}>¿Con quién vives?</Text>
@@ -171,6 +179,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 24,
     gap: 24,
+  },
+  // Como el de «Email verificado» de la pantalla de inicio
+  notice: {
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: Palette.mint,
+  },
+  noticeText: {
+    color: Palette.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   header: {
     gap: 8,

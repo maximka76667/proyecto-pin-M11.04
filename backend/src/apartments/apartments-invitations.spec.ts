@@ -15,6 +15,7 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    userApartment: { findUnique: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -48,6 +49,8 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
   });
 
   it('genera un código de invitación UUID para el apartamento seleccionado', async () => {
+    // Quien lo pide vive en el piso (UT1017)
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'usuario-actual' });
     prisma.apartment.update.mockImplementation(({ where, data }) => ({
       id: where.id,
       invite_code: data.invite_code,
@@ -64,6 +67,18 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
     });
     expect(response.body.id).toBe(apartment.id);
     expect(response.body.invite_code).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  // UT1017 · PA-1017.01: antes cualquiera, incluso sin sesión, cambiaba el código de otra casa
+  it('no genera el código de una casa a la que no pertenece', async () => {
+    prisma.userApartment.findUnique.mockResolvedValue(null);
+
+    const response = await request(app.getHttpServer())
+      .post(`/apartments/${apartment.id}/invitation`)
+      .expect(403);
+
+    expect(response.body.message).toBe('No perteneces a este piso');
+    expect(prisma.apartment.update).not.toHaveBeenCalled();
   });
 
   it('devuelve 404 para un código desconocido y no crea usuario ni pertenencia', async () => {

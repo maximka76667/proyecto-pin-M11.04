@@ -6,23 +6,13 @@ import {
   Patch,
   Param,
   Delete,
-  ParseUUIDPipe as NestParseUUIDPipe,
 } from '@nestjs/common';
 import { ApartmentsService } from './apartments.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
 import { CurrentUser } from '../common/current-user.decorator';
-
-// Accepts RFC 4122 UUIDs as well as general PostgreSQL 32-hex UUIDs (e.g. seed data)
-class ParseUUIDPipe extends NestParseUUIDPipe {
-  protected override isUUID(str: unknown): boolean {
-    return (
-      typeof str === 'string' &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)
-    );
-  }
-}
+import { ParseUUIDPipe } from '../common/parse-uuid.pipe';
 
 @Controller('apartments')
 export class ApartmentsController {
@@ -39,8 +29,11 @@ export class ApartmentsController {
   }
 
   @Post(':id/invitation')
-  generateInvitation(@Param('id', ParseUUIDPipe) id: string) {
-    return this.apartmentsService.generateInvitation(id);
+  generateInvitation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() userId: string,
+  ) {
+    return this.apartmentsService.generateInvitation(id, userId);
   }
 
   @Get(':id/members')
@@ -51,21 +44,23 @@ export class ApartmentsController {
     return this.apartmentsService.findMembers(id, userId);
   }
 
+  // La casa de quien llama, no todas (UT1017)
   @Get()
-  findAll() {
-    return this.apartmentsService.findAll();
+  findMine(@CurrentUser() userId: string) {
+    return this.apartmentsService.findMine(userId);
   }
 
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateApartmentDto: UpdateApartmentDto,
+    @CurrentUser() userId: string,
   ) {
-    return this.apartmentsService.update(id, updateApartmentDto);
+    return this.apartmentsService.update(id, updateApartmentDto, userId);
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.apartmentsService.remove(id);
+  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() userId: string) {
+    return this.apartmentsService.remove(id, userId);
   }
 }

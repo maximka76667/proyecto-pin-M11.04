@@ -52,6 +52,8 @@ describe('TasksService', () => {
     jest.clearAllMocks();
     prisma.user.findMany.mockResolvedValue([]);
     prisma.user.findUnique.mockResolvedValue(null);
+    // Quien llama es de la casa salvo que la prueba diga lo contrario (UT1017, PA-1017.01)
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'user-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -74,7 +76,7 @@ describe('TasksService', () => {
         title: '  Take out recycling  ',
         frequency: 'weekly',
         category: 'cleaning',
-      }),
+      }, 'user-1'),
     ).resolves.toBe(created);
 
     expect(prisma.task.create).toHaveBeenCalledWith({
@@ -102,7 +104,7 @@ describe('TasksService', () => {
       title: 'Limpiar el baño',
       duration_minutes: 60,
       frequency: 'weekly',
-    });
+    }, 'user-1');
 
     expect(prisma.task.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -121,7 +123,7 @@ describe('TasksService', () => {
       duration_minutes: 60,
       points: 200,
       frequency: 'weekly',
-    });
+    }, 'user-1');
 
     expect(prisma.task.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -137,7 +139,7 @@ describe('TasksService', () => {
         title: '   ',
         frequency: 'daily',
         category: 'cleaning',
-      }),
+      }, 'user-1'),
     ).rejects.toThrow('El nombre de la tarea es obligatorio');
 
     expect(prisma.task.create).not.toHaveBeenCalled();
@@ -152,7 +154,7 @@ describe('TasksService', () => {
         title: 'Take out recycling',
         frequency: 'weekly',
         category: 'cleaning',
-      }),
+      }, 'user-1'),
     ).rejects.toThrow(ConflictException);
 
     expect(prisma.task.create).not.toHaveBeenCalled();
@@ -167,7 +169,7 @@ describe('TasksService', () => {
         title: 'Take out recycling',
         frequency: 'weekly',
         category: 'cleaning',
-      }),
+      }, 'user-1'),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -179,7 +181,7 @@ describe('TasksService', () => {
     };
     prisma.task.findUnique.mockResolvedValue(task);
 
-    await expect(service.findOne('task-1')).resolves.toBe(task);
+    await expect(service.findOne('task-1', 'user-1')).resolves.toBe(task);
     expect(prisma.task.findUnique).toHaveBeenCalledWith({
       where: { id: 'task-1' },
       include: {
@@ -194,7 +196,27 @@ describe('TasksService', () => {
   it('devuelve no encontrado cuando los detalles de la tarea no existen', async () => {
     prisma.task.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('missing', 'user-1')).rejects.toThrow(NotFoundException);
+  });
+
+  it('PA-1017.01 no enseña una tarea de otra casa ni deja crear tareas en ella', async () => {
+    prisma.userApartment.findUnique.mockResolvedValue(null);
+    prisma.task.findUnique.mockResolvedValue({
+      id: 'task-1',
+      apartment_id: 'otra-casa',
+      assignments: [],
+    });
+
+    await expect(service.findOne('task-1', 'user-1')).rejects.toThrow(
+      'No perteneces a este piso',
+    );
+    await expect(
+      service.create(
+        { apartment_id: 'otra-casa', title: 'Colada', frequency: 'weekly' },
+        'user-1',
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.task.create).not.toHaveBeenCalled();
   });
 
   it('no consulta la tarea ni escribe si no se selecciona ningún responsable', async () => {
