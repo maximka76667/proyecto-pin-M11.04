@@ -57,10 +57,20 @@ export default function RootLayout() {
     void getCurrentUser()
       .then((user) => {
         if (!active) return;
+        // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
+        // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
+        if (pathname === '/auth' || pathname === '/forgot-password') {
+          router.replace('/' as Href);
+          return;
+        }
         // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
         // las notificaciones push. Solo lo intenta una vez por sesión
         void registrarPush();
         const hasHousehold = user.user_apartments.length > 0;
+        if (hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
+          router.replace('/' as Href);
+          return;
+        }
         if (!hasHousehold && !publicPaths.includes(pathname)) {
           router.replace('/' as Href);
           return;
