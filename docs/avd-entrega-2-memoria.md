@@ -25,9 +25,15 @@ Comandos:
 ```
 cd backend
 npm test -- --ci          # todas las pruebas
+npm run test:memoria      # solo las suites relacionadas con RF-01, RF-02 y RNF-01
+npm run test:memoria -- RF-02 RNF-01  # selección de requisitos concretos
 npm run test:cov          # pruebas + informe de cobertura
 npm test -- balance-calculator.property expense-split.property --ci   # solo las de propiedades
 ```
+
+`test:memoria` selecciona suites por requisito y muestra cobertura del código en `backend/src/transactions`; también guarda el informe HTML en `backend/coverage/memoria`. RF-01 incluye creación y gestión de gastos y su reparto; RF-02 incluye balances y saldar deudas; RNF-01 incluye el aislamiento entre hogares. `npm test` sigue ejecutando toda la batería del backend, como hace CI.
+
+Al seleccionar los tres requisitos, se ejecutan 9 archivos de pruebas y sus 157 casos individuales (`it`). No son solo los casos de aceptación resumidos en esta memoria: también se ejecutan los casos de error, límites y variantes escritos dentro de esas suites. La cobertura de `test:memoria` mide esos casos seleccionados sobre el módulo de transacciones; no es comparable directamente con la cobertura de todo el backend obtenida con `npm run test:cov`.
 
 ### 1.2 Ejemplo trabajado 1: prueba de propiedades del cálculo de balances (RF-02)
 
