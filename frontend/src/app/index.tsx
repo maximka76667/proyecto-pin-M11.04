@@ -287,35 +287,43 @@ function HomeView({
               <Text style={styles.emptyText}>No tienes avisos pendientes por ahora</Text>
             </View>
           ) : (
-            // Alertas reales del hogar (PA2 - Escenario B y PA3)
-            notifications.slice(0, 4).map((item) => {
-              const itemTitle = item.title || item.body || 'Nuevo aviso';
-              const initialLetter = itemTitle.charAt(0).toUpperCase();
-              const targetRoute = destination(item) ?? ('/notifications' as Href);
+            // Contenedor con altura acotada y scroll interno (PA2 - Escenario B)
+            // Evita que múltiples avisos empujen o desborden el resto de la vista
+            <ScrollView
+              style={styles.notificationsScrollContainer}
+              contentContainerStyle={styles.notificationsScrollContent}
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+            >
+              {notifications.map((item) => {
+                const itemTitle = item.title || item.body || 'Nuevo aviso';
+                const initialLetter = itemTitle.charAt(0).toUpperCase();
+                const targetRoute = destination(item) ?? ('/notifications' as Href);
 
-              return (
-                <Pressable
-                  key={item.id}
-                  style={styles.notificationCard}
-                  onPress={() => router.push(targetRoute)}
-                >
-                  <View style={styles.avatarCircle}>
-                    <Text style={styles.avatarLetter}>{initialLetter}</Text>
-                  </View>
-                  <View style={styles.notificationContent}>
-                    <Text style={styles.notificationTitle} numberOfLines={2}>
-                      {itemTitle}
-                    </Text>
-                    {item.body && item.body !== item.title ? (
-                      <Text style={styles.notificationBody} numberOfLines={1}>
-                        {item.body}
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={styles.notificationCard}
+                    onPress={() => router.push(targetRoute)}
+                  >
+                    <View style={styles.avatarCircle}>
+                      <Text style={styles.avatarLetter}>{initialLetter}</Text>
+                    </View>
+                    <View style={styles.notificationContent}>
+                      <Text style={styles.notificationTitle} numberOfLines={2}>
+                        {itemTitle}
                       </Text>
-                    ) : null}
-                    <Text style={styles.timeText}>{formatTimeAgo(item.created_at)}</Text>
-                  </View>
-                </Pressable>
-              );
-            })
+                      {item.body && item.body !== item.title ? (
+                        <Text style={styles.notificationBody} numberOfLines={1}>
+                          {item.body}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.timeText}>{formatTimeAgo(item.created_at)}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           )}
 
           <Pressable
@@ -650,6 +658,13 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 20,
+  },
+  notificationsScrollContainer: {
+    maxHeight: 270,
+    marginBottom: 6,
+  },
+  notificationsScrollContent: {
+    paddingBottom: 4,
   },
   notificationCard: {
     flexDirection: 'row',
