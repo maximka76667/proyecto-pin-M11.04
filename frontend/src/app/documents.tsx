@@ -4,7 +4,6 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -116,7 +116,7 @@ export default function Documents() {
           Los ven y pueden editarlos todos los de la casa. PDF, JPG, PNG o enlaces de Google.
         </Text>
 
-        {docs === null && !error ? <ActivityIndicator color={Palette.primary} /> : null}
+        {docs === null && !error ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? (
           <Pressable onPress={() => void load()} accessibilityRole="button">
             <Text style={styles.error}>{error} · Toca para reintentar</Text>
@@ -362,7 +362,7 @@ function DocumentForm({
               style={[styles.save, saving && { opacity: 0.6 }]}
               accessibilityRole="button">
               {saving ? (
-                <ActivityIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={Palette.onPrimary} />
               ) : (
                 <Text style={styles.saveText}>Guardar</Text>
               )}

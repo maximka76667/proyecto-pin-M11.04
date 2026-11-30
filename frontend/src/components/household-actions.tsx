@@ -1,16 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Palette } from '@/constants/onboarding';
@@ -156,7 +148,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
         <Text style={styles.title}>Dar rol de administrador</Text>
         <Text style={styles.subtitle}>Elige quién administrará {household?.name}.</Text>
         {members === null ? (
-          <ActivityIndicator color={Palette.primary} style={styles.loading} />
+          <LoadingIndicator color={Palette.primary} style={styles.loading} />
         ) : members.length === 0 ? (
           <Text style={styles.subtitle}>No hay nadie más en la casa.</Text>
         ) : (

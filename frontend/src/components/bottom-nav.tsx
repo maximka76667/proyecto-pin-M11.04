@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -98,7 +98,7 @@ export function BottomNav() {
             tab.href === pathname ||
             (tab.href === '/availability' &&
               (pathname.startsWith('/chores') || pathname === '/task-preferences'));
-          const color = active ? Palette.primary : Palette.textSecondary;
+          const color = active ? '#202020' : '#F7F7F7';
           const hasUnread = tab.href === '/profile' && unread > 0;
 
           return (
@@ -112,11 +112,10 @@ export function BottomNav() {
                 if (!active) router.replace(tab.href);
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-              <View>
+              <View style={active ? styles.expenseActiveIcon : undefined}>
                 <MaterialCommunityIcons name={tab.icon} size={26} color={color} />
                 {hasUnread ? <View style={styles.unreadDot} /> : null}
               </View>
-              <Text style={[styles.label, { color }]}>{tab.label}</Text>
             </Pressable>
           );
         })}
@@ -127,19 +126,29 @@ export function BottomNav() {
 
 const styles = StyleSheet.create({
   bar: {
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-    backgroundColor: Palette.surface,
+    paddingTop: 0,
+    borderTopWidth: 0,
+    backgroundColor: '#191919',
   },
   tabs: {
     flexDirection: 'row',
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 220,
     alignSelf: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 30,
+    backgroundColor: '#555555',
   },
-  tab: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 2 },
-  label: { fontSize: 12, fontWeight: '600' },
+  tab: { flex: 1, alignItems: 'center', gap: 0, paddingVertical: 1 },
+  expenseActiveIcon: {
+    width: 42,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: '#F7F7F7',
+  },
   // El borde del color de la barra separa el punto del icono
   unreadDot: {
     position: 'absolute',
@@ -149,7 +158,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: Palette.surface,
+    borderColor: '#555555',
     backgroundColor: Palette.error,
   },
   pressed: { opacity: 0.6 },

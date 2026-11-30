@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -14,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
@@ -497,7 +497,7 @@ export default function ChoresScreen() {
           </>
         ) : null}
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.choreList}>
           {visibleTasks.map(({ task, assignment }) => {
