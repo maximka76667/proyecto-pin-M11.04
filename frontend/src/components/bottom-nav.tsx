@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,45 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette } from '@/constants/onboarding';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
+import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { fetchUnreadCount } from '@/lib/notifications';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
-type Tab = {
-  label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  href: Extract<Href, string>;
-};
-
-// Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
-// La barra solo aparece en estas páginas, así que se mueve sola con el destino.
-const tabs: Tab[] = [
-  { label: 'Inicio', icon: 'home-outline', href: '/' },
-  { label: 'Calendario', icon: 'calendar-month-outline', href: '/availability' },
-  { label: 'Dinero', icon: 'credit-card-outline', href: '/transactions' },
-  { label: 'Tú', icon: 'account-outline', href: '/profile' },
-];
-
-// Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de
-// _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
-const extraPages: string[] = [
-  '/notifications',
-  '/chores',
-  '/chores/create',
-  '/chores/edit',
-  '/chores/details',
-  '/chores/plan',
-  '/chores/swaps',
-  '/chores/swap',
-  '/chores/verify',
-  '/task-preferences',
-];
+// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698)
+const tabs = NAV_TABS;
 
 export function BottomNav() {
   const pathname = usePathname();
-  const onTabPage =
-    tabs.some(({ href }) => href === pathname) ||
-    extraPages.includes(pathname) ||
-    pathname.startsWith('/chores/');
+  const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
   const [hasHousehold, setHasHousehold] = useState(false);
   // Avisos sin leer (tareas, UT1019, y gastos, UT1018): pintan un punto en la pestaña «Tú»,
@@ -117,10 +88,7 @@ export function BottomNav() {
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabs}>
         {tabs.map((tab, index) => {
-          const active =
-            tab.href === pathname ||
-            (tab.href === '/availability' &&
-              (pathname.startsWith('/chores') || pathname === '/task-preferences'));
+          const active = isTabActive(tab.href, pathname);
           const color = active ? '#202020' : '#F7F7F7';
           const hasUnread = tab.href === '/profile' && unread > 0;
 

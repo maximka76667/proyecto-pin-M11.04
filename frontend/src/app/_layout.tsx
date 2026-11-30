@@ -12,6 +12,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
+import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 
@@ -36,21 +37,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!tokenLoaded) return;
     let active = true;
-    // Sin sesión solo se puede estar en el login o recuperando la contraseña
-    const signedOutPaths = ['/auth', '/forgot-password'];
-    // Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña también, para poder cerrar sesión
-    const publicPaths = [
-      '/auth',
-      '/',
-      '/household',
-      '/household-created',
-      '/profile',
-      '/change-password',
-      '/tutorial',
-    ];
-    // Pantallas del tutorial de bienvenida (UT1148): crear o unirse al hogar forma parte de él, y
-    // quien creó la casa al registrarse ve antes su código de invitación
-    const tutorialPaths = ['/tutorial', '/household', '/household-created'];
+    // Las reglas de a dónde redirigir están en lib/navigation.ts (UT1698)
 
     // Llega una sesión nueva por la URL: auth.tsx la guarda y decide a dónde ir. Si aquí se
     // comprobara la sesión que ya había en el navegador (otra cuenta), se saltaría a Inicio con
@@ -65,8 +52,9 @@ export default function RootLayout() {
     }
 
     if (!hasAuthToken()) {
-      if (!signedOutPaths.includes(pathname)) {
-        router.replace('/auth' as Href);
+      const target = routeWithoutSession(pathname);
+      if (target) {
+        router.replace(target as Href);
       } else {
         // Diferido para no actualizar el estado dentro del propio efecto
         void Promise.resolve().then(() => {
@@ -81,32 +69,19 @@ export default function RootLayout() {
     void getCurrentUser()
       .then((user) => {
         if (!active) return;
-        // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
-        // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
-        if (pathname === '/auth' || pathname === '/forgot-password') {
-          router.replace('/' as Href);
-          return;
-        }
+        // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
+        // vuelve a Inicio sin registrar el push, como antes
+        const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
         // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
         // las notificaciones push. Solo lo intenta una vez por sesión
-        void registrarPush();
-        // Primera vez que entra (UT1148): antes de nada, las pantallas de bienvenida
-        if (shouldShowWelcome(user) && !tutorialPaths.includes(pathname)) {
-          router.replace('/tutorial' as Href);
-          return;
-        }
-        // Ya lo ha terminado u omitido: no se puede volver a él
-        if (pathname === '/tutorial' && !isTutorialPending(user)) {
-          router.replace('/' as Href);
-          return;
-        }
-        const hasHousehold = user.user_apartments.length > 0;
-        if (hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
-          router.replace('/' as Href);
-          return;
-        }
-        if (!hasHousehold && !publicPaths.includes(pathname)) {
-          router.replace('/' as Href);
+        if (!signedInOnAuth) void registrarPush();
+        const target = routeForUser(pathname, {
+          hasHousehold: user.user_apartments.length > 0,
+          showWelcome: shouldShowWelcome(user),
+          tutorialPending: isTutorialPending(user),
+        });
+        if (target) {
+          router.replace(target as Href);
           return;
         }
         setRouteChecked(true);
