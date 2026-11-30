@@ -100,7 +100,8 @@ export function BottomNav() {
               }}
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
-              accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : undefined}
+              // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
+              accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : tab.label}
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
@@ -131,11 +132,12 @@ const styles = StyleSheet.create({
     maxWidth: 220,
     alignSelf: 'center',
     paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingVertical: 0,
     borderRadius: 30,
     backgroundColor: '#555555',
   },
-  tab: { flex: 1, alignItems: 'center', gap: 0, paddingVertical: 1 },
+  // Zona táctil mínima de 48×48 (Material; iOS pide 44×44) (PA-1698.03)
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 0 },
   expenseActiveIcon: {
     width: 42,
     height: 34,
