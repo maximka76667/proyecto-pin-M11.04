@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import { DAYS, ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 
@@ -81,12 +82,10 @@ export class AvailabilityService {
     }
 
     // Calendario del hogar: sin etiquetas, los demás solo ven "ocupado"
-    async getHousehold(apartmentId: string, currentUserId?: string) {
-        const apartment = await this.prisma.apartment.findUnique({
-            where: { id: apartmentId },
-            select: { id: true },
-        });
-        if (!apartment) throw new NotFoundException('Apartment not found');
+    async getHousehold(apartmentId: string, currentUserId: string) {
+        // UT1017 (PA-1017.01): el horario de la casa solo lo ven sus miembros. Un piso que no
+        // existe da el mismo 403 que uno ajeno
+        await asegurarMiembro(this.prisma, apartmentId, currentUserId);
 
         const users = await this.prisma.user.findMany({
             where: { user_apartments: { some: { apartment_id: apartmentId } } },
@@ -120,11 +119,8 @@ export class AvailabilityService {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) {
             throw new BadRequestException('Invalid calendar date range');
         }
-        const membership = await this.prisma.userApartment.findUnique({
-            where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartmentId } },
-            select: { user_id: true },
-        });
-        if (!membership) throw new NotFoundException('Apartment not found');
+        // UT1017 (PA-1017.01): 403 "No perteneces a este piso", como el resto de datos de la casa
+        await asegurarMiembro(this.prisma, apartmentId, currentUserId);
         const startDate = new Date(`${from}T00:00:00.000Z`);
         const endDate = new Date(`${to}T00:00:00.000Z`);
         const [users, assignments] = await Promise.all([

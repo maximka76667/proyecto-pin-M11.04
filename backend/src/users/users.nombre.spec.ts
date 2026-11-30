@@ -32,7 +32,7 @@ describe('PA-1016.02 y PA-1016.03 · PATCH /users/me (nombre)', () => {
       findMany: jest.fn(),
       update: jest.fn(),
     },
-    apartment: { findUnique: jest.fn() },
+    userApartment: { findUnique: jest.fn() },
   };
 
   const mensajes = (body: { message: string | string[] }) =>
@@ -99,7 +99,8 @@ describe('PA-1016.02 y PA-1016.03 · PATCH /users/me (nombre)', () => {
           .map(({ id, full_name }) => ({ id, full_name })),
       ),
     );
-    prisma.apartment.findUnique.mockResolvedValue({ id: PISO });
+    // Quien pide la lista de miembros vive en el piso (UT1017)
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: ALEX });
   });
 
   describe('PA-1016.02 · modificación exitosa del nombre', () => {

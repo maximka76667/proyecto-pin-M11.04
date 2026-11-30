@@ -107,12 +107,15 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
   }
 
   it('PA-1524.01 crea la tarea del martes y la asigna al integrante disponible aunque otro esté ocupado', async () => {
-    const tarea = await tasks.create({
-      apartment_id: hogarId,
-      title: 'Limpiar cocina',
-      frequency: 'none',
-      duration_minutes: 30,
-    });
+    const tarea = await tasks.create(
+      {
+        apartment_id: hogarId,
+        title: 'Limpiar cocina',
+        frequency: 'none',
+        duration_minutes: 30,
+      },
+      usuarioActualId,
+    );
     const disponibilidad = await comprobarDisponibilidad(usuarioLibreId, '09:30');
     const asignacion = await tasks.createAssignment(
       tareaId,

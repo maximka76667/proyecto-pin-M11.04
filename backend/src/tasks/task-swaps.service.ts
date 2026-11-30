@@ -195,6 +195,8 @@ export class TaskSwapsService {
   // disponibilidad por si cambió el estado.
   async acceptSwapRequest(id: string, currentUserId: string) {
     const request = await this.buscarPeticion(id);
+    // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
+    await this.tasksService.assertMember(request.apartment_id, currentUserId);
 
     if (request.to_user_id !== currentUserId) {
       throw new ForbiddenException(
@@ -272,6 +274,7 @@ export class TaskSwapsService {
   // PA-1010.03: el receptor rechaza. Se borra la petición; las tareas siguen con sus dueños.
   async rejectSwapRequest(id: string, currentUserId: string) {
     const request = await this.buscarPeticion(id);
+    await this.tasksService.assertMember(request.apartment_id, currentUserId);
 
     if (request.to_user_id !== currentUserId) {
       throw new ForbiddenException(
@@ -296,6 +299,7 @@ export class TaskSwapsService {
   // PA-1010.05: el emisor cancela su propia petición mientras siga pendiente.
   async cancelSwapRequest(id: string, currentUserId: string) {
     const request = await this.buscarPeticion(id);
+    await this.tasksService.assertMember(request.apartment_id, currentUserId);
 
     if (request.from_user_id !== currentUserId) {
       throw new ForbiddenException(

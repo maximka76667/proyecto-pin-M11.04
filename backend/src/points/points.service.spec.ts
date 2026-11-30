@@ -36,6 +36,8 @@ describe('PointsService', () => {
     prisma.taskSwapRequest.findFirst.mockResolvedValue(null);
     // Por defecto el piso es de una sola persona (la verificación solo aplica con más miembros)
     prisma.userApartment.count.mockResolvedValue(0);
+    // y quien llama vive en él (UT1017, PA-1017.01)
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: ANA });
     prisma.$transaction.mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
     prisma.taskAssignment.update.mockResolvedValue({});
     prisma.taskPoints.create.mockResolvedValue({});
@@ -109,6 +111,16 @@ describe('PointsService', () => {
 
       await expect(service.completeAssignment(ASSIGNMENT, LUIS)).rejects.toThrow(
         ForbiddenException,
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('PA-1017.01 la persona asignada que ya no vive en la casa no puede completarla', async () => {
+      prisma.taskAssignment.findUnique.mockResolvedValue(asignacion());
+      prisma.userApartment.findUnique.mockResolvedValue(null);
+
+      await expect(service.completeAssignment(ASSIGNMENT, ANA)).rejects.toThrow(
+        'No perteneces a este piso',
       );
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });

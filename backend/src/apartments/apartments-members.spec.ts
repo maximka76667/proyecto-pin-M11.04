@@ -14,7 +14,7 @@ describe('GET /apartments/:id/members', () => {
   let app: INestApplication<App>;
 
   const prisma = {
-    apartment: { findUnique: jest.fn() },
+    userApartment: { findUnique: jest.fn() },
     user: { findMany: jest.fn() },
   };
 
@@ -40,7 +40,8 @@ describe('GET /apartments/:id/members', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.apartment.findUnique.mockResolvedValue({ id: piso });
+    // El usuario actual vive en el piso
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: usuarioActual });
   });
 
   it('busca solo a los miembros de user_apartments, no al casero por separado', async () => {
@@ -68,11 +69,19 @@ describe('GET /apartments/:id/members', () => {
     ]);
   });
 
-  it('devuelve 404 si el piso no existe', async () => {
-    prisma.apartment.findUnique.mockResolvedValue(null);
+  // UT1017 · PA-1017.01. Un piso que no existe da la misma respuesta que uno ajeno
+  it('devuelve 403 "No perteneces a este piso" si no vive en él (o no existe)', async () => {
+    prisma.userApartment.findUnique.mockResolvedValue(null);
 
-    await request(app.getHttpServer()).get(`/apartments/${piso}/members`).expect(404);
+    const response = await request(app.getHttpServer())
+      .get(`/apartments/${piso}/members`)
+      .expect(403);
 
+    expect(response.body.message).toBe('No perteneces a este piso');
+    expect(prisma.userApartment.findUnique).toHaveBeenCalledWith({
+      where: { user_id_apartment_id: { user_id: usuarioActual, apartment_id: piso } },
+      select: { user_id: true },
+    });
     expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 });

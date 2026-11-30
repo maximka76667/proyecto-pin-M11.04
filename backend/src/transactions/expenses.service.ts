@@ -9,6 +9,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { ExpenseType, Prisma, TransactionCategory } from '@prisma/client';
+import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   deudasDe,
@@ -89,6 +90,10 @@ export class ExpensesService {
     apartmentId: string | undefined,
     userId: string,
   ): Promise<(GastoDeLista | TicketDeLista)[]> {
+    // UT1017 (PA-1017.01): los gastos de una casa solo los pide alguien de esa casa. Antes quien
+    // no era del piso recibía 200 con una lista vacía
+    if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
+
     const persona = { select: { id: true, full_name: true } };
     const gastos = await this.prisma.expense.findMany({
       where: {
@@ -343,6 +348,8 @@ export class ExpensesService {
     if (!receipt) {
       throw new NotFoundException('Receipt not found');
     }
+    // UT1017 (PA-1017.01): quien pagó el ticket y ya no es de la casa tampoco lo toca
+    await asegurarMiembro(this.prisma, receipt.apartment_id, userId);
     if (receipt.payer_id !== userId) {
       throw new ForbiddenException(
         'Solo quien creó el gasto puede editarlo o eliminarlo',
@@ -442,6 +449,8 @@ export class ExpensesService {
     if (!expense) {
       throw new NotFoundException('Expense not found');
     }
+    // UT1017 (PA-1017.01): quien pagó el gasto y ya no es de la casa tampoco lo toca
+    await asegurarMiembro(this.prisma, expense.apartment_id, userId);
     if (expense.type === ExpenseType.SETTLEMENT) {
       throw new ConflictException(
         'Los pagos de deudas no se pueden editar ni borrar desde aquí',

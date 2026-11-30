@@ -20,6 +20,12 @@ import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import {
+  personasText,
+  roleText,
+  useHouseholdActions,
+  type HouseholdInfo,
+} from '@/components/household-actions';
 import { SkeletonRow } from '@/components/skeleton-row';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
@@ -115,6 +121,8 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  // Su casa con su rol, de GET /apartments (UT1017)
+  const [household, setHousehold] = useState<HouseholdInfo | null>(null);
 
   const noticeText = notice ? notices[notice] : undefined;
 
@@ -129,10 +137,13 @@ export default function ProfileScreen() {
     void Promise.all([
       api('GET', '/users/me') as Promise<Profile>,
       (api('GET', '/availability/google/status') as Promise<GoogleStatus>).catch(() => null),
+      // Su casa con su rol (UT1017). Si falla, la fila de la casa sale igual, sin el menú
+      (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => []),
     ])
-      .then(([me, googleStatus]) => {
+      .then(([me, googleStatus, households]) => {
         if (!active) return;
         setProfile(me);
+        setHousehold(households[0] ?? null);
         setNewName(me.full_name);
         setGoogle(googleStatus);
         setError('');
@@ -170,6 +181,14 @@ export default function ProfileScreen() {
   }, []);
 
   useFocusEffect(loadProfile);
+
+  // Menú ⋮ de la casa: dar el rol de administrador y abandonarla (UT1017)
+  const householdActions = useHouseholdActions({
+    onChanged: () => {
+      loadProfile();
+    },
+    onNotice: setSuccessNotice,
+  });
 
   // Avisos sin leer de las tareas (UT1019) y los gastos (UT1018) del hogar. Se piden al volver a
   // esta pantalla y al cambiar el interruptor de recordatorios, que decide si los de
@@ -433,13 +452,23 @@ export default function ProfileScreen() {
         <Section label="Hogar">
           {primaryApartment ? (
             <>
+              {/* members_count cuenta también al usuario: son personas, no compañeros. El ⋮
+                  abre el menú de la casa (UT1017) */}
               <Row
                 icon="home-outline"
                 tint={Palette.mint}
                 title={primaryApartment.name}
-                subtitle={`${primaryApartment.members_count} ${
-                  primaryApartment.members_count === 1 ? 'compañero' : 'compañeros'
-                }`}
+                subtitle={
+                  household?.id === primaryApartment.id
+                    ? `${personasText(household.members_count)} · ${roleText(household)}`
+                    : personasText(primaryApartment.members_count)
+                }
+                trailing="dots-vertical"
+                onPress={
+                  household?.id === primaryApartment.id
+                    ? () => householdActions.open(household)
+                    : undefined
+                }
               />
               <Row
                 icon="folder-outline"
@@ -669,12 +698,15 @@ export default function ProfileScreen() {
         }}
       />
 
+      {householdActions.element}
+
       <Snackbar
         visible={Boolean(noticeText || successNotice)}
         onDismiss={dismissNotice}
         duration={3000}
         style={styles.snackbar}>
-        {successNotice || noticeText || lastNotice}
+        {/* Con el color fijado, como en notifications.tsx: el del tema apenas se lee sobre el verde */}
+        <Text style={styles.snackbarText}>{successNotice || noticeText || lastNotice}</Text>
       </Snackbar>
     </SafeAreaView>
   );
@@ -836,6 +868,7 @@ const styles = StyleSheet.create({
   },
   retryButtonText: { color: Palette.onPrimary, fontWeight: '700', fontSize: 14 },
   snackbar: { backgroundColor: Palette.primary },
+  snackbarText: { color: Palette.onPrimary },
   inviteButton: {
     flexDirection: 'row',
     alignItems: 'center',

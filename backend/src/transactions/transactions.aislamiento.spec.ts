@@ -222,10 +222,10 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
   };
   const comoAna = () => como(ANA);
 
-  // Lo común a los 12 endpoints: la petición se anota, se bloquea, la respuesta no cuenta nada
-  // del piso B y los datos del piso B no han cambiado. Se bloquea con 403/404, salvo en las dos
-  // listas «mías» (GET /expenses y GET /transactions), que filtran por usuario y responden
-  // 200 con una lista vacía: igual que a un miembro sin gastos, así que no revelan nada
+  // Lo común a los 12 endpoints: la petición se anota, se bloquea con 403/404, la respuesta no
+  // cuenta nada del piso B y los datos del piso B no han cambiado. Hasta la UT1017 las dos listas
+  // «mías» (GET /expenses y GET /transactions) respondían 200 con una lista vacía; desde el
+  // PA-1017.01 también responden 403 "No perteneces a este piso"
   async function comprobarBloqueo(
     endpoint: string,
     enviar: () => Promise<request.Response>,
@@ -246,8 +246,8 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
     }
 
     if (esLista) {
-      expect(respuesta.status).toBe(200);
-      expect(respuesta.body).toEqual([]);
+      expect(respuesta.status).toBe(403);
+      expect(respuesta.body.message).toBe('No perteneces a este piso');
     } else {
       expect([403, 404]).toContain(respuesta.status);
     }
@@ -255,7 +255,7 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
 
   // ─── Lecturas ────────────────────────────────────────────────────────────────────────
 
-  it('GET /expenses?apartment_id=<piso B> no devuelve los gastos de otro hogar', async () => {
+  it('GET /expenses?apartment_id=<piso B> no devuelve los gastos de otro hogar (403, PA-1017.01)', async () => {
     await comprobarBloqueo(
       'GET /expenses',
       () => comoAna().get(`/expenses?apartment_id=${PISO_B}`),
@@ -269,7 +269,7 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
     );
   });
 
-  it('GET /transactions?apartment_id=<piso B> no devuelve las deudas de otro hogar', async () => {
+  it('GET /transactions?apartment_id=<piso B> no devuelve las deudas de otro hogar (403, PA-1017.01)', async () => {
     await comprobarBloqueo(
       'GET /transactions',
       () => comoAna().get(`/transactions?apartment_id=${PISO_B}`),

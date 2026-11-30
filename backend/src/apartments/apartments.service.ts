@@ -1,15 +1,21 @@
 import {
-  BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
+
+export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
+// Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
+export const SAL_ANTES_DE_CREAR = 'Sal de tu piso antes de crear otro';
+export const SAL_ANTES_DE_UNIRTE = 'Sal de tu piso antes de unirte a otro';
 
 @Injectable()
 export class ApartmentsService {
@@ -17,6 +23,9 @@ export class ApartmentsService {
 
   async create(createApartmentDto: CreateApartmentDto, currentUserId: string) {
     const { name, address } = createApartmentDto;
+    if (await this.pisoDe(currentUserId)) {
+      throw new ConflictException(SAL_ANTES_DE_CREAR);
+    }
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
@@ -39,7 +48,9 @@ export class ApartmentsService {
     }
   }
 
-  async generateInvitation(id: string) {
+  async generateInvitation(id: string, currentUserId: string) {
+    // UT1017 (PA-1017.01): solo alguien de la casa genera su código. Antes cualquiera, sin sesión
+    await asegurarMiembro(this.prisma, id, currentUserId);
     try {
       return await this.prisma.apartment.update({
         where: { id },
@@ -92,6 +103,12 @@ export class ApartmentsService {
       return { apartment, user: legacyGuest };
     }
 
+    // Volver a unirse a su propio piso no hace nada; a otro, solo después de salir del suyo
+    const pisoActual = await this.pisoDe(currentUserId);
+    if (pisoActual && pisoActual !== apartment.id) {
+      throw new ConflictException(SAL_ANTES_DE_UNIRTE);
+    }
+
     const membership = await this.prisma.userApartment.upsert({
       where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartment.id } },
       create: { user_id: currentUserId, apartment_id: apartment.id },
@@ -102,20 +119,49 @@ export class ApartmentsService {
     return { apartment, user: membership.user };
   }
 
-  findAll() {
-    return this.prisma.apartment.findMany({
-      orderBy: { name: 'asc' },
+  // UT1017: la casa del usuario, con cuántas personas viven en ella y si la administra. El
+  // administrador es landlord_id, que create() rellena con quien crea la casa. Antes devolvía
+  // todas las casas con sus códigos de invitación, y con ellos cualquiera podía unirse a
+  // cualquier casa (PA-1017.01)
+  async findMine(userId: string) {
+    const memberships = await this.prisma.userApartment.findMany({
+      where: { user_id: userId },
+      select: {
+        joined_at: true,
+        apartment: {
+          select: { id: true, name: true, address: true, landlord_id: true },
+        },
+      },
     });
+
+    // Las personas se cuentan aquí y no con _count, que el Prisma en memoria de los tests no tiene
+    const ids = memberships.map(({ apartment }) => apartment.id);
+    const residents =
+      ids.length > 0
+        ? await this.prisma.userApartment.findMany({
+            where: { apartment_id: { in: ids } },
+            select: { apartment_id: true },
+          })
+        : [];
+    const counts = new Map<string, number>();
+    for (const { apartment_id } of residents) {
+      counts.set(apartment_id, (counts.get(apartment_id) ?? 0) + 1);
+    }
+
+    return memberships.map(({ joined_at, apartment }) => ({
+      id: apartment.id,
+      name: apartment.name,
+      address: apartment.address,
+      members_count: counts.get(apartment.id) ?? 0,
+      is_admin: apartment.landlord_id === userId,
+      joined_at,
+    }));
   }
 
-  async findMembers(id: string, currentUserId?: string) {
-    const apartment = await this.prisma.apartment.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!apartment) {
-      throw new NotFoundException('Apartment not found');
-    }
+  async findMembers(id: string, currentUserId: string) {
+    // UT1017 (PA-1017.01): los nombres de una casa solo los ven sus miembros. Un piso que no
+    // existe da el mismo 403 que uno ajeno
+    await asegurarMiembro(this.prisma, id, currentUserId);
 
     // Solo user_apartments: es la misma regla que usa createFromReceipt para aceptar
     // participantes. El casero aparece si es miembro (create() lo añade al crear el piso).
@@ -131,10 +177,8 @@ export class ApartmentsService {
     }));
   }
 
-  async update(id: string, updateApartmentDto: UpdateApartmentDto) {
-    if (updateApartmentDto.landlord_id) {
-      await this.assertIsLandlord(updateApartmentDto.landlord_id);
-    }
+  async update(id: string, updateApartmentDto: UpdateApartmentDto, currentUserId: string) {
+    await this.asegurarAdministrador(id, currentUserId);
 
     try {
       return await this.prisma.apartment.update({
@@ -146,7 +190,9 @@ export class ApartmentsService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, currentUserId: string) {
+    await this.asegurarAdministrador(id, currentUserId);
+
     try {
       return await this.prisma.apartment.delete({
         where: { id },
@@ -156,17 +202,25 @@ export class ApartmentsService {
     }
   }
 
-  private async assertIsLandlord(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
+  // El piso en el que vive el usuario, o null si no vive en ninguno
+  private async pisoDe(userId: string) {
+    const membership = await this.prisma.userApartment.findFirst({
+      where: { user_id: userId },
+      select: { apartment_id: true },
     });
+    return membership?.apartment_id ?? null;
+  }
 
-    if (!user) {
-      throw new NotFoundException('Landlord not found');
-    }
-
-    if (!user.is_landlord) {
-      throw new BadRequestException('User is not a landlord');
+  // Editar o borrar la casa es cosa de su administrador (UT1017). Primero la pertenencia, para
+  // que alguien de fuera reciba el mismo 403 que con el resto de datos de la casa
+  private async asegurarAdministrador(apartmentId: string, userId: string) {
+    await asegurarMiembro(this.prisma, apartmentId, userId);
+    const apartment = await this.prisma.apartment.findUnique({
+      where: { id: apartmentId },
+      select: { landlord_id: true },
+    });
+    if (apartment?.landlord_id !== userId) {
+      throw new ForbiddenException(SOLO_ADMIN);
     }
   }
 
