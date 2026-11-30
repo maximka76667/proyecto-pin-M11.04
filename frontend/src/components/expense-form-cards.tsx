@@ -1,0 +1,174 @@
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+
+import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { api, errorMessage, TransactionCategory } from '@/lib/api';
+import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
+
+import { TransactionForm, TransactionFormValues } from './transaction-form';
+
+type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
+
+function CardModal({ visible, onClose, children }: Props & { children: ReactNode }) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.card} onPress={() => undefined}>
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
+  return (
+    <CardModal visible={visible} onClose={onClose} onSaved={onSaved}>
+      {visible ? (
+        <TransactionForm
+          presentation="card"
+          title="Nuevo gasto"
+          submitLabel="Guardar gasto"
+          onCancel={onClose}
+          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
+            await api('POST', '/transactions', {
+              apartment_id: APARTMENT_ID,
+              from_user_id: USER_ID,
+              to_user_ids: debtorIds,
+              amount,
+              concept,
+              category,
+              date,
+            });
+            onSaved();
+          }}
+        />
+      ) : null}
+    </CardModal>
+  );
+}
+
+export function EditExpenseCard({ id, ...props }: Props & { id: string | null }) {
+  const [expense, setExpense] = useState<ExpenseItem | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!props.visible || !id)
+      return () => {
+        active = false;
+      };
+
+    setExpense(null);
+    setError('');
+    setLoading(true);
+    void (async () => {
+      try {
+        const list = (await api(
+          'GET',
+          `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
+        )) as ExpenseListEntry[];
+        const found = findExpense(list, id);
+        if (!active) return;
+        if (!found) {
+          setError('No se encontró el gasto.');
+        } else if (!found.canEdit) {
+          setError('Este gasto no se puede editar.');
+        } else {
+          setExpense(found);
+        }
+      } catch (e) {
+        if (active) setError(errorMessage(e));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, props.visible]);
+
+  const initialValues: Partial<TransactionFormValues> | undefined = expense
+    ? {
+        amount: String(expense.total_amount),
+        concept: expense.concept ?? '',
+        category: expense.category as TransactionCategory,
+        date: expense.date.slice(0, 10),
+        debtorIds: sharingIds(expense),
+      }
+    : undefined;
+
+  return (
+    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+      {loading ? (
+        <View style={styles.message}>
+          <LoadingIndicator color={C.accent} />
+          <Text style={styles.messageText}>Cargando gasto…</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.message}>
+          <Text style={styles.error}>{error}</Text>
+          <Pressable onPress={props.onClose} style={styles.closeButton}>
+            <Text style={styles.closeText}>Cerrar</Text>
+          </Pressable>
+        </View>
+      ) : expense && initialValues ? (
+        <TransactionForm
+          presentation="card"
+          title="Editar gasto"
+          submitLabel="Guardar cambios"
+          initialValues={initialValues}
+          onCancel={props.onClose}
+          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
+            // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
+            await api('PATCH', `/expenses/${expense.id}`, {
+              version: expense.version,
+              amount,
+              concept,
+              category,
+              date,
+              participant_ids: debtorIds,
+            });
+            props.onSaved();
+          }}
+        />
+      ) : null}
+    </CardModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 12,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+  },
+  card: {
+    width: '100%',
+    maxWidth: 520,
+    maxHeight: '92%',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 26,
+    backgroundColor: C.background,
+  },
+  message: { gap: 18, alignItems: 'center', padding: 28 },
+  messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },
+  error: { fontFamily: 'Aspekta', fontSize: 14, textAlign: 'center', color: C.error },
+  closeButton: {
+    minWidth: 120,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: C.accent,
+  },
+  closeText: { fontFamily: 'Aspekta', fontSize: 14, fontWeight: '700', color: C.onPrimary },
+});

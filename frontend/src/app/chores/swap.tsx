@@ -1,15 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
@@ -111,7 +104,7 @@ export default function RequestSwapScreen() {
           petición y, si la acepta, se cambiarán los responsables.
         </Text>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {!loading && candidates.length === 0 && !error ? (
@@ -138,7 +131,7 @@ export default function RequestSwapScreen() {
                 </Text>
               </View>
               {sendingId === candidate.id ? (
-                <ActivityIndicator color={Palette.primary} />
+                <LoadingIndicator color={Palette.primary} />
               ) : (
                 <MaterialCommunityIcons
                   name="chevron-right"

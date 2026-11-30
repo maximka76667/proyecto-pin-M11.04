@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -53,7 +54,7 @@ export default function Transactions() {
           <Text style={styles.subtitle}>Aquí puedes ver el detalle de tus pagos pendientes.</Text>
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} size="large" /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} size="large" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {summary ? (

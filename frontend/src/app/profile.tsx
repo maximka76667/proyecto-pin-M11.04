@@ -3,7 +3,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { ReactNode, useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -16,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -380,7 +380,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           ) : (
-            <ActivityIndicator size="large" color={Palette.primary} />
+            <LoadingIndicator size="large" color={Palette.primary} />
           )}
         </View>
       </SafeAreaView>
@@ -675,7 +675,7 @@ export default function ProfileScreen() {
                 disabled={saving}
                 style={[styles.modalButton, styles.saveButton]}>
                 {saving ? (
-                  <ActivityIndicator size="small" color={Palette.onPrimary} />
+                  <LoadingIndicator size="small" color={Palette.onPrimary} />
                 ) : (
                   <Text style={styles.saveButtonText}>Guardar</Text>
                 )}

@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -207,7 +208,7 @@ export function TaskPreferencesView({
         {/* Contenido principal: Estados de carga, error y lista */}
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={Palette.primary} />
+            <LoadingIndicator size="large" color={Palette.primary} />
           </View>
         ) : error ? (
           <View style={styles.errorBox}>
@@ -305,7 +306,7 @@ export function TaskPreferencesView({
                 pressed && styles.pressed,
               ]}>
               {saving ? (
-                <ActivityIndicator size="small" color={Palette.onPrimary} />
+                <LoadingIndicator size="small" color={Palette.onPrimary} />
               ) : (
                 <Text style={styles.saveButtonText}>Guardar preferencias</Text>
               )}

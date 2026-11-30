@@ -1,0 +1,301 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
+import { EditExpenseCard } from '@/components/expense-form-cards';
+import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
+import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { api, errorMessage } from '@/lib/api';
+import {
+  ExpenseListEntry,
+  myBalanceCents,
+  myReceiptBalanceCents,
+  signedAmount,
+} from '@/lib/expenses';
+
+const C = ExpensePalette;
+const FONT = 'Aspekta';
+const categoryLabels: Record<string, string> = {
+  supplies: 'Compra',
+  utilities: 'Suministros',
+  maintenance: 'Hogar',
+  entertainment: 'Ocio',
+  other: 'Otro',
+  payment: 'Pago',
+  pending: 'Pendiente',
+};
+
+function titleFor(entry: ExpenseListEntry) {
+  return entry.kind === 'receipt'
+    ? 'Ticket'
+    : entry.concept || categoryLabels[entry.category] || entry.category;
+}
+
+function balanceFor(entry: ExpenseListEntry) {
+  return entry.kind === 'receipt'
+    ? myReceiptBalanceCents(entry, USER_ID)
+    : myBalanceCents(entry, USER_ID);
+}
+
+function dateLabel(date: string) {
+  return new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+}
+
+function dateKey(date: string) {
+  const parsed = new Date(date);
+  return `${parsed.getFullYear()}-${parsed.getMonth()}-${parsed.getDate()}`;
+}
+
+export default function Movements() {
+  const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = entries.find(({ id }) => id === selectedId) ?? null;
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+
+  const deleteMovement = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api(
+        'DELETE',
+        `/${deleteTarget.kind === 'receipt' ? 'receipts' : 'expenses'}/${deleteTarget.id}?version=${deleteTarget.version}`,
+      );
+      setRefreshKey((key) => key + 1);
+      setDeleteTarget(null);
+    } catch (e) {
+      setDeleteError(errorMessage(e));
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const load = async () => {
+        setLoading(true);
+        setError('');
+        try {
+          const result = (await api(
+            'GET',
+            `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
+          )) as ExpenseListEntry[];
+          if (active) setEntries(result);
+        } catch (e) {
+          if (active) setError(errorMessage(e));
+        } finally {
+          if (active) setLoading(false);
+        }
+      };
+      void load();
+      return () => {
+        active = false;
+      };
+    }, [refreshKey]),
+  );
+
+  const groups: { key: string; date: string; entries: ExpenseListEntry[] }[] = [];
+  for (const entry of entries) {
+    const key = dateKey(entry.date);
+    const group = groups.find((candidate) => candidate.key === key);
+    if (group) group.entries.push(entry);
+    else groups.push({ key, date: entry.date, entries: [entry] });
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Pressable onPress={() => router.replace('/transactions')} hitSlop={12} style={styles.back}>
+          <MaterialCommunityIcons name="chevron-left" size={24} color={C.text} />
+        </Pressable>
+        <View style={styles.header}>
+          <Text style={styles.title}>MOVIMIENTOS</Text>
+          <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
+        </View>
+        {loading ? <LoadingIndicator color="#E5FF3B" size="large" /> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {!loading && entries.length === 0 && !error ? (
+          <Text style={styles.empty}>Aún no hay movimientos.</Text>
+        ) : null}
+        {groups.map((group) => (
+          <View key={group.key} style={styles.group}>
+            <Text style={styles.dateHeading}>{dateLabel(group.date)}</Text>
+            <View style={styles.rows}>
+              {group.entries.map((entry) => {
+                const balance = balanceFor(entry);
+                const tone = expenseTone(entry.kind === 'receipt' ? 'other' : entry.category);
+                return (
+                  <Pressable
+                    key={entry.id}
+                    onPress={() => setSelectedId(entry.id)}
+                    style={({ pressed }) => [
+                      styles.row,
+                      {
+                        backgroundColor: tone.background,
+                        borderColor: tone.border,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <View style={styles.rowCopy}>
+                      <Text numberOfLines={1} style={styles.name}>
+                        {titleFor(entry)}
+                      </Text>
+                    </View>
+                    <View style={styles.rowMeta}>
+                      <Text style={styles.amount}>
+                        {signedAmount(balance).replace('.', ',').replace(' €', '€')}
+                      </Text>
+                      <Text numberOfLines={1} style={styles.paidBy}>
+                        {entry.paidByCurrentUser
+                          ? 'pagado por ti'
+                          : `pagado por ${entry.payer.full_name.split(' ')[0]}`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <ExpenseSheet
+        entry={selected}
+        userId={USER_ID}
+        onClose={() => setSelectedId(null)}
+        onEdit={(id) => {
+          setSelectedId(null);
+          setEditingExpenseId(id);
+        }}
+        onDelete={(target) => {
+          setSelectedId(null);
+          setDeleteError('');
+          setDeleteTarget(target);
+        }}
+      />
+      <EditExpenseCard
+        id={editingExpenseId}
+        visible={editingExpenseId !== null}
+        onClose={() => setEditingExpenseId(null)}
+        onSaved={() => {
+          setEditingExpenseId(null);
+          setRefreshKey((key) => key + 1);
+        }}
+      />
+      <Modal
+        visible={deleteTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteTarget(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.confirmation}>
+            <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
+            <Text style={styles.name}>Eliminar movimiento</Text>
+            <Text style={styles.paidBy}>¿Quieres eliminar este gasto?</Text>
+            {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
+            <View style={styles.actions}>
+              <Pressable onPress={() => setDeleteTarget(null)} style={styles.cancelButton}>
+                <Text style={styles.name}>Cancelar</Text>
+              </Pressable>
+              <Pressable onPress={() => void deleteMovement()} style={styles.deleteButton}>
+                <Text style={styles.deleteButtonText}>Eliminar</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: C.background },
+  container: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    paddingHorizontal: 26,
+    paddingTop: 12,
+    paddingBottom: 36,
+    gap: 24,
+  },
+  back: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: '#3D3D3D',
+  },
+  header: { marginTop: -7 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 34,
+    lineHeight: 39,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  subtitle: { fontFamily: FONT, fontSize: 12, color: C.secondary },
+  group: { gap: 10, marginTop: 17 },
+  dateHeading: { fontFamily: FONT, fontSize: 11, color: C.secondary, textTransform: 'lowercase' },
+  rows: { gap: 10 },
+  row: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderWidth: 1.3,
+    borderRadius: 30,
+  },
+  rowCopy: { flex: 1, gap: 2 },
+  rowMeta: { alignItems: 'flex-end', gap: 2, maxWidth: '48%' },
+  name: { fontFamily: FONT, fontSize: 14, color: C.text },
+  paidBy: { fontFamily: FONT, fontSize: 10, color: C.muted },
+  amount: { fontFamily: FONT, fontSize: 17, color: C.text },
+  empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
+  pressed: { opacity: 0.78 },
+  error: { fontFamily: FONT, fontSize: 13, color: C.error },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+  confirmation: {
+    width: '100%',
+    maxWidth: 380,
+    alignSelf: 'center',
+    gap: 12,
+    padding: 24,
+    borderRadius: 22,
+    backgroundColor: '#303030',
+  },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  cancelButton: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: '#484848',
+  },
+  deleteButton: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: '#B3261E',
+  },
+  deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
+});

@@ -1,14 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette, Radius } from '@/constants/onboarding';
 
@@ -31,7 +24,7 @@ export function PrimaryButton({
       disabled={loading}
       style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
       {loading ? (
-        <ActivityIndicator color={Palette.onPrimary} />
+        <LoadingIndicator color={Palette.onPrimary} />
       ) : (
         <>
           <Text style={styles.primaryButtonText}>{title}</Text>

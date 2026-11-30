@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette } from '@/constants/onboarding';
 
@@ -59,7 +60,7 @@ export function ConfirmDialog({
               accessibilityState={{ disabled: loading, busy: loading }}
               style={[styles.confirmButton, primary && styles.confirmPrimary]}>
               {loading ? (
-                <ActivityIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={Palette.onPrimary} />
               ) : (
                 <Text style={styles.confirmText}>{confirmLabel}</Text>
               )}

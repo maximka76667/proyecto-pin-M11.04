@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Eyebrow } from '@/components/onboarding';
@@ -50,7 +51,7 @@ export default function Welcome() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={Palette.primary} />
+          <LoadingIndicator size="large" color={Palette.primary} />
         </View>
       </SafeAreaView>
     );
