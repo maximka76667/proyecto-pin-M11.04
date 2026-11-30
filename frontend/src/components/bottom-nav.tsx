@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette } from '@/constants/onboarding';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
 import { fetchUnreadCount } from '@/lib/notifications';
+import { setTabRect, useTutorial } from '@/lib/tutorial';
 
 type Tab = {
   label: string;
@@ -50,6 +51,28 @@ export function BottomNav() {
   // Avisos sin leer (tareas, UT1019, y gastos, UT1018): pintan un punto en la pestaña «Tú»,
   // desde donde se abren
   const [unread, setUnread] = useState(0);
+  // El recorrido del tutorial (UT1148) necesita saber dónde está cada pestaña para señalarla
+  const tabRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
+  const measureTab = (index: number) => {
+    tabRefs.current[index]?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) setTabRect(index, { x, y, width, height });
+    });
+  };
+  // onLayout no salta si la barra solo se desplaza (al girar el móvil o cambiar el tamaño de la
+  // ventana), así que se vuelve a medir con cada cambio de tamaño y al empezar cada paso
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { tourStep } = useTutorial();
+  useEffect(() => {
+    if (tourStep === null) return;
+    const frame = requestAnimationFrame(() => {
+      tabRefs.current.forEach((node, index) => {
+        node?.measureInWindow((x, y, width, height) => {
+          if (width > 0 && height > 0) setTabRect(index, { x, y, width, height });
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [windowWidth, windowHeight, tourStep, hasHousehold]);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +116,7 @@ export function BottomNav() {
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabs}>
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const active =
             tab.href === pathname ||
             (tab.href === '/availability' &&
@@ -104,6 +127,10 @@ export function BottomNav() {
           return (
             <Pressable
               key={tab.label}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              onLayout={() => measureTab(index)}
               accessibilityRole="tab"
               accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : undefined}
               aria-selected={active}

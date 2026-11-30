@@ -4,14 +4,16 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
+import { TabTour } from '@/components/tab-tour';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
 import { escucharToques, registrarPush } from '@/lib/push';
+import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,6 +23,8 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
+  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx)
+  const { token: urlToken } = useGlobalSearchParams<{ token?: string }>();
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
@@ -42,7 +46,23 @@ export default function RootLayout() {
       '/household-created',
       '/profile',
       '/change-password',
+      '/tutorial',
     ];
+    // Pantallas del tutorial de bienvenida (UT1148): crear o unirse al hogar forma parte de él, y
+    // quien creó la casa al registrarse ve antes su código de invitación
+    const tutorialPaths = ['/tutorial', '/household', '/household-created'];
+
+    // Llega una sesión nueva por la URL: auth.tsx la guarda y decide a dónde ir. Si aquí se
+    // comprobara la sesión que ya había en el navegador (otra cuenta), se saltaría a Inicio con
+    // esa cuenta antes de leer el token, y la nueva no vería ni su hogar ni el tutorial (UT1148)
+    if (pathname === '/auth' && urlToken) {
+      void Promise.resolve().then(() => {
+        if (active) setRouteChecked(true);
+      });
+      return () => {
+        active = false;
+      };
+    }
 
     if (!hasAuthToken()) {
       if (!signedOutPaths.includes(pathname)) {
@@ -70,6 +90,16 @@ export default function RootLayout() {
         // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
         // las notificaciones push. Solo lo intenta una vez por sesión
         void registrarPush();
+        // Primera vez que entra (UT1148): antes de nada, las pantallas de bienvenida
+        if (shouldShowWelcome(user) && !tutorialPaths.includes(pathname)) {
+          router.replace('/tutorial' as Href);
+          return;
+        }
+        // Ya lo ha terminado u omitido: no se puede volver a él
+        if (pathname === '/tutorial' && !isTutorialPending(user)) {
+          router.replace('/' as Href);
+          return;
+        }
         const hasHousehold = user.user_apartments.length > 0;
         if (hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
           router.replace('/' as Href);
@@ -92,7 +122,7 @@ export default function RootLayout() {
     return () => {
       active = false;
     };
-  }, [pathname, tokenLoaded]);
+  }, [pathname, tokenLoaded, urlToken]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar
@@ -113,6 +143,8 @@ export default function RootLayout() {
             <RouteLoading />
           )}
           {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
+          {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
+          {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
         </View>
       </ThemeProvider>
     </PaperProvider>

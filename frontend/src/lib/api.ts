@@ -70,6 +70,8 @@ export type CurrentUser = {
   full_name: string;
   avatar_url?: string | null;
   is_landlord: boolean;
+  // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
+  tutorial_completed_at: string | null;
   user_apartments: { apartment_id: string }[];
 };
 
