@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
@@ -73,6 +73,9 @@ export default function Transactions() {
     newExpense?: string;
     editExpense?: string;
   }>();
+  const settlementCardVisible = settleUp === '1';
+  const newExpenseVisible = newExpense === '1';
+  const editingExpenseId = editExpense ?? null;
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
   const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
   const [error, setError] = useState('');
@@ -80,25 +83,15 @@ export default function Transactions() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [settlementCardVisible, setSettlementCardVisible] = useState(false);
-  const [newExpenseVisible, setNewExpenseVisible] = useState(false);
-  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = transactions.find(({ id }) => id === selectedId) ?? null;
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
   const noticeText = notice ? notices[notice] : undefined;
   const [lastNoticeText, setLastNoticeText] = useState('');
 
-  useEffect(() => {
-    if (settleUp === '1') {
-      setSettlementCardVisible(true);
-    }
-    if (newExpense === '1') setNewExpenseVisible(true);
-    if (editExpense) setEditingExpenseId(editExpense);
-    if (settleUp === '1' || newExpense === '1' || editExpense) {
-      router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: undefined });
-    }
-  }, [settleUp, newExpense, editExpense]);
+  const clearActionParams = () => {
+    router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: undefined });
+  };
 
   const dismissNotice = () => {
     setLastNoticeText(noticeText ?? '');
@@ -148,6 +141,8 @@ export default function Transactions() {
       return () => {
         active = false;
       };
+      // refreshKey intentionally triggers a reload after a mutation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]),
   );
 
@@ -177,7 +172,9 @@ export default function Transactions() {
           </View>
           <Pressable
             accessibilityLabel="Añadir gasto"
-            onPress={() => setNewExpenseVisible(true)}
+            onPress={() =>
+              router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
+            }
             style={styles.addButton}>
             <MaterialCommunityIcons name="plus" size={24} color={C.onPrimary} />
           </Pressable>
@@ -202,7 +199,13 @@ export default function Transactions() {
             </Pressable>
             <View pointerEvents="none" style={styles.balanceCutout} />
             <Pressable
-              onPress={() => setSettlementCardVisible((visible) => !visible)}
+              onPress={() =>
+                router.setParams({
+                  newExpense: undefined,
+                  editExpense: undefined,
+                  settleUp: settlementCardVisible ? undefined : '1',
+                })
+              }
               style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
               <Text style={styles.refundButtonText}>Solicitar reembolso</Text>
             </Pressable>
@@ -296,7 +299,7 @@ export default function Transactions() {
         onClose={() => setSelectedId(null)}
         onEdit={(id) => {
           setSelectedId(null);
-          setEditingExpenseId(id);
+          router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: id });
         }}
         onDelete={(target) => {
           setSelectedId(null);
@@ -305,9 +308,9 @@ export default function Transactions() {
       />
       <NewExpenseCard
         visible={newExpenseVisible}
-        onClose={() => setNewExpenseVisible(false)}
+        onClose={clearActionParams}
         onSaved={() => {
-          setNewExpenseVisible(false);
+          clearActionParams();
           setSuccess('Gasto guardado correctamente.');
           setRefreshKey((key) => key + 1);
         }}
@@ -315,9 +318,9 @@ export default function Transactions() {
       <EditExpenseCard
         id={editingExpenseId}
         visible={editingExpenseId !== null}
-        onClose={() => setEditingExpenseId(null)}
+        onClose={clearActionParams}
         onSaved={() => {
-          setEditingExpenseId(null);
+          clearActionParams();
           setSuccess('Gasto actualizado correctamente.');
           setRefreshKey((key) => key + 1);
         }}

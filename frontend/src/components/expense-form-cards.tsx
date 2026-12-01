@@ -52,21 +52,32 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
 }
 
 export function EditExpenseCard({ id, ...props }: Props & { id: string | null }) {
+  return (
+    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+      {props.visible && id ? (
+        <EditExpenseCardContent
+          key={id}
+          id={id}
+          onClose={props.onClose}
+          onSaved={props.onSaved}
+        />
+      ) : null}
+    </CardModal>
+  );
+}
+
+function EditExpenseCardContent({
+  id,
+  onClose,
+  onSaved,
+}: Pick<Props, 'onClose' | 'onSaved'> & { id: string }) {
   const [expense, setExpense] = useState<ExpenseItem | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    if (!props.visible || !id)
-      return () => {
-        active = false;
-      };
-
-    setExpense(null);
-    setError('');
-    setLoading(true);
-    void (async () => {
+    const loadExpense = async () => {
       try {
         const list = (await api(
           'GET',
@@ -86,11 +97,13 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
       } finally {
         if (active) setLoading(false);
       }
-    })();
+    };
+
+    void loadExpense();
     return () => {
       active = false;
     };
-  }, [id, props.visible]);
+  }, [id]);
 
   const initialValues: Partial<TransactionFormValues> | undefined = expense
     ? {
@@ -103,7 +116,7 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
     : undefined;
 
   return (
-    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+    <>
       {loading ? (
         <View style={styles.message}>
           <LoadingIndicator color={C.accent} />
@@ -112,7 +125,7 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
       ) : error ? (
         <View style={styles.message}>
           <Text style={styles.error}>{error}</Text>
-          <Pressable onPress={props.onClose} style={styles.closeButton}>
+          <Pressable onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeText}>Cerrar</Text>
           </Pressable>
         </View>
@@ -122,7 +135,7 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
           title="Editar gasto"
           submitLabel="Guardar cambios"
           initialValues={initialValues}
-          onCancel={props.onClose}
+          onCancel={onClose}
           onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
             // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
             await api('PATCH', `/expenses/${expense.id}`, {
@@ -133,11 +146,11 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
               date,
               participant_ids: debtorIds,
             });
-            props.onSaved();
+            onSaved();
           }}
         />
       ) : null}
-    </CardModal>
+    </>
   );
 }
 
