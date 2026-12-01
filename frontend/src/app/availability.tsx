@@ -7,6 +7,7 @@ import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
@@ -48,6 +49,11 @@ export default function AvailabilityScreen() {
   const [saved, setSaved] = useState<MyBlock[]>([]);
   const [selection, setSelection] = useState<Selection>(() => selectionFrom([]));
   const [saving, setSaving] = useState(false);
+  // Hasta que no se han leído de verdad las horas guardadas no se puede editar ni guardar: si no,
+  // una carga fallida dejaría todo vacío y «Guardar» borraría la semana entera
+  const [loaded, setLoaded] = useState(false);
+  // Mientras se leen las horas guardadas (para enseñar una carga y no una cuadrícula vacía)
+  const [loadingHours, setLoadingHours] = useState(true);
   const [message, setMessage] = useState(
     googleCallback === '1'
       ? 'Google Calendar conectado.'
@@ -64,28 +70,42 @@ export default function AvailabilityScreen() {
     else router.replace('/chores');
   }
 
-  const load = useCallback(async () => {
+  const loadMine = useCallback(async () => {
+    setLoadingHours(true);
     try {
-      const [mine, google] = await Promise.all([
-        api('GET', '/availability/me'),
-        api('GET', '/availability/google/status'),
-      ]);
+      const mine = await api('GET', '/availability/me');
       setSaved(mine.blocks);
       setSelection(selectionFrom(mine.blocks));
-      setGoogleConnected(google.connected);
-      setGoogleConfigured(google.configured);
+      setLoaded(true);
     } catch (e) {
       setMessage(errorMessage(e));
+    } finally {
+      setLoadingHours(false);
     }
   }, []);
 
+  // Que falle lo de Google no debe impedir editar las horas
+  const loadGoogle = useCallback(async () => {
+    try {
+      const google = await api('GET', '/availability/google/status');
+      setGoogleConnected(google.connected);
+      setGoogleConfigured(google.configured);
+    } catch {
+      // Es secundario: se queda como estaba
+    }
+  }, []);
+
+  // Las horas se leen una vez (o hasta que se consigan leer): volver a la pantalla, por ejemplo
+  // desde la vista de la casa, no debe tirar lo que se haya marcado sin guardar
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (!loaded) void loadMine();
+      void loadGoogle();
+    }, [loaded, loadMine, loadGoogle]),
   );
 
   function toggle(hour: number) {
+    if (!loaded) return;
     setSelection((current) => {
       const hours = new Set(current[day]);
       if (hours.has(hour)) hours.delete(hour);
@@ -95,6 +115,10 @@ export default function AvailabilityScreen() {
   }
 
   async function save() {
+    if (!loaded) {
+      setMessage('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.');
+      return;
+    }
     // Se guarda la semana entera: lo que se ve marcado, más lo de la madrugada que ya había
     const blocks = DAYS.flatMap(({ key }) =>
       hoursToBlocks(
@@ -265,53 +289,69 @@ export default function AvailabilityScreen() {
           <Text style={styles.noteText}>Falta configurar OAuth de Google en el servidor.</Text>
         ) : null}
 
-        {HOUR_SECTIONS.map((section) => (
-          <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            {chunk(section.hours, 3).map((row) => (
-              <View key={row[0]} style={styles.chipRow}>
-                {row.map((hour) => {
-                  const on = selected.has(hour);
-                  return (
-                    <HoverPressable
-                      key={hour}
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
-                      accessibilityState={{ checked: on }}
-                      onPress={() => toggle(hour)}
-                      style={({ pressed, hovered }) => [
-                        styles.chip,
-                        on && styles.chipOn,
-                        hovered && !on && styles.chipHover,
-                        hovered && styles.hoverScaleSmall,
-                        pressed && styles.pressed,
-                      ]}>
-                      {({ hovered }) => (
-                        <Text
-                          style={[
-                            styles.chipText,
-                            on && styles.chipTextOn,
-                            hovered && !on && styles.chipTextHover,
-                          ]}>
-                          {hourLabel(hour)}
-                        </Text>
-                      )}
-                    </HoverPressable>
-                  );
-                })}
-              </View>
-            ))}
+        {loaded ? (
+          HOUR_SECTIONS.map((section) => (
+            <View key={section.title} style={styles.section}>
+              <Text style={styles.sectionTitle}>{section.title}</Text>
+              {chunk(section.hours, 3).map((row) => (
+                <View key={row[0]} style={styles.chipRow}>
+                  {row.map((hour) => {
+                    const on = selected.has(hour);
+                    return (
+                      <HoverPressable
+                        key={hour}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
+                        accessibilityState={{ checked: on }}
+                        disabled={!loaded}
+                        onPress={() => toggle(hour)}
+                        style={({ pressed, hovered }) => [
+                          styles.chip,
+                          on && styles.chipOn,
+                          hovered && !on && styles.chipHover,
+                          hovered && styles.hoverScaleSmall,
+                          pressed && styles.pressed,
+                        ]}>
+                        {({ hovered }) => (
+                          <Text
+                            style={[
+                              styles.chipText,
+                              on && styles.chipTextOn,
+                              hovered && !on && styles.chipTextHover,
+                            ]}>
+                            {hourLabel(hour)}
+                          </Text>
+                        )}
+                      </HoverPressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          ))
+        ) : loadingHours ? (
+          <View style={styles.loading}>
+            <LoadingIndicator color={C.accent} />
           </View>
-        ))}
+        ) : (
+          <View style={styles.retry}>
+            <Text style={styles.retryText}>No se han podido cargar tus horas.</Text>
+            <HoverPressable accessibilityRole="button" onPress={() => void loadMine()}>
+              {({ hovered }) => (
+                <Text style={[styles.link, hovered && styles.linkHover]}>Reintentar</Text>
+              )}
+            </HoverPressable>
+          </View>
+        )}
 
         <HoverPressable
           accessibilityRole="button"
-          disabled={saving}
+          disabled={saving || !loaded}
           onPress={() => void save()}
           style={({ pressed, hovered }) => [
             styles.save,
-            hovered && !saving && styles.saveHover,
-            (pressed || saving) && styles.pressed,
+            hovered && !saving && loaded && styles.saveHover,
+            (pressed || saving || !loaded) && styles.pressed,
           ]}>
           <Text style={styles.saveText}>{saving ? 'Guardando…' : 'Guardar disponibilidad'}</Text>
         </HoverPressable>
@@ -440,6 +480,9 @@ const styles = StyleSheet.create({
   },
   houseLink: { alignSelf: 'center' },
   pressed: { opacity: 0.7 },
+  loading: { alignItems: 'center', paddingVertical: 48 },
+  retry: { alignItems: 'center', gap: 10, paddingVertical: 32 },
+  retryText: { fontFamily: FONT, fontSize: 14, fontWeight: '300', color: C.secondary },
   // Con el ratón encima
   backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
   hoverScaleSmall: { transform: [{ scale: 1.05 }] },

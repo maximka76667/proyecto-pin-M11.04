@@ -21,11 +21,13 @@ import { NotchedCard } from '@/components/notched-card';
 import { RejectModal } from '@/components/reject-modal';
 import { SlideButton } from '@/components/slide-button';
 import { SwipeRow } from '@/components/swipe-row';
+import { WeekPicker } from '@/components/week-picker';
 import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
+import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
 const REASSIGN_WIDTH = 145;
@@ -61,7 +63,6 @@ const STATUS_PERCENT_WIDTH = 120;
 const STATUS_TOP = 14;
 // Margen lateral de la pantalla. La tarjeta de estado lo anula para ocupar todo el ancho
 const PAGE_PADDING = 20;
-const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 // Una tarea que su dueño ya ha hecho cuenta como hecha, aunque falte que la verifiquen
 const DONE = ['completed', 'waiting_verification'];
 
@@ -84,38 +85,6 @@ type Task = {
   assignments: Assignment[];
 };
 type Row = { task: Task; assignment: Assignment };
-
-function startOfWeek(date: Date) {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
-  return result;
-}
-
-function addDays(date: Date, amount: number) {
-  const result = new Date(date);
-  result.setDate(result.getDate() + amount);
-  return result;
-}
-
-function dateKey(date: Date | string) {
-  if (typeof date === 'string') return date.slice(0, 10);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function shortMonth(date: Date) {
-  return date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
-}
-
-// "16-22 oct 2026", o "28 sep-4 oct 2026" cuando la semana cambia de mes
-function formatWeek(start: Date) {
-  const end = addDays(start, 6);
-  const range =
-    start.getMonth() === end.getMonth()
-      ? `${start.getDate()}-${end.getDate()} ${shortMonth(end)}`
-      : `${start.getDate()} ${shortMonth(start)}-${end.getDate()} ${shortMonth(end)}`;
-  return `${range} ${end.getFullYear()}`;
-}
 
 // El mensaje de estado en tres trozos: lo de antes, la palabra que se resalta (el número de tareas
 // que faltan) y lo de después
@@ -352,75 +321,12 @@ export default function ChoresScreen() {
           <Text style={styles.subtitle}>Revisa las labores pendientes</Text>
         </View>
 
-        <View style={styles.weekNav}>
-          <HoverPressable
-            accessibilityLabel="Semana anterior"
-            hitSlop={10}
-            onPress={() => changeWeek(-1)}>
-            {({ progress }) => <WeekArrow progress={progress} direction={-1} />}
-          </HoverPressable>
-          <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
-          <HoverPressable
-            accessibilityLabel="Semana siguiente"
-            hitSlop={10}
-            onPress={() => changeWeek(1)}>
-            {({ progress }) => <WeekArrow progress={progress} direction={1} />}
-          </HoverPressable>
-        </View>
-
-        <View style={styles.daysRow}>
-          {DAY_LABELS.map((label, index) => {
-            const day = addDays(weekStart, index);
-            const key = dateKey(day);
-            const active = key === selectedDay;
-            return (
-              <HoverPressable
-                key={key}
-                accessibilityLabel={day.toLocaleDateString('es-ES', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                })}
-                accessibilityState={{ selected: active }}
-                onPress={() => setSelectedDay(key)}
-                style={styles.dayColumn}>
-                {({ progress }) => (
-                  <>
-                    <Text style={styles.dayLabel}>{label}</Text>
-                    {/* Con el ratón encima crece con un pequeño rebote y se aclara (si no es la
-                        elegida); al pulsarla se encoge */}
-                    <Animated.View
-                      style={[
-                        styles.dayCircle,
-                        active && styles.dayCircleActive,
-                        {
-                          transform: [
-                            {
-                              scale: progress.interpolate({
-                                inputRange: [0, 1, 2],
-                                outputRange: [1, 1.1, 0.94],
-                              }),
-                            },
-                          ],
-                        },
-                        !active && {
-                          backgroundColor: progress.interpolate({
-                            inputRange: [0, 1, 2],
-                            outputRange: [C.surface, C.segment, C.segment],
-                            extrapolate: 'clamp',
-                          }),
-                        },
-                      ]}>
-                      <Text style={[styles.dayNumber, active && styles.dayNumberActive]}>
-                        {day.getDate()}
-                      </Text>
-                    </Animated.View>
-                  </>
-                )}
-              </HoverPressable>
-            );
-          })}
-        </View>
+        <WeekPicker
+          weekStart={weekStart}
+          selectedDay={selectedDay}
+          onChangeWeek={changeWeek}
+          onSelectDay={setSelectedDay}
+        />
 
         <View style={[styles.list, loading && styles.listLoading]}>
           {loading ? <LoadingIndicator color={C.accent} /> : null}
@@ -824,50 +730,6 @@ function ArrowChevron({ color }: { color: string }) {
   );
 }
 
-// La flecha de cambiar de semana: un círculo que aparece y crece con el ratón encima (con un
-// pequeño rebote), se encoge al pulsarla, y la flecha se adelanta un poco hacia donde apunta
-function WeekArrow({ progress, direction }: { progress: Animated.Value; direction: 1 | -1 }) {
-  return (
-    <Animated.View
-      style={[
-        styles.weekArrow,
-        {
-          backgroundColor: progress.interpolate({
-            inputRange: [0, 1, 2],
-            outputRange: [
-              'rgba(255, 255, 255, 0)',
-              'rgba(255, 255, 255, 0.14)',
-              'rgba(255, 255, 255, 0.22)',
-            ],
-            extrapolate: 'clamp',
-          }),
-          transform: [
-            { scale: progress.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1.1, 0.9] }) },
-          ],
-        },
-      ]}>
-      <Animated.View
-        style={{
-          transform: [
-            {
-              translateX: progress.interpolate({
-                inputRange: [0, 1, 2],
-                outputRange: [0, 2 * direction, 2 * direction],
-                extrapolate: 'clamp',
-              }),
-            },
-          ],
-        }}>
-        <MaterialCommunityIcons
-          name={direction === 1 ? 'chevron-right' : 'chevron-left'}
-          size={20}
-          color={C.text}
-        />
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
 // Enlace a otra pantalla. Al pasar el ratón por encima (o al pulsarlo, en el móvil) la tarjeta se
 // desplaza un poco hacia arriba y a la izquierda y deja ver detrás un bloque verde, como una sombra
 // dura. Lo que detecta el ratón es el contenedor, que no se mueve: si fuera la tarjeta, se
@@ -978,39 +840,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: C.text,
   },
-  weekNav: {
-    height: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: C.text,
-  },
-  // El círculo de detrás de las flechas de la semana: se ve al pasar el ratón
-  weekArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
-  daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  dayColumn: { alignItems: 'center', gap: 10 },
-  dayLabel: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: C.text },
-  dayCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
-  dayCircleActive: { backgroundColor: C.accent, ...LIME_GLOW },
-  dayNumber: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
-  dayNumberActive: { color: C.onPrimary },
   list: { gap: 20 },
   // Mientras carga, hay sitio para el indicador; el resto del tiempo mide lo que lleva dentro
   listLoading: { minHeight: 56 },
