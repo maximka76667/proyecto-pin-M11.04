@@ -78,7 +78,7 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
           ids.map((id) => ({
             id,
             full_name: id === usuarioOcupadoId ? 'Persona ocupada' : 'Persona libre',
-            availability_blocks:
+            availability_free_slots:
               id === usuarioOcupadoId
                 ? [{ day_of_week: 'tuesday', start_minute: 540, end_minute: 660 }]
                 : [],

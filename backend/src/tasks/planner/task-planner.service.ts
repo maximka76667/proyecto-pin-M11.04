@@ -619,7 +619,7 @@ export class TaskPlannerService {
       where: { id: { in: userIds } },
       select: {
         id: true,
-        availability_blocks: {
+        availability_free_slots: {
           select: { day_of_week: true, start_minute: true, end_minute: true },
         },
         google_busy_blocks: {
@@ -636,7 +636,7 @@ export class TaskPlannerService {
       for (const date of days) {
         const weekday = weekdayOf(date);
         byDate[date] = [
-          ...user.availability_blocks
+          ...user.availability_free_slots
             .filter((block) => block.day_of_week === weekday)
             .map((block) => ({
               start: block.start_minute,

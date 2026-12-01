@@ -16,7 +16,7 @@ describe('Availability', () => {
         user: { findMany: jest.fn() },
         userApartment: { findUnique: jest.fn() },
         taskAssignment: { findMany: jest.fn() },
-        availabilityBlock: {
+        availabilityFreeSlot: {
             findMany: jest.fn(),
             deleteMany: jest.fn(),
             createMany: jest.fn(),
@@ -37,7 +37,7 @@ describe('Availability', () => {
     beforeEach(async () => {
         jest.resetAllMocks();
         prisma.$transaction.mockResolvedValue([]);
-        prisma.availabilityBlock.findMany.mockResolvedValue([]);
+        prisma.availabilityFreeSlot.findMany.mockResolvedValue([]);
         const moduleRef = await Test.createTestingModule({
             controllers: [AvailabilityController],
             providers: [
@@ -56,30 +56,14 @@ describe('Availability', () => {
     });
 
     it('PA: guarda una franja horaria manual válida y devuelve confirmación', async () => {
-        // El servicio rechaza franjas que empiezan antes de la hora actual del mismo día, así
-        // que el reloj se fija en un lunes por la mañana: sin esto, el test fallaba cada martes
-        // después de las 9:00. Solo se falsea Date; los temporizadores de supertest siguen reales
-        jest.useFakeTimers({
-            now: new Date('2026-11-02T06:00:00.000Z'),
-            doNotFake: [
-                'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
-                'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
-                'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
-            ],
-        });
-        let response: request.Response;
-        try {
-            response = await request(app.getHttpServer())
-                .put('/availability/me')
-                .send({
-                    blocks: [{ day_of_week: 'tuesday', start: '09:00', end: '13:30', label: ' Clases ' }],
-                })
-                .expect(200);
-        } finally {
-            jest.useRealTimers();
-        }
+        const response = await request(app.getHttpServer())
+            .put('/availability/me')
+            .send({
+                blocks: [{ day_of_week: 'tuesday', start: '09:00', end: '13:30', label: ' Clases ' }],
+            })
+            .expect(200);
         expect(response.body).toEqual({ blocks: [] });
-        expect(prisma.availabilityBlock.createMany).toHaveBeenCalledWith({
+        expect(prisma.availabilityFreeSlot.createMany).toHaveBeenCalledWith({
             data: [
                 expect.objectContaining({
                     day_of_week: 'tuesday',
@@ -99,38 +83,28 @@ describe('Availability', () => {
         expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('rechaza una franja que empieza antes de la hora actual del mismo día', async () => {
-        const now = new Date();
-        const day = new Intl.DateTimeFormat('en-US', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            weekday: 'long',
-        }).format(now).toLowerCase();
-        const currentMinute = Number(new Intl.DateTimeFormat('en-GB', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-        }).formatToParts(now).find((part) => part.type === 'hour')?.value) * 60
-            + Number(new Intl.DateTimeFormat('en-GB', {
-                timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-                hour: '2-digit',
-                minute: '2-digit',
-                hourCycle: 'h23',
-            }).formatToParts(now).find((part) => part.type === 'minute')?.value);
-        const start = Math.max(0, currentMinute - 2);
-        const end = Math.min(1440, start + 1);
-
-        await request(app.getHttpServer())
-            .put('/availability/me')
-            .send({
-                blocks: [{
-                    day_of_week: day,
-                    start: `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`,
-                    end: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`,
-                }],
-            })
-            .expect(400);
-        expect(prisma.$transaction).not.toHaveBeenCalled();
+    it('acepta una franja semanal cuya hora ya pasó hoy (es recurrente, no una fecha concreta)', async () => {
+        // Lunes 2026-11-02 a las 18:00 en Madrid: la franja de 08:00-10:00 del lunes ya "pasó"
+        // hoy, pero vale para todos los lunes y debe poder guardarse
+        jest.useFakeTimers({
+            now: new Date('2026-11-02T17:00:00.000Z'),
+            doNotFake: [
+                'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+                'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
+                'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+            ],
+        });
+        try {
+            await request(app.getHttpServer())
+                .put('/availability/me')
+                .send({ blocks: [{ day_of_week: 'monday', start: '08:00', end: '10:00' }] })
+                .expect(200);
+        } finally {
+            jest.useRealTimers();
+        }
+        expect(prisma.availabilityFreeSlot.createMany).toHaveBeenCalledWith({
+            data: [expect.objectContaining({ day_of_week: 'monday', start_minute: 480, end_minute: 600 })],
+        });
     });
 
     it('PA: importa los eventos de Google Calendar y actualiza la disponibilidad del hogar', async () => {
@@ -193,7 +167,7 @@ describe('Availability', () => {
 
     it('acepta semana vacía (borra todo)', async () => {
         await request(app.getHttpServer()).put('/availability/me').send({ blocks: [] }).expect(200);
-        expect(prisma.availabilityBlock.deleteMany).toHaveBeenCalled();
+        expect(prisma.availabilityFreeSlot.deleteMany).toHaveBeenCalled();
     });
 
     it('GET /availability/apartment/:id no devuelve etiquetas', async () => {
@@ -202,7 +176,7 @@ describe('Availability', () => {
             {
                 id: 'u1',
                 full_name: 'Ana',
-                availability_blocks: [{ day_of_week: 'monday', start_minute: 540, end_minute: 600 }],
+                availability_free_slots: [{ day_of_week: 'monday', start_minute: 540, end_minute: 600 }],
             },
         ]);
         const res = await request(app.getHttpServer()).get(`/availability/apartment/${piso}`).expect(200);
@@ -226,7 +200,7 @@ describe('Availability', () => {
             {
                 id: 'u1',
                 full_name: 'Ana',
-                availability_blocks: [{ day_of_week: 'monday', start_minute: 540, end_minute: 600 }],
+                availability_free_slots: [{ day_of_week: 'monday', start_minute: 540, end_minute: 600 }],
                 google_busy_blocks: [{
                     id: 'google-1',
                     event_date: new Date('2026-11-02T00:00:00.000Z'),
@@ -291,7 +265,7 @@ describe('Availability', () => {
             {
                 id: 'u1',
                 full_name: 'Ana',
-                availability_blocks: [],
+                availability_free_slots: [],
                 google_busy_blocks: [{
                     id: 'google-privado',
                     event_date: new Date('2026-11-03T00:00:00.000Z'),

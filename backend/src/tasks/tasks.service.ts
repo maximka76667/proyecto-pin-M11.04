@@ -707,7 +707,7 @@ export class TasksService {
       select: {
         id: true,
         full_name: true,
-        availability_blocks: {
+        availability_free_slots: {
           select: { day_of_week: true, start_minute: true, end_minute: true },
         },
         google_busy_blocks: {
@@ -721,7 +721,7 @@ export class TasksService {
     const busy: BusyMember[] = [];
     for (const user of users) {
       const slots = [
-        ...user.availability_blocks
+        ...user.availability_free_slots
           .filter((block) => block.day_of_week === dayOfWeek)
           .map((block) => ({ start: block.start_minute, end: block.end_minute })),
         ...user.google_busy_blocks.map((block) => ({

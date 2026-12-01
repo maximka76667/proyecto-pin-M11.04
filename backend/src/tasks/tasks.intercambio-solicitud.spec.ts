@@ -143,7 +143,7 @@ function eventoDeGoogle(usuario: string, desde: string, hasta: string) {
 }
 
 function ocupadoLosJueves(usuario: string, desde: string, hasta: string) {
-  db.filasDe('AvailabilityBlock').push({
+  db.filasDe('AvailabilityFreeSlot').push({
     id: randomUUID(),
     user_id: usuario,
     day_of_week: 'thursday',
