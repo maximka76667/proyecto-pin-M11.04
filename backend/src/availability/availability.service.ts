@@ -20,7 +20,7 @@ export class AvailabilityService {
 
     // Mis franjas, con etiqueta (solo yo la veo)
     async getMine(userId: string) {
-        const rows = await this.prisma.availabilityBlock.findMany({
+        const rows = await this.prisma.availabilityFreeSlot.findMany({
             where: { user_id: userId },
         });
         return {
@@ -63,8 +63,8 @@ export class AvailabilityService {
         }
 
         await this.prisma.$transaction([
-            this.prisma.availabilityBlock.deleteMany({ where: { user_id: userId } }),
-            this.prisma.availabilityBlock.createMany({ data }),
+            this.prisma.availabilityFreeSlot.deleteMany({ where: { user_id: userId } }),
+            this.prisma.availabilityFreeSlot.createMany({ data }),
         ]);
         return this.getMine(userId);
     }
@@ -81,7 +81,7 @@ export class AvailabilityService {
                 id: true,
                 full_name: true,
                 avatar_url: true,
-                availability_blocks: {
+                availability_free_slots: {
                     select: { day_of_week: true, start_minute: true, end_minute: true },
                 },
             },
@@ -94,7 +94,7 @@ export class AvailabilityService {
                 full_name: u.full_name,
                 avatar_url: u.avatar_url,
                 isCurrentUser: u.id === currentUserId,
-                blocks: this.sort(u.availability_blocks).map((b) => ({
+                blocks: this.sort(u.availability_free_slots).map((b) => ({
                     day_of_week: b.day_of_week,
                     start: toHHmm(b.start_minute),
                     end: toHHmm(b.end_minute),
@@ -114,7 +114,7 @@ export class AvailabilityService {
         const [users, assignments] = await Promise.all([
             this.prisma.user.findMany({
                 where: { user_apartments: { some: { apartment_id: apartmentId } } },
-                select: { id: true, full_name: true, availability_blocks: true, google_busy_blocks: { where: { event_date: { gte: startDate, lt: endDate } } } },
+                select: { id: true, full_name: true, availability_free_slots: true, google_busy_blocks: { where: { event_date: { gte: startDate, lt: endDate } } } },
             }),
             this.prisma.taskAssignment.findMany({
                 where: { due_date: { gte: startDate, lt: endDate }, task: { apartment_id: apartmentId } },
@@ -125,7 +125,7 @@ export class AvailabilityService {
         for (const user of users) {
             for (const day of this.eachDate(from, to)) {
                 const dayName = this.weekday(day);
-                for (const block of user.availability_blocks.filter((b) => b.day_of_week === dayName)) {
+                for (const block of user.availability_free_slots.filter((b) => b.day_of_week === dayName)) {
                     events.push({ id: `weekly-${user.id}-${day}-${block.start_minute}`, user_id: user.id, person: user.full_name, title: 'Ocupado', date: day, start: toHHmm(block.start_minute), end: toHHmm(block.end_minute), kind: 'busy' });
                 }
             }

@@ -58,8 +58,8 @@ describe('TaskPlannerService', () => {
     prisma.task.findMany.mockResolvedValue([tarea()]);
     prisma.taskAssignment.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([
-      { id: ANA, availability_blocks: [], google_busy_blocks: [] },
-      { id: LUIS, availability_blocks: [], google_busy_blocks: [] },
+      { id: ANA, availability_free_slots: [], google_busy_blocks: [] },
+      { id: LUIS, availability_free_slots: [], google_busy_blocks: [] },
     ]);
     prisma.taskPreference.findMany.mockResolvedValue([]);
     prisma.task.updateMany.mockResolvedValue({ count: 1 });
@@ -209,10 +209,10 @@ describe('TaskPlannerService', () => {
 
     it('no asigna a quien tiene ocupada toda la semana en su disponibilidad', async () => {
       prisma.user.findMany.mockResolvedValue([
-        { id: ANA, availability_blocks: [], google_busy_blocks: [] },
+        { id: ANA, availability_free_slots: [], google_busy_blocks: [] },
         {
           id: LUIS,
-          availability_blocks: ALL_DAYS.map((day) => ({
+          availability_free_slots: ALL_DAYS.map((day) => ({
             day_of_week: day,
             start_minute: 0,
             end_minute: 1440,
@@ -234,8 +234,8 @@ describe('TaskPlannerService', () => {
         end_minute: 1440,
       }));
       prisma.user.findMany.mockResolvedValue([
-        { id: ANA, availability_blocks: ocupado, google_busy_blocks: [] },
-        { id: LUIS, availability_blocks: ocupado, google_busy_blocks: [] },
+        { id: ANA, availability_free_slots: ocupado, google_busy_blocks: [] },
+        { id: LUIS, availability_free_slots: ocupado, google_busy_blocks: [] },
       ]);
 
       const plan = await service.preview(APARTMENT, ANA, TODAY);
@@ -258,8 +258,8 @@ describe('TaskPlannerService', () => {
     beforeEach(() => {
       // Nadie tiene un hueco en toda la semana
       prisma.user.findMany.mockResolvedValue([
-        { id: ANA, availability_blocks: ocupado, google_busy_blocks: [] },
-        { id: LUIS, availability_blocks: ocupado, google_busy_blocks: [] },
+        { id: ANA, availability_free_slots: ocupado, google_busy_blocks: [] },
+        { id: LUIS, availability_free_slots: ocupado, google_busy_blocks: [] },
       ]);
     });
 
@@ -464,10 +464,10 @@ describe('TaskPlannerService', () => {
 
     it('marca una franja ocupada del calendario con sus horas', async () => {
       prisma.user.findMany.mockResolvedValue([
-        { id: ANA, availability_blocks: [], google_busy_blocks: [] },
+        { id: ANA, availability_free_slots: [], google_busy_blocks: [] },
         {
           id: LUIS,
-          availability_blocks: [
+          availability_free_slots: [
             { day_of_week: 'monday', start_minute: 540, end_minute: 660 },
           ],
           google_busy_blocks: [],
