@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
@@ -166,12 +167,16 @@ export default function AvailabilityScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable
+          <HoverPressable
             accessibilityLabel="Volver"
             onPress={goBack}
-            style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+            style={({ pressed, hovered }) => [
+              styles.back,
+              hovered && styles.backHover,
+              pressed && styles.pressed,
+            ]}>
             <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </Pressable>
+          </HoverPressable>
           <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>
             DISPONIBILIDAD
           </Text>
@@ -184,29 +189,50 @@ export default function AvailabilityScreen() {
           {DAYS.map((d) => {
             const active = d.key === day;
             return (
-              <Pressable
+              <HoverPressable
                 key={d.key}
                 accessibilityLabel={d.long}
                 accessibilityState={{ selected: active }}
-                onPress={() => setDay(d.key)}
-                style={({ pressed }) => [
-                  styles.day,
-                  active && styles.dayActive,
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={[styles.dayText, active && styles.dayTextActive]}>{d.short}</Text>
-              </Pressable>
+                onPress={() => setDay(d.key)}>
+                {({ progress }) => (
+                  <Animated.View
+                    style={[
+                      styles.day,
+                      active && styles.dayActive,
+                      {
+                        transform: [
+                          {
+                            scale: progress.interpolate({
+                              inputRange: [0, 1, 2],
+                              outputRange: [1, 1.1, 0.94],
+                            }),
+                          },
+                        ],
+                      },
+                      !active && {
+                        backgroundColor: progress.interpolate({
+                          inputRange: [0, 1, 2],
+                          outputRange: [C.surface, C.segment, C.segment],
+                          extrapolate: 'clamp',
+                        }),
+                      },
+                    ]}>
+                    <Text style={[styles.dayText, active && styles.dayTextActive]}>{d.short}</Text>
+                  </Animated.View>
+                )}
+              </HoverPressable>
             );
           })}
         </View>
 
-        <Pressable
+        <HoverPressable
           accessibilityRole="button"
           disabled={googleDisabled}
           onPress={() => void connectGoogle()}
-          style={({ pressed }) => [
+          style={({ pressed, hovered }) => [
             styles.google,
             !googleConfigured && styles.googleOff,
+            hovered && !googleDisabled && styles.googleHover,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.googleText}>
@@ -223,15 +249,17 @@ export default function AvailabilityScreen() {
               color={C.onPrimary}
             />
           </View>
-        </Pressable>
+        </HoverPressable>
         {googleConnected ? (
           <View style={styles.googleNote}>
             <Text style={styles.noteText}>
               Las horas con eventos de tu calendario cuentan como ocupadas.
             </Text>
-            <Pressable accessibilityRole="button" onPress={() => void disconnectGoogle()}>
-              <Text style={styles.link}>Desconectar</Text>
-            </Pressable>
+            <HoverPressable accessibilityRole="button" onPress={() => void disconnectGoogle()}>
+              {({ hovered }) => (
+                <Text style={[styles.link, hovered && styles.linkHover]}>Desconectar</Text>
+              )}
+            </HoverPressable>
           </View>
         ) : !googleConfigured ? (
           <Text style={styles.noteText}>Falta configurar OAuth de Google en el servidor.</Text>
@@ -245,21 +273,30 @@ export default function AvailabilityScreen() {
                 {row.map((hour) => {
                   const on = selected.has(hour);
                   return (
-                    <Pressable
+                    <HoverPressable
                       key={hour}
                       accessibilityRole="checkbox"
                       accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
                       accessibilityState={{ checked: on }}
                       onPress={() => toggle(hour)}
-                      style={({ pressed }) => [
+                      style={({ pressed, hovered }) => [
                         styles.chip,
                         on && styles.chipOn,
+                        hovered && !on && styles.chipHover,
+                        hovered && styles.hoverScaleSmall,
                         pressed && styles.pressed,
                       ]}>
-                      <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                        {hourLabel(hour)}
-                      </Text>
-                    </Pressable>
+                      {({ hovered }) => (
+                        <Text
+                          style={[
+                            styles.chipText,
+                            on && styles.chipTextOn,
+                            hovered && !on && styles.chipTextHover,
+                          ]}>
+                          {hourLabel(hour)}
+                        </Text>
+                      )}
+                    </HoverPressable>
                   );
                 })}
               </View>
@@ -267,19 +304,27 @@ export default function AvailabilityScreen() {
           </View>
         ))}
 
-        <Pressable
+        <HoverPressable
           accessibilityRole="button"
           disabled={saving}
           onPress={() => void save()}
-          style={({ pressed }) => [styles.save, (pressed || saving) && styles.pressed]}>
+          style={({ pressed, hovered }) => [
+            styles.save,
+            hovered && !saving && styles.saveHover,
+            (pressed || saving) && styles.pressed,
+          ]}>
           <Text style={styles.saveText}>{saving ? 'Guardando…' : 'Guardar disponibilidad'}</Text>
-        </Pressable>
+        </HoverPressable>
 
-        <Pressable
+        <HoverPressable
           accessibilityRole="link"
           onPress={() => router.push('/availability/house' as Href)}>
-          <Text style={[styles.link, styles.houseLink]}>Ver la disponibilidad de la casa</Text>
-        </Pressable>
+          {({ hovered }) => (
+            <Text style={[styles.link, styles.houseLink, hovered && styles.linkHover]}>
+              Ver la disponibilidad de la casa
+            </Text>
+          )}
+        </HoverPressable>
       </ScrollView>
       <Snackbar visible={!!message} onDismiss={() => setMessage('')} duration={3500}>
         {message}
@@ -395,4 +440,12 @@ const styles = StyleSheet.create({
   },
   houseLink: { alignSelf: 'center' },
   pressed: { opacity: 0.7 },
+  // Con el ratón encima
+  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
+  hoverScaleSmall: { transform: [{ scale: 1.05 }] },
+  googleHover: { transform: [{ scale: 1.02 }], ...LIME_GLOW },
+  chipHover: { borderColor: C.secondary },
+  chipTextHover: { color: C.secondary },
+  saveHover: { transform: [{ scale: 1.04 }], ...LIME_GLOW },
+  linkHover: { color: C.text },
 });

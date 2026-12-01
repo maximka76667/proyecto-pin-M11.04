@@ -1,10 +1,21 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  LayoutAnimation,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
+import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
 import { RejectModal } from '@/components/reject-modal';
@@ -21,6 +32,14 @@ const REASSIGN_WIDTH = 145;
 const REASSIGN_HEIGHT = 35;
 // Hasta qué fracción del ancho de la tarjeta puede llegar el botón (con su estela) al deslizarse
 const REASSIGN_COVER = 0.7;
+// Lo que se desplaza hacia arriba y a la izquierda una tarjeta de configuración al pasar el ratón
+// (o al pulsarla), y lo que tarda
+const CARD_SHIFT = 6;
+const CARD_HOVER_MS = 160;
+// Efecto cristal del círculo de la flecha: un relleno blanco muy transparente y un borde fino y
+// claro (más un brillo por arriba y una sombra suave, en el estilo del círculo)
+const GLASS_FILL = 'rgba(255, 255, 255, 0.17)';
+const GLASS_RIM = 'rgba(255, 255, 255, 0.4)';
 // Grosor de la barra de progreso de la tarjeta de estado
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
@@ -334,19 +353,19 @@ export default function ChoresScreen() {
         </View>
 
         <View style={styles.weekNav}>
-          <Pressable
+          <HoverPressable
             accessibilityLabel="Semana anterior"
             hitSlop={10}
             onPress={() => changeWeek(-1)}>
-            <MaterialCommunityIcons name="chevron-left" size={20} color={C.text} />
-          </Pressable>
+            {({ progress }) => <WeekArrow progress={progress} direction={-1} />}
+          </HoverPressable>
           <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
-          <Pressable
+          <HoverPressable
             accessibilityLabel="Semana siguiente"
             hitSlop={10}
             onPress={() => changeWeek(1)}>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={C.text} />
-          </Pressable>
+            {({ progress }) => <WeekArrow progress={progress} direction={1} />}
+          </HoverPressable>
         </View>
 
         <View style={styles.daysRow}>
@@ -355,7 +374,7 @@ export default function ChoresScreen() {
             const key = dateKey(day);
             const active = key === selectedDay;
             return (
-              <Pressable
+              <HoverPressable
                 key={key}
                 accessibilityLabel={day.toLocaleDateString('es-ES', {
                   weekday: 'long',
@@ -365,18 +384,45 @@ export default function ChoresScreen() {
                 accessibilityState={{ selected: active }}
                 onPress={() => setSelectedDay(key)}
                 style={styles.dayColumn}>
-                <Text style={styles.dayLabel}>{label}</Text>
-                <View style={[styles.dayCircle, active && styles.dayCircleActive]}>
-                  <Text style={[styles.dayNumber, active && styles.dayNumberActive]}>
-                    {day.getDate()}
-                  </Text>
-                </View>
-              </Pressable>
+                {({ progress }) => (
+                  <>
+                    <Text style={styles.dayLabel}>{label}</Text>
+                    {/* Con el ratón encima crece con un pequeño rebote y se aclara (si no es la
+                        elegida); al pulsarla se encoge */}
+                    <Animated.View
+                      style={[
+                        styles.dayCircle,
+                        active && styles.dayCircleActive,
+                        {
+                          transform: [
+                            {
+                              scale: progress.interpolate({
+                                inputRange: [0, 1, 2],
+                                outputRange: [1, 1.1, 0.94],
+                              }),
+                            },
+                          ],
+                        },
+                        !active && {
+                          backgroundColor: progress.interpolate({
+                            inputRange: [0, 1, 2],
+                            outputRange: [C.surface, C.segment, C.segment],
+                            extrapolate: 'clamp',
+                          }),
+                        },
+                      ]}>
+                      <Text style={[styles.dayNumber, active && styles.dayNumberActive]}>
+                        {day.getDate()}
+                      </Text>
+                    </Animated.View>
+                  </>
+                )}
+              </HoverPressable>
             );
           })}
         </View>
 
-        <View style={styles.list}>
+        <View style={[styles.list, loading && styles.listLoading]}>
           {loading ? <LoadingIndicator color={C.accent} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {toDo.length > 0 ? (
@@ -403,9 +449,7 @@ export default function ChoresScreen() {
               {completed.map((row) => renderRow(row))}
             </TaskSection>
           ) : null}
-          {!loading && !error && dayRows.length === 0 ? (
-            <Text style={styles.empty}>No hay tareas asignadas para este día.</Text>
-          ) : null}
+          {!loading && !error && dayRows.length === 0 ? <EmptyDay onPlan={openPlan} /> : null}
         </View>
 
         <StatusCard
@@ -448,6 +492,22 @@ export default function ChoresScreen() {
         {message}
       </Snackbar>
     </SafeAreaView>
+  );
+}
+
+// Lo que se ve cuando el día elegido no tiene ninguna tarea: un recuadro con el mismo contorno que
+// las tareas completadas, un título, una línea de apoyo y un enlace para repartirlas
+function EmptyDay({ onPlan }: { onPlan: () => void }) {
+  return (
+    <View style={styles.emptyBox}>
+      <Text style={styles.emptyTitle}>Día libre</Text>
+      <Text style={styles.emptyText}>Nadie tiene tareas asignadas este día.</Text>
+      <HoverPressable accessibilityRole="button" hitSlop={8} onPress={onPlan}>
+        {({ hovered }) => (
+          <Text style={[styles.emptyLink, hovered && styles.emptyLinkHover]}>Repartir tareas</Text>
+        )}
+      </HoverPressable>
+    </View>
   );
 }
 
@@ -746,6 +806,72 @@ function TaskPill({
   );
 }
 
+// La flecha del círculo, dibujada en las coordenadas del propio círculo (26 x 26 por dentro del
+// borde), con su caja justo en el centro: así no depende de los espacios internos de una fuente
+// de iconos, que según la plataforma la dejan un poco descentrada. Mide lo mismo que el icono
+function ArrowChevron({ color }: { color: string }) {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 26 26">
+      <Path
+        d="M10.2 8.5 L15.8 13 L10.2 17.5"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}
+
+// La flecha de cambiar de semana: un círculo que aparece y crece con el ratón encima (con un
+// pequeño rebote), se encoge al pulsarla, y la flecha se adelanta un poco hacia donde apunta
+function WeekArrow({ progress, direction }: { progress: Animated.Value; direction: 1 | -1 }) {
+  return (
+    <Animated.View
+      style={[
+        styles.weekArrow,
+        {
+          backgroundColor: progress.interpolate({
+            inputRange: [0, 1, 2],
+            outputRange: [
+              'rgba(255, 255, 255, 0)',
+              'rgba(255, 255, 255, 0.14)',
+              'rgba(255, 255, 255, 0.22)',
+            ],
+            extrapolate: 'clamp',
+          }),
+          transform: [
+            { scale: progress.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1.1, 0.9] }) },
+          ],
+        },
+      ]}>
+      <Animated.View
+        style={{
+          transform: [
+            {
+              translateX: progress.interpolate({
+                inputRange: [0, 1, 2],
+                outputRange: [0, 2 * direction, 2 * direction],
+                extrapolate: 'clamp',
+              }),
+            },
+          ],
+        }}>
+        <MaterialCommunityIcons
+          name={direction === 1 ? 'chevron-right' : 'chevron-left'}
+          size={20}
+          color={C.text}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+// Enlace a otra pantalla. Al pasar el ratón por encima (o al pulsarlo, en el móvil) la tarjeta se
+// desplaza un poco hacia arriba y a la izquierda y deja ver detrás un bloque verde, como una sombra
+// dura. Lo que detecta el ratón es el contenedor, que no se mueve: si fuera la tarjeta, se
+// apartaría del puntero y el efecto parpadearía
 function ConfigCard({
   number,
   title,
@@ -757,20 +883,66 @@ function ConfigCard({
   description: string;
   onPress: () => void;
 }) {
+  // 0 en reposo y 1 con el ratón encima o pulsada
+  const [active] = useState(() => new Animated.Value(0));
+  const to = (value: number) =>
+    Animated.timing(active, {
+      toValue: value,
+      duration: CARD_HOVER_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  const shift = active.interpolate({ inputRange: [0, 1], outputRange: [0, -CARD_SHIFT] });
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.cardTop}>
-        <Text style={styles.cardNumber}>{number}</Text>
-        <View style={styles.cardArrow}>
-          <MaterialCommunityIcons name="chevron-right" size={18} color={C.text} />
+      onHoverIn={() => to(1)}
+      onHoverOut={() => to(0)}
+      onPressIn={() => to(1)}
+      onPressOut={() => to(0)}
+      style={styles.cardWrap}>
+      {/* El bloque verde de detrás: oculto bajo la tarjeta hasta que ella se aparta */}
+      <Animated.View pointerEvents="none" style={[styles.cardBack, { opacity: active }]} />
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.cardFrame, { transform: [{ translateX: shift }, { translateY: shift }] }]}>
+        <View style={styles.cardTop}>
+          <Text style={styles.cardNumber}>{number}</Text>
+          {/* El botón de la flecha, con efecto cristal. También cambia con el ratón: el círculo pasa a
+              lima y la flecha de blanca a oscura (se funden dos flechas, porque el color de un icono
+              no se anima) */}
+          <Animated.View
+            style={[
+              styles.cardArrow,
+              {
+                backgroundColor: active.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [GLASS_FILL, C.accent],
+                }),
+                borderColor: active.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [GLASS_RIM, C.accent],
+                }),
+              },
+            ]}>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: active.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
+              ]}>
+              <ArrowChevron color={C.text} />
+            </Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: active }]}>
+              <ArrowChevron color={C.onPrimary} />
+            </Animated.View>
+          </Animated.View>
         </View>
-      </View>
-      <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.cardDescription}>{description}</Text>
+        <Text style={styles.cardTitle}>{title}</Text>
+        <Text style={styles.cardDescription}>{description}</Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -811,10 +983,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 21,
     borderWidth: 1,
     borderColor: C.text,
+  },
+  // El círculo de detrás de las flechas de la semana: se ve al pasar el ratón
+  weekArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -831,7 +1011,9 @@ const styles = StyleSheet.create({
   dayCircleActive: { backgroundColor: C.accent, ...LIME_GLOW },
   dayNumber: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
   dayNumberActive: { color: C.onPrimary },
-  list: { gap: 20, minHeight: 56 },
+  list: { gap: 20 },
+  // Mientras carga, hay sitio para el indicador; el resto del tiempo mide lo que lleva dentro
+  listLoading: { minHeight: 56 },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   groupLabel: {
@@ -914,7 +1096,32 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   assigneeDone: { color: C.secondary },
-  empty: { fontFamily: FONT, fontSize: 13, color: C.secondary, textAlign: 'center' },
+  emptyBox: {
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: C.border,
+  },
+  emptyTitle: { fontFamily: FONT, fontSize: 24, fontWeight: '500', color: C.text },
+  emptyText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    fontStyle: 'italic',
+    color: C.secondary,
+    textAlign: 'center',
+  },
+  emptyLink: {
+    marginTop: 6,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: C.accent,
+  },
+  emptyLinkHover: { textDecorationLine: 'underline' },
   error: { fontFamily: FONT, fontSize: 14, color: C.error, textAlign: 'center' },
   statusLabel: {
     fontFamily: FONT,
@@ -974,23 +1181,45 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   cards: { flexDirection: 'row', gap: 12 },
-  card: {
+  // El contenedor fijo (lo que se pulsa), el bloque verde de detrás y la tarjeta, que es opaca
+  // para tapar el verde mientras está quieta
+  cardWrap: { flex: 1, minHeight: 178 },
+  cardBack: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 24,
+    backgroundColor: C.accent,
+  },
+  cardFrame: {
     flex: 1,
-    minHeight: 178,
     padding: 14,
     borderRadius: 24,
     borderWidth: 1,
     borderColor: C.border,
+    backgroundColor: C.background,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardNumber: { fontFamily: FONT, fontSize: 40, fontWeight: '300', color: C.text },
+  // El círculo de la flecha, con efecto cristal: relleno y borde translúcidos, un brillo fino por
+  // dentro en el borde de arriba y una sombra suave por debajo
   cardArrow: {
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: C.surface,
+    boxShadow: [
+      // Brillo por dentro, arriba
+      { offsetX: 0, offsetY: 2, blurRadius: 3, color: 'rgba(255, 255, 255, 0.45)', inset: true },
+      // Borde más oscuro por dentro, abajo, para dar volumen
+      { offsetX: 0, offsetY: -2, blurRadius: 3, color: 'rgba(0, 0, 0, 0.2)', inset: true },
+      // Sombra suave por fuera
+      { offsetX: 0, offsetY: 3, blurRadius: 8, color: 'rgba(0, 0, 0, 0.4)' },
+    ],
   },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 22, fontWeight: '600', color: C.text },
   cardDescription: {

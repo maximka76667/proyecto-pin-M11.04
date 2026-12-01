@@ -29,6 +29,9 @@ const TAP_SLOP = 6;
 // Aviso de que el botón se desliza: parado, cada cierto tiempo da un tirón hacia la izquierda y
 // vuelve. Se detiene en cuanto se toca
 const HINT_PAUSE_MS = 2600;
+// Con el ratón encima: cuánto crece el botón y lo que tarda
+const HOVER_SCALE = 1.02;
+const HOVER_MS = 140;
 const HINT_DISTANCE = 18;
 type Props = {
   label: string;
@@ -53,6 +56,19 @@ export const SlideButton = memo(function SlideButton({
   offset: x,
   onConfirm,
 }: Props) {
+  // Con el ratón encima, el botón crece un poco y brilla más
+  const [hover] = useState(() => new Animated.Value(0));
+  const [hovered, setHovered] = useState(false);
+  const setHover = (on: boolean) => {
+    setHovered(on);
+    Animated.timing(hover, {
+      toValue: on ? 1 : 0,
+      duration: HOVER_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  };
+
   // Quien tiene activado «reducir movimiento» no ve el aviso animado
   const [animateHint, setAnimateHint] = useState(false);
   useEffect(() => {
@@ -184,7 +200,20 @@ export const SlideButton = memo(function SlideButton({
         accessibilityLabel={`${label}. Desliza hacia la izquierda`}
         accessibilityActions={[{ name: 'activate', label }]}
         onAccessibilityAction={() => run.finish(TAP_FINISH_MS)}
-        style={[styles.button, { width, height, transform: [{ translateX: buttonX }] }]}>
+        onPointerEnter={() => setHover(true)}
+        onPointerLeave={() => setHover(false)}
+        style={[
+          styles.button,
+          hovered && styles.buttonHover,
+          {
+            width,
+            height,
+            transform: [
+              { translateX: buttonX },
+              { scale: hover.interpolate({ inputRange: [0, 1], outputRange: [1, HOVER_SCALE] }) },
+            ],
+          },
+        ]}>
         {/* Las flechas indican hacia dónde se desliza */}
         <MaterialCommunityIcons name="chevron-double-left" size={18} color={C.onPrimary} />
         <Text style={styles.text}>{label}</Text>
@@ -213,6 +242,10 @@ const styles = StyleSheet.create({
     ...LIME_GLOW,
     // En web el cursor invita a arrastrar
     ...(Platform.OS === 'web' ? ({ cursor: 'grab', userSelect: 'none' } as object) : null),
+  },
+  // Con el ratón encima, un brillo más fuerte
+  buttonHover: {
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: 'rgba(231, 254, 84, 0.6)' }],
   },
   text: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
 });
