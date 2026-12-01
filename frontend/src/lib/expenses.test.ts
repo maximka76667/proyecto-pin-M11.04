@@ -3,6 +3,7 @@ import {
   categoryLabel,
   describePayerShare,
   describeShare,
+  expenseCategory,
   ExpenseItem,
   ExpenseListEntry,
   findExpense,
@@ -89,6 +90,44 @@ describe('myReceiptBalanceCents', () => {
 
   it('a debtor owes the sum of their shares across the items', () => {
     expect(myReceiptBalanceCents(receipt, 'ana')).toBe(-700);
+  });
+});
+
+describe('expenseCategory', () => {
+  it('uses the expense category for a manual expense', () => {
+    expect(expenseCategory({ ...item(), kind: 'expense' })).toBe('supplies');
+  });
+
+  it('uses the first product category for a receipt', () => {
+    expect(
+      expenseCategory({
+        kind: 'receipt',
+        id: 'ticket',
+        version: 1,
+        total_amount: '10.00',
+        date: '2026-11-01',
+        payer: ME,
+        paidByCurrentUser: true,
+        canEdit: true,
+        items: [item({ category: 'utilities' })],
+      }),
+    ).toBe('utilities');
+  });
+
+  it('falls back to other for an empty receipt', () => {
+    expect(
+      expenseCategory({
+        kind: 'receipt',
+        id: 'ticket',
+        version: 1,
+        total_amount: '0.00',
+        date: '2026-11-01',
+        payer: ME,
+        paidByCurrentUser: true,
+        canEdit: true,
+        items: [],
+      }),
+    ).toBe('other');
   });
 });
 

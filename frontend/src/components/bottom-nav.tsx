@@ -1,27 +1,27 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
 import { APARTMENT_ID } from '@/constants/dev-session';
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
 import { fetchUnreadCount } from '@/lib/notifications';
 
 type Tab = {
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: NavigationIconName;
   href: Extract<Href, string>;
 };
 
 // Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 const tabs: Tab[] = [
-  { label: 'Inicio', icon: 'home-outline', href: '/' },
-  { label: 'Calendario', icon: 'calendar-month-outline', href: '/availability' },
-  { label: 'Dinero', icon: 'credit-card-outline', href: '/transactions' },
-  { label: 'Tú', icon: 'account-outline', href: '/profile' },
+  { label: 'Inicio', icon: 'inicio', href: '/' },
+  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Dinero', icon: 'gastos', href: '/transactions' },
+  { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
 
 // Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de
@@ -98,7 +98,7 @@ export function BottomNav() {
             tab.href === pathname ||
             (tab.href === '/availability' &&
               (pathname.startsWith('/chores') || pathname === '/task-preferences'));
-          const color = active ? '#202020' : '#F7F7F7';
+          const color = active ? C.onPrimary : C.text;
           const hasUnread = tab.href === '/profile' && unread > 0;
 
           return (
@@ -113,7 +113,7 @@ export function BottomNav() {
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={active ? styles.expenseActiveIcon : undefined}>
-                <MaterialCommunityIcons name={tab.icon} size={26} color={color} />
+                <NavigationIcon name={tab.icon} color={color} />
                 {hasUnread ? <View style={styles.unreadDot} /> : null}
               </View>
             </Pressable>
@@ -128,26 +128,28 @@ const styles = StyleSheet.create({
   bar: {
     paddingTop: 0,
     borderTopWidth: 0,
-    backgroundColor: '#191919',
+    backgroundColor: C.background,
   },
   tabs: {
     flexDirection: 'row',
     width: '100%',
-    maxWidth: 220,
+    maxWidth: 210,
+    height: 39,
     alignSelf: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    gap: 2,
     borderRadius: 30,
-    backgroundColor: '#555555',
+    backgroundColor: C.navBackground,
   },
-  tab: { flex: 1, alignItems: 'center', gap: 0, paddingVertical: 1 },
+  tab: { flex: 1, height: 35, alignItems: 'center', justifyContent: 'center' },
   expenseActiveIcon: {
-    width: 42,
-    height: 34,
+    width: 50,
+    height: 35,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 20,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: C.text,
   },
   // El borde del color de la barra separa el punto del icono
   unreadDot: {
@@ -158,8 +160,8 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: '#555555',
-    backgroundColor: Palette.error,
+    borderColor: C.navBackground,
+    backgroundColor: C.error,
   },
   pressed: { opacity: 0.6 },
 });

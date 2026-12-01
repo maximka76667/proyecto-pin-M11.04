@@ -43,6 +43,10 @@ export type ReceiptEntry = {
 
 export type ExpenseListEntry = ExpenseEntry | ReceiptEntry;
 
+export function expenseCategory(entry: ExpenseListEntry): string {
+  return entry.kind === 'receipt' ? entry.items[0]?.category ?? 'other' : entry.category;
+}
+
 const toCents = (amount: string) => Math.round(Number(amount) * 100) || 0;
 
 // What the user gains (positive) or owes (negative) from one expense, in cents. The payer is owed

@@ -1,28 +1,69 @@
 export const ExpensePalette = {
-  background: '#191919',
-  surface: '#303030',
-  text: '#F7F7F7',
-  secondary: '#C2C2C2',
-  textSecondary: '#C2C2C2',
-  muted: '#999999',
-  accent: '#E5FF3B',
-  primary: '#E5FF3B',
-  onPrimary: '#202020',
-  border: '#626262',
+  background: '#1A1A1A',
+  surface: '#363636',
+  text: '#FFFFFF',
+  secondary: '#C5C5C5',
+  textSecondary: '#C5C5C5',
+  muted: '#C5C5C5',
+  accent: '#E7FE54',
+  primary: '#E7FE54',
+  onPrimary: '#000000',
+  border: '#888888',
+  buttonBorder: '#7C8F00',
+  navBackground: 'rgba(181, 179, 179, 0.4)',
+  backButtonBackground: 'rgba(207, 209, 232, 0.2)',
   segment: '#484848',
   peach: '#49342F',
   sun: '#B39A22',
   mint: '#35404A',
   error: '#FF8A80',
   tones: {
-    supplies: { background: '#35404A', border: '#7797B3' },
-    utilities: { background: '#403B26', border: '#B39A22' },
-    maintenance: { background: '#443646', border: '#A278A4' },
-    entertainment: { background: '#49342F', border: '#BD795F' },
-    other: { background: '#35404A', border: '#7797B3' },
-    payment: { background: '#354239', border: '#77957B' },
+    supplies: {
+      background: 'rgba(161, 202, 244, 0.2)',
+      iconBackground: 'rgba(161, 202, 244, 0.6)',
+      border: '#A1CAF4',
+    },
+    utilities: {
+      background: 'rgba(217, 174, 17, 0.2)',
+      iconBackground: 'rgba(217, 174, 17, 0.6)',
+      border: '#D9AE11',
+    },
+    maintenance: {
+      background: 'rgba(223, 158, 230, 0.2)',
+      iconBackground: 'rgba(223, 158, 230, 0.6)',
+      border: '#DF9EE6',
+    },
+    entertainment: {
+      background: 'rgba(233, 144, 112, 0.2)',
+      iconBackground: 'rgba(233, 144, 112, 0.6)',
+      border: '#E99070',
+    },
+    other: {
+      background: 'rgba(161, 202, 244, 0.2)',
+      iconBackground: 'rgba(161, 202, 244, 0.6)',
+      border: '#A1CAF4',
+    },
+    payment: {
+      background: 'rgba(161, 202, 244, 0.2)',
+      iconBackground: 'rgba(161, 202, 244, 0.6)',
+      border: '#A1CAF4',
+    },
   },
 } as const;
+
+const categoryIcons = {
+  supplies: 'cart-outline',
+  utilities: 'flash-outline',
+  maintenance: 'home-outline',
+  entertainment: 'movie-outline',
+  other: 'dots-horizontal',
+  payment: 'cash-multiple',
+  pending: 'clock-outline',
+} as const;
+
+export function expenseIcon(category: string) {
+  return categoryIcons[category as keyof typeof categoryIcons] ?? categoryIcons.other;
+}
 
 export function expenseTone(category: string) {
   return (
