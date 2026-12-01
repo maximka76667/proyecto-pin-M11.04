@@ -1,14 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
+import { RejectModal } from '@/components/reject-modal';
 import { SlideButton } from '@/components/slide-button';
+import { SwipeRow } from '@/components/swipe-row';
+import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
 
 const FONT = 'Aspekta';
@@ -16,13 +21,14 @@ const REASSIGN_WIDTH = 145;
 const REASSIGN_HEIGHT = 35;
 // Hasta qué fracción del ancho de la tarjeta puede llegar el botón (con su estela) al deslizarse
 const REASSIGN_COVER = 0.7;
-// TEMPORAL: tareas hechas y totales inventados para ver cómo queda la tarjeta de estado con un
-// valor distinto de 0 %. Poner a null para usar los datos reales
-const PREVIEW_PROGRESS: { done: number; total: number } | null = { done: 5, total: 7 };
 // Grosor de la barra de progreso de la tarjeta de estado
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
 const BAR_SIDE_INSET = 16;
+// Color de las tareas de otras personas: el rosa lila de las casillas de disponibilidad. La
+// etiqueta del caso «la verifica otra persona» es una versión más oscura
+const OTHER_FILL = C.tones.maintenance.border;
+const OTHER_DEEP = '#B25FBC';
 // Margen lateral de los textos de la tarjeta de estado (20, como en el diseño): el título y el
 // mensaje a la izquierda, el porcentaje a la derecha. El mensaje va abajo, a la altura del botón
 const STATUS_INSET = 20;
@@ -46,9 +52,18 @@ type Assignment = {
   status: string;
   due_date: string;
   due_time: string | null;
+  // Quién tiene que verificarla, si está esperando verificación
+  verifier_id: string | null;
   user: { full_name: string };
 };
-type Task = { id: string; title: string; assignments: Assignment[] };
+type Task = {
+  id: string;
+  title: string;
+  description?: string | null;
+  points?: number;
+  frequency?: string;
+  assignments: Assignment[];
+};
 type Row = { task: Task; assignment: Assignment };
 
 function startOfWeek(date: Date) {
@@ -83,29 +98,18 @@ function formatWeek(start: Date) {
   return `${range} ${end.getFullYear()}`;
 }
 
-const NUMBER_WORDS = [
-  'ninguna',
-  'una',
-  'dos',
-  'tres',
-  'cuatro',
-  'cinco',
-  'seis',
-  'siete',
-  'ocho',
-  'nueve',
-  'diez',
-];
-
 // El mensaje de estado en tres trozos: lo de antes, la palabra que se resalta (el número de tareas
 // que faltan) y lo de después
 type MessageParts = [before: string, highlight: string, after: string];
 
+// Lo que queda por hacer, con el número en cifras para leerlo de un vistazo
 function missingParts(total: number, missing: number): MessageParts {
-  if (total === 0) return ['Sin tareas esta semana', '', ''];
-  if (missing === 0) return ['No falta ', 'ninguna', ' tarea esta semana'];
-  if (missing === 1) return ['Falta ', 'una', ' tarea esta semana'];
-  return ['Faltan ', NUMBER_WORDS[missing] ?? String(missing), ' tareas esta semana'];
+  // Nada asignado: lo que toca es repartir
+  if (total === 0) return ['Reparte las ', 'tareas', ' de la semana'];
+  // Todo hecho
+  if (missing === 0) return ['¡Semana ', 'completada', '!'];
+  if (missing === 1) return ['Queda ', '1', ' tarea más'];
+  return ['Quedan ', String(missing), ' tareas más'];
 }
 
 export default function ChoresScreen() {
@@ -115,11 +119,28 @@ export default function ChoresScreen() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  // Mientras se envía una acción, no se admite otra
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState<Row | null>(null);
+  const [rejectError, setRejectError] = useState('');
+  const [showCompleted, setShowCompleted] = useState(false);
+  // La tarea abierta, de una en una
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true);
+  const loadTasks = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
+      // Pedir las verificaciones pendientes hace que el servidor pase a otra persona las que han
+      // caducado, así que se hace antes de leer las tareas (si falla, se sigue igual)
+      if (!silent) {
+        try {
+          await api('GET', `/tasks/verifications?apartment_id=${encodeURIComponent(APARTMENT_ID)}`);
+        } catch {
+          // Es solo para poner al día los verificadores
+        }
+      }
       setTasks(
         (await api('GET', `/tasks?apartment_id=${encodeURIComponent(APARTMENT_ID)}`)) as Task[],
       );
@@ -146,12 +167,13 @@ export default function ChoresScreen() {
   const rows = tasks
     .flatMap((task) => task.assignments.map((assignment) => ({ task, assignment })))
     .filter(({ assignment }) => assignment.status !== 'rejected');
+  const names = new Map(
+    rows.map(({ assignment }) => [assignment.user_id, assignment.user.full_name]),
+  );
   const weekKeys = new Set(Array.from({ length: 7 }, (_, i) => dateKey(addDays(weekStart, i))));
   const weekRows = rows.filter(({ assignment }) => weekKeys.has(dateKey(assignment.due_date)));
-  const realDone = weekRows.filter(({ assignment }) => DONE.includes(assignment.status)).length;
-  // Mientras se comparan las versiones se puede enseñar un valor inventado (PREVIEW_PROGRESS)
-  const doneCount = PREVIEW_PROGRESS ? PREVIEW_PROGRESS.done : realDone;
-  const totalCount = PREVIEW_PROGRESS ? PREVIEW_PROGRESS.total : weekRows.length;
+  const doneCount = weekRows.filter(({ assignment }) => DONE.includes(assignment.status)).length;
+  const totalCount = weekRows.length;
   const missing = totalCount - doneCount;
   const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
@@ -160,9 +182,146 @@ export default function ChoresScreen() {
   // mientras se arrastra
   const openPlan = useCallback(() => router.push('/chores/plan'), []);
 
-  function openTask({ task }: Row) {
-    router.push({ pathname: '/chores/details', params: { taskId: task.id } });
-  }
+  // Abre o cierra una tarea en su sitio, con una transición suave
+  const toggleExpanded = (id: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedId((current) => (current === id ? null : id));
+  };
+
+  // Marcar como hecha una tarea mía: si hay más gente en la casa, otra persona elegida al azar
+  // tiene que verificarla antes de que cuente; si vives solo, se completa directamente
+  const markDone = async ({ task, assignment }: Row) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = (await api(
+        'POST',
+        `/tasks/assignments/${encodeURIComponent(assignment.id)}/submit`,
+      )) as { status: string; verifier: { full_name: string } | null };
+      setMessage(
+        result.status === 'completed'
+          ? `¡Hecho! Has ganado ${task.points ?? 0} puntos.`
+          : `Enviada a verificar a ${result.verifier?.full_name ?? 'un compañero'}. Ganarás los puntos cuando la confirme.`,
+      );
+      await loadTasks(true);
+    } catch (e) {
+      setMessage(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Confirmar la tarea de otra persona que me toca verificar
+  const approve = async ({ task, assignment }: Row) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api('POST', `/tasks/assignments/${encodeURIComponent(assignment.id)}/verify`);
+      setMessage(`Tarea confirmada: ${assignment.user.full_name} gana ${task.points ?? 0} puntos.`);
+      await loadTasks(true);
+    } catch (e) {
+      setMessage(errorMessage(e));
+      // Si ya no me toca a mí (caducó y pasó a otra persona), se actualiza la lista
+      void loadTasks(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Rechazarla, con el motivo que se ha escrito en la ventana
+  const reject = async (reason: string) => {
+    if (!rejecting || busy) return;
+    setBusy(true);
+    setRejectError('');
+    try {
+      await api(
+        'POST',
+        `/tasks/assignments/${encodeURIComponent(rejecting.assignment.id)}/reject`,
+        { reason },
+      );
+      setRejecting(null);
+      setMessage('Tarea rechazada. Le hemos enviado tu motivo.');
+      await loadTasks(true);
+    } catch (e) {
+      setRejectError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Las tareas del día, agrupadas por quién tiene que hacer algo ahora
+  const withKind = dayRows.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
+  const toDo = withKind
+    .filter(({ kind }) => kind === 'toVerify' || kind === 'mine')
+    // Lo que me piden verificar, primero
+    .sort((a, b) => Number(b.kind === 'toVerify') - Number(a.kind === 'toVerify'))
+    .map(({ row }) => row);
+  const waiting = withKind
+    .filter(({ kind }) => kind === 'mineVerifying' || kind === 'otherVerifying')
+    .map(({ row }) => row);
+  const house = withKind.filter(({ kind }) => kind === 'other').map(({ row }) => row);
+  const completed = withKind
+    .filter(({ kind }) => kind === 'mineDone' || kind === 'otherDone')
+    .map(({ row }) => row);
+
+  // Una fila de la lista. Las mías por hacer se marcan como hechas deslizando a la derecha, y las
+  // que me toca verificar se confirman a la derecha y se rechazan a la izquierda
+  const renderRow = (row: Row, hint = false) => {
+    const kind = taskKind(row.assignment, USER_ID);
+    const pill = (
+      <TaskPill
+        assignment={row.assignment}
+        task={row.task}
+        names={names}
+        dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
+        expanded={expandedId === row.assignment.id}
+        onToggle={() => toggleExpanded(row.assignment.id)}
+      />
+    );
+    if (kind === 'mine') {
+      const points = typeof row.task.points === 'number' ? ` · +${row.task.points} pts` : '';
+      return (
+        <SwipeRow
+          key={row.assignment.id}
+          hint={hint}
+          disabled={busy}
+          right={{
+            label: `Hecha${points}`,
+            armedLabel: 'Suelta para marcarla',
+            trail: CONFIRM_TRAIL,
+          }}
+          onRight={() => void markDone(row)}>
+          {pill}
+        </SwipeRow>
+      );
+    }
+    if (kind === 'toVerify') {
+      return (
+        <SwipeRow
+          key={row.assignment.id}
+          hint={hint}
+          disabled={busy}
+          right={{
+            label: 'Confirmar',
+            armedLabel: 'Suelta para confirmar',
+            trail: CONFIRM_TRAIL,
+          }}
+          left={{
+            label: 'Rechazar',
+            armedLabel: 'Suelta para rechazar',
+            trail: REJECT_TRAIL,
+          }}
+          onRight={() => void approve(row)}
+          onLeft={() => {
+            setRejectError('');
+            setRejecting(row);
+          }}>
+          {pill}
+        </SwipeRow>
+      );
+    }
+    return <View key={row.assignment.id}>{pill}</View>;
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -218,32 +377,30 @@ export default function ChoresScreen() {
         <View style={styles.list}>
           {loading ? <LoadingIndicator color={C.accent} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          {dayRows.map((row) => {
-            const done = DONE.includes(row.assignment.status);
-            const mine = row.assignment.user_id === USER_ID;
-            return (
-              <Pressable
-                key={row.assignment.id}
-                accessibilityRole="button"
-                onPress={() => openTask(row)}
-                style={({ pressed }) => [
-                  styles.taskPill,
-                  done ? styles.taskPillDone : styles.taskPillPending,
-                  pressed && styles.pressed,
-                ]}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.taskText, done ? styles.taskTextDone : styles.taskTextPending]}>
-                  {row.task.title}
-                </Text>
-                {!mine ? (
-                  <Text style={[styles.assignee, done && styles.assigneeDone]} numberOfLines={1}>
-                    {row.assignment.user.full_name.split(' ')[0]}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
+          {toDo.length > 0 ? (
+            <TaskSection title="Te toca a ti" count={toDo.length}>
+              {toDo.map((row, index) => renderRow(row, index === 0))}
+            </TaskSection>
+          ) : null}
+          {waiting.length > 0 ? (
+            <TaskSection title="Esperando a otros" count={waiting.length}>
+              {waiting.map((row) => renderRow(row))}
+            </TaskSection>
+          ) : null}
+          {house.length > 0 ? (
+            <TaskSection title="De la casa" count={house.length}>
+              {house.map((row) => renderRow(row))}
+            </TaskSection>
+          ) : null}
+          {completed.length > 0 ? (
+            <TaskSection
+              title="Completadas"
+              count={completed.length}
+              collapsed={!showCompleted}
+              onToggle={() => setShowCompleted((value) => !value)}>
+              {completed.map((row) => renderRow(row))}
+            </TaskSection>
+          ) : null}
           {!loading && !error && dayRows.length === 0 ? (
             <Text style={styles.empty}>No hay tareas asignadas para este día.</Text>
           ) : null}
@@ -271,7 +428,65 @@ export default function ChoresScreen() {
           />
         </View>
       </ScrollView>
+      <RejectModal
+        // Una por tarea, para que el motivo empiece vacío cada vez
+        key={rejecting?.assignment.id ?? 'closed'}
+        visible={rejecting !== null}
+        title={rejecting?.task.title ?? ''}
+        owner={rejecting ? firstName(rejecting.assignment.user.full_name) : ''}
+        loading={busy}
+        error={rejectError}
+        onCancel={() => {
+          setRejecting(null);
+          setRejectError('');
+        }}
+        onConfirm={(reason) => void reject(reason)}
+      />
+      <Snackbar visible={Boolean(message)} onDismiss={() => setMessage('')} duration={4000}>
+        {message}
+      </Snackbar>
     </SafeAreaView>
+  );
+}
+
+// Un grupo de tareas de la lista, con su título y cuántas hay. Si se le da `onToggle`, se puede
+// plegar tocando el título
+function TaskSection({
+  title,
+  count,
+  children,
+  collapsed,
+  onToggle,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+  collapsed?: boolean;
+  onToggle?: () => void;
+}) {
+  const label = `${title} · ${count}`;
+  return (
+    <View style={styles.group}>
+      {onToggle ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !collapsed }}
+          onPress={onToggle}
+          style={styles.groupHeader}>
+          <Text style={styles.groupLabel}>{label}</Text>
+          <MaterialCommunityIcons
+            name={collapsed ? 'chevron-down' : 'chevron-up'}
+            size={18}
+            color={C.secondary}
+          />
+        </Pressable>
+      ) : (
+        <View style={styles.groupHeader}>
+          <Text style={styles.groupLabel}>{label}</Text>
+        </View>
+      )}
+      {collapsed ? null : children}
+    </View>
   );
 }
 
@@ -335,6 +550,187 @@ function StatusCard({
         </>
       )}
     </NotchedCard>
+  );
+}
+
+// Cómo se ve una tarea según de quién es y en qué punto está. El color de la tarea dice de quién
+// es y, cuando espera verificación, una etiqueta por dentro dice quién tiene que actuar ahora:
+//  - mine: verde, sin etiqueta
+//  - other: rosa, sin etiqueta
+//  - mineVerifying: verde con etiqueta rosa (la verifica otra persona)
+//  - toVerify: rosa con etiqueta verde (me toca a mí verificarla)
+//  - otherVerifying: rosa con etiqueta rosa oscuro (la verifica otra persona)
+//  - mineDone / otherDone: ya completadas: gris apagado y tachada
+// De «por hacer» a «terminada»: título normal y color pleno (por hacer) -> título tachado, con color
+// y la etiqueta (hecha, falta que la verifiquen; si no me toca a mí, además más apagada) ->
+// título tachado y gris (completada)
+type TaskKind =
+  'mine' | 'other' | 'mineVerifying' | 'mineDone' | 'toVerify' | 'otherVerifying' | 'otherDone';
+
+function taskKind(assignment: Assignment, me: string): TaskKind {
+  const mine = assignment.user_id === me;
+  if (assignment.status === 'completed') return mine ? 'mineDone' : 'otherDone';
+  if (assignment.status === 'waiting_verification') {
+    if (mine) return 'mineVerifying';
+    return assignment.verifier_id === me ? 'toVerify' : 'otherVerifying';
+  }
+  return mine ? 'mine' : 'other';
+}
+
+const firstName = (fullName: string) => fullName.split(' ')[0];
+
+const FREQUENCY_LABELS: Record<string, string> = {
+  none: 'Una vez',
+  daily: 'Diaria',
+  weekly: 'Semanal',
+  biweekly: 'Cada 2 semanas',
+  monthly: 'Mensual',
+};
+
+function TaskPill({
+  assignment,
+  task,
+  names,
+  dueToday,
+  expanded,
+  onToggle,
+}: {
+  assignment: Assignment;
+  task: Task;
+  names: Map<string, string>;
+  dueToday: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const kind = taskKind(assignment, USER_ID);
+  const owner = firstName(assignment.user.full_name);
+  const verifierName = assignment.verifier_id ? names.get(assignment.verifier_id) : undefined;
+  const verifier = verifierName ? firstName(verifierName) : 'otra persona';
+
+  const looks: Record<
+    TaskKind,
+    { pill: object; text: object; label: object; labelText: string; chip?: object; dim?: boolean }
+  > = {
+    mine: {
+      pill: styles.taskPillPending,
+      text: styles.taskTextPending,
+      label: styles.assignee,
+      labelText: 'Tú',
+    },
+    other: {
+      pill: styles.taskPillOther,
+      text: styles.taskTextPending,
+      label: styles.assignee,
+      labelText: owner,
+    },
+    mineVerifying: {
+      pill: styles.taskPillPending,
+      text: styles.taskTextWaiting,
+      label: styles.assignee,
+      labelText: 'En verificación',
+      chip: styles.chipOther,
+      dim: true,
+    },
+    mineDone: {
+      pill: styles.taskPillDone,
+      text: styles.taskTextDone,
+      label: styles.assigneeDone,
+      labelText: 'Tú',
+    },
+    toVerify: {
+      pill: styles.taskPillOther,
+      text: styles.taskTextWaiting,
+      label: styles.assignee,
+      labelText: 'Verifícala',
+      chip: styles.chipMine,
+    },
+    otherVerifying: {
+      pill: styles.taskPillOther,
+      text: styles.taskTextWaiting,
+      label: styles.assignee,
+      labelText: `Verifica ${verifierName ? firstName(verifierName) : 'otra persona'}`,
+      chip: styles.chipOtherDeep,
+      dim: true,
+    },
+    otherDone: {
+      pill: styles.taskPillDone,
+      text: styles.taskTextDone,
+      label: styles.assigneeDone,
+      labelText: owner,
+    },
+  };
+  const look = looks[kind];
+  const done = kind === 'mineDone' || kind === 'otherDone';
+
+  // Lo que se enseña al abrir la tarea: lo que lleva y qué se puede hacer con ella
+  const facts = [
+    assignment.due_time,
+    task.frequency ? FREQUENCY_LABELS[task.frequency] : null,
+    typeof task.points === 'number' ? `${task.points} pts` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const hints: Record<TaskKind, string> = {
+    mine: 'Desliza a la derecha para marcarla como hecha.',
+    other: `Es de ${owner}.`,
+    mineVerifying: `La verifica ${verifier}.`,
+    toVerify: 'Desliza a la derecha para confirmarla, o a la izquierda para rechazarla.',
+    otherVerifying: `${owner} la ha hecho y la verifica ${verifier}.`,
+    mineDone: 'Completada.',
+    otherDone: `La completó ${owner}.`,
+  };
+  const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={onToggle}
+      style={({ pressed }) => [
+        styles.taskPill,
+        look.pill,
+        look.chip && styles.taskPillWithChip,
+        look.dim && styles.taskPillDim,
+        expanded && styles.taskPillExpanded,
+        // Brillan mis tareas de hoy que aún no he hecho
+        kind === 'mine' && dueToday && LIME_GLOW,
+        pressed && styles.pressed,
+      ]}>
+      <View style={styles.taskTop}>
+        <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, look.text]}>
+          {task.title}
+        </Text>
+        {look.chip ? (
+          <View style={[styles.chip, look.chip]}>
+            <Text style={styles.chipText} numberOfLines={1}>
+              {look.labelText}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.assignee, look.label]} numberOfLines={1}>
+            {look.labelText}
+          </Text>
+        )}
+      </View>
+      {expanded ? (
+        <View style={styles.taskDetails}>
+          {task.description ? (
+            <Text style={[styles.detailText, detailColor]}>{task.description}</Text>
+          ) : null}
+          {facts ? <Text style={[styles.detailText, detailColor]}>{facts}</Text> : null}
+          <Text style={[styles.detailText, detailColor]}>{hints[kind]}</Text>
+          {/* Para lo demás (editar, intercambiar...) sigue estando la pantalla completa */}
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() =>
+              router.push({ pathname: '/chores/details', params: { taskId: task.id } })
+            }>
+            <Text style={[styles.detailLink, detailColor]}>Ver todos los detalles</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -420,24 +816,65 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.surface,
   },
-  dayCircleActive: { backgroundColor: C.accent },
+  dayCircleActive: { backgroundColor: C.accent, ...LIME_GLOW },
   dayNumber: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
   dayNumberActive: { color: C.onPrimary },
-  list: { gap: 8, minHeight: 56 },
+  list: { gap: 20, minHeight: 56 },
+  group: { gap: 8 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  groupLabel: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: C.secondary,
+  },
   taskPill: {
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 22,
+  },
+  // La fila de arriba: el título y la etiqueta
+  taskTop: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    borderWidth: 1,
   },
-  taskPillPending: { backgroundColor: C.accent, borderColor: C.accent },
-  taskPillDone: { borderColor: C.border },
+  taskPillExpanded: { paddingBottom: 14 },
+  // Lo que se ve al abrir la tarea
+  taskDetails: { gap: 6 },
+  detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
+  detailOnColor: { color: 'rgba(0, 0, 0, 0.75)' },
+  detailOnDone: { color: C.secondary },
+  detailLink: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+  },
+  // Mía: verde
+  taskPillPending: { backgroundColor: C.accent },
+  // Ya completada: gris apagado
+  taskPillDone: { backgroundColor: C.surface },
+  // De otra persona: rosa
+  taskPillOther: { backgroundColor: OTHER_FILL },
+  // Con una etiqueta de estado dentro: menos relleno a la derecha, para que quede equilibrada
+  // Esperando verificación de otra persona y sin que me toque a mí: más apagada
+  taskPillDim: { opacity: 0.7 },
+  taskPillWithChip: { paddingRight: 8 },
+  // Etiqueta de estado dentro de la tarea: su color dice quién tiene que actuar ahora
+  chip: { flexShrink: 0, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
+  chipText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+  chipOther: { backgroundColor: OTHER_FILL },
+  chipMine: { backgroundColor: C.accent },
+  chipOtherDeep: { backgroundColor: OTHER_DEEP },
   taskText: { flex: 1, fontFamily: FONT, fontSize: 16, fontWeight: '400' },
   taskTextPending: { color: C.onPrimary },
+  // Hecha pero sin verificar todavía: tachada, pero con el texto oscuro (no gris) y con su color
+  taskTextWaiting: { color: 'rgba(0, 0, 0, 0.65)', textDecorationLine: 'line-through' },
   taskTextDone: { color: C.secondary, textDecorationLine: 'line-through' },
   assignee: { fontFamily: FONT, fontSize: 12, fontWeight: '400', color: C.onPrimary, opacity: 0.6 },
   assigneeDone: { color: C.secondary },

@@ -7,6 +7,7 @@ import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
 import {
   DAYS,
@@ -174,7 +175,9 @@ export default function AvailabilityScreen() {
           <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>
             DISPONIBILIDAD
           </Text>
-          <Text style={styles.subtitle}>Detalla qué momentos dispones para realizar las tareas</Text>
+          <Text style={styles.subtitle}>
+            Detalla qué momentos dispones para realizar las tareas
+          </Text>
         </View>
 
         <View style={styles.daysRow}>
@@ -313,7 +316,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 13, fontWeight: '300', fontStyle: 'italic', color: C.text },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    fontStyle: 'italic',
+    color: C.text,
+  },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   day: {
     width: 46,
@@ -323,7 +332,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.surface,
   },
-  dayActive: { backgroundColor: C.accent },
+  dayActive: { backgroundColor: C.accent, ...LIME_GLOW },
   dayText: { fontFamily: FONT, fontSize: 17, fontWeight: '500', color: C.text },
   dayTextActive: { color: C.onPrimary },
   google: {
@@ -346,7 +355,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
-  googleNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  googleNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   noteText: { flex: 1, fontFamily: FONT, fontSize: 12, fontWeight: '300', color: C.secondary },
   section: { gap: 12 },
   sectionTitle: { fontFamily: FONT, fontSize: 20, fontWeight: '400', color: C.text },

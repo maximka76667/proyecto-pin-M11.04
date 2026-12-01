@@ -10,9 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho
@@ -29,21 +30,6 @@ const TAP_SLOP = 6;
 // vuelve. Se detiene en cuanto se toca
 const HINT_PAUSE_MS = 2600;
 const HINT_DISTANCE = 18;
-// Estela: degradado de más oscuro (lejos del botón) a más claro (junto al botón), siempre sólido,
-// con rayas de velocidad que salen de la cola y entran en el botón
-const TRAIL_NEAR = '#93A800';
-const TRAIL_FAR = '#4C5700';
-// Cada raya: a qué altura de la estela va, cuánto mide, a qué velocidad (píxeles por milisegundo),
-// cuándo empieza (ms) y lo visible que es. Distintas entre sí para que no parezca un patrón
-type Streak = { y: number; length: number; speed: number; delay: number; alpha: number };
-const STREAKS: Streak[] = [
-  { y: 5, length: 22, speed: 0.45, delay: 0, alpha: 0.55 },
-  { y: 11, length: 14, speed: 0.62, delay: 140, alpha: 0.4 },
-  { y: 17, length: 30, speed: 0.38, delay: 320, alpha: 0.6 },
-  { y: 23, length: 16, speed: 0.5, delay: 60, alpha: 0.35 },
-  { y: 29, length: 24, speed: 0.42, delay: 230, alpha: 0.5 },
-];
-
 type Props = {
   label: string;
   width: number;
@@ -55,43 +41,6 @@ type Props = {
   offset: Animated.Value;
   onConfirm: () => void;
 };
-
-// Una raya de la estela: sale por el borde derecho y cruza toda la estela hacia el botón, una y
-// otra vez. La estela la recorta y el botón la tapa al llegar
-function StreakLine({ streak, distance }: { streak: Streak; distance: number }) {
-  const [x] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const total = distance + streak.length;
-    const run = Animated.sequence([
-      Animated.delay(streak.delay),
-      Animated.loop(
-        Animated.timing(x, {
-          toValue: -total,
-          duration: total / streak.speed,
-          easing: Easing.linear,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ),
-    ]);
-    run.start();
-    return () => run.stop();
-  }, [x, streak, distance]);
-
-  return (
-    <Animated.View
-      style={[
-        styles.streak,
-        {
-          top: streak.y,
-          width: streak.length,
-          right: -streak.length,
-          opacity: streak.alpha,
-          transform: [{ translateX: x }],
-        },
-      ]}
-    />
-  );
-}
 
 // Botón que se desliza hacia la izquierda: al arrastrarlo lo bastante se activa y vuelve a su
 // sitio; si se suelta antes, vuelve sin activarse. Detrás va dejando una estela sólida que
@@ -218,22 +167,15 @@ export const SlideButton = memo(function SlideButton({
     <View style={{ width, height }}>
       {/* Estela: parte del borde derecho y llega hasta donde esté el botón */}
       <Animated.View pointerEvents="none" style={[styles.trail, { height, width: trailWidth }]}>
-        {/* De tamaño fijo y pegado al borde izquierdo de la estela: la sigue sin dibujarse de nuevo
-            en cada paso (la estela la recorta) */}
-        <Svg style={styles.gradient} width={width + travel} height={height}>
-          <Defs>
-            <LinearGradient id="slideTrail" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={TRAIL_NEAR} />
-              <Stop offset="1" stopColor={TRAIL_FAR} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#slideTrail)" />
-        </Svg>
-        {animateHint
-          ? STREAKS.map((streak) => (
-              <StreakLine key={streak.y} streak={streak} distance={width + travel} />
-            ))
-          : null}
+        {/* El mismo relleno que la estela de las tareas deslizables */}
+        <TrailFill
+          colors={GREEN_TRAIL}
+          length={width + travel}
+          height={height}
+          towards="left"
+          animate={animateHint}
+          id="slideTrail"
+        />
       </Animated.View>
       <Animated.View
         {...pan.panHandlers}
@@ -259,10 +201,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: 'hidden',
     // Sólida (no translúcida): el texto de la tarjeta no debe verse a través de ella
-    backgroundColor: TRAIL_FAR,
+    backgroundColor: GREEN_TRAIL.far,
   },
-  gradient: { position: 'absolute', left: 0, top: 0 },
-  streak: { position: 'absolute', height: 2, borderRadius: 1, backgroundColor: C.accent },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -270,6 +210,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 18,
     backgroundColor: C.accent,
+    ...LIME_GLOW,
     // En web el cursor invita a arrastrar
     ...(Platform.OS === 'web' ? ({ cursor: 'grab', userSelect: 'none' } as object) : null),
   },

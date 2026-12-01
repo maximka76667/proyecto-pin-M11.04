@@ -33,7 +33,6 @@ const extraPages: string[] = [
   '/chores/plan',
   '/chores/swaps',
   '/chores/swap',
-  '/chores/verify',
   '/task-preferences',
 ];
 
