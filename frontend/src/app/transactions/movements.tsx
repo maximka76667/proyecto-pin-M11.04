@@ -97,6 +97,8 @@ export default function Movements() {
       return () => {
         active = false;
       };
+      // refreshKey intentionally triggers a reload after a mutation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]),
   );
 
