@@ -15,7 +15,25 @@ const FONT = 'Aspekta';
 const REASSIGN_WIDTH = 145;
 const REASSIGN_HEIGHT = 35;
 // Hasta qué fracción del ancho de la tarjeta puede llegar el botón (con su estela) al deslizarse
-const REASSIGN_COVER = 0.6;
+const REASSIGN_COVER = 0.7;
+// TEMPORAL: tareas hechas y totales inventados para ver cómo queda la tarjeta de estado con un
+// valor distinto de 0 %. Poner a null para usar los datos reales
+const PREVIEW_PROGRESS: { done: number; total: number } | null = { done: 5, total: 7 };
+// Grosor de la barra de progreso de la tarjeta de estado
+const BAR_HEIGHT = 14;
+// Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
+const BAR_SIDE_INSET = 16;
+// Margen lateral de los textos de la tarjeta de estado (20, como en el diseño): el título y el
+// mensaje a la izquierda, el porcentaje a la derecha. El mensaje va abajo, a la altura del botón
+const STATUS_INSET = 20;
+// Redondeo de las esquinas de fuera de la tarjeta de estado. Menor que el margen de los textos,
+// para que ninguno quede dentro de una curva
+const STATUS_CORNER = 20;
+// Lo que se reserva a la derecha para el porcentaje (lo que ocupa «100%», su margen y un respiro)
+const STATUS_PERCENT_WIDTH = 120;
+// Margen de arriba del título. Su caja de texto ya deja unos 5 px vacíos sobre las letras, así
+// que 14 se ve como 20, igual que los lados
+const STATUS_TOP = 14;
 // Margen lateral de la pantalla. La tarjeta de estado lo anula para ocupar todo el ancho
 const PAGE_PADDING = 20;
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -65,13 +83,29 @@ function formatWeek(start: Date) {
   return `${range} ${end.getFullYear()}`;
 }
 
-const NUMBER_WORDS = ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+const NUMBER_WORDS = [
+  'ninguna',
+  'una',
+  'dos',
+  'tres',
+  'cuatro',
+  'cinco',
+  'seis',
+  'siete',
+  'ocho',
+  'nueve',
+  'diez',
+];
 
-function missingText(total: number, missing: number) {
-  if (total === 0) return 'Sin tareas esta semana';
-  if (missing === 0) return 'No falta ninguna tarea esta semana';
-  const word = NUMBER_WORDS[missing] ?? String(missing);
-  return missing === 1 ? 'Falta una tarea esta semana' : `Faltan ${word} tareas esta semana`;
+// El mensaje de estado en tres trozos: lo de antes, la palabra que se resalta (el número de tareas
+// que faltan) y lo de después
+type MessageParts = [before: string, highlight: string, after: string];
+
+function missingParts(total: number, missing: number): MessageParts {
+  if (total === 0) return ['Sin tareas esta semana', '', ''];
+  if (missing === 0) return ['No falta ', 'ninguna', ' tarea esta semana'];
+  if (missing === 1) return ['Falta ', 'una', ' tarea esta semana'];
+  return ['Faltan ', NUMBER_WORDS[missing] ?? String(missing), ' tareas esta semana'];
 }
 
 export default function ChoresScreen() {
@@ -114,9 +148,12 @@ export default function ChoresScreen() {
     .filter(({ assignment }) => assignment.status !== 'rejected');
   const weekKeys = new Set(Array.from({ length: 7 }, (_, i) => dateKey(addDays(weekStart, i))));
   const weekRows = rows.filter(({ assignment }) => weekKeys.has(dateKey(assignment.due_date)));
-  const doneCount = weekRows.filter(({ assignment }) => DONE.includes(assignment.status)).length;
-  const missing = weekRows.length - doneCount;
-  const percent = weekRows.length ? Math.round((doneCount / weekRows.length) * 100) : 0;
+  const realDone = weekRows.filter(({ assignment }) => DONE.includes(assignment.status)).length;
+  // Mientras se comparan las versiones se puede enseñar un valor inventado (PREVIEW_PROGRESS)
+  const doneCount = PREVIEW_PROGRESS ? PREVIEW_PROGRESS.done : realDone;
+  const totalCount = PREVIEW_PROGRESS ? PREVIEW_PROGRESS.total : weekRows.length;
+  const missing = totalCount - doneCount;
+  const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
 
   // Siempre la misma función: si cambiara en cada pintado, el botón deslizable reharía su gesto
@@ -212,38 +249,11 @@ export default function ChoresScreen() {
           ) : null}
         </View>
 
-        <NotchedCard
-          style={styles.fullBleed}
-          buttonWidth={REASSIGN_WIDTH}
-          buttonHeight={REASSIGN_HEIGHT}
-          button={(cardWidth, offset) => (
-            <SlideButton
-              label="Reasignar"
-              width={REASSIGN_WIDTH}
-              height={REASSIGN_HEIGHT}
-              offset={offset}
-              // El botón y su estela cubren como mucho REASSIGN_COVER de la tarjeta: el resto, a la
-              // izquierda, queda siempre a la vista con el mensaje
-              travel={Math.max(0, cardWidth * REASSIGN_COVER - REASSIGN_WIDTH)}
-              onConfirm={openPlan}
-            />
-          )}>
-          {({ width, lowerWidth }) => (
-            <>
-              <Text style={styles.statusLabel}>ESTADO JOM</Text>
-              <Text style={styles.statusPercent}>{percent}%</Text>
-              <Text
-                numberOfLines={2}
-                // Se acorta con la parte de abajo de la tarjeta, para no salirse de su forma
-                style={[
-                  styles.statusMessage,
-                  { maxWidth: Math.max(0, Math.min(width * 0.52, lowerWidth - 24)) },
-                ]}>
-                {missingText(weekRows.length, missing)}
-              </Text>
-            </>
-          )}
-        </NotchedCard>
+        <StatusCard
+          percent={percent}
+          message={missingParts(totalCount, missing)}
+          onReassign={openPlan}
+        />
 
         <Text style={styles.sectionTitle}>CONFIGURACIÓN</Text>
         <View style={styles.cards}>
@@ -262,6 +272,69 @@ export default function ChoresScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function StatusCard({
+  percent,
+  message,
+  onReassign,
+}: {
+  percent: number;
+  message: MessageParts;
+  onReassign: () => void;
+}) {
+  return (
+    <NotchedCard
+      style={styles.fullBleed}
+      cornerRadius={STATUS_CORNER}
+      buttonWidth={REASSIGN_WIDTH}
+      buttonHeight={REASSIGN_HEIGHT}
+      button={(cardWidth, offset) => (
+        <SlideButton
+          label="Reasignar"
+          width={REASSIGN_WIDTH}
+          height={REASSIGN_HEIGHT}
+          offset={offset}
+          // El botón y su estela cubren como mucho REASSIGN_COVER de la tarjeta
+          travel={Math.max(0, cardWidth * REASSIGN_COVER - REASSIGN_WIDTH)}
+          onConfirm={onReassign}
+        />
+      )}>
+      {({ width, lowerWidth }) => (
+        <>
+          <Text style={[styles.statusLabel, { marginTop: STATUS_TOP, marginLeft: STATUS_INSET }]}>
+            ESTADO JOM
+          </Text>
+          <Text style={[styles.statusPercent, { right: STATUS_INSET }]}>{percent}%</Text>
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.statusMessage,
+              {
+                marginLeft: STATUS_INSET,
+                maxWidth: Math.max(0, width - STATUS_INSET - STATUS_PERCENT_WIDTH),
+              },
+            ]}>
+            {message[0]}
+            <Text style={styles.statusHighlight}>{message[1]}</Text>
+            {message[2]}
+          </Text>
+          {/* Barra de progreso en el hueco de abajo a la izquierda, a la altura del botón. Se
+              acorta con la parte de abajo de la tarjeta cuando el botón se desliza */}
+          <View
+            style={[
+              styles.bottomRow,
+              { left: BAR_SIDE_INSET, width: Math.max(0, lowerWidth - BAR_SIDE_INSET * 2) },
+            ]}>
+            <View style={styles.bar}>
+              {percent > 0 ? <View style={[styles.barDone, { flex: percent }]} /> : null}
+              {percent < 100 ? <View style={[styles.barLeft, { flex: 100 - percent }]} /> : null}
+            </View>
+          </View>
+        </>
+      )}
+    </NotchedCard>
   );
 }
 
@@ -299,7 +372,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
     paddingHorizontal: PAGE_PADDING,
     paddingTop: 12,
@@ -317,7 +390,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 18, fontWeight: '400', lineHeight: 22, color: C.text },
+  subtitle: {
+    fontFamily: FONT,
+    fontStyle: 'italic',
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
   weekNav: {
     height: 42,
     flexDirection: 'row',
@@ -364,8 +444,6 @@ const styles = StyleSheet.create({
   empty: { fontFamily: FONT, fontSize: 13, color: C.secondary, textAlign: 'center' },
   error: { fontFamily: FONT, fontSize: 14, color: C.error, textAlign: 'center' },
   statusLabel: {
-    marginTop: 16,
-    marginLeft: 16,
     fontFamily: FONT,
     fontSize: 24,
     fontWeight: '500',
@@ -375,23 +453,45 @@ const styles = StyleSheet.create({
   },
   statusPercent: {
     position: 'absolute',
-    top: 48,
-    right: 17,
+    // Centrado en el hueco que queda encima de la muesca del botón: no pegado a su borde
+    top: 36,
     fontFamily: FONT,
     fontSize: 36,
     fontWeight: '300',
     lineHeight: 44,
-    color: C.text,
+    // Inclinado y en lima, para que destaque
+    color: C.accent,
+    transform: [{ skewX: '-10deg' }],
   },
-  statusMessage: {
+  // Texto secundario bajo el título: pequeño, fino y de un blanco apagado, para que no compita con él
+  // Una fila de la altura del botón, al pie de la tarjeta, con lo que lleve centrado
+  bottomRow: {
     position: 'absolute',
-    left: 16,
-    bottom: 8,
+    bottom: 0,
+    height: REASSIGN_HEIGHT,
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  // Dos píldoras separadas por un hueco: lo hecho en verde y lo que falta en rosa lila (el mismo
+  // que la palabra resaltada del mensaje). Cada una ocupa su parte del ancho, y como mínimo lo
+  // que mide de alto: una parte muy pequeña se ve como un círculo, no como una raya
+  bar: { flexDirection: 'row', gap: 3, height: BAR_HEIGHT },
+  barDone: { minWidth: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: C.accent },
+  barLeft: {
+    minWidth: BAR_HEIGHT,
+    borderRadius: BAR_HEIGHT / 2,
+    backgroundColor: C.tones.maintenance.border,
+  },
+  // La palabra del mensaje que se resalta: el rosa lila de las casillas de disponibilidad, para que
+  // no se confunda con el lima del porcentaje y del botón
+  statusHighlight: { color: C.tones.maintenance.border, fontWeight: '500' },
+  statusMessage: {
     fontFamily: FONT,
+    fontStyle: 'italic',
     fontSize: 12,
     fontWeight: '300',
-    lineHeight: 20,
-    color: C.text,
+    lineHeight: 18,
+    color: C.secondary,
   },
   sectionTitle: {
     fontFamily: FONT,
@@ -423,6 +523,7 @@ const styles = StyleSheet.create({
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,
+    fontStyle: 'italic',
     fontSize: 11,
     fontWeight: '300',
     lineHeight: 15,

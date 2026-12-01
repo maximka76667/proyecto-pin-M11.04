@@ -3,14 +3,14 @@ import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import Svg, { Path } from 'react-native-svg';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { NOTCH_GAP, STROKE, lowerWidthAt, notchedPath } from '@/lib/notched-path';
+import { CARD_RADIUS, NOTCH_GAP, STROKE, lowerWidthAt, notchedPath } from '@/lib/notched-path';
 
 // Gelatina: la forma persigue al botón con un muelle poco amortiguado, así que se queda un poco
 // atrás al arrastrar y rebota al soltar. Más rigidez = más rápida; más amortiguación = menos rebote
 const JELLY_STIFFNESS = 600;
 const JELLY_DAMPING = 21;
 // Hasta dónde puede pasarse la forma por el lado contrario al recorrer el rebote
-const JELLY_MIN = -8;
+const JELLY_MIN = -3;
 
 // Valor que persigue a un objetivo como un muelle, con rebote. Cambiar el objetivo no vuelve a
 // pintar nada por sí solo: solo se pinta una vez por fotograma, con la posición del muelle
@@ -65,6 +65,8 @@ type Props = {
   height?: number;
   buttonWidth?: number;
   buttonHeight?: number;
+  // Redondeo de las esquinas de fuera de la tarjeta
+  cornerRadius?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -74,6 +76,7 @@ export function NotchedCard({
   height = 138,
   buttonWidth = 145,
   buttonHeight = 35,
+  cornerRadius = CARD_RADIUS,
   style,
 }: Props) {
   const [width, setWidth] = useState(0);
@@ -86,6 +89,8 @@ export function NotchedCard({
     return () => offset.removeListener(id);
   }, [offset, setSlideTarget]);
   const shapeSlide = Math.max(JELLY_MIN, springSlide);
+
+  const path = notchedPath(width, height, buttonWidth, buttonHeight, shapeSlide, cornerRadius);
 
   const info = {
     width,
@@ -105,7 +110,7 @@ export function NotchedCard({
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none">
           <Path
-            d={notchedPath(width, height, buttonWidth, buttonHeight, shapeSlide)}
+            d={path}
             fill={C.surface}
             stroke={C.border}
             strokeWidth={STROKE}

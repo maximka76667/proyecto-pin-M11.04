@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 13, fontWeight: '300', color: C.text },
+  subtitle: { fontFamily: FONT, fontSize: 13, fontWeight: '300', fontStyle: 'italic', color: C.text },
   weekNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   weekTitle: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.text },
   dateRow: { flexDirection: 'row', justifyContent: 'space-between' },

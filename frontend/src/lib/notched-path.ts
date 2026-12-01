@@ -34,6 +34,7 @@ export function notchedPath(
   buttonWidth: number,
   buttonHeight: number,
   slide: number,
+  radius: number = CARD_RADIUS,
 ): string {
   const inset = STROKE / 2;
   const left = inset;
@@ -43,7 +44,8 @@ export function notchedPath(
   const notchTop = height - buttonHeight - NOTCH_GAP;
   const notchRadius = (bottom - notchTop) / 2;
   const lower = lowerWidthAt(width, buttonWidth, slide);
-  const R = CARD_RADIUS;
+  // Radio de las esquinas de fuera de la tarjeta (las de la muesca no cambian)
+  const R = radius;
 
   // Lo común a las dos formas: de arriba a la izquierda, por el borde derecho, hasta la esquina
   // de arriba de la muesca
