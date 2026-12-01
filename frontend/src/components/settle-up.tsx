@@ -137,10 +137,12 @@ function DialogText({ accion, deuda }: { accion: Accion; deuda: Deuda }) {
 export function SettleUpCard({
   apartmentId,
   refreshKey,
+  paymentId,
   onSettled,
 }: {
   apartmentId: string;
   refreshKey: number;
+  paymentId?: string;
   onSettled: () => void;
 }) {
   // null = la lista no se ha podido cargar; [] = cargada y sin ninguna deuda pendiente
@@ -168,9 +170,18 @@ export function SettleUpCard({
         // Solo se muestran los pagos que afectan a la cuenta de quien está usando la app.
         const personales = data.filter((deuda) => deuda.rol !== 'ajeno');
         setDeudas(personales);
+        const notificado = personales.find(
+          (deuda) => deuda.pagoPendienteId === paymentId && deuda.acciones.length > 0,
+        );
         // si solo hay una deuda con la que puedas hacer algo, se preselecciona
         const accionables = personales.filter((deuda) => deuda.acciones.length > 0);
-        setSelectedKey(accionables.length === 1 ? debtKey(accionables[0]) : null);
+        setSelectedKey(
+          notificado
+            ? debtKey(notificado)
+            : accionables.length === 1
+              ? debtKey(accionables[0])
+              : null,
+        );
         setError('');
       } catch (e) {
         // sin lista no se puede dar por hecho que las cuentas estén saldadas
@@ -182,7 +193,7 @@ export function SettleUpCard({
     };
 
     loadDeudas();
-  }, [apartmentId, refreshKey]);
+  }, [apartmentId, paymentId, refreshKey]);
 
   const listaDeudas = deudas ?? [];
   const selected = listaDeudas.find((deuda) => debtKey(deuda) === selectedKey) ?? null;

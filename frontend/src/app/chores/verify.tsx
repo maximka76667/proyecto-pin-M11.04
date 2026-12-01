@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   Pressable,
@@ -36,6 +36,7 @@ function formatDeadline(value: string | null) {
 }
 
 export default function VerifyChoresScreen() {
+  const { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,18 +50,21 @@ export default function VerifyChoresScreen() {
     setLoading(true);
     setError('');
     try {
+      const loaded = (await api(
+        'GET',
+        `/tasks/verifications?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
+      )) as Review[];
       setReviews(
-        (await api(
-          'GET',
-          `/tasks/verifications?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
-        )) as Review[],
+        taskId
+          ? [...loaded].sort((a, b) => Number(b.task.id === taskId) - Number(a.task.id === taskId))
+          : loaded,
       );
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [taskId]);
 
   useFocusEffect(
     useCallback(() => {
