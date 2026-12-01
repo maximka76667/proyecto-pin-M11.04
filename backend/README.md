@@ -92,9 +92,6 @@ Los avisos de asignación e intercambio se guardan cuando ocurre el evento. Los 
 vencimiento no usan ningún proceso programado: se crean al consultar los avisos. Con
 `reminders=false` (interruptor «Recordatorios de tareas» del perfil) ni se crean ni se devuelven.
 
-La migración `20261113120000_task_notifications` crea la tabla `Notification`. Aplícala con
-`npx prisma migrate deploy`.
-
 ### Notificaciones de gastos (UT1018)
 
 Los avisos de los gastos van en la misma tabla y salen por los mismos endpoints:
@@ -109,10 +106,6 @@ Los avisos de los gastos van en la misma tabla y salen por los mismos endpoints:
 `category=finances` para quedarse con unos u otros (los filtros «Tareas» y «Gastos» del panel).
 El filtro de Prisma exige a la vez el usuario y el piso (`AND`).
 
-La migración `20261117120000_finance_notifications` añade los tipos nuevos al enum
-`NotificationType`. Va después de la de la UT1019; aplícalas en orden con
-`npx prisma migrate deploy`.
-
 ### Al desplegar
 
 ```env
@@ -124,11 +117,6 @@ TRUST_PROXY_HOPS=1
 # Necesaria para que el código de recuperación no se escriba nunca en los registros
 NODE_ENV=production
 ```
-
-La migración `20261108120000_password_reset_code` crea la tabla de códigos. Aplícala con
-`npx prisma migrate deploy`; no uses `prisma migrate dev` contra la base de datos compartida.
-
-La migración `20261028120000_shared_calendar` añade la hora de inicio de las asignaciones (duración fija de 30 minutos), guarda solo los intervalos ocupados importados y almacena cifrado el refresh token de Google. Aplica las migraciones con `npx prisma migrate deploy`.
 
 Para activar Google Calendar, habilita Google Calendar API en Google Cloud, configura la pantalla de consentimiento y crea credenciales OAuth para una aplicación web. Define en `backend/.env`:
 
