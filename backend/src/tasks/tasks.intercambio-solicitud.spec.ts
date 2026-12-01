@@ -9,7 +9,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { crearPrismaEnMemoria } from '../../test/prisma-en-memoria';
+import { crearPrismaEnMemoria, semanaLibre } from '../../test/prisma-en-memoria';
 import { configureApp } from '../app.setup';
 import { AuthMiddleware } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
@@ -100,6 +100,15 @@ const nuevaAsignacion = (id: string, task_id: string, user_id: string, due_time:
   due_time,
 });
 
+const franjaLibre = (usuario: string, dia: string, start_minute: number, end_minute: number) => ({
+  id: randomUUID(),
+  user_id: usuario,
+  day_of_week: dia,
+  start_minute,
+  end_minute,
+  label: null,
+});
+
 // Tarea A de Ana a las 10:00 y Tarea B de Beto a las 18:00: los dos tienen hueco para la otra
 function sembrar() {
   db.cargar({
@@ -122,6 +131,8 @@ function sembrar() {
       nuevaTarea(TAREA_C, PISO, 'Barrer el salón'),
       nuevaTarea(TAREA_X, OTRO_PISO, 'Regar las plantas'),
     ],
+    // Las franjas guardadas son las libres: todos libres todo el día, todos los días
+    AvailabilityFreeSlot: semanaLibre([ANA, BETO, CARLA, DANI]),
     TaskAssignment: [
       nuevaAsignacion(ASIG_A, TAREA_A, ANA, '10:00'),
       nuevaAsignacion(ASIG_B, TAREA_B, BETO, '18:00'),
@@ -142,15 +153,16 @@ function eventoDeGoogle(usuario: string, desde: string, hasta: string) {
   });
 }
 
+// Los jueves el usuario solo queda libre fuera de [desde, hasta]
 function ocupadoLosJueves(usuario: string, desde: string, hasta: string) {
-  db.filasDe('AvailabilityFreeSlot').push({
-    id: randomUUID(),
-    user_id: usuario,
-    day_of_week: 'thursday',
-    start_minute: minutos(desde),
-    end_minute: minutos(hasta),
-    label: null,
-  });
+  const filas = db.filasDe('AvailabilityFreeSlot');
+  for (let i = filas.length - 1; i >= 0; i--) {
+    if (filas[i].user_id === usuario && filas[i].day_of_week === 'thursday') filas.splice(i, 1);
+  }
+  filas.push(
+    franjaLibre(usuario, 'thursday', 0, minutos(desde)),
+    franjaLibre(usuario, 'thursday', minutos(hasta), 1440),
+  );
 }
 
 function otraTareaDe(usuario: string, hora: string) {
