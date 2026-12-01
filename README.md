@@ -62,7 +62,6 @@ Otros comandos útiles:
 | `npm run build`         | Compila a `dist/`                             |
 | `npm run start:prod`    | Ejecuta la versión compilada                  |
 | `npm test`              | Tests unitarios                               |
-| `npm run test:e2e`      | Tests end-to-end                              |
 | `npm run lint`          | Linter (oxlint)                               |
 | `npx prisma studio`     | Interfaz web para ver/editar la base de datos |
 | `npx prisma migrate dev`| Crea una nueva migración tras cambiar el schema |

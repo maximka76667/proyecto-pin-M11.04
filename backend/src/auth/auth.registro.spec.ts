@@ -120,6 +120,21 @@ describe('UT1014 · Registro (POST /auth/register)', () => {
       );
     });
 
+    it('crea la cuenta con la semana entera libre, en la misma escritura que el usuario', async () => {
+      await registrar(nuevo).expect(201);
+
+      // Anidado en user.create: si las franjas fallan, tampoco se crea el usuario
+      const { data } = prisma.user.create.mock.calls[0][0] as unknown as {
+        data: { availability_free_slots: { create: unknown[] } };
+      };
+      expect(data.availability_free_slots.create).toHaveLength(7);
+      expect(data.availability_free_slots.create).toContainEqual({
+        day_of_week: 'monday',
+        start_minute: 0,
+        end_minute: 1440,
+      });
+    });
+
     // Manda la PA-1014.06: la cuenta se crea sin verificar y no se entra en la app hasta
     // confirmar el email, así que el registro no puede devolver ya una sesión válida
     it('no devuelve token ni abre sesión hasta que se confirme el email (PA-1014.06)', async () => {

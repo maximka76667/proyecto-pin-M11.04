@@ -443,6 +443,24 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       expect(await auth.userIdForToken(result.token)).toEqual(expect.any(String));
       expect(correos.filter((c) => c.args.some((a) => typeof a === 'string' && /https?:\/\//.test(a)))).toHaveLength(0);
     });
+
+    it('la cuenta nueva nace con la semana libre, pero quien ya existe no pierde su disponibilidad', async () => {
+      global.fetch = jest.fn(async (url: string) =>
+        url.includes('oauth2.googleapis.com/token')
+          ? new Response(JSON.stringify({ access_token: 'acceso-google' }), { status: 200 })
+          : new Response(JSON.stringify({ sub: 'google-sub-2', email: 'nueva@gmail.com', name: 'Nueva' }), { status: 200 }),
+      ) as typeof fetch;
+      const { url } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
+      const state = new URL(url).searchParams.get('state')!;
+
+      await auth.googleCallback('codigo-de-google', state);
+
+      const upsert = (prisma.user as { upsert: jest.Mock }).upsert;
+      const { create, update } = upsert.mock.calls[upsert.mock.calls.length - 1][0];
+      // Solo en `create`: si el usuario ya existía, `update` no toca sus franjas
+      expect(create.availability_free_slots.create).toHaveLength(7);
+      expect(update).not.toHaveProperty('availability_free_slots');
+    });
   });
 });
 
