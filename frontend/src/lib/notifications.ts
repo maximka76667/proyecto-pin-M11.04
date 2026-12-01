@@ -40,14 +40,16 @@ export type AppNotification = {
 // A dónde lleva cada aviso al tocarlo, en el panel o en la notificación push. Los de
 // intercambio abren la pantalla de intercambios, donde se acepta o se rechaza; el de rechazo
 // abre la tarea que se ofrecía, porque la petición ya no existe. Los de tareas abren el detalle
-// de la tarea. Los de gastos abren la lista de gastos, y los de pagos, Saldar deudas, donde se
-// confirma o se rechaza
+// de la tarea. Los de gastos abren la lista de gastos, y los de pagos abren allí la tarjeta
+// personal para pagar o confirmar pagos.
 export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>): Href | null {
   if (item.type === 'swap_requested' || item.type === 'swap_accepted') return '/chores/swaps';
   // Te toca verificar una tarea: abre la bandeja «Tareas por revisar»
   if (item.type === 'verification_requested') return '/chores/verify';
   if (item.type.startsWith('expense_')) return '/transactions';
-  if (item.type.startsWith('payment_')) return '/transactions/settle-up';
+  if (item.type.startsWith('payment_')) {
+    return { pathname: '/transactions', params: { settleUp: '1' } };
+  }
   if (!item.reference_id) return null;
   return { pathname: '/chores/details', params: { taskId: item.reference_id } };
 }

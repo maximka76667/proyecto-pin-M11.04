@@ -1,15 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
@@ -96,7 +89,7 @@ export default function RankingScreen() {
           </Pressable>
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {!loading && !error && data ? (

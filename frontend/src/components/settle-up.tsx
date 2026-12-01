@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Button, Dialog, Portal, Snackbar } from 'react-native-paper';
 
-import { Palette, Radius } from '@/constants/onboarding';
+import { ExpensePalette as Palette } from '@/constants/expense-palette';
+import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
@@ -23,6 +25,7 @@ type Deuda = {
 
 // Sin Palette.mint: es el fondo de la fila y el avatar desaparecería
 const AVATAR_COLORS = [Palette.peach, Palette.sun, Palette.surface];
+const FONT = 'Aspekta';
 
 const TEXTOS: Record<Accion, { boton: string; titulo: string; confirmar: string; hecho: string }> =
   {
@@ -118,8 +121,8 @@ function DialogText({ accion, deuda }: { accion: Accion; deuda: Deuda }) {
   if (accion === 'confirmar_pago') {
     return (
       <Text style={styles.dialogText}>
-        <Text style={styles.bold}>{deuda.deudor}</Text> te ha pagado {monto}. El balance del hogar
-        se actualizará.
+        <Text style={styles.bold}>{deuda.deudor}</Text> te ha pagado {monto}. Tu balance se
+        actualizará.
       </Text>
     );
   }
@@ -162,9 +165,11 @@ export function SettleUpCard({
           'GET',
           `/transactions/${encodeURIComponent(apartmentId)}/settle-up`,
         );
-        setDeudas(data);
+        // Solo se muestran los pagos que afectan a la cuenta de quien está usando la app.
+        const personales = data.filter((deuda) => deuda.rol !== 'ajeno');
+        setDeudas(personales);
         // si solo hay una deuda con la que puedas hacer algo, se preselecciona
-        const accionables = data.filter((deuda) => deuda.acciones.length > 0);
+        const accionables = personales.filter((deuda) => deuda.acciones.length > 0);
         setSelectedKey(accionables.length === 1 ? debtKey(accionables[0]) : null);
         setError('');
       } catch (e) {
@@ -211,11 +216,11 @@ export function SettleUpCard({
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Recomendaciones para saldar</Text>
+        <Text style={styles.title}>Pagar deudas</Text>
         <MaterialCommunityIcons name="scale-balance" size={20} color={Palette.textSecondary} />
       </View>
 
-      {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+      {loading ? <LoadingIndicator color={Palette.primary} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {!loading && deudas === null ? (
@@ -228,7 +233,7 @@ export function SettleUpCard({
       {!loading && deudas !== null && deudas.length === 0 ? (
         <View style={styles.empty}>
           <MaterialCommunityIcons name="check-circle-outline" size={22} color={Palette.primary} />
-          <Text style={styles.muted}>Estáis al día. No hay deudas pendientes.</Text>
+          <Text style={styles.muted}>No tienes deudas ni pagos por confirmar.</Text>
         </View>
       ) : null}
 
@@ -281,7 +286,7 @@ export function SettleUpCard({
                         pressed && styles.pressed,
                       ]}>
                       {enviando && dialogo?.accion === accion ? (
-                        <ActivityIndicator color={secundaria ? Palette.error : Palette.onPrimary} />
+                        <LoadingIndicator color={secundaria ? Palette.error : Palette.onPrimary} />
                       ) : (
                         <Text style={secundaria ? styles.secondaryButtonText : styles.buttonText}>
                           {TEXTOS[accion].boton}
@@ -357,6 +362,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
+    fontFamily: FONT,
     fontSize: 17,
     fontWeight: '800',
     color: Palette.text,
@@ -393,6 +399,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
+    fontFamily: FONT,
     fontSize: 15,
     fontWeight: '700',
     color: Palette.text,
@@ -403,6 +410,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowText: {
+    fontFamily: FONT,
     fontSize: 14,
     color: Palette.text,
   },
@@ -412,6 +420,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rowStatus: {
+    fontFamily: FONT,
     fontSize: 12,
     color: Palette.textSecondary,
   },
@@ -419,6 +428,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   amount: {
+    fontFamily: FONT,
     fontSize: 16,
     fontWeight: '800',
     color: Palette.primary,
@@ -437,6 +447,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonText: {
+    fontFamily: FONT,
     fontSize: 16,
     fontWeight: '700',
     color: Palette.onPrimary,
@@ -451,6 +462,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surface,
   },
   secondaryButtonText: {
+    fontFamily: FONT,
     fontSize: 16,
     fontWeight: '700',
     color: Palette.error,
@@ -461,11 +473,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   muted: {
+    fontFamily: FONT,
     flex: 1,
     fontSize: 14,
     color: Palette.textSecondary,
   },
   error: {
+    fontFamily: FONT,
     fontSize: 14,
     color: Palette.error,
   },
@@ -474,11 +488,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   dialogTitle: {
+    fontFamily: FONT,
     fontSize: 18,
     fontWeight: '800',
     color: Palette.text,
   },
   dialogText: {
+    fontFamily: FONT,
     fontSize: 15,
     lineHeight: 22,
     color: Palette.text,

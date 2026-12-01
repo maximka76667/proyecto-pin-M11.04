@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -224,7 +225,7 @@ export default function NotificationsScreen() {
           })}
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
 
         {error ? (
           <View style={styles.errorBox}>

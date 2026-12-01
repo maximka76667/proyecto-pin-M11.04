@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -11,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -111,7 +111,7 @@ export default function VerifyChoresScreen() {
           </View>
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {!loading && reviews.length === 0 ? (
           <Text style={styles.empty}>No tienes ninguna tarea pendiente de verificar.</Text>
@@ -158,7 +158,7 @@ export default function VerifyChoresScreen() {
                       onPress={() => void resolve(review, 'reject')}
                       style={[styles.rejectButton, styles.flex]}>
                       {busy ? (
-                        <ActivityIndicator color={Palette.onPrimary} />
+                        <LoadingIndicator color={Palette.onPrimary} />
                       ) : (
                         <Text style={styles.buttonText}>Enviar rechazo</Text>
                       )}
@@ -183,7 +183,7 @@ export default function VerifyChoresScreen() {
                     onPress={() => void resolve(review, 'verify')}
                     style={[styles.approveButton, styles.flex]}>
                     {busy ? (
-                      <ActivityIndicator color={Palette.onPrimary} />
+                      <LoadingIndicator color={Palette.onPrimary} />
                     ) : (
                       <>
                         <MaterialCommunityIcons name="check" size={18} color={Palette.onPrimary} />

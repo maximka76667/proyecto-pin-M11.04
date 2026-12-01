@@ -1,20 +1,24 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
 import { router, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { useFonts } from 'expo-font';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
 import { escucharToques, registrarPush } from '@/lib/push';
-import { Palette } from '@/constants/onboarding';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Aspekta: require('../../assets/fonts/AspektaVF.ttf'),
+  });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
   const [routeChecked, setRouteChecked] = useState(false);
@@ -103,8 +107,12 @@ export default function RootLayout() {
         <AnimatedSplashOverlay />
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
         <View style={styles.app}>
-          {routeChecked ? <Stack screenOptions={{ headerShown: false }} /> : <RouteLoading />}
-          {routeChecked ? <BottomNav /> : null}
+          {routeChecked && (fontsLoaded || fontError) ? (
+            <Stack screenOptions={{ headerShown: false }} />
+          ) : (
+            <RouteLoading />
+          )}
+          {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
         </View>
       </ThemeProvider>
     </PaperProvider>
@@ -114,7 +122,7 @@ export default function RootLayout() {
 function RouteLoading() {
   return (
     <View style={styles.loading}>
-      <ActivityIndicator size="large" color={Palette.primary} />
+      <LoadingIndicator size="large" color="#E5FF3B" />
     </View>
   );
 }
@@ -125,6 +133,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.background,
+    backgroundColor: '#191919',
   },
 });
