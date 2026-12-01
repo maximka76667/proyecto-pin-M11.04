@@ -4,10 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
-import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
-import { fetchUnreadCount } from '@/lib/notifications';
 
 type Tab = {
   label: string;
@@ -19,7 +17,7 @@ type Tab = {
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 const tabs: Tab[] = [
   { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Calendario', icon: 'calendario', href: '/chores' },
   { label: 'Dinero', icon: 'gastos', href: '/transactions' },
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
@@ -35,7 +33,6 @@ const extraPages: string[] = [
   '/chores/plan',
   '/chores/swaps',
   '/chores/swap',
-  '/chores/verify',
   '/task-preferences',
 ];
 
@@ -47,9 +44,6 @@ export function BottomNav() {
     pathname.startsWith('/chores/');
   const insets = useSafeAreaInsets();
   const [hasHousehold, setHasHousehold] = useState(false);
-  // Avisos sin leer (tareas, UT1019, y gastos, UT1018): pintan un punto en la pestaña «Tú»,
-  // desde donde se abren
-  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -65,18 +59,6 @@ export function BottomNav() {
       .then((user) => {
         if (!active) return;
         setHasHousehold(user.user_apartments.length > 0);
-
-        // Solo en las páginas que enseñan la barra. Va aparte de la cadena de arriba: si el
-        // contador falla, la barra sale igual, sin el punto
-        // Mismo piso que la lista de avisos: getCurrentUser acaba de fijar APARTMENT_ID
-        if (user.user_apartments.length === 0 || !onTabPage) {
-          return;
-        }
-        void fetchUnreadCount(APARTMENT_ID)
-          .then((count) => {
-            if (active) setUnread(count);
-          })
-          .catch(() => undefined);
       })
       .catch(() => {
         if (active) setHasHousehold(false);
@@ -96,16 +78,14 @@ export function BottomNav() {
         {tabs.map((tab) => {
           const active =
             tab.href === pathname ||
-            (tab.href === '/availability' &&
-              (pathname.startsWith('/chores') || pathname === '/task-preferences'));
+            (tab.href === '/chores' &&
+              (pathname.startsWith('/chores/') || pathname === '/task-preferences'));
           const color = active ? C.onPrimary : C.text;
-          const hasUnread = tab.href === '/profile' && unread > 0;
 
           return (
             <Pressable
               key={tab.label}
               accessibilityRole="tab"
-              accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : undefined}
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
@@ -114,7 +94,6 @@ export function BottomNav() {
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={active ? styles.expenseActiveIcon : undefined}>
                 <NavigationIcon name={tab.icon} color={color} />
-                {hasUnread ? <View style={styles.unreadDot} /> : null}
               </View>
             </Pressable>
           );
@@ -150,18 +129,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 20,
     backgroundColor: C.text,
-  },
-  // El borde del color de la barra separa el punto del icono
-  unreadDot: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: C.navBackground,
-    backgroundColor: C.error,
   },
   pressed: { opacity: 0.6 },
 });

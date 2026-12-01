@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import { createHash, randomBytes, randomUUID, createHmac } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
@@ -53,6 +54,7 @@ export class AuthService {
           is_landlord: false,
           password_hash: passwordHash,
           email_verified_at: null,
+          availability_free_slots: { create: defaultFreeWeek() },
         },
         select: { id: true, email: true, full_name: true },
       });
@@ -336,6 +338,8 @@ export class AuthService {
         full_name: profile.name?.trim() || profile.email.split('@')[0],
         is_landlord: false,
         google_subject: profile.sub,
+        // Solo al crear la cuenta: quien ya existe conserva su disponibilidad
+        availability_free_slots: { create: defaultFreeWeek() },
       },
       update: { google_subject: profile.sub },
       select: { id: true, email: true, full_name: true },

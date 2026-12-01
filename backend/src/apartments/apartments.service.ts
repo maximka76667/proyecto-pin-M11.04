@@ -7,6 +7,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
+import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
@@ -94,7 +95,12 @@ export class ApartmentsService {
     if (full_name?.trim()) {
       const legacyGuest = await this.prisma.$transaction(async (transaction) => {
         const user = await transaction.user.create({
-          data: { full_name: full_name.trim(), email: null, is_landlord: false },
+          data: {
+            full_name: full_name.trim(),
+            email: null,
+            is_landlord: false,
+            availability_free_slots: { create: defaultFreeWeek() },
+          },
           select: { id: true, full_name: true },
         });
         await transaction.userApartment.create({ data: { user_id: user.id, apartment_id: apartment.id } });

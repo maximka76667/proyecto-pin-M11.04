@@ -52,7 +52,20 @@ const categoryLabels: Record<string, string> = {
 
 function formatBalance(amount: number) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-  return `${sign}${Math.abs(amount).toLocaleString('es-ES', { maximumFractionDigits: 1 })}`;
+  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
+  if (entry.id === transactionId) return true;
+  const items = entry.kind === 'receipt' ? entry.items : [entry];
+  return items.some(
+    (item) =>
+      item.id === transactionId ||
+      item.shares.some((share) => share.transaction_id === transactionId),
+  );
 }
 
 function balanceCardPath(width: number) {
@@ -102,11 +115,13 @@ function entryBalance(entry: ExpenseListEntry) {
 }
 
 export default function Transactions() {
-  const { notice, settleUp, newExpense, editExpense } = useLocalSearchParams<{
+  const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;
     newExpense?: string;
     editExpense?: string;
+    expenseId?: string;
+    paymentId?: string;
   }>();
   const settlementCardVisible = settleUp === '1';
   const newExpenseVisible = newExpense === '1';
@@ -126,7 +141,13 @@ export default function Transactions() {
   const [lastNoticeText, setLastNoticeText] = useState('');
 
   const clearActionParams = () => {
-    router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: undefined });
+    router.setParams({
+      settleUp: undefined,
+      newExpense: undefined,
+      editExpense: undefined,
+      expenseId: undefined,
+      paymentId: undefined,
+    });
   };
 
   const dismissNotice = () => {
@@ -161,7 +182,13 @@ export default function Transactions() {
             'GET',
             `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
           )) as ExpenseListEntry[];
-          if (active) setTransactions(loaded);
+          if (active) {
+            setTransactions(loaded);
+            if (expenseId) {
+              const entry = loaded.find((candidate) => containsTransaction(candidate, expenseId));
+              setSelectedId(entry?.id ?? null);
+            }
+          }
           const balance = (await api(
             'GET',
             `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
@@ -179,7 +206,7 @@ export default function Transactions() {
       };
       // refreshKey intentionally triggers a reload after a mutation.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]),
+    }, [refreshKey, expenseId]),
   );
 
   const refreshTransactions = () => {
@@ -254,6 +281,7 @@ export default function Transactions() {
                   newExpense: undefined,
                   editExpense: undefined,
                   settleUp: settlementCardVisible ? undefined : '1',
+                  paymentId: undefined,
                 })
               }
               style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
@@ -266,6 +294,7 @@ export default function Transactions() {
           <SettleUpCard
             apartmentId={APARTMENT_ID}
             refreshKey={refreshKey}
+            paymentId={paymentId}
             onSettled={() => setRefreshKey((key) => key + 1)}
           />
         ) : null}
@@ -346,13 +375,23 @@ export default function Transactions() {
       <ExpenseSheet
         entry={selected}
         userId={USER_ID}
-        onClose={() => setSelectedId(null)}
+        onClose={() => {
+          setSelectedId(null);
+          router.setParams({ expenseId: undefined });
+        }}
         onEdit={(id) => {
           setSelectedId(null);
-          router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: id });
+          router.setParams({
+            settleUp: undefined,
+            newExpense: undefined,
+            editExpense: id,
+            expenseId: undefined,
+            paymentId: undefined,
+          });
         }}
         onDelete={(target) => {
           setSelectedId(null);
+          router.setParams({ expenseId: undefined });
           setTransactionToDelete(target);
         }}
       />

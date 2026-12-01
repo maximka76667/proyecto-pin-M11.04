@@ -182,7 +182,7 @@ export default function ChoreDetailsScreen() {
     try {
       await api('DELETE', `/tasks/${encodeURIComponent(taskId)}`);
       setDeleteDialogVisible(false);
-      router.dismissTo({ pathname: '/chores', params: { notice: 'deleted' } });
+      router.dismissTo({ pathname: '/chores/list', params: { notice: 'deleted' } });
     } catch (e) {
       setDeleteError(errorMessage(e));
     } finally {
