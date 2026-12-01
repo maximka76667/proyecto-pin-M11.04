@@ -17,7 +17,7 @@ type Tab = {
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 const tabs: Tab[] = [
   { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Calendario', icon: 'calendario', href: '/chores' },
   { label: 'Dinero', icon: 'gastos', href: '/transactions' },
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
@@ -79,8 +79,8 @@ export function BottomNav() {
         {tabs.map((tab) => {
           const active =
             tab.href === pathname ||
-            (tab.href === '/availability' &&
-              (pathname.startsWith('/chores') || pathname === '/task-preferences'));
+            (tab.href === '/chores' &&
+              (pathname.startsWith('/chores/') || pathname === '/task-preferences'));
           const color = active ? C.onPrimary : C.text;
 
           return (
