@@ -52,7 +52,10 @@ const categoryLabels: Record<string, string> = {
 
 function formatBalance(amount: number) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-  return `${sign}${Math.abs(amount).toLocaleString('es-ES', { maximumFractionDigits: 1 })}`;
+  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function balanceCardPath(width: number) {
