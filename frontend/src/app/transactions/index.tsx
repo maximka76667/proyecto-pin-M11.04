@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +23,11 @@ import {
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
+const BALANCE_CARD_HEIGHT = 138;
+const BALANCE_CARD_RADIUS = 28;
+const BALANCE_BUTTON_WIDTH = 145;
+const BALANCE_BUTTON_HEIGHT = 35;
+const BALANCE_GAP = 4;
 
 const notices: Record<string, string> = {
   receipt: 'Gasto del ticket guardado. Tu balance se ha actualizado.',
@@ -47,6 +53,35 @@ const categoryLabels: Record<string, string> = {
 function formatBalance(amount: number) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
   return `${sign}${Math.abs(amount).toLocaleString('es-ES', { maximumFractionDigits: 1 })}`;
+}
+
+function balanceCardPath(width: number) {
+  const inset = 0.75;
+  const left = inset;
+  const right = width - inset;
+  const top = inset;
+  const bottom = BALANCE_CARD_HEIGHT - inset;
+  const notchLeft = width - BALANCE_BUTTON_WIDTH - BALANCE_GAP * 2;
+  const notchTop = BALANCE_CARD_HEIGHT - BALANCE_BUTTON_HEIGHT - BALANCE_GAP * 2;
+  const notchRadius = (bottom - notchTop) / 2;
+  const radius = BALANCE_CARD_RADIUS;
+
+  return [
+    `M ${left + radius} ${top}`,
+    `H ${right - radius}`,
+    `A ${radius} ${radius} 0 0 1 ${right} ${top + radius}`,
+    `V ${notchTop - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${right - notchRadius} ${notchTop}`,
+    `H ${notchLeft + notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 0 ${notchLeft} ${notchTop + notchRadius}`,
+    `V ${bottom - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${notchLeft - notchRadius} ${bottom}`,
+    `H ${left + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left} ${bottom - radius}`,
+    `V ${top + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left + radius} ${top}`,
+    'Z',
+  ].join(' ');
 }
 
 function shortDate(date: string) {
@@ -77,6 +112,7 @@ export default function Transactions() {
   const newExpenseVisible = newExpense === '1';
   const editingExpenseId = editExpense ?? null;
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
+  const [balanceCardWidth, setBalanceCardWidth] = useState(0);
   const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -181,7 +217,26 @@ export default function Transactions() {
         </View>
 
         {summary ? (
-          <View style={styles.balanceCard}>
+          <View
+            onLayout={({ nativeEvent }) => setBalanceCardWidth(nativeEvent.layout.width)}
+            style={styles.balanceCard}>
+            {balanceCardWidth > 0 ? (
+              <Svg
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                viewBox={`0 0 ${balanceCardWidth} ${BALANCE_CARD_HEIGHT}`}
+                preserveAspectRatio="none">
+                <Path
+                  d={balanceCardPath(balanceCardWidth)}
+                  fill={C.surface}
+                  stroke={C.border}
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            ) : null}
             <Text style={styles.balanceLabel}>BALANCE JOM</Text>
             <View style={styles.balanceAmountRow}>
               <Text style={styles.balanceAmount}>
@@ -190,14 +245,9 @@ export default function Transactions() {
                 )}
               </Text>
             </View>
-            <Pressable
-              onPress={() => router.push('/transactions/summary')}
-              style={styles.balanceMessageButton}>
-              <Text numberOfLines={1} style={styles.balanceMessage}>
-                {summary.mensaje}
-              </Text>
-            </Pressable>
-            <View pointerEvents="none" style={styles.balanceCutout} />
+            <Text numberOfLines={1} style={styles.balanceMessage}>
+              {summary.mensaje}
+            </Text>
             <Pressable
               onPress={() =>
                 router.setParams({
@@ -207,7 +257,7 @@ export default function Transactions() {
                 })
               }
               style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
-              <Text style={styles.refundButtonText}>Solicitar reembolso</Text>
+              <Text style={styles.refundButtonText}>Gestionar pagos</Text>
             </Pressable>
           </View>
         ) : null}
@@ -377,13 +427,20 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONT,
-    fontSize: 43,
-    lineHeight: 49,
-    fontWeight: '700',
-    letterSpacing: -1.5,
+    fontSize: 50,
+    lineHeight: 56,
+    fontWeight: '600',
+    letterSpacing: -0.5,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 16, color: C.secondary, marginTop: -2 },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    letterSpacing: 0,
+    color: C.text,
+  },
   addButton: {
     width: 42,
     height: 42,
@@ -393,17 +450,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   balanceCard: {
-    height: 136,
+    height: BALANCE_CARD_HEIGHT,
     position: 'relative',
     padding: 16,
     paddingBottom: 10,
     marginTop: 23,
-    borderWidth: 1.5,
-    borderColor: C.border,
-    borderRadius: 23,
-    backgroundColor: C.surface,
   },
-  balanceLabel: { fontFamily: FONT, fontSize: 23, fontWeight: '500', color: C.text },
+  balanceLabel: {
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    letterSpacing: -0.3,
+    color: C.text,
+  },
   balanceAmountRow: {
     position: 'absolute',
     top: 48,
@@ -414,29 +474,27 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontWeight: '300',
     lineHeight: 44,
+    letterSpacing: -0.5,
     includeFontPadding: false,
     color: C.accent,
   },
-  balanceMessageButton: { maxWidth: '58%' },
-  balanceMessage: { fontFamily: FONT, fontSize: 12, color: C.secondary },
-  balanceCutout: {
+  balanceMessage: {
     position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 154,
-    height: 44,
-    borderTopWidth: 1.5,
-    borderLeftWidth: 1.5,
-    borderColor: C.border,
-    borderTopLeftRadius: 24,
-    backgroundColor: C.background,
+    left: 16,
+    bottom: 8,
+    maxWidth: '52%',
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.text,
   },
   refundButton: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 145,
-    height: 35,
+    right: BALANCE_GAP,
+    bottom: BALANCE_GAP,
+    width: BALANCE_BUTTON_WIDTH,
+    height: BALANCE_BUTTON_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -461,7 +519,13 @@ const styles = StyleSheet.create({
     borderColor: C.buttonBorder,
     backgroundColor: C.accent,
   },
-  pillButtonText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+  pillButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 24,
+    color: C.onPrimary,
+  },
   pressed: { opacity: 0.78 },
   sectionHeader: {
     flexDirection: 'row',
@@ -469,9 +533,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 40,
   },
-  sectionTitle: { fontFamily: FONT, fontSize: 23, fontWeight: '500', color: C.text },
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    color: C.text,
+  },
   seeMore: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  seeMoreText: { fontFamily: FONT, fontSize: 12, color: C.text },
+  seeMoreText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
   previewRow: { flexDirection: 'row', gap: 18, marginTop: -14 },
   movementCard: {
     flex: 1,
@@ -489,10 +565,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  movementDate: { fontFamily: FONT, fontSize: 12, color: C.secondary, textTransform: 'lowercase' },
+  movementDate: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.secondary,
+    textTransform: 'lowercase',
+  },
   movementBottom: { gap: 3 },
-  movementTitle: { fontFamily: FONT, fontSize: 16, color: C.text },
-  movementAmount: { fontFamily: FONT, fontSize: 32, lineHeight: 38, color: C.text },
+  movementTitle: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    lineHeight: 20,
+    color: C.text,
+  },
+  movementAmount: {
+    fontFamily: FONT,
+    fontSize: 36,
+    fontWeight: '300',
+    lineHeight: 40,
+    color: C.text,
+  },
   scannerSection: {
     marginTop: 43,
     flexDirection: 'row',
@@ -501,7 +596,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   scannerCopy: { gap: 5 },
-  scannerCaption: { fontFamily: FONT, fontSize: 11, color: C.secondary },
+  scannerCaption: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
   scanButton: { minWidth: 142 },
   muted: { fontFamily: FONT, fontSize: 14, color: C.muted, marginTop: -12 },
   error: { fontFamily: FONT, fontSize: 14, color: C.error },
