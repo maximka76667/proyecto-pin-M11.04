@@ -3,6 +3,7 @@ import { usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Jomis } from '@/constants/jomis';
 import { finishTutorial, nextTourStep, TOUR_STEPS, useTutorial } from '@/lib/tutorial';
 
 // Recorrido del tutorial de bienvenida por la barra inferior (UT1148). Oscurece la pantalla
@@ -91,7 +92,7 @@ export function TabTour() {
             <MaterialCommunityIcons
               name={isLast ? 'check' : 'arrow-right'}
               size={18}
-              color="#111"
+              color={Jomis.onLime}
             />
           </Pressable>
         </View>
@@ -107,14 +108,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderRadius: HOLE_RADIUS,
     borderWidth: 2,
-    borderColor: '#F7F7F7',
+    borderColor: Jomis.lime,
   },
   card: {
     position: 'absolute',
     padding: 20,
     gap: 6,
     borderRadius: 22,
-    backgroundColor: '#F7F7F7',
+    borderWidth: 1,
+    borderColor: Jomis.border,
+    backgroundColor: Jomis.surface,
   },
   counter: {
     fontFamily: 'Aspekta',
@@ -122,19 +125,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 1,
     textTransform: 'uppercase',
-    color: '#8A8A8A',
+    color: Jomis.lime,
   },
   title: {
     fontFamily: 'Aspekta',
     fontSize: 22,
     fontWeight: '800',
-    color: '#111',
+    color: Jomis.text,
   },
   text: {
     fontFamily: 'Aspekta',
     fontSize: 15,
     lineHeight: 21,
-    color: '#555',
+    color: Jomis.textSecondary,
   },
   actions: {
     marginTop: 12,
@@ -146,7 +149,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Aspekta',
     fontSize: 15,
     fontWeight: '600',
-    color: '#8A8A8A',
+    color: Jomis.textSecondary,
   },
   next: {
     flexDirection: 'row',
@@ -156,21 +159,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: '#111',
-    backgroundColor: '#ECECEC',
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
   },
   nextText: {
     fontFamily: 'Aspekta',
     fontSize: 15,
     fontWeight: '700',
-    color: '#111',
+    color: Jomis.onLime,
   },
   arrow: {
     position: 'absolute',
     bottom: -ARROW_SIZE / 2,
     width: ARROW_SIZE,
     height: ARROW_SIZE,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: Jomis.surface,
+    // Pico de la tarjeta: solo los dos lados que quedan fuera llevan el borde
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: Jomis.border,
     transform: [{ rotate: '45deg' }],
   },
   pressed: { opacity: 0.6 },

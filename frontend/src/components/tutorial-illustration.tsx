@@ -3,14 +3,19 @@ import { type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Jomis, PersonColors, tone, type PersonColor } from '@/constants/jomis';
+
 // Ilustraciones de las pantallas de bienvenida del tutorial (UT1148). Las tres comparten la
-// estética del diseño (contornos negros, tarjetas gris claro, Aspekta, flechas a mano alzada,
-// insignias negras), pero cada una tiene su propia composición.
+// estética del diseño JOMIS (tarjetas oscuras con borde gris, Aspekta, flechas a mano alzada e
+// insignias en lima, colores de persona y tonos de categoría), pero cada una tiene su propia
+// composición.
 // Se dibujan en un lienzo fijo (CANVAS_WIDTH × CANVAS_HEIGHT) que se escala al ancho
 // disponible, así las proporciones son las del diseño en cualquier pantalla
 const CANVAS_WIDTH = 842;
 const CANVAS_HEIGHT = 615;
-const INK = '#111';
+// Contornos y textos sobre el fondo oscuro
+const LINE = Jomis.border;
+const INK = Jomis.text;
 const FONT = 'Aspekta';
 
 type Icon = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -48,13 +53,19 @@ function Card({
   box,
   stacked = false,
   spread = false,
+  tint,
   children,
 }: {
   box: Box;
   stacked?: boolean;
   spread?: boolean;
+  // Tarjeta teñida de un color, como las de Gastos
+  tint?: PersonColor;
   children?: ReactNode;
 }) {
+  const tinted = tint
+    ? { backgroundColor: tone(tint).background, borderColor: tone(tint).border }
+    : null;
   return (
     <>
       {stacked ? (
@@ -66,7 +77,7 @@ function Card({
           ]}
         />
       ) : null}
-      <View style={[styles.card, spread && styles.cardSpread, box]}>{children}</View>
+      <View style={[styles.card, tinted, spread && styles.cardSpread, box]}>{children}</View>
     </>
   );
 }
@@ -74,48 +85,68 @@ function Card({
 function IconBadge({ icon, left, top }: { icon: Icon; left: number; top: number }) {
   return (
     <View style={[styles.badge, { left, top }]}>
-      <MaterialCommunityIcons name={icon} size={34} color="#FFF" />
+      <MaterialCommunityIcons name={icon} size={34} color={Jomis.onLime} />
     </View>
   );
 }
 
+// Sin color, círculo gris con la letra en blanco; con `color`, el de la persona; `active` (el día
+// de hoy), en lima. Sobre un color, la letra va en negro
 function Avatar({
   initial,
   active = false,
+  color,
   size = 44,
 }: {
   initial: string;
   active?: boolean;
+  color?: PersonColor;
   size?: number;
 }) {
+  const fill = active ? Jomis.lime : color ? PersonColors[color] : null;
   return (
     <View
       style={[
         styles.avatar,
         { width: size, height: size, borderRadius: size / 2 },
-        active && styles.avatarActive,
+        fill ? { backgroundColor: fill } : null,
       ]}>
       <Text
-        style={[styles.avatarText, { fontSize: size * 0.42 }, active && styles.avatarTextActive]}>
+        style={[styles.avatarText, { fontSize: size * 0.42 }, fill && styles.avatarTextOnColor]}>
         {initial}
       </Text>
     </View>
   );
 }
 
-function Pill({ box, icon, label }: { box: Box; icon?: Icon; label: string }) {
+// Botón en lima, como los del diseño; con `tint`, teñido de un color
+function Pill({
+  box,
+  icon,
+  label,
+  tint,
+}: {
+  box: Box;
+  icon?: Icon;
+  label: string;
+  tint?: PersonColor;
+}) {
+  const tinted = tint
+    ? { backgroundColor: tone(tint).background, borderColor: tone(tint).border }
+    : null;
+  const color = tint ? INK : Jomis.onLime;
   return (
-    <View style={[styles.pill, box, { borderRadius: box.height / 2 }]}>
-      {icon ? <MaterialCommunityIcons name={icon} size={24} color={INK} /> : null}
-      <Text style={styles.pillText}>{label}</Text>
+    <View style={[styles.pill, tinted, box, { borderRadius: box.height / 2 }]}>
+      {icon ? <MaterialCommunityIcons name={icon} size={24} color={color} /> : null}
+      <Text style={[styles.pillText, { color }]}>{label}</Text>
     </View>
   );
 }
 
-function CardIcon({ icon }: { icon: Icon }) {
+function CardIcon({ icon, tint }: { icon: Icon; tint?: PersonColor }) {
   return (
-    <View style={styles.cardIcon}>
-      <MaterialCommunityIcons name={icon} size={26} color={INK} />
+    <View style={[styles.cardIcon, tint ? { backgroundColor: tone(tint).iconBackground } : null]}>
+      <MaterialCommunityIcons name={icon} size={26} color={tint ? Jomis.onLime : INK} />
     </View>
   );
 }
@@ -125,7 +156,7 @@ function Scribbles({ paths }: { paths: string[] }) {
   return (
     <Svg width={CANVAS_WIDTH} height={CANVAS_HEIGHT} style={StyleSheet.absoluteFill}>
       {paths.map((d) => (
-        <Path key={d} d={d} stroke={INK} strokeWidth={3} fill="none" strokeLinecap="round" />
+        <Path key={d} d={d} stroke={Jomis.lime} strokeWidth={3} fill="none" strokeLinecap="round" />
       ))}
     </Svg>
   );
@@ -163,6 +194,7 @@ export function HomeIllustration({ width }: IllustrationProps) {
 
       <DatedCard
         box={{ left: 538, top: 0, width: 183, height: 192 }}
+        tint="orange"
         icon="television-classic"
         date="15 oct"
         title="Cuota Netflix"
@@ -170,19 +202,20 @@ export function HomeIllustration({ width }: IllustrationProps) {
       />
       <DatedCard
         box={{ left: 122, top: 433, width: 183, height: 192 }}
+        tint="blue"
         icon="pizza"
         date="25 oct"
         title="Cena Globo"
         amount="-30,4€"
       />
 
-      <Card box={{ left: 605, top: 320, width: 220, height: 218 }} stacked spread>
-        <CardHead icon="television-classic" date="22 oct" />
+      <Card box={{ left: 605, top: 320, width: 220, height: 218 }} stacked spread tint="yellow">
+        <CardHead icon="television-classic" date="22 oct" tint="yellow" />
         <View style={styles.gap10}>
           <Label style={styles.size22}>Disponibilidad</Label>
           <View style={styles.row8}>
-            {['L', 'M', 'J', 'S'].map((day, index) => (
-              <Avatar key={day} initial={day} active={index === 0} size={40} />
+            {DAY_COLORS.map(([day, color]) => (
+              <Avatar key={day} initial={day} color={color} size={40} />
             ))}
           </View>
         </View>
@@ -191,10 +224,18 @@ export function HomeIllustration({ width }: IllustrationProps) {
   );
 }
 
-function CardHead({ icon, date }: { icon: Icon; date: string }) {
+// Disponibilidad de cada día, con el color de quien está libre
+const DAY_COLORS: [string, PersonColor][] = [
+  ['L', 'pink'],
+  ['M', 'yellow'],
+  ['J', 'orange'],
+  ['S', 'blue'],
+];
+
+function CardHead({ icon, date, tint }: { icon: Icon; date: string; tint?: PersonColor }) {
   return (
     <View style={styles.cardHead}>
-      <CardIcon icon={icon} />
+      <CardIcon icon={icon} tint={tint} />
       <Label style={styles.date}>{date}</Label>
     </View>
   );
@@ -202,20 +243,22 @@ function CardHead({ icon, date }: { icon: Icon; date: string }) {
 
 function DatedCard({
   box,
+  tint,
   icon,
   date,
   title,
   amount,
 }: {
   box: Box;
+  tint: PersonColor;
   icon: Icon;
   date: string;
   title: string;
   amount: string;
 }) {
   return (
-    <Card box={box} spread>
-      <CardHead icon={icon} date={date} />
+    <Card box={box} spread tint={tint}>
+      <CardHead icon={icon} date={date} tint={tint} />
       <View style={styles.gap2}>
         <Label style={styles.size22} numberOfLines={1}>
           {title}
@@ -270,12 +313,18 @@ export function ExpensesIllustration({ width }: IllustrationProps) {
       <Svg width={CANVAS_WIDTH} height={CANVAS_HEIGHT} style={StyleSheet.absoluteFill}>
         <Path
           d={ticketPath()}
-          fill="#F2F2F2"
-          stroke={INK}
+          fill={Jomis.surface}
+          stroke={LINE}
           strokeWidth={2.5}
           strokeLinejoin="round"
         />
-        <Path d={scanCorners()} fill="none" stroke={INK} strokeWidth={5} strokeLinecap="round" />
+        <Path
+          d={scanCorners()}
+          fill="none"
+          stroke={Jomis.lime}
+          strokeWidth={5}
+          strokeLinecap="round"
+        />
       </Svg>
       <Scribbles
         paths={[
@@ -306,17 +355,18 @@ export function ExpensesIllustration({ width }: IllustrationProps) {
         </View>
       </View>
 
-      <Card box={{ left: 0, top: 150, width: 232, height: 116 }}>
-        <PersonShare initial="M" name="Marta" amount="6,23€" active />
+      <Card box={{ left: 0, top: 150, width: 232, height: 116 }} tint="pink">
+        <PersonShare initial="M" name="Marta" amount="6,23€" color="pink" />
       </Card>
-      <Card box={{ left: 0, top: 336, width: 232, height: 116 }}>
-        <PersonShare initial="L" name="Leo" amount="6,22€" />
+      <Card box={{ left: 0, top: 336, width: 232, height: 116 }} tint="blue">
+        <PersonShare initial="L" name="Leo" amount="6,22€" color="blue" />
       </Card>
 
       <Pill
         box={{ left: 598, top: 62, width: 236, height: 54 }}
         icon="line-scan"
         label="Escaneado"
+        tint="blue"
       />
 
       <Card box={{ left: 604, top: 344, width: 222, height: 166 }} stacked>
@@ -333,16 +383,16 @@ function PersonShare({
   initial,
   name,
   amount,
-  active = false,
+  color,
 }: {
   initial: string;
   name: string;
   amount: string;
-  active?: boolean;
+  color: PersonColor;
 }) {
   return (
     <View style={styles.personRow}>
-      <Avatar initial={initial} active={active} size={54} />
+      <Avatar initial={initial} color={color} size={54} />
       <View>
         <Label style={styles.size22}>{name}</Label>
         <Label style={styles.size34}>{amount}</Label>
@@ -364,10 +414,10 @@ const WEEK: { day: string; tasks: number }[] = [
 ];
 const TODAY = 'X';
 
-const CHORES: { title: string; who: string; done: boolean }[] = [
-  { title: 'Sacar basura', who: 'M', done: true },
-  { title: 'Fregar', who: 'L', done: false },
-  { title: 'Aspirar', who: 'A', done: false },
+const CHORES: { title: string; who: string; color: PersonColor; done: boolean }[] = [
+  { title: 'Sacar basura', who: 'M', color: 'pink', done: true },
+  { title: 'Fregar', who: 'L', color: 'blue', done: false },
+  { title: 'Aspirar', who: 'A', color: 'orange', done: false },
 ];
 
 export function ChoresIllustration({ width }: IllustrationProps) {
@@ -403,22 +453,24 @@ export function ChoresIllustration({ width }: IllustrationProps) {
       <Card box={{ left: 20, top: 252, width: 424, height: 300 }}>
         <Label style={styles.size24}>Esta semana</Label>
         <View style={styles.chores}>
-          {CHORES.map(({ title, who, done }) => (
+          {CHORES.map(({ title, who, color, done }) => (
             <View key={title} style={styles.choreRow}>
               <View style={[styles.checkbox, done && styles.checkboxDone]}>
-                {done ? <MaterialCommunityIcons name="check" size={24} color="#FFF" /> : null}
+                {done ? (
+                  <MaterialCommunityIcons name="check" size={24} color={Jomis.onLime} />
+                ) : null}
               </View>
               <Label style={[styles.choreTitle, done && styles.choreDone]}>{title}</Label>
-              <Avatar initial={who} size={42} />
+              <Avatar initial={who} color={color} size={42} />
             </View>
           ))}
         </View>
       </Card>
 
-      <Card box={{ left: 524, top: 252, width: 300, height: 156 }}>
+      <Card box={{ left: 524, top: 252, width: 300, height: 156 }} tint="blue">
         <Label style={styles.date}>Turno de</Label>
         <View style={styles.personRow}>
-          <Avatar initial="L" active size={62} />
+          <Avatar initial="L" color="blue" size={62} />
           <View>
             <Label style={styles.size30}>Leo</Label>
             <Label style={styles.caption}>Hoy · 20:00</Label>
@@ -426,9 +478,9 @@ export function ChoresIllustration({ width }: IllustrationProps) {
         </View>
       </Card>
 
-      <Card box={{ left: 548, top: 470, width: 240, height: 124 }} stacked>
+      <Card box={{ left: 548, top: 470, width: 240, height: 124 }} stacked tint="yellow">
         <View style={styles.personRow}>
-          <CardIcon icon="trophy-outline" />
+          <CardIcon icon="trophy-outline" tint="yellow" />
           <View>
             <Label style={styles.size34}>+10 pts</Label>
             <Label style={styles.caption}>por tarea hecha</Label>
@@ -450,8 +502,8 @@ const styles = StyleSheet.create({
     height: 505,
     borderRadius: 60,
     borderWidth: 3,
-    borderColor: INK,
-    backgroundColor: '#EFEFEF',
+    borderColor: LINE,
+    backgroundColor: Jomis.surfaceBehind,
   },
   brand: {
     position: 'absolute',
@@ -472,18 +524,18 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: INK,
+    backgroundColor: Jomis.lime,
   },
   card: {
     position: 'absolute',
     borderRadius: 28,
     borderWidth: 2.5,
-    borderColor: INK,
-    backgroundColor: '#F2F2F2',
+    borderColor: LINE,
+    backgroundColor: Jomis.surface,
     paddingHorizontal: 18,
     paddingVertical: 16,
   },
-  cardBehind: { backgroundColor: '#E2E2E2' },
+  cardBehind: { backgroundColor: Jomis.surfaceBehind },
   cardSpread: { justifyContent: 'space-between' },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardIcon: {
@@ -492,31 +544,36 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E6E6E6',
+    backgroundColor: Jomis.roundButton,
   },
-  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#D9D9D9' },
-  avatarActive: { backgroundColor: INK },
-  avatarText: { fontFamily: FONT, color: '#333' },
-  avatarTextActive: { color: '#FFF' },
+  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: Jomis.roundButton },
+  avatarText: { fontFamily: FONT, color: Jomis.text },
+  avatarTextOnColor: { color: Jomis.onLime },
   pill: {
     position: 'absolute',
     flexDirection: 'row',
     gap: 8,
     borderWidth: 2.5,
-    borderColor: INK,
-    backgroundColor: '#F2F2F2',
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillText: { fontFamily: FONT, fontSize: 19, fontWeight: '500', color: INK },
+  pillText: { fontFamily: FONT, fontSize: 19, fontWeight: '500', color: Jomis.onLime },
   size22: { fontSize: 22, fontWeight: '500' },
   size24: { fontSize: 24, fontWeight: '500' },
   size30: { fontSize: 30, fontWeight: '500' },
   size34: { fontSize: 34, fontWeight: '500' },
   size38: { fontSize: 38, fontWeight: '500' },
-  date: { fontSize: 16, color: '#333' },
-  caption: { marginTop: 4, fontSize: 15, color: '#333' },
-  balanceAmount: { marginTop: 14, alignSelf: 'flex-end', fontSize: 38, fontWeight: '500' },
+  date: { fontSize: 16, color: Jomis.textSecondary },
+  caption: { marginTop: 4, fontSize: 15, color: Jomis.textSecondary },
+  balanceAmount: {
+    marginTop: 14,
+    alignSelf: 'flex-end',
+    fontSize: 38,
+    fontWeight: '500',
+    color: Jomis.lime,
+  },
   gap2: { gap: 2 },
   gap10: { gap: 10 },
   row8: { flexDirection: 'row', gap: 8 },
@@ -531,7 +588,7 @@ const styles = StyleSheet.create({
   receiptTitle: { fontSize: 20, fontWeight: '700', letterSpacing: 3, marginBottom: 6 },
   receiptLine: { flexDirection: 'row', justifyContent: 'space-between' },
   receiptTotal: { fontSize: 26, fontWeight: '800' },
-  dashed: { marginTop: 10, borderTopWidth: 2.5, borderStyle: 'dashed', borderColor: INK },
+  dashed: { marginTop: 10, borderTopWidth: 2.5, borderStyle: 'dashed', borderColor: LINE },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
   // Pantalla 3
   // Hueco arriba para la insignia del calendario, que va sobre el borde
@@ -543,7 +600,7 @@ const styles = StyleSheet.create({
   },
   weekDay: { alignItems: 'center', gap: 10 },
   taskDots: { flexDirection: 'row', gap: 6, height: 10 },
-  taskDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: INK },
+  taskDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Jomis.lime },
   chores: { marginTop: 22, gap: 24 },
   choreRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   checkbox: {
@@ -551,11 +608,11 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 12,
     borderWidth: 2.5,
-    borderColor: INK,
+    borderColor: LINE,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxDone: { backgroundColor: INK },
+  checkboxDone: { backgroundColor: Jomis.lime, borderColor: Jomis.limeBorder },
   choreTitle: { flex: 1, fontSize: 24, fontWeight: '500' },
-  choreDone: { color: '#8A8A8A', textDecorationLine: 'line-through' },
+  choreDone: { color: LINE, textDecorationLine: 'line-through' },
 });
