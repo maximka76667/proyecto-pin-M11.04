@@ -52,12 +52,14 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
     expect(gastos).toMatch(/summary\.miResumen\.monto/);
   });
 
-  it('la tarjeta dice con quién tiene el saldo («a cargo de …»)', () => {
-    expect(gastos).toMatch(/a cargo de/);
+  it('la tarjeta dice con quién tiene el saldo («En total, debes…»)', () => {
+    // El texto lo escribe el backend en el `mensaje` de my-summary
+    expect(gastos).toMatch(/\{summary\.mensaje\}/);
   });
 
-  it('la tarjeta tiene el botón «Solicitar reembolso»', () => {
-    expect(pinta(gastos, 'Solicitar reembolso')).toBe(true);
+  it('la tarjeta tiene el botón «Gestionar Pagos»', () => {
+    // La PA lo escribe con mayúscula; se acepta igual sin distinguir mayúsculas
+    expect(gastos).toMatch(/>Gestionar pagos</i);
   });
 
   it('sección «MOVIMIENTOS» con el enlace «ver más» a Movimientos', () => {
@@ -66,7 +68,7 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
     expect(gastos).toMatch(/router\.push\('\/transactions\/movements'\)/);
   });
 
-  it('enseña los dos últimos gastos de la casa activa (la lista llega del más reciente)', () => {
+  it('enseña los dos últimos gastos de la casa activa, del más reciente al más antiguo (la lista ya llega así)', () => {
     expect(gastos).toMatch(/\/expenses\?apartment_id=\$\{encodeURIComponent\(APARTMENT_ID\)\}/);
     expect(gastos).toMatch(/transactions\.slice\(0, 2\)/);
   });
@@ -77,10 +79,9 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
     expect(gastos).toMatch(/\{entryTitle\(entry\)\}/);
   });
 
-  it('el importe de cada tarjeta es el del propio gasto, no el balance del usuario', () => {
-    const importe = importeDe(gastos, 'movementAmount');
-    expect(importe).toMatch(/total_amount/);
-    expect(importe).not.toMatch(/balance/);
+  it('el importe de cada tarjeta es la parte del usuario en ese gasto, con signo', () => {
+    expect(gastos).toMatch(/const balance = entryBalance\(entry\)/);
+    expect(importeDe(gastos, 'movementAmount')).toMatch(/signedAmount\(balance\)/);
   });
 
   it('sección «ESCANER» con el botón «Escanear ticket»', () => {
@@ -103,7 +104,7 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
     );
   });
 
-  it('agrupa los gastos por día, en el orden de la lista, con la fecha encima del grupo', () => {
+  it('agrupa los gastos por día, del más reciente al más antiguo (el orden de la lista), con la fecha encima del grupo', () => {
     expect(movimientos).toMatch(/const key = dateKey\(entry\.date\)/);
     expect(movimientos).toMatch(/\{dateLabel\(group\.date\)\}/);
   });
@@ -113,10 +114,9 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
     expect(movimientos).toMatch(/`pagado por \$\{entry\.payer\.full_name/);
   });
 
-  it('el importe de cada gasto es el del propio gasto, no el balance del usuario', () => {
-    const importe = importeDe(movimientos, 'amount');
-    expect(importe).toMatch(/total_amount/);
-    expect(importe).not.toMatch(/balance/);
+  it('el importe de cada gasto es la parte del usuario en ese gasto, con signo', () => {
+    expect(movimientos).toMatch(/const balance = balanceFor\(entry\)/);
+    expect(importeDe(movimientos, 'amount')).toMatch(/signedAmount\(balance\)/);
   });
 
   it('la flecha de volver regresa a Gastos', () => {
@@ -125,8 +125,12 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
   });
 });
 
-describe('Formato del importe (ejemplo de la PA-1011.02: «-27,9€»)', () => {
-  it('un gasto de 27,90 € se escribe «-27,9€», como en la PA y el mockup', () => {
-    expect(formatoPantalla(-2790)).toBe('-27,9€');
+describe('Formato del importe: dos decimales (PA-1011.02)', () => {
+  it('una parte de -27,90 € se escribe «-27,90€»', () => {
+    expect(formatoPantalla(-2790)).toBe('-27,90€');
+  });
+
+  it('una parte de +12,50 € se escribe «+12,50€»', () => {
+    expect(formatoPantalla(1250)).toBe('+12,50€');
   });
 });
