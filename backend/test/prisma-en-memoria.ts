@@ -20,6 +20,23 @@ import { Prisma } from '@prisma/client';
 //   db.alTocar((modelo, fila) => { ... });     // al leer una fila suelta o justo antes de cambiarla
 
 export type Fila = Record<string, unknown>;
+
+// AvailabilityFreeSlot guarda las franjas LIBRES, y quien no tiene ninguna está ocupado
+// siempre. Para los tests que no tratan de disponibilidad: estas personas tienen libre todo
+// el día, todos los días de la semana
+export function semanaLibre(usuarios: string[]): Fila[] {
+  const dias = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  return usuarios.flatMap((user_id) =>
+    dias.map((day_of_week) => ({
+      id: `libre-${user_id}-${day_of_week}`,
+      user_id,
+      day_of_week,
+      start_minute: 0,
+      end_minute: 1440,
+      label: null,
+    })),
+  );
+}
 type Args = {
   where?: Fila;
   data?: Fila;

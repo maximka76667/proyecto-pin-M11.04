@@ -237,14 +237,25 @@ describe('Availability', () => {
                 kind: 'task',
             }),
         );
+        // Libre de 09:00 a 10:00: el calendario marca como ocupado todo lo demás del día
         expect(result.events).toContainEqual({
-            id: 'weekly-u1-2026-11-02-540',
+            id: 'weekly-u1-2026-11-02-0',
             user_id: 'u1',
             person: 'Ana',
             title: 'Ocupado',
             date: '2026-11-02',
-            start: '09:00',
-            end: '10:00',
+            start: '00:00',
+            end: '09:00',
+            kind: 'busy',
+        });
+        expect(result.events).toContainEqual({
+            id: 'weekly-u1-2026-11-02-600',
+            user_id: 'u1',
+            person: 'Ana',
+            title: 'Ocupado',
+            date: '2026-11-02',
+            start: '10:00',
+            end: '24:00',
             kind: 'busy',
         });
         expect(result.events).toContainEqual({
@@ -259,13 +270,38 @@ describe('Availability', () => {
         });
     });
 
+    it('sin ninguna franja libre ese día, el calendario lo marca ocupado las 24 horas', async () => {
+        prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'u1' });
+        prisma.user.findMany.mockResolvedValue([
+            {
+                id: 'u1',
+                full_name: 'Ana',
+                // Libre solo los martes: el lunes no tiene ninguna franja
+                availability_free_slots: [{ day_of_week: 'tuesday', start_minute: 540, end_minute: 600 }],
+                google_busy_blocks: [],
+            },
+        ]);
+        prisma.taskAssignment.findMany.mockResolvedValue([]);
+
+        const result = await app.get(AvailabilityService).getCalendar(
+            piso,
+            'u1',
+            '2026-11-02',
+            '2026-11-03',
+        );
+
+        expect(result.events).toEqual([
+            expect.objectContaining({ date: '2026-11-02', start: '00:00', end: '24:00', kind: 'busy' }),
+        ]);
+    });
+
     it('oculta la descripción de Google en el calendario de la casa aunque sea del usuario actual', async () => {
         prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'u1' });
         prisma.user.findMany.mockResolvedValue([
             {
                 id: 'u1',
                 full_name: 'Ana',
-                availability_free_slots: [],
+                availability_free_slots: [{ day_of_week: 'tuesday', start_minute: 0, end_minute: 1440 }],
                 google_busy_blocks: [{
                     id: 'google-privado',
                     event_date: new Date('2026-11-03T00:00:00.000Z'),

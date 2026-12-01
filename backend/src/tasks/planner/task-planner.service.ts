@@ -12,6 +12,7 @@ import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { toHHmm } from '../../availability/availability.service';
 import { GoogleCalendarService } from '../../availability/google-calendar.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { busyIntervals } from '../../availability/busy-time';
 import { minuteOfDay, todayKey, toMinutes, weekdayOf } from './calendar-time';
 import { intervalsOf, overlaps, touches } from './intervals';
 import { buildOccurrences, nextWeekDays } from './occurrences';
@@ -635,14 +636,14 @@ export class TaskPlannerService {
       busy[user.id] = byDate;
       for (const date of days) {
         const weekday = weekdayOf(date);
-        byDate[date] = [
-          ...user.availability_free_slots
+        byDate[date] = busyIntervals(
+          user.availability_free_slots
             .filter((block) => block.day_of_week === weekday)
             .map((block) => ({
               start: block.start_minute,
               end: block.end_minute,
             })),
-          ...user.google_busy_blocks
+          user.google_busy_blocks
             .filter(
               (block) => block.event_date.toISOString().slice(0, 10) === date,
             )
@@ -650,7 +651,7 @@ export class TaskPlannerService {
               start: minuteOfDay(block.start_at, date),
               end: minuteOfDay(block.end_at, date),
             })),
-        ];
+        );
       }
     }
     return busy;

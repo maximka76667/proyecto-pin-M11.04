@@ -78,10 +78,15 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
           ids.map((id) => ({
             id,
             full_name: id === usuarioOcupadoId ? 'Persona ocupada' : 'Persona libre',
+            // Las franjas guardadas son las libres. La persona ocupada tiene clase el martes
+            // de 09:00 a 11:00, así que ese día solo está libre antes y después
             availability_free_slots:
               id === usuarioOcupadoId
-                ? [{ day_of_week: 'tuesday', start_minute: 540, end_minute: 660 }]
-                : [],
+                ? [
+                    { day_of_week: 'tuesday', start_minute: 0, end_minute: 540 },
+                    { day_of_week: 'tuesday', start_minute: 660, end_minute: 1440 },
+                  ]
+                : [{ day_of_week: 'tuesday', start_minute: 0, end_minute: 1440 }],
             google_busy_blocks: [],
           })),
         );

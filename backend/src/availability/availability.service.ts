@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
+import { gapsOutside } from './busy-time';
 import { DAYS, ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 
 export function toMinutes(hhmm: string): number {
@@ -125,8 +126,13 @@ export class AvailabilityService {
         for (const user of users) {
             for (const day of this.eachDate(from, to)) {
                 const dayName = this.weekday(day);
-                for (const block of user.availability_free_slots.filter((b) => b.day_of_week === dayName)) {
-                    events.push({ id: `weekly-${user.id}-${day}-${block.start_minute}`, user_id: user.id, person: user.full_name, title: 'Ocupado', date: day, start: toHHmm(block.start_minute), end: toHHmm(block.end_minute), kind: 'busy' });
+                // Las franjas guardadas son las libres: el calendario sigue mostrando "Ocupado"
+                // en todo lo que queda fuera de ellas
+                const free = user.availability_free_slots
+                    .filter((b) => b.day_of_week === dayName)
+                    .map((b) => ({ start: b.start_minute, end: b.end_minute }));
+                for (const gap of gapsOutside(free)) {
+                    events.push({ id: `weekly-${user.id}-${day}-${gap.start}`, user_id: user.id, person: user.full_name, title: 'Ocupado', date: day, start: toHHmm(gap.start), end: toHHmm(gap.end), kind: 'busy' });
                 }
             }
             for (const block of user.google_busy_blocks) {
