@@ -338,6 +338,8 @@ export class AuthService {
         full_name: profile.name?.trim() || profile.email.split('@')[0],
         is_landlord: false,
         google_subject: profile.sub,
+        // Solo al crear la cuenta: quien ya existe conserva su disponibilidad
+        availability_free_slots: { create: defaultFreeWeek() },
       },
       update: { google_subject: profile.sub },
       select: { id: true, email: true, full_name: true },
