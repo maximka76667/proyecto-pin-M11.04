@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -130,40 +130,52 @@ export default function HouseAvailabilityScreen() {
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   // Mientras se carga no se enseña «no hay compañeros»: aún no se sabe
   const [loading, setLoading] = useState(true);
+  // Al recargar arrastrando hacia abajo
+  const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const from = dateKey(week);
-    const to = dateKey(addDays(week, 7));
-    // Que Google falle no debe esconder el calendario: se sigue con lo que ya hay guardado
-    try {
-      await api('POST', '/availability/google/sync', { from, to });
-    } catch (e) {
-      setMessage(errorMessage(e));
-    }
-    try {
-      const [house, calendar] = await Promise.all([
-        api('GET', `/availability/apartment/${APARTMENT_ID}`),
-        api(
-          'GET',
-          `/availability/calendar?apartment_id=${encodeURIComponent(APARTMENT_ID)}&from=${from}&to=${to}`,
-        ),
-      ]);
-      setMembers(house.members);
-      setEvents(calendar.events);
-    } catch (e) {
-      setMessage(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [week]);
+  // Con `silent` (al recargar arrastrando) no se tapa lo que ya se ve con el indicador de carga
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      const from = dateKey(week);
+      const to = dateKey(addDays(week, 7));
+      // Que Google falle no debe esconder el calendario: se sigue con lo que ya hay guardado
+      try {
+        await api('POST', '/availability/google/sync', { from, to });
+      } catch (e) {
+        setMessage(errorMessage(e));
+      }
+      try {
+        const [house, calendar] = await Promise.all([
+          api('GET', `/availability/apartment/${APARTMENT_ID}`),
+          api(
+            'GET',
+            `/availability/calendar?apartment_id=${encodeURIComponent(APARTMENT_ID)}&from=${from}&to=${to}`,
+          ),
+        ]);
+        setMembers(house.members);
+        setEvents(calendar.events);
+      } catch (e) {
+        setMessage(errorMessage(e));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [week],
+  );
 
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load(true);
+    setRefreshing(false);
+  };
 
   function changeWeek(amount: number) {
     const next = addDays(week, amount * 7);
@@ -181,7 +193,18 @@ export default function HouseAvailabilityScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.header}>
           <HoverPressable
             accessibilityLabel="Volver"

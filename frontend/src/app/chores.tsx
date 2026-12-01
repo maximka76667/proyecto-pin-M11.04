@@ -6,6 +6,7 @@ import {
   Easing,
   LayoutAnimation,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -61,7 +62,7 @@ const STATUS_PERCENT_WIDTH = 120;
 // Margen de arriba del título. Su caja de texto ya deja unos 5 px vacíos sobre las letras, así
 // que 14 se ve como 20, igual que los lados
 const STATUS_TOP = 14;
-// Margen lateral de la pantalla. La tarjeta de estado lo anula para ocupar todo el ancho
+// Margen lateral de la pantalla
 const PAGE_PADDING = 20;
 // Una tarea que su dueño ya ha hecho cuenta como hecha, aunque falte que la verifiquen
 const DONE = ['completed', 'waiting_verification'];
@@ -113,6 +114,8 @@ export default function ChoresScreen() {
   const [rejecting, setRejecting] = useState<Row | null>(null);
   const [rejectError, setRejectError] = useState('');
   const [showCompleted, setShowCompleted] = useState(false);
+  // Al recargar arrastrando hacia abajo
+  const [refreshing, setRefreshing] = useState(false);
   // La tarea abierta, de una en una
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -169,6 +172,13 @@ export default function ChoresScreen() {
   // Siempre la misma función: si cambiara en cada pintado, el botón deslizable reharía su gesto
   // mientras se arrastra
   const openPlan = useCallback(() => router.push('/chores/plan'), []);
+
+  // Recargar arrastrando hacia abajo: vuelve a pedir las tareas sin tapar la lista con la carga
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadTasks(true);
+    setRefreshing(false);
+  };
 
   // Abre o cierra una tarea en su sitio, con una transición suave
   const toggleExpanded = (id: string) => {
@@ -315,7 +325,18 @@ export default function ChoresScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.header}>
           <Text style={styles.title}>TAREAS</Text>
           <Text style={styles.subtitle}>Revisa las labores pendientes</Text>
@@ -469,7 +490,6 @@ function StatusCard({
 }) {
   return (
     <NotchedCard
-      style={styles.fullBleed}
       cornerRadius={STATUS_CORNER}
       buttonWidth={REASSIGN_WIDTH}
       buttonHeight={REASSIGN_HEIGHT}
@@ -802,7 +822,14 @@ function ConfigCard({
             </Animated.View>
           </Animated.View>
         </View>
-        <Text style={styles.cardTitle}>{title}</Text>
+        {/* «Disponibilidad» (14 letras) tiene que caber en una línea en la mitad de la pantalla */}
+        <Text
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          numberOfLines={1}
+          style={styles.cardTitle}>
+          {title}
+        </Text>
         <Text style={styles.cardDescription}>{description}</Text>
       </Animated.View>
     </Pressable>
@@ -821,8 +848,6 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 22,
   },
-  // Sin el margen lateral de la pantalla: la tarjeta de estado llega de borde a borde
-  fullBleed: { marginHorizontal: -PAGE_PADDING },
   header: { minHeight: 85, justifyContent: 'center' },
   title: {
     fontFamily: FONT,
@@ -1050,7 +1075,7 @@ const styles = StyleSheet.create({
       { offsetX: 0, offsetY: 3, blurRadius: 8, color: 'rgba(0, 0, 0, 0.4)' },
     ],
   },
-  cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 22, fontWeight: '600', color: C.text },
+  cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,

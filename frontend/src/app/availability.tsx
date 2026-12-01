@@ -2,7 +2,15 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -49,6 +57,8 @@ export default function AvailabilityScreen() {
   const [saved, setSaved] = useState<MyBlock[]>([]);
   const [selection, setSelection] = useState<Selection>(() => selectionFrom([]));
   const [saving, setSaving] = useState(false);
+  // Al recargar arrastrando hacia abajo
+  const [refreshing, setRefreshing] = useState(false);
   // Hasta que no se han leído de verdad las horas guardadas no se puede editar ni guardar: si no,
   // una carga fallida dejaría todo vacío y «Guardar» borraría la semana entera
   const [loaded, setLoaded] = useState(false);
@@ -103,6 +113,14 @@ export default function AvailabilityScreen() {
       void loadGoogle();
     }, [loaded, loadMine, loadGoogle]),
   );
+
+  // Recargar arrastrando hacia abajo: vuelve a leer las horas guardadas y lo de Google. Lo que se
+  // haya marcado sin guardar se pierde, porque es justo lo que se pide al recargar
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadMine(), loadGoogle()]);
+    setRefreshing(false);
+  };
 
   function toggle(hour: number) {
     if (!loaded) return;
@@ -189,7 +207,16 @@ export default function AvailabilityScreen() {
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.header}>
           <HoverPressable
             accessibilityLabel="Volver"
