@@ -43,24 +43,12 @@ export class AvailabilityService {
             label: b.label?.trim() || null,
         }));
 
-        // Se guarda la semana entera de una vez: una franja de hoy que ya existía y empieza antes
-        // de ahora no es "nueva en el pasado" y no debe impedir guardar el resto
-        const existing = await this.prisma.availabilityBlock.findMany({
-            where: { user_id: userId },
-            select: { day_of_week: true, start_minute: true, end_minute: true },
-        });
-        const alreadySaved = (b: { day_of_week: string; start_minute: number; end_minute: number }) =>
-            existing.some((e) =>
-                e.day_of_week === b.day_of_week
-                && e.start_minute === b.start_minute
-                && e.end_minute === b.end_minute);
-
+        // Las franjas son semanales y recurrentes (sin fecha concreta), así que no se comparan
+        // con la hora actual: una franja del lunes de 08:00 a 10:00 vale para todos los lunes,
+        // aunque hoy sea lunes y ya sean las 12:00
         for (const b of data) {
             if (b.end_minute <= b.start_minute) {
                 throw new BadRequestException('End time must be after start time');
-            }
-            if (b.day_of_week === this.currentDay() && b.start_minute < this.currentMinute() && !alreadySaved(b)) {
-                throw new BadRequestException('Availability cannot start in the past');
             }
         }
         for (const day of DAYS) {
@@ -173,31 +161,6 @@ export class AvailabilityService {
 
     private localTime(value: Date) {
         return new Intl.DateTimeFormat('en-GB', { timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(value);
-    }
-
-    private currentDay() {
-        const day = new Intl.DateTimeFormat('en-US', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            weekday: 'long',
-        }).format(new Date()).toLowerCase();
-        return day === 'monday' ? 'monday'
-            : day === 'tuesday' ? 'tuesday'
-                : day === 'wednesday' ? 'wednesday'
-                    : day === 'thursday' ? 'thursday'
-                        : day === 'friday' ? 'friday'
-                            : day === 'saturday' ? 'saturday'
-                                : 'sunday';
-    }
-
-    private currentMinute() {
-        const parts = new Intl.DateTimeFormat('en-GB', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-        }).formatToParts(new Date());
-        return Number(parts.find((part) => part.type === 'hour')?.value) * 60
-            + Number(parts.find((part) => part.type === 'minute')?.value);
     }
 
     private sort<T extends { day_of_week: string; start_minute: number }>(rows: T[]) {

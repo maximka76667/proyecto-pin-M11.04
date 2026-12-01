@@ -56,28 +56,12 @@ describe('Availability', () => {
     });
 
     it('PA: guarda una franja horaria manual válida y devuelve confirmación', async () => {
-        // El servicio rechaza franjas que empiezan antes de la hora actual del mismo día, así
-        // que el reloj se fija en un lunes por la mañana: sin esto, el test fallaba cada martes
-        // después de las 9:00. Solo se falsea Date; los temporizadores de supertest siguen reales
-        jest.useFakeTimers({
-            now: new Date('2026-11-02T06:00:00.000Z'),
-            doNotFake: [
-                'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
-                'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
-                'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
-            ],
-        });
-        let response: request.Response;
-        try {
-            response = await request(app.getHttpServer())
-                .put('/availability/me')
-                .send({
-                    blocks: [{ day_of_week: 'tuesday', start: '09:00', end: '13:30', label: ' Clases ' }],
-                })
-                .expect(200);
-        } finally {
-            jest.useRealTimers();
-        }
+        const response = await request(app.getHttpServer())
+            .put('/availability/me')
+            .send({
+                blocks: [{ day_of_week: 'tuesday', start: '09:00', end: '13:30', label: ' Clases ' }],
+            })
+            .expect(200);
         expect(response.body).toEqual({ blocks: [] });
         expect(prisma.availabilityBlock.createMany).toHaveBeenCalledWith({
             data: [
@@ -99,38 +83,28 @@ describe('Availability', () => {
         expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('rechaza una franja que empieza antes de la hora actual del mismo día', async () => {
-        const now = new Date();
-        const day = new Intl.DateTimeFormat('en-US', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            weekday: 'long',
-        }).format(now).toLowerCase();
-        const currentMinute = Number(new Intl.DateTimeFormat('en-GB', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-        }).formatToParts(now).find((part) => part.type === 'hour')?.value) * 60
-            + Number(new Intl.DateTimeFormat('en-GB', {
-                timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-                hour: '2-digit',
-                minute: '2-digit',
-                hourCycle: 'h23',
-            }).formatToParts(now).find((part) => part.type === 'minute')?.value);
-        const start = Math.max(0, currentMinute - 2);
-        const end = Math.min(1440, start + 1);
-
-        await request(app.getHttpServer())
-            .put('/availability/me')
-            .send({
-                blocks: [{
-                    day_of_week: day,
-                    start: `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`,
-                    end: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`,
-                }],
-            })
-            .expect(400);
-        expect(prisma.$transaction).not.toHaveBeenCalled();
+    it('acepta una franja semanal cuya hora ya pasó hoy (es recurrente, no una fecha concreta)', async () => {
+        // Lunes 2026-11-02 a las 18:00 en Madrid: la franja de 08:00-10:00 del lunes ya "pasó"
+        // hoy, pero vale para todos los lunes y debe poder guardarse
+        jest.useFakeTimers({
+            now: new Date('2026-11-02T17:00:00.000Z'),
+            doNotFake: [
+                'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+                'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
+                'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+            ],
+        });
+        try {
+            await request(app.getHttpServer())
+                .put('/availability/me')
+                .send({ blocks: [{ day_of_week: 'monday', start: '08:00', end: '10:00' }] })
+                .expect(200);
+        } finally {
+            jest.useRealTimers();
+        }
+        expect(prisma.availabilityBlock.createMany).toHaveBeenCalledWith({
+            data: [expect.objectContaining({ day_of_week: 'monday', start_minute: 480, end_minute: 600 })],
+        });
     });
 
     it('PA: importa los eventos de Google Calendar y actualiza la disponibilidad del hogar', async () => {
