@@ -23,7 +23,7 @@ export default function CreateChoreScreen() {
           category: values.category,
         });
 
-        router.replace({ pathname: '/chores', params: { notice: 'created' } });
+        router.replace({ pathname: '/chores/list', params: { notice: 'created' } });
       }}>
       <View style={styles.infoCard}>
         <MaterialCommunityIcons name="star-outline" size={18} color={Palette.primary} />

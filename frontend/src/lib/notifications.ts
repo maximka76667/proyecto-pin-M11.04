@@ -46,9 +46,10 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
   if (item.type === 'swap_requested' || item.type === 'swap_accepted') {
     return { pathname: '/chores/swaps', params: { swapId: item.reference_id ?? undefined } };
   }
-  // Te toca verificar una tarea: abre la bandeja «Tareas por revisar»
+  // Te toca verificar una tarea: abre Tareas, donde aparece en «Te toca a ti» y se confirma o se
+  // rechaza deslizándola
   if (item.type === 'verification_requested') {
-    return { pathname: '/chores/verify', params: { taskId: item.reference_id ?? undefined } };
+    return { pathname: '/chores' };
   }
   if (item.type.startsWith('expense_')) {
     return {

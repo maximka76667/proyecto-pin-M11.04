@@ -90,7 +90,7 @@ export default function EditChoreScreen() {
           frequency: values.frequency,
         });
         // vuelve a la lista aunque se haya entrado desde los detalles, con el aviso de éxito
-        router.dismissTo({ pathname: '/chores', params: { notice: 'updated' } });
+        router.dismissTo({ pathname: '/chores/list', params: { notice: 'updated' } });
       }}
     />
   );
