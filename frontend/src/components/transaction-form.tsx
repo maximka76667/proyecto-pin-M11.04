@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExpensePalette as Palette } from '@/constants/expense-palette';
+import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
@@ -36,13 +36,12 @@ type Props = {
 const categories: {
   value: TransactionCategory;
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
 }[] = [
-  { value: 'supplies', label: 'Compra', icon: 'cart-outline' },
-  { value: 'utilities', label: 'Suministros', icon: 'flash-outline' },
-  { value: 'maintenance', label: 'Hogar', icon: 'home-outline' },
-  { value: 'entertainment', label: 'Ocio', icon: 'movie-outline' },
-  { value: 'other', label: 'Otro', icon: 'dots-horizontal' },
+  { value: 'supplies', label: 'Compra' },
+  { value: 'utilities', label: 'Suministros' },
+  { value: 'maintenance', label: 'Hogar' },
+  { value: 'entertainment', label: 'Ocio' },
+  { value: 'other', label: 'Otro' },
 ];
 
 function today() {
@@ -206,7 +205,7 @@ export function TransactionForm({
               onPress={() => setCategory(item.value)}
               style={[styles.chip, selected && styles.chipActive]}>
               <MaterialCommunityIcons
-                name={item.icon}
+                name={expenseIcon(item.value)}
                 size={18}
                 color={selected ? Palette.onPrimary : Palette.primary}
               />

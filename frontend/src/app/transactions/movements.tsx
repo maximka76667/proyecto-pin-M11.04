@@ -12,6 +12,7 @@ import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
+  expenseCategory,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
@@ -112,24 +113,24 @@ export default function Movements() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
         <Pressable onPress={() => router.replace('/transactions')} hitSlop={12} style={styles.back}>
-          <MaterialCommunityIcons name="chevron-left" size={24} color={C.text} />
+          <MaterialCommunityIcons name="chevron-left" size={18} color={C.text} />
         </Pressable>
         <View style={styles.header}>
           <Text style={styles.title}>MOVIMIENTOS</Text>
           <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
         </View>
-        {loading ? <LoadingIndicator color="#E5FF3B" size="large" /> : null}
+        {loading ? <LoadingIndicator color={C.accent} size="large" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {!loading && entries.length === 0 && !error ? (
           <Text style={styles.empty}>Aún no hay movimientos.</Text>
         ) : null}
-        {groups.map((group) => (
-          <View key={group.key} style={styles.group}>
+        {groups.map((group, index) => (
+          <View key={group.key} style={[styles.group, index === 0 && styles.firstGroup]}>
             <Text style={styles.dateHeading}>{dateLabel(group.date)}</Text>
             <View style={styles.rows}>
               {group.entries.map((entry) => {
                 const balance = balanceFor(entry);
-                const tone = expenseTone(entry.kind === 'receipt' ? 'other' : entry.category);
+                const tone = expenseTone(expenseCategory(entry));
                 return (
                   <Pressable
                     key={entry.id}
@@ -218,12 +219,11 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 393,
     alignSelf: 'center',
-    paddingHorizontal: 26,
-    paddingTop: 12,
-    paddingBottom: 36,
-    gap: 24,
+    paddingHorizontal: 20,
+    paddingTop: 21,
+    paddingBottom: 78,
   },
   back: {
     width: 32,
@@ -231,37 +231,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,
-    backgroundColor: '#3D3D3D',
+    backgroundColor: C.backButtonBackground,
   },
-  header: { marginTop: -7 },
+  header: { marginTop: 8 },
   title: {
     fontFamily: FONT,
-    fontSize: 34,
-    lineHeight: 39,
-    fontWeight: '600',
-    letterSpacing: -0.5,
+    fontSize: 36,
+    lineHeight: 43,
+    fontWeight: '500',
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 12, color: C.secondary },
-  group: { gap: 10, marginTop: 17 },
-  dateHeading: { fontFamily: FONT, fontSize: 11, color: C.secondary, textTransform: 'lowercase' },
-  rows: { gap: 10 },
+  subtitle: {
+    marginTop: -7,
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 22,
+    color: C.text,
+  },
+  group: { marginTop: 36 },
+  firstGroup: { marginTop: 59 },
+  dateHeading: {
+    marginLeft: 1,
+    marginBottom: 9,
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 22,
+    color: C.text,
+    textTransform: 'lowercase',
+  },
+  rows: { gap: 12 },
   row: {
-    minHeight: 56,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderWidth: 1.3,
+    gap: 8,
+    paddingHorizontal: 24,
+    borderWidth: 1,
     borderRadius: 30,
   },
-  rowCopy: { flex: 1, gap: 2 },
-  rowMeta: { alignItems: 'flex-end', gap: 2, maxWidth: '48%' },
-  name: { fontFamily: FONT, fontSize: 14, color: C.text },
-  paidBy: { fontFamily: FONT, fontSize: 10, color: C.muted },
-  amount: { fontFamily: FONT, fontSize: 17, color: C.text },
+  rowCopy: { flex: 1, minWidth: 0 },
+  rowMeta: { flexShrink: 0, alignItems: 'flex-end' },
+  name: { fontFamily: FONT, fontSize: 16, lineHeight: 22, color: C.text },
+  paidBy: {
+    marginTop: -3,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 18,
+    color: C.secondary,
+  },
+  amount: { fontFamily: FONT, fontSize: 18, lineHeight: 22, color: C.text },
   empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
   pressed: { opacity: 0.78 },
   error: { fontFamily: FONT, fontSize: 13, color: C.error },
@@ -278,7 +298,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
     borderRadius: 22,
-    backgroundColor: '#303030',
+    backgroundColor: C.surface,
   },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   cancelButton: {

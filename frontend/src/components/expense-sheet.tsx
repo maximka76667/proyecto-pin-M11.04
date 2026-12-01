@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import {
   balanceText,
   categoryLabel,
@@ -9,6 +9,7 @@ import {
   describeShare,
   ExpenseItem,
   ExpenseListEntry,
+  expenseCategory,
   myBalanceCents,
   myReceiptBalanceCents,
 } from '@/lib/expenses';
@@ -126,15 +127,15 @@ function SheetContent({
   const settlement = !isReceipt && entry.type === 'SETTLEMENT';
   const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
   const myCents = isReceipt ? myReceiptBalanceCents(entry, userId) : myBalanceCents(entry, userId);
-  const tone = expenseTone(isReceipt ? 'other' : entry.category);
+  const tone = expenseTone(expenseCategory(entry));
 
   return (
     <>
       <View style={styles.handle} />
       <View style={styles.header}>
-        <View style={[styles.headerIcon, { backgroundColor: tone.background }]}>
+        <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
           <MaterialCommunityIcons
-            name={isReceipt ? 'receipt-text-outline' : 'cash-multiple'}
+            name={expenseIcon(expenseCategory(entry))}
             size={23}
             color={tone.border}
           />
@@ -309,7 +310,7 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#626262',
+    borderColor: C.border,
     borderRadius: 14,
     backgroundColor: C.surface,
   },

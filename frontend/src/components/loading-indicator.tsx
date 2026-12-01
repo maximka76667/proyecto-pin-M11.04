@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
+import { ExpensePalette } from '@/constants/expense-palette';
+
 type Props = {
   size?: 'small' | 'large' | number;
   color?: ColorValue;
@@ -37,6 +39,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#191919',
+    backgroundColor: ExpensePalette.background,
   },
 });
