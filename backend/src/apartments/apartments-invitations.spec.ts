@@ -149,6 +149,10 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
         full_name: 'Alex',
         email: null,
         is_landlord: false,
+        // Semana entera libre, creada junto al usuario en la misma transacción
+        availability_free_slots: { create: expect.arrayContaining([
+          { day_of_week: 'sunday', start_minute: 0, end_minute: 1440 },
+        ]) },
       },
       select: { id: true, full_name: true },
     });
