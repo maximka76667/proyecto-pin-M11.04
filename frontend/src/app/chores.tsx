@@ -288,9 +288,10 @@ export default function ChoresScreen() {
           right={{
             label: `Hecha${points}`,
             armedLabel: 'Suelta para marcarla',
+            busyLabel: 'Marcando…',
             trail: CONFIRM_TRAIL,
           }}
-          onRight={() => void markDone(row)}>
+          onRight={() => markDone(row)}>
           {pill}
         </SwipeRow>
       );
@@ -304,6 +305,7 @@ export default function ChoresScreen() {
           right={{
             label: 'Confirmar',
             armedLabel: 'Suelta para confirmar',
+            busyLabel: 'Confirmando…',
             trail: CONFIRM_TRAIL,
           }}
           left={{
@@ -311,7 +313,7 @@ export default function ChoresScreen() {
             armedLabel: 'Suelta para rechazar',
             trail: REJECT_TRAIL,
           }}
-          onRight={() => void approve(row)}
+          onRight={() => approve(row)}
           onLeft={() => {
             setRejectError('');
             setRejecting(row);
@@ -700,17 +702,27 @@ function TaskPill({
         <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, look.text]}>
           {task.title}
         </Text>
-        {look.chip ? (
-          <View style={[styles.chip, look.chip]}>
-            <Text style={styles.chipText} numberOfLines={1}>
+        {/* La etiqueta y la flecha, juntas y centradas entre sí */}
+        <View style={styles.taskTrailing}>
+          {look.chip ? (
+            <View style={[styles.chip, look.chip]}>
+              <Text style={styles.chipText} numberOfLines={1}>
+                {look.labelText}
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.assignee, look.label]} numberOfLines={1}>
               {look.labelText}
             </Text>
-          </View>
-        ) : (
-          <Text style={[styles.assignee, look.label]} numberOfLines={1}>
-            {look.labelText}
-          </Text>
-        )}
+          )}
+          {/* Indica que la tarea se puede abrir (y cerrar) tocándola */}
+          <MaterialCommunityIcons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color={done ? C.secondary : C.onPrimary}
+            style={styles.taskChevron}
+          />
+        </View>
       </View>
       {expanded ? (
         <View style={styles.taskDetails}>
@@ -832,8 +844,14 @@ const styles = StyleSheet.create({
   },
   taskPill: {
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    // Unos 20 por la izquierda, como en el diseño, y un poco más por la derecha, donde está la flecha
+    paddingLeft: 20,
+    paddingRight: 22,
     borderRadius: 22,
+    // El borde (transparente en casi todas) ocupa siempre su sitio, para que la tarea completada,
+    // que sí lo enseña, mida lo mismo que las demás
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   // La fila de arriba: el título y la etiqueta
   taskTop: {
@@ -844,6 +862,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   taskPillExpanded: { paddingBottom: 14 },
+  // La etiqueta y la flecha: una fila con las dos centradas
+  taskTrailing: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
+  taskChevron: { opacity: 0.7 },
   // Lo que se ve al abrir la tarea
   taskDetails: { gap: 6 },
   detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
@@ -857,17 +878,24 @@ const styles = StyleSheet.create({
   },
   // Mía: verde
   taskPillPending: { backgroundColor: C.accent },
-  // Ya completada: gris apagado
-  taskPillDone: { backgroundColor: C.surface },
+  // Ya completada: solo el contorno gris, sin relleno, como en el diseño
+  taskPillDone: { backgroundColor: 'transparent', borderColor: C.border },
   // De otra persona: rosa
   taskPillOther: { backgroundColor: OTHER_FILL },
   // Con una etiqueta de estado dentro: menos relleno a la derecha, para que quede equilibrada
   // Esperando verificación de otra persona y sin que me toque a mí: más apagada
   taskPillDim: { opacity: 0.7 },
-  taskPillWithChip: { paddingRight: 8 },
+  taskPillWithChip: { paddingRight: 16 },
   // Etiqueta de estado dentro de la tarea: su color dice quién tiene que actuar ahora
   chip: { flexShrink: 0, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
-  chipText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+  chipText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 16,
+    includeFontPadding: false,
+    color: C.onPrimary,
+  },
   chipOther: { backgroundColor: OTHER_FILL },
   chipMine: { backgroundColor: C.accent },
   chipOtherDeep: { backgroundColor: OTHER_DEEP },
@@ -876,7 +904,15 @@ const styles = StyleSheet.create({
   // Hecha pero sin verificar todavía: tachada, pero con el texto oscuro (no gris) y con su color
   taskTextWaiting: { color: 'rgba(0, 0, 0, 0.65)', textDecorationLine: 'line-through' },
   taskTextDone: { color: C.secondary, textDecorationLine: 'line-through' },
-  assignee: { fontFamily: FONT, fontSize: 12, fontWeight: '400', color: C.onPrimary, opacity: 0.6 },
+  assignee: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    color: C.onPrimary,
+    opacity: 0.6,
+    lineHeight: 16,
+    includeFontPadding: false,
+  },
   assigneeDone: { color: C.secondary },
   empty: { fontFamily: FONT, fontSize: 13, color: C.secondary, textAlign: 'center' },
   error: { fontFamily: FONT, fontSize: 14, color: C.error, textAlign: 'center' },

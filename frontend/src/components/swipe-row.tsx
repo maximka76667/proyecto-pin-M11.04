@@ -25,6 +25,8 @@ export type SwipeAction = {
   // activa). Hay que ser breve: solo caben unos 150 píxeles
   label: string;
   armedLabel: string;
+  // Lo que pone mientras la acción se está haciendo (si es lenta), con la fila sujeta abierta
+  busyLabel?: string;
   // Colores de la estela
   trail: TrailColors;
 };
@@ -34,8 +36,9 @@ type Props = {
   // Deslizar a la derecha (la estela sale por la izquierda) y a la izquierda
   right?: SwipeAction;
   left?: SwipeAction;
-  onRight?: () => void;
-  onLeft?: () => void;
+  // Si devuelven una promesa, la fila se queda abierta, en su estado de «hecho», hasta que termina
+  onRight?: () => void | Promise<void>;
+  onLeft?: () => void | Promise<void>;
   disabled?: boolean;
   // Da un tirón corto al aparecer, para que se vea que se puede deslizar
   hint?: boolean;
@@ -45,17 +48,20 @@ type Props = {
 // acción (el mismo estilo que la del botón «Reasignar»). La tarea no se mueve: se queda pegada al
 // lado contrario y solo se estrecha. La estela ocupa siempre todo el ancho de la fila, detrás de
 // la tarea, y es la tarea la que la va destapando. Si se suelta pasado el umbral se ejecuta; si no,
-// no pasa nada. En los dos casos vuelve a su ancho. Los toques siguen llegando a lo que haya
-// dentro: solo se queda con los gestos claramente horizontales
+// no pasa nada. Vuelve a su ancho, salvo si la acción tarda (devuelve una promesa): entonces se
+// queda abierta, en su estado de «hecho», hasta que termina. Los toques siguen llegando a lo que
+// haya dentro: solo se queda con los gestos claramente horizontales
 export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hint }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [x] = useState(() => new Animated.Value(0));
   const [armed, setArmed] = useState<'right' | 'left' | null>(null);
   // Las rayas solo se mueven mientras se arrastra
   const [moving, setMoving] = useState(false);
+  // Por qué lado se está haciendo una acción lenta (la fila se queda abierta mientras tanto)
+  const [holding, setHolding] = useState<'right' | 'left' | null>(null);
 
-  const canRight = !disabled && Boolean(right && onRight);
-  const canLeft = !disabled && Boolean(left && onLeft);
+  const canRight = !disabled && !holding && Boolean(right && onRight);
+  const canLeft = !disabled && !holding && Boolean(left && onLeft);
   const threshold = size.width * THRESHOLD_RATIO;
   const max = size.width * MAX_RATIO;
 
@@ -73,6 +79,27 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
     const snapBack = () =>
       Animated.spring(x, { toValue: 0, useNativeDriver: false, speed: 14, bounciness: 6 }).start();
 
+    // Ejecuta la acción. Si tarda, la fila se queda abierta del todo hasta que termina y entonces
+    // vuelve; si no, vuelve ya
+    const run = (action: (() => void | Promise<void>) | undefined, side: 'right' | 'left') => {
+      const result = action?.();
+      if (result && typeof (result as Promise<void>).then === 'function') {
+        setHolding(side);
+        Animated.spring(x, {
+          toValue: side === 'right' ? max : -max,
+          useNativeDriver: false,
+          speed: 14,
+          bounciness: 4,
+        }).start();
+        void (result as Promise<void>).finally(() => {
+          setHolding(null);
+          snapBack();
+        });
+      } else {
+        snapBack();
+      }
+    };
+
     return PanResponder.create({
       // Los toques son de lo que hay dentro; solo se reclama el gesto al arrastrar
       onStartShouldSetPanResponder: () => false,
@@ -84,9 +111,9 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
       onPanResponderMove: (_, g) =>
         x.setValue(Math.max(canLeft ? -max : 0, Math.min(canRight ? max : 0, g.dx))),
       onPanResponderRelease: (_, g) => {
-        if (canRight && g.dx >= threshold) onRight?.();
-        else if (canLeft && g.dx <= -threshold) onLeft?.();
-        snapBack();
+        if (canRight && g.dx >= threshold) run(onRight, 'right');
+        else if (canLeft && g.dx <= -threshold) run(onLeft, 'left');
+        else snapBack();
       },
       onPanResponderTerminate: snapBack,
     });
@@ -163,7 +190,11 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
               style={[styles.label, right.trail.label ? { color: right.trail.label } : null]}
               numberOfLines={1}
               ellipsizeMode="clip">
-              {armed === 'right' ? right.armedLabel : right.label}
+              {holding === 'right'
+                ? (right.busyLabel ?? right.armedLabel)
+                : armed === 'right'
+                  ? right.armedLabel
+                  : right.label}
             </Text>
           </View>
         </Animated.View>
@@ -195,7 +226,11 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
               ]}
               numberOfLines={1}
               ellipsizeMode="clip">
-              {armed === 'left' ? left.armedLabel : left.label}
+              {holding === 'left'
+                ? (left.busyLabel ?? left.armedLabel)
+                : armed === 'left'
+                  ? left.armedLabel
+                  : left.label}
             </Text>
           </View>
         </Animated.View>

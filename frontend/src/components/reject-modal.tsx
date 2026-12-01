@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -10,7 +11,6 @@ import {
   View,
 } from 'react-native';
 
-import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 
 const FONT = 'Aspekta';
@@ -83,7 +83,10 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
                 pressed && styles.pressed,
               ]}>
               {loading ? (
-                <LoadingIndicator color={C.onPrimary} />
+                <View style={styles.loading}>
+                  <ActivityIndicator size="small" color={C.onPrimary} />
+                  <Text style={styles.confirmText}>Rechazando…</Text>
+                </View>
               ) : (
                 <Text style={styles.confirmText}>Rechazar</Text>
               )}
@@ -137,6 +140,7 @@ const styles = StyleSheet.create({
   cancelText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
   confirm: { backgroundColor: C.error },
   confirmText: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.onPrimary },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.75 },
 });
