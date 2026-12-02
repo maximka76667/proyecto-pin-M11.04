@@ -55,7 +55,7 @@ export function closeChoreForm() {
   if (router.canGoBack()) {
     router.back();
   } else {
-    router.replace('/chores');
+    router.replace('/chores/list');
   }
 }
 

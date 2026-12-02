@@ -9,7 +9,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { crearPrismaEnMemoria, type Fila } from '../../test/prisma-en-memoria';
+import { crearPrismaEnMemoria, semanaLibre, type Fila } from '../../test/prisma-en-memoria';
 import { configureApp } from '../app.setup';
 import { AuthMiddleware } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
@@ -99,6 +99,7 @@ function sembrar() {
       nuevoUsuario(BETO, 'Beto Ruiz'),
       nuevoUsuario(CARLA, 'Carla Gómez'),
     ],
+    AvailabilityFreeSlot: semanaLibre([ANA, BETO, CARLA]),
     Apartment: [
       { id: PISO, address: 'Calle Mayor, 1', name: 'Calle Mayor', invite_code: randomUUID(), landlord_id: null },
     ],

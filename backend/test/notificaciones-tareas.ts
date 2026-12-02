@@ -21,7 +21,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { TaskSwapsService } from '../src/tasks/task-swaps.service';
 import { TasksController } from '../src/tasks/tasks.controller';
 import { TasksService } from '../src/tasks/tasks.service';
-import { crearPrismaEnMemoria, type Fila } from './prisma-en-memoria';
+import { crearPrismaEnMemoria, semanaLibre, type Fila } from './prisma-en-memoria';
 
 // Lo que comparten los specs de UT1019 · notificaciones de tareas (src/notifications/*.spec.ts):
 // un spec por PA, todos sobre los mismos datos.
@@ -151,6 +151,7 @@ export function sembrar() {
       nuevoUsuario(CARLA, 'Carla Gómez'),
       nuevoUsuario(DANI, 'Dani Pérez'),
     ],
+    AvailabilityFreeSlot: semanaLibre([ANA, BETO, CARLA, DANI]),
     Apartment: [nuevoPiso(PISO, 'Calle Mayor'), nuevoPiso(OTRO_PISO, 'Calle Luna')],
     UserApartment: [
       { user_id: ANA, apartment_id: PISO },

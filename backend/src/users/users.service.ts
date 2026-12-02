@@ -282,6 +282,21 @@ export class UsersService {
     }
   }
 
+  // Tutorial de bienvenida (UT1148). Solo escribe si todavía no estaba marcado, así que se
+  // puede llamar varias veces (Omitir y Terminar, o dos dispositivos) y se queda la primera fecha
+  async completeTutorial(userId: string) {
+    await this.prisma.user.updateMany({
+      where: { id: userId, tutorial_completed_at: null },
+      data: { tutorial_completed_at: new Date() },
+    });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { tutorial_completed_at: true },
+    });
+    if (!user) throw new UnauthorizedException('Sesión no válida');
+    return { tutorial_completed_at: user.tutorial_completed_at };
+  }
+
   async getUserNames(userIds: string[]): Promise<Record<string, string>> {
     if (userIds.length === 0) {
       return {};

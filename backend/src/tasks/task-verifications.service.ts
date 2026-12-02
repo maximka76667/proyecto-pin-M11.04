@@ -56,6 +56,8 @@ export class TaskVerificationsService {
   // verificador; si no hay nadie más, la tarea se completa directamente
   async submit(assignmentId: string, userId: string) {
     const assignment = await this.load(assignmentId);
+    // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
+    await this.assertMember(assignment.task.apartment_id, userId);
     if (assignment.user_id !== userId) {
       throw new ForbiddenException('Solo quien tiene la tarea puede marcarla como hecha');
     }
@@ -296,6 +298,8 @@ export class TaskVerificationsService {
   // esperando verificación y que el usuario es su verificador
   private async loadForVerifier(assignmentId: string, userId: string) {
     const first = await this.load(assignmentId);
+    // UT1017 (PA-1017.01): antes de reasignar nada, que quien llama sea de la casa
+    await this.assertMember(first.task.apartment_id, userId);
     await this.reassignExpired(first.task.apartment_id);
     const assignment = await this.load(assignmentId);
 

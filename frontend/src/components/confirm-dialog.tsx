@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette } from '@/constants/onboarding';
 
@@ -11,6 +12,10 @@ type ConfirmDialogProps = {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   onCancel: () => void;
   onConfirm: () => void;
+  // 'danger' (rojo, por defecto) para lo que no se deshace; 'primary' (verde) para el resto
+  tone?: 'danger' | 'primary';
+  // Mientras se envía: rueda en el botón y los dos botones desactivados
+  loading?: boolean;
 };
 
 // Confirmación genérica con el mismo aspecto que DeleteChoreDialog (p. ej. cerrar sesión)
@@ -22,22 +27,43 @@ export function ConfirmDialog({
   icon,
   onCancel,
   onConfirm,
+  tone = 'danger',
+  loading = false,
 }: ConfirmDialogProps) {
+  const primary = tone === 'primary';
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <View style={styles.dialog} accessibilityRole="alert">
-          <View style={styles.icon}>
-            <MaterialCommunityIcons name={icon} size={24} color={Palette.error} />
+          <View style={[styles.icon, primary && styles.iconPrimary]}>
+            <MaterialCommunityIcons
+              name={icon}
+              size={24}
+              color={primary ? Palette.primary : Palette.error}
+            />
           </View>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
           <View style={styles.actions}>
-            <Pressable onPress={onCancel} accessibilityRole="button" style={styles.cancelButton}>
+            <Pressable
+              onPress={onCancel}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: loading }}
+              style={styles.cancelButton}>
               <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
-            <Pressable onPress={onConfirm} accessibilityRole="button" style={styles.confirmButton}>
-              <Text style={styles.confirmText}>{confirmLabel}</Text>
+            <Pressable
+              onPress={onConfirm}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: loading, busy: loading }}
+              style={[styles.confirmButton, primary && styles.confirmPrimary]}>
+              {loading ? (
+                <LoadingIndicator color={Palette.onPrimary} />
+              ) : (
+                <Text style={styles.confirmText}>{confirmLabel}</Text>
+              )}
             </Pressable>
           </View>
         </View>
@@ -70,6 +96,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: '#FBE9E7',
   },
+  iconPrimary: { backgroundColor: Palette.mint },
   title: { fontSize: 22, fontWeight: '800', color: Palette.text },
   message: { fontSize: 15, lineHeight: 22, color: Palette.textSecondary },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
@@ -90,5 +117,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: Palette.error,
   },
+  confirmPrimary: { backgroundColor: Palette.primary },
   confirmText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
 });

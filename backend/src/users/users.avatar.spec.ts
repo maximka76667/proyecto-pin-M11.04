@@ -53,7 +53,7 @@ describe('PA-1016.05 y PA-1016.06 · foto de perfil (POST /users/me/avatar)', ()
       findMany: jest.fn(),
       update: jest.fn(),
     },
-    apartment: { findUnique: jest.fn() },
+    userApartment: { findUnique: jest.fn() },
   };
 
   const mensajes = (body: { message: string | string[] }) =>
@@ -142,7 +142,8 @@ describe('PA-1016.05 y PA-1016.06 · foto de perfil (POST /users/me/avatar)', ()
           ),
         ),
     );
-    prisma.apartment.findUnique.mockResolvedValue({ id: PISO });
+    // Quien pide la lista de miembros vive en el piso (UT1017)
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: ALEX });
   });
 
   afterEach(() => {

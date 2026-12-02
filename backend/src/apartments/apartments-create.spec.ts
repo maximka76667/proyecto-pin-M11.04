@@ -19,6 +19,7 @@ describe('Creación de apartamentos', () => {
     },
     userApartment: {
       create: jest.fn(),
+      findFirst: jest.fn(),
     },
     $transaction: jest.fn(),
   };
@@ -53,6 +54,8 @@ describe('Creación de apartamentos', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Todavía no vive en ningún piso (UT1017: cada persona vive en uno solo)
+    prisma.userApartment.findFirst.mockResolvedValue(null);
   });
 
   it('rechaza un nombre vacío con 400 sin escribir en la base de datos', async () => {
@@ -117,5 +120,18 @@ describe('Creación de apartamentos', () => {
       data: { user_id: usuarioActual, apartment_id: apartment.id },
     });
     expect(response.body).toEqual(apartment);
+  });
+
+  // UT1017: cada persona vive en un solo piso
+  it('no deja crear un piso a quien ya vive en otro: 409 sin escribir en la base de datos', async () => {
+    prisma.userApartment.findFirst.mockResolvedValue({ apartment_id: apartment.id });
+
+    const response = await request(app.getHttpServer())
+      .post('/apartments')
+      .send({ name: 'PisoNuevo', address: 'Calle Luna 1' })
+      .expect(409);
+
+    expect(response.body.message).toBe('Sal de tu piso antes de crear otro');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

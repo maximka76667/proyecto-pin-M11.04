@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -13,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
 import { Palette, Radius } from '@/constants/onboarding';
@@ -182,7 +182,7 @@ export default function ChoreDetailsScreen() {
     try {
       await api('DELETE', `/tasks/${encodeURIComponent(taskId)}`);
       setDeleteDialogVisible(false);
-      router.dismissTo({ pathname: '/chores', params: { notice: 'deleted' } });
+      router.dismissTo({ pathname: '/chores/list', params: { notice: 'deleted' } });
     } catch (e) {
       setDeleteError(errorMessage(e));
     } finally {
@@ -536,7 +536,7 @@ export default function ChoreDetailsScreen() {
           </Pressable>
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {task ? (
           <View style={styles.hero}>
@@ -623,7 +623,7 @@ export default function ChoreDetailsScreen() {
                 !myOpenAssignment && !iCompletedIt && !myWaitingAssignment && styles.disabledButton,
               ]}>
               {completing ? (
-                <ActivityIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={Palette.onPrimary} />
               ) : (
                 <MaterialCommunityIcons
                   name="check-circle-outline"
@@ -659,7 +659,7 @@ export default function ChoreDetailsScreen() {
                 onPress={() => void cancelSwapRequest()}
                 style={[styles.secondaryButton, styles.deleteButton]}>
                 {swapCancelling ? (
-                  <ActivityIndicator color={Palette.error} />
+                  <LoadingIndicator color={Palette.error} />
                 ) : (
                   <MaterialCommunityIcons
                     name="close-circle-outline"
@@ -795,7 +795,7 @@ export default function ChoreDetailsScreen() {
             ) : null}
             <Text style={styles.sectionLabel}>PERSONA</Text>
             {membersLoading ? (
-              <ActivityIndicator color={Palette.primary} />
+              <LoadingIndicator color={Palette.primary} />
             ) : membersError ? (
               <Text style={styles.error}>{membersError}</Text>
             ) : members.length === 0 ? (
@@ -898,7 +898,7 @@ export default function ChoreDetailsScreen() {
                 (checkingAvailability || selectedBusy.length > 0) && styles.actionButtonDisabled,
               ]}>
               {assignmentSaving ? (
-                <ActivityIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={Palette.onPrimary} />
               ) : (
                 <>
                   <Text style={styles.actionText}>Confirmar asignación</Text>

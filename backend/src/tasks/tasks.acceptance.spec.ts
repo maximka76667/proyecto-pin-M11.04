@@ -78,10 +78,15 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
           ids.map((id) => ({
             id,
             full_name: id === usuarioOcupadoId ? 'Persona ocupada' : 'Persona libre',
-            availability_blocks:
+            // Las franjas guardadas son las libres. La persona ocupada tiene clase el martes
+            // de 09:00 a 11:00, así que ese día solo está libre antes y después
+            availability_free_slots:
               id === usuarioOcupadoId
-                ? [{ day_of_week: 'tuesday', start_minute: 540, end_minute: 660 }]
-                : [],
+                ? [
+                    { day_of_week: 'tuesday', start_minute: 0, end_minute: 540 },
+                    { day_of_week: 'tuesday', start_minute: 660, end_minute: 1440 },
+                  ]
+                : [{ day_of_week: 'tuesday', start_minute: 0, end_minute: 1440 }],
             google_busy_blocks: [],
           })),
         );
@@ -107,12 +112,15 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
   }
 
   it('PA-1524.01 crea la tarea del martes y la asigna al integrante disponible aunque otro esté ocupado', async () => {
-    const tarea = await tasks.create({
-      apartment_id: hogarId,
-      title: 'Limpiar cocina',
-      frequency: 'none',
-      duration_minutes: 30,
-    });
+    const tarea = await tasks.create(
+      {
+        apartment_id: hogarId,
+        title: 'Limpiar cocina',
+        frequency: 'none',
+        duration_minutes: 30,
+      },
+      usuarioActualId,
+    );
     const disponibilidad = await comprobarDisponibilidad(usuarioLibreId, '09:30');
     const asignacion = await tasks.createAssignment(
       tareaId,

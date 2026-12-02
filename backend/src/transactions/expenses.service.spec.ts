@@ -41,7 +41,7 @@ describe('ExpensesService', () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
-    userApartment: { findMany: jest.fn() },
+    userApartment: { findMany: jest.fn(), findUnique: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -93,6 +93,13 @@ describe('ExpensesService', () => {
         Promise.resolve(
           where.user_id.in.filter((id) => id !== AJENO).map((user_id) => ({ user_id })),
         ),
+    );
+    // Todos son de la casa menos AJENO (UT1017, PA-1017.01)
+    prisma.userApartment.findUnique.mockImplementation(
+      ({ where }: { where: { user_id_apartment_id: { user_id: string } } }) => {
+        const { user_id } = where.user_id_apartment_id;
+        return Promise.resolve(user_id === AJENO ? null : { user_id });
+      },
     );
     // La transacción interactiva recibe el cliente; en el test es el propio mock
     prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
@@ -584,4 +591,22 @@ describe('ExpensesService', () => {
     });
   });
 
+  // UT1017 · PA-1017.01: quien no es de la casa (o ya no lo es) no ve ni toca sus gastos
+  describe('PA-1017.01 · alguien que no es de la casa', () => {
+    it('no ve la lista de gastos de la casa', async () => {
+      await expect(service.list(PISO, AJENO)).rejects.toThrow('No perteneces a este piso');
+      expect(prisma.expense.findMany).not.toHaveBeenCalled();
+    });
+
+    it('no edita ni borra un gasto que pagó cuando vivía allí', async () => {
+      prisma.expense.findUnique.mockResolvedValue(gasto({ payer_id: AJENO }));
+
+      await expect(service.update('gasto-1', cambios(), AJENO)).rejects.toThrow(
+        'No perteneces a este piso',
+      );
+      await expect(service.remove('gasto-1', 3, AJENO)).rejects.toThrow(ForbiddenException);
+      expect(prisma.expense.updateMany).not.toHaveBeenCalled();
+      expect(prisma.expense.deleteMany).not.toHaveBeenCalled();
+    });
+  });
 });

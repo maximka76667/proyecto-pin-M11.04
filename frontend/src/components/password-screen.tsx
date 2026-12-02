@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Palette, Radius } from '@/constants/onboarding';
@@ -105,7 +105,7 @@ export function PasswordScreen({
                 (pressed || loading) && styles.submitPressed,
               ]}>
               {loading ? (
-                <ActivityIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={Palette.onPrimary} />
               ) : (
                 <Text style={styles.submitText}>{submitLabel}</Text>
               )}

@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { ChoreForm, closeChoreForm, type ChoreFormValues } from '@/components/chore-form';
 import { Palette } from '@/constants/onboarding';
@@ -59,7 +60,7 @@ export default function EditChoreScreen() {
           <Pressable onPress={closeChoreForm} hitSlop={12} accessibilityLabel="Cerrar">
             <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
           </Pressable>
-          {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+          {loading ? <LoadingIndicator color={Palette.primary} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
       </SafeAreaView>
@@ -89,7 +90,7 @@ export default function EditChoreScreen() {
           frequency: values.frequency,
         });
         // vuelve a la lista aunque se haya entrado desde los detalles, con el aviso de éxito
-        router.dismissTo({ pathname: '/chores', params: { notice: 'updated' } });
+        router.dismissTo({ pathname: '/chores/list', params: { notice: 'updated' } });
       }}
     />
   );

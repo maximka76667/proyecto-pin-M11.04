@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { LIMIT_MESSAGE, ReceiptItem, receiptTotals } from '@/components/receipt-editor';
 import { Palette } from '@/constants/onboarding';
@@ -169,7 +170,7 @@ export function ReceiptSplit({
     <>
       <Text style={styles.label}>¿Quién comparte cada producto?</Text>
       {loadingMembers ? (
-        <ActivityIndicator color={Palette.primary} />
+        <LoadingIndicator color={Palette.primary} />
       ) : members.length < 2 ? (
         <Text style={styles.empty}>No hay más miembros en este piso para repartir el gasto.</Text>
       ) : (
@@ -237,7 +238,7 @@ export function ReceiptSplit({
         disabled={saving || loadingMembers}
         style={styles.primaryButton}>
         {saving ? (
-          <ActivityIndicator color={Palette.onPrimary} />
+          <LoadingIndicator color={Palette.onPrimary} />
         ) : (
           <>
             <Text style={styles.primaryButtonText}>Crear gasto compartido</Text>

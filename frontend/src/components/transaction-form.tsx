@@ -1,22 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { Palette, Radius } from '@/constants/onboarding';
+import { Radius } from '@/constants/onboarding';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
+const FONT = 'Aspekta';
 
 export type TransactionFormValues = {
   amount: string;
@@ -35,18 +30,18 @@ type Props = {
   allowMultipleDebtors?: boolean;
   excludeCurrentUser?: boolean;
   allowDebtorChange?: boolean;
+  presentation?: 'screen' | 'card';
 };
 
 const categories: {
   value: TransactionCategory;
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
 }[] = [
-  { value: 'supplies', label: 'Compra', icon: 'cart-outline' },
-  { value: 'utilities', label: 'Suministros', icon: 'flash-outline' },
-  { value: 'maintenance', label: 'Hogar', icon: 'home-outline' },
-  { value: 'entertainment', label: 'Ocio', icon: 'movie-outline' },
-  { value: 'other', label: 'Otro', icon: 'dots-horizontal' },
+  { value: 'supplies', label: 'Compra' },
+  { value: 'utilities', label: 'Suministros' },
+  { value: 'maintenance', label: 'Hogar' },
+  { value: 'entertainment', label: 'Ocio' },
+  { value: 'other', label: 'Otro' },
 ];
 
 function today() {
@@ -62,6 +57,7 @@ export function TransactionForm({
   allowMultipleDebtors = true,
   excludeCurrentUser = false,
   allowDebtorChange = true,
+  presentation = 'screen',
 }: Props) {
   const [amount, setAmount] = useState(initialValues?.amount ?? '');
   const [concept, setConcept] = useState(initialValues?.concept ?? '');
@@ -148,164 +144,170 @@ export function TransactionForm({
     }
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.topBar}>
-          <Pressable onPress={onCancel} hitSlop={12}>
-            <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
-          </Pressable>
-          <Text style={styles.screenTitle}>{title}</Text>
-          <Pressable onPress={save} disabled={saving} hitSlop={12}>
-            {saving ? (
-              <ActivityIndicator color={Palette.primary} />
-            ) : (
-              <Text style={styles.saveLink}>Guardar</Text>
-            )}
-          </Pressable>
-        </View>
+  const form = (
+    <ScrollView
+      style={presentation === 'card' ? styles.cardScroll : undefined}
+      contentContainerStyle={[styles.container, presentation === 'card' && styles.cardContainer]}
+      keyboardShouldPersistTaps="handled">
+      <View style={styles.topBar}>
+        <Pressable onPress={onCancel} hitSlop={12}>
+          <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
+        </Pressable>
+        <Text style={styles.screenTitle}>{title}</Text>
+        <Pressable onPress={save} disabled={saving} hitSlop={12}>
+          {saving ? (
+            <LoadingIndicator color={Palette.primary} />
+          ) : (
+            <Text style={styles.saveLink}>Guardar</Text>
+          )}
+        </Pressable>
+      </View>
 
-        <Text style={styles.label}>Importe</Text>
-        <View style={styles.amountField}>
-          <Text style={styles.currency}>€</Text>
-          <TextInput
-            value={amount}
-            onChangeText={(value) => setAmount(limitTransactionAmountInput(value))}
-            keyboardType="decimal-pad"
-            style={styles.amountInput}
-            placeholder="0.00"
-            placeholderTextColor={Palette.textSecondary}
-          />
-        </View>
-
-        <Text style={styles.label}>Concepto</Text>
+      <Text style={styles.label}>Importe</Text>
+      <View style={styles.amountField}>
+        <Text style={styles.currency}>€</Text>
         <TextInput
-          value={concept}
-          onChangeText={setConcept}
-          maxLength={100}
-          style={styles.input}
-          placeholder="e.g. Compra del súper"
+          value={amount}
+          onChangeText={(value) => setAmount(limitTransactionAmountInput(value))}
+          keyboardType="decimal-pad"
+          style={styles.amountInput}
+          placeholder="0.00"
           placeholderTextColor={Palette.textSecondary}
         />
+      </View>
 
-        <Text style={styles.label}>Fecha</Text>
-        <TextInput
-          value={date}
-          onChangeText={setDate}
-          style={styles.input}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={Palette.textSecondary}
-        />
+      <Text style={styles.label}>Concepto</Text>
+      <TextInput
+        value={concept}
+        onChangeText={setConcept}
+        maxLength={100}
+        style={styles.input}
+        placeholder="Compra del súper"
+        placeholderTextColor={Palette.textSecondary}
+      />
 
-        <Text style={styles.label}>Categoría</Text>
-        <View style={styles.chipGrid}>
-          {categories.map((item) => {
-            const selected = category === item.value;
+      <Text style={styles.label}>Fecha</Text>
+      <TextInput
+        value={date}
+        onChangeText={setDate}
+        style={styles.input}
+        placeholder="AAAA-MM-DD"
+        placeholderTextColor={Palette.textSecondary}
+      />
+
+      <Text style={styles.label}>Categoría</Text>
+      <View style={styles.chipGrid}>
+        {categories.map((item) => {
+          const selected = category === item.value;
+          return (
+            <Pressable
+              key={item.value}
+              onPress={() => setCategory(item.value)}
+              style={[styles.chip, selected && styles.chipActive]}>
+              <MaterialCommunityIcons
+                name={expenseIcon(item.value)}
+                size={18}
+                color={selected ? Palette.onPrimary : Palette.primary}
+              />
+              <Text style={[styles.chipText, selected && styles.chipTextActive]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.debtorHeaderRow}>
+        <Text style={styles.label}>¿Quién comparte el gasto?</Text>
+        {allowDebtorChange && allowMultipleDebtors && roommates.length > 0 ? (
+          <Pressable onPress={toggleAll} hitSlop={8}>
+            <Text style={styles.selectAllText}>
+              {selectedDebtorIds.length === roommates.length
+                ? 'Deseleccionar todo'
+                : 'Seleccionar todo'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {!allowDebtorChange ? (
+        <Text style={styles.readOnlyHint}>
+          La persona no se puede cambiar al editar un gasto. Para cambiarla, elimina el gasto y crea
+          uno nuevo.
+        </Text>
+      ) : null}
+      {allowDebtorChange && allowMultipleDebtors && selectedDebtorIds.length > 1 && perPerson ? (
+        <View style={styles.splitBadge}>
+          <MaterialCommunityIcons name="calculator" size={16} color={Palette.primary} />
+          <Text style={styles.splitText}>Reparto igual: {perPerson} € por persona</Text>
+        </View>
+      ) : null}
+      {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
+      <View style={styles.chipGrid}>
+        {roommates
+          .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
+          .filter((member) => allowDebtorChange || selectedDebtorIds.includes(member.id))
+          .map((member) => {
+            const selected = selectedDebtorIds.includes(member.id);
             return (
               <Pressable
-                key={item.value}
-                onPress={() => setCategory(item.value)}
+                key={member.id}
+                onPress={() =>
+                  !allowDebtorChange
+                    ? undefined
+                    : setSelectedDebtorIds((current) =>
+                        allowMultipleDebtors
+                          ? selected
+                            ? current.filter((id) => id !== member.id)
+                            : [...current, member.id]
+                          : [member.id],
+                      )
+                }
+                disabled={!allowDebtorChange}
                 style={[styles.chip, selected && styles.chipActive]}>
                 <MaterialCommunityIcons
-                  name={item.icon}
+                  name={
+                    allowMultipleDebtors
+                      ? selected
+                        ? 'checkbox-marked'
+                        : 'checkbox-blank-outline'
+                      : selected
+                        ? 'radiobox-marked'
+                        : 'radiobox-blank'
+                  }
                   size={18}
-                  color={selected ? Palette.text : Palette.primary}
+                  color={selected ? Palette.onPrimary : Palette.primary}
                 />
                 <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                  {item.label}
+                  {member.id === USER_ID ? 'Yo' : member.full_name}
+                  {selected && perPerson ? ` (${perPerson} €)` : ''}
                 </Text>
               </Pressable>
             );
           })}
-        </View>
+      </View>
 
-        <View style={styles.debtorHeaderRow}>
-          <Text style={styles.label}>¿Quién comparte el gasto?</Text>
-          {allowDebtorChange && allowMultipleDebtors && roommates.length > 0 ? (
-            <Pressable onPress={toggleAll} hitSlop={8}>
-              <Text style={styles.selectAllText}>
-                {selectedDebtorIds.length === roommates.length
-                  ? 'Deseleccionar todo'
-                  : 'Seleccionar todo'}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-        {!allowDebtorChange ? (
-          <Text style={styles.readOnlyHint}>
-            La persona no se puede cambiar al editar un gasto. Para cambiarla, elimina el gasto y
-            crea uno nuevo.
-          </Text>
-        ) : null}
-        {allowDebtorChange && allowMultipleDebtors && selectedDebtorIds.length > 1 && perPerson ? (
-          <View style={styles.splitBadge}>
-            <MaterialCommunityIcons name="calculator" size={16} color={Palette.primary} />
-            <Text style={styles.splitText}>Split equally: {perPerson} € per person</Text>
-          </View>
-        ) : null}
-        {loadingMembers ? <ActivityIndicator color={Palette.primary} /> : null}
-        <View style={styles.chipGrid}>
-          {roommates
-            .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
-            .filter((member) => allowDebtorChange || selectedDebtorIds.includes(member.id))
-            .map((member) => {
-              const selected = selectedDebtorIds.includes(member.id);
-              return (
-                <Pressable
-                  key={member.id}
-                  onPress={() =>
-                    !allowDebtorChange
-                      ? undefined
-                      : setSelectedDebtorIds((current) =>
-                          allowMultipleDebtors
-                            ? selected
-                              ? current.filter((id) => id !== member.id)
-                              : [...current, member.id]
-                            : [member.id],
-                        )
-                  }
-                  disabled={!allowDebtorChange}
-                  style={[styles.chip, selected && styles.chipActive]}>
-                  <MaterialCommunityIcons
-                    name={
-                      allowMultipleDebtors
-                        ? selected
-                          ? 'checkbox-marked'
-                          : 'checkbox-blank-outline'
-                        : selected
-                          ? 'radiobox-marked'
-                          : 'radiobox-blank'
-                    }
-                    size={18}
-                    color={selected ? Palette.text : Palette.primary}
-                  />
-                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                    {member.id === USER_ID ? 'Yo' : member.full_name}
-                    {selected && perPerson ? ` (${perPerson} €)` : ''}
-                  </Text>
-                </Pressable>
-              );
-            })}
-        </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Pressable
+        onPress={save}
+        disabled={saving}
+        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+        {saving ? (
+          <LoadingIndicator color={Palette.onPrimary} />
+        ) : (
+          <Text style={styles.primaryButtonText}>{submitLabel}</Text>
+        )}
+      </Pressable>
+    </ScrollView>
+  );
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Pressable
-          onPress={save}
-          disabled={saving}
-          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-          {saving ? (
-            <ActivityIndicator color={Palette.onPrimary} />
-          ) : (
-            <Text style={styles.primaryButtonText}>{submitLabel}</Text>
-          )}
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+  return presentation === 'card' ? (
+    form
+  ) : (
+    <SafeAreaView style={styles.safeArea}>{form}</SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Palette.background },
+  cardScroll: { flexGrow: 0, maxHeight: '100%' },
   container: {
     width: '100%',
     maxWidth: 480,
@@ -313,14 +315,15 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
+  cardContainer: { padding: 22, paddingBottom: 26 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  screenTitle: { fontSize: 18, fontWeight: '800', color: Palette.text },
-  saveLink: { fontSize: 15, fontWeight: '800', color: Palette.primary },
-  label: { marginTop: 4, fontSize: 13, fontWeight: '800', color: Palette.text },
+  screenTitle: { fontFamily: FONT, fontSize: 18, fontWeight: '800', color: Palette.text },
+  saveLink: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: Palette.primary },
+  label: { fontFamily: FONT, marginTop: 4, fontSize: 13, fontWeight: '800', color: Palette.text },
   amountField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,12 +333,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: Palette.surface,
   },
-  currency: { fontSize: 25, fontWeight: '700', color: Palette.textSecondary },
+  currency: { fontFamily: FONT, fontSize: 25, fontWeight: '700', color: Palette.textSecondary },
   amountInput: {
     flex: 1,
     paddingVertical: 17,
     paddingLeft: 10,
     fontSize: 25,
+    fontFamily: FONT,
     fontWeight: '800',
     color: Palette.text,
   },
@@ -343,6 +347,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
+    fontFamily: FONT,
     color: Palette.text,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -361,16 +366,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.border,
   },
-  chipActive: { backgroundColor: Palette.peach, borderColor: Palette.peach },
-  chipText: { fontSize: 13, fontWeight: '700', color: Palette.text },
-  chipTextActive: { fontWeight: '800' },
+  chipActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
+  chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
+  chipTextActive: { fontWeight: '800', color: Palette.onPrimary },
   debtorHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
   },
-  selectAllText: { fontSize: 13, fontWeight: '700', color: Palette.primary },
+  selectAllText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.primary },
   splitBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -380,9 +385,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.input,
     backgroundColor: Palette.mint,
   },
-  splitText: { fontSize: 13, fontWeight: '700', color: Palette.text },
-  readOnlyHint: { fontSize: 13, color: Palette.textSecondary },
-  error: { fontSize: 14, color: Palette.error },
+  splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
+  readOnlyHint: { fontFamily: FONT, fontSize: 13, color: Palette.textSecondary },
+  error: { fontFamily: FONT, fontSize: 14, color: Palette.error },
   pressed: { opacity: 0.85 },
   primaryButton: {
     minHeight: 52,
@@ -392,6 +397,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.primary,
   },
   primaryButtonText: {
+    fontFamily: FONT,
     fontSize: 16,
     fontWeight: '800',
     color: Palette.onPrimary,

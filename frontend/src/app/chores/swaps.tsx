@@ -1,15 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
@@ -43,7 +36,7 @@ function slot(assignment: SwapAssignment) {
 }
 
 export default function SwapsInboxScreen() {
-  const { noticeText } = useLocalSearchParams<{ noticeText?: string }>();
+  const { noticeText, swapId } = useLocalSearchParams<{ noticeText?: string; swapId?: string }>();
   const [requests, setRequests] = useState<SwapRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,10 +84,16 @@ export default function SwapsInboxScreen() {
     }
   };
 
-  const received = requests.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID);
-  const sentPending = requests.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID);
-  const sentCompleted = requests.filter(
-    (r) => r.status === 'completed' && r.from_user_id === USER_ID,
+  const prioritizeTarget = (items: SwapRequest[]) =>
+    swapId ? [...items].sort((a, b) => Number(b.id === swapId) - Number(a.id === swapId)) : items;
+  const received = prioritizeTarget(
+    requests.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID),
+  );
+  const sentPending = prioritizeTarget(
+    requests.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID),
+  );
+  const sentCompleted = prioritizeTarget(
+    requests.filter((r) => r.status === 'completed' && r.from_user_id === USER_ID),
   );
 
   return (
@@ -107,7 +106,7 @@ export default function SwapsInboxScreen() {
           </Pressable>
         </View>
 
-        {loading ? <ActivityIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Text style={styles.sectionLabel}>PETICIONES RECIBIDAS</Text>
@@ -131,7 +130,7 @@ export default function SwapsInboxScreen() {
                 }
                 style={[styles.actionButton, styles.accept]}>
                 {actingId === request.id ? (
-                  <ActivityIndicator color={Palette.onPrimary} />
+                  <LoadingIndicator color={Palette.onPrimary} />
                 ) : (
                   <Text style={styles.acceptText}>Aceptar cambio</Text>
                 )}
@@ -168,7 +167,7 @@ export default function SwapsInboxScreen() {
                 }
                 style={[styles.actionButton, styles.reject]}>
                 {actingId === request.id ? (
-                  <ActivityIndicator color={Palette.error} />
+                  <LoadingIndicator color={Palette.error} />
                 ) : (
                   <Text style={styles.rejectText}>Cancelar solicitud de intercambio</Text>
                 )}

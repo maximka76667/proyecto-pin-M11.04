@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { File as ExpoFile } from 'expo-file-system';
 import { router, type Href } from 'expo-router';
@@ -10,7 +11,28 @@ import {
 } from '@/lib/auth-storage';
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_BACKEND_URL?.trim();
-export const API_URL = (configuredApiUrl || 'http://localhost:3000').replace(/\/+$/, '');
+
+// En un móvil, `localhost` es el propio móvil y no el ordenador donde corre el backend. Pero Expo ya
+// sabe desde qué ordenador se está sirviendo la aplicación (`hostUri`, p. ej. «192.168.1.133:8081»),
+// y ese es el mismo donde está el backend: se usa su dirección con el puerto del backend. Así no
+// hace falta configurar nada al probar en el móvil, aunque cambie la IP del ordenador. Solo vale
+// con una IP o `localhost`: en modo túnel el servidor está en otra máquina. En la web y en las
+// versiones publicadas no hay `hostUri`, y se sigue usando `localhost` o la variable
+const BACKEND_PORT = 3000;
+function developmentBackendUrl(): string | null {
+  if (Platform.OS === 'web') return null;
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (!host || !/^(\d{1,3}(\.\d{1,3}){3}|localhost)$/.test(host)) return null;
+  return `http://${host}:${BACKEND_PORT}`;
+}
+
+// El orden: la variable EXPO_PUBLIC_BACKEND_URL si existe, después la dirección del ordenador que
+// sirve la aplicación (móvil en desarrollo) y por último localhost
+export const API_URL = (
+  configuredApiUrl ||
+  developmentBackendUrl() ||
+  `http://localhost:${BACKEND_PORT}`
+).replace(/\/+$/, '');
 //export const API_URL = (configuredApiUrl || 'http://192.168.137.1:3000').replace(/\/+$/, '');
 
 export type Apartment = {
@@ -70,6 +92,8 @@ export type CurrentUser = {
   full_name: string;
   avatar_url?: string | null;
   is_landlord: boolean;
+  // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
+  tutorial_completed_at: string | null;
   user_apartments: { apartment_id: string }[];
 };
 

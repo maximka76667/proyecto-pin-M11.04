@@ -3,7 +3,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { ReactNode, useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -16,15 +15,22 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import {
+  personasText,
+  roleText,
+  useHouseholdActions,
+  type HouseholdInfo,
+} from '@/components/household-actions';
 import { SkeletonRow } from '@/components/skeleton-row';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { ApiError, api, apiUpload, hasAuthToken } from '@/lib/api';
-import { CHORE_REMINDERS_KEY, fetchUnreadCount } from '@/lib/notifications';
+import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { logout } from '@/lib/session';
 
@@ -64,13 +70,6 @@ function formatJoinedDate(joinedAt?: string) {
   const d = new Date(joinedAt);
   if (isNaN(d.getTime())) return 'desde sep 2025';
   return `desde ${MESES[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-// Texto de la fila «Notificaciones»; null mientras no se sabe cuántos avisos hay sin leer
-function unreadSubtitle(unread: number | null) {
-  if (unread === null) return 'Avisos de tareas y gastos';
-  if (unread === 0) return 'Estás al día';
-  return unread === 1 ? 'Tienes 1 aviso sin leer' : `Tienes ${unread} avisos sin leer`;
 }
 
 export default function ProfileScreen() {
@@ -115,6 +114,8 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  // Su casa con su rol, de GET /apartments (UT1017)
+  const [household, setHousehold] = useState<HouseholdInfo | null>(null);
 
   const noticeText = notice ? notices[notice] : undefined;
 
@@ -129,10 +130,13 @@ export default function ProfileScreen() {
     void Promise.all([
       api('GET', '/users/me') as Promise<Profile>,
       (api('GET', '/availability/google/status') as Promise<GoogleStatus>).catch(() => null),
+      // Su casa con su rol (UT1017). Si falla, la fila de la casa sale igual, sin el menú
+      (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => []),
     ])
-      .then(([me, googleStatus]) => {
+      .then(([me, googleStatus, households]) => {
         if (!active) return;
         setProfile(me);
+        setHousehold(households[0] ?? null);
         setNewName(me.full_name);
         setGoogle(googleStatus);
         setError('');
@@ -171,28 +175,13 @@ export default function ProfileScreen() {
 
   useFocusEffect(loadProfile);
 
-  // Avisos sin leer de las tareas (UT1019) y los gastos (UT1018) del hogar. Se piden al volver a
-  // esta pantalla y al cambiar el interruptor de recordatorios, que decide si los de
-  // vencimiento cuentan. Del mismo piso que la lista de avisos (APARTMENT_ID), para que el
-  // número coincida con lo que se ve al abrirla
-  const [unread, setUnread] = useState<number | null>(null);
-  const primaryApartmentId = profile?.apartments.length ? APARTMENT_ID : undefined;
-  useFocusEffect(
-    useCallback(() => {
-      if (!primaryApartmentId) return;
-      let active = true;
-      void fetchUnreadCount(primaryApartmentId, choreReminders)
-        .then((count) => {
-          if (active) setUnread(count);
-        })
-        .catch(() => {
-          // Sin el contador la fila sale igual: sigue llevando a la lista de avisos
-        });
-      return () => {
-        active = false;
-      };
-    }, [primaryApartmentId, choreReminders]),
-  );
+  // Menú ⋮ de la casa: dar el rol de administrador y abandonarla (UT1017)
+  const householdActions = useHouseholdActions({
+    onChanged: () => {
+      loadProfile();
+    },
+    onNotice: setSuccessNotice,
+  });
 
   const dismissNotice = () => {
     setLastNotice(noticeText ?? '');
@@ -361,7 +350,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           ) : (
-            <ActivityIndicator size="large" color={Palette.primary} />
+            <LoadingIndicator size="large" color={Palette.primary} />
           )}
         </View>
       </SafeAreaView>
@@ -415,31 +404,27 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
 
-        {/* Sección ACTIVIDAD: avisos de las tareas (UT1019) y los gastos (UT1018) del hogar */}
-        {primaryApartment ? (
-          <Section label="Actividad">
-            <Row
-              icon="inbox-outline"
-              tint={Palette.sun}
-              title="Notificaciones"
-              subtitle={unreadSubtitle(unread)}
-              badge={unread ?? 0}
-              onPress={() => router.push('/notifications' as Href)}
-            />
-          </Section>
-        ) : null}
-
         {/* Sección HOGAR */}
         <Section label="Hogar">
           {primaryApartment ? (
             <>
+              {/* members_count cuenta también al usuario: son personas, no compañeros. El ⋮
+                  abre el menú de la casa (UT1017) */}
               <Row
                 icon="home-outline"
                 tint={Palette.mint}
                 title={primaryApartment.name}
-                subtitle={`${primaryApartment.members_count} ${
-                  primaryApartment.members_count === 1 ? 'compañero' : 'compañeros'
-                }`}
+                subtitle={
+                  household?.id === primaryApartment.id
+                    ? `${personasText(household.members_count)} · ${roleText(household)}`
+                    : personasText(primaryApartment.members_count)
+                }
+                trailing="dots-vertical"
+                onPress={
+                  household?.id === primaryApartment.id
+                    ? () => householdActions.open(household)
+                    : undefined
+                }
               />
               <Row
                 icon="folder-outline"
@@ -448,6 +433,22 @@ export default function ProfileScreen() {
                 subtitle="Contratos, facturas, normas…"
                 onPress={() => router.push('/documents' as Href)}
               />
+              {/* Balance del piso por código de invitación (PA-997.01): sin enlace desde la
+                  reorganización (UT1698) */}
+              {primaryApartment.invite_code ? (
+                <Row
+                  icon="scale-balance"
+                  tint={Palette.mint}
+                  title="Balance del piso"
+                  subtitle="Quién debe a quién en la casa"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/shared-balance',
+                      params: { inviteCode: primaryApartment.invite_code },
+                    })
+                  }
+                />
+              ) : null}
             </>
           ) : (
             <Row
@@ -646,7 +647,7 @@ export default function ProfileScreen() {
                 disabled={saving}
                 style={[styles.modalButton, styles.saveButton]}>
                 {saving ? (
-                  <ActivityIndicator size="small" color={Palette.onPrimary} />
+                  <LoadingIndicator size="small" color={Palette.onPrimary} />
                 ) : (
                   <Text style={styles.saveButtonText}>Guardar</Text>
                 )}
@@ -669,12 +670,15 @@ export default function ProfileScreen() {
         }}
       />
 
+      {householdActions.element}
+
       <Snackbar
         visible={Boolean(noticeText || successNotice)}
         onDismiss={dismissNotice}
         duration={3000}
         style={styles.snackbar}>
-        {successNotice || noticeText || lastNotice}
+        {/* Con el color fijado, como en notifications.tsx: el del tema apenas se lee sobre el verde */}
+        <Text style={styles.snackbarText}>{successNotice || noticeText || lastNotice}</Text>
       </Snackbar>
     </SafeAreaView>
   );
@@ -836,6 +840,7 @@ const styles = StyleSheet.create({
   },
   retryButtonText: { color: Palette.onPrimary, fontWeight: '700', fontSize: 14 },
   snackbar: { backgroundColor: Palette.primary },
+  snackbarText: { color: Palette.onPrimary },
   inviteButton: {
     flexDirection: 'row',
     alignItems: 'center',

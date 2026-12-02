@@ -75,8 +75,8 @@ export class TasksController {
   }
 
   @Post()
-  create(@Body() createTaskDto: CreateTaskDto) {
-    return this.tasksService.create(createTaskDto);
+  create(@Body() createTaskDto: CreateTaskDto, @CurrentUser() userId: string) {
+    return this.tasksService.create(createTaskDto, userId);
   }
 
   // Rutas de preferencias de tareas (UT1020). Deben ir antes de las rutas con :id
@@ -147,12 +147,19 @@ export class TasksController {
   }
 
   @Get()
-  findAll(@Query('apartment_id') apartmentId?: string) {
-    return this.tasksService.findAll(apartmentId);
+  findAll(
+    @Query('apartment_id') apartmentId: string | undefined,
+    @CurrentUser() userId: string,
+  ) {
+    // Siempre de una casa (UT1017): sin apartment_id devolvía las tareas de todas
+    if (!apartmentId || !UUID_PATTERN.test(apartmentId)) {
+      throw new BadRequestException('apartment_id debe ser un UUID válido');
+    }
+    return this.tasksService.findAll(apartmentId, userId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id') id: string, @CurrentUser() userId: string) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         id,
@@ -161,7 +168,7 @@ export class TasksController {
       throw new BadRequestException('Validation failed (uuid is expected)');
     }
 
-    return this.tasksService.findOne(id);
+    return this.tasksService.findOne(id, userId);
   }
 
   @Patch(':id')

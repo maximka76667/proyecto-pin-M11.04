@@ -1,0 +1,99 @@
+import type { Href } from 'expo-router';
+import type { MaterialCommunityIcons } from '@expo/vector-icons';
+
+// Reglas de navegación de la app (UT1698): a dónde se redirige según la sesión, el hogar y el
+// tutorial, y en qué páginas se ve la barra inferior. Funciones puras, sin React, para poder
+// probarlas sin montar el router. Las usan _layout.tsx y components/bottom-nav.tsx.
+
+// Sin sesión solo se puede estar en el login o recuperando la contraseña
+export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
+
+// Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña también, para poder cerrar sesión
+export const NO_HOUSEHOLD_PATHS = [
+  '/auth',
+  '/',
+  '/household',
+  '/household-created',
+  '/profile',
+  '/change-password',
+  '/tutorial',
+];
+
+// Pantallas del tutorial de bienvenida (UT1148): crear o unirse al hogar forma parte de él, y
+// quien creó la casa al registrarse ve antes su código de invitación
+export const TUTORIAL_PATHS = ['/tutorial', '/household', '/household-created'];
+
+// Sin sesión: a dónde llevar al usuario, o null si puede quedarse
+export function routeWithoutSession(pathname: string): string | null {
+  return SIGNED_OUT_PATHS.includes(pathname) ? null : '/auth';
+}
+
+export type RouteUserState = {
+  hasHousehold: boolean;
+  // shouldShowWelcome(user) de lib/tutorial.ts
+  showWelcome: boolean;
+  // isTutorialPending(user) de lib/tutorial.ts
+  tutorialPending: boolean;
+};
+
+// Con sesión válida: a dónde llevar al usuario, o null si puede quedarse
+export function routeForUser(pathname: string, user: RouteUserState): string | null {
+  // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
+  // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
+  if (pathname === '/auth' || pathname === '/forgot-password') return '/';
+  // Primera vez que entra (UT1148): antes de nada, las pantallas de bienvenida
+  if (user.showWelcome && !TUTORIAL_PATHS.includes(pathname)) return '/tutorial';
+  // Ya lo ha terminado u omitido: no se puede volver a él
+  if (pathname === '/tutorial' && !user.tutorialPending) return '/';
+  if (user.hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
+    return '/';
+  }
+  if (!user.hasHousehold && !NO_HOUSEHOLD_PATHS.includes(pathname)) return '/';
+  return null;
+}
+
+export type NavTab = {
+  label: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  href: Extract<Href, string>;
+};
+
+// Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
+// La barra solo aparece en estas páginas, así que se mueve sola con el destino.
+export const NAV_TABS: NavTab[] = [
+  { label: 'Inicio', icon: 'home-outline', href: '/' },
+  { label: 'Calendario', icon: 'calendar-month-outline', href: '/chores' },
+  { label: 'Dinero', icon: 'credit-card-outline', href: '/transactions' },
+  { label: 'Tú', icon: 'account-outline', href: '/profile' },
+];
+
+// Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de
+// _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
+export const NAV_EXTRA_PAGES: string[] = [
+  '/notifications',
+  '/chores/create',
+  '/chores/edit',
+  '/chores/details',
+  '/chores/plan',
+  '/chores/swaps',
+  '/chores/swap',
+  '/chores/verify',
+  '/task-preferences',
+];
+
+export function showsBottomNav(pathname: string): boolean {
+  return (
+    NAV_TABS.some(({ href }) => href === pathname) ||
+    NAV_EXTRA_PAGES.includes(pathname) ||
+    pathname.startsWith('/chores/')
+  );
+}
+
+// Las preferencias de tareas también pertenecen a la pestaña Calendario
+export function isTabActive(href: string, pathname: string): boolean {
+  return (
+    href === pathname ||
+    (href === '/chores' &&
+      (pathname.startsWith('/chores') || pathname === '/task-preferences'))
+  );
+}

@@ -27,6 +27,7 @@ import {
   TaskPreferenceType,
 } from './dto/set-task-preferences.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { busyIntervals } from '../availability/busy-time';
 import { TAREA_ASIGNADA, TareaAsignada } from './task.events';
 import { defaultTaskPoints } from './task-points';
 
@@ -45,9 +46,12 @@ export class TasksService {
     @Optional() private readonly events?: EventEmitter2,
   ) { }
 
-  findAll(apartmentId?: string) {
+  // UT1017 (PA-1017.01): las tareas de una casa solo las ve alguien de esa casa. Antes era
+  // anónimo y, sin apartment_id, devolvía las tareas de todas las casas
+  async findAll(apartmentId: string, currentUserId: string) {
+    await this.asegurarMiembro(apartmentId, currentUserId);
     return this.prisma.task.findMany({
-      where: apartmentId ? { apartment_id: apartmentId } : undefined,
+      where: { apartment_id: apartmentId },
       include: {
         assignments: {
           include: { user: { select: { id: true, full_name: true } } },
@@ -58,7 +62,10 @@ export class TasksService {
     });
   }
 
-  async create(createTaskDto: CreateTaskDto) {
+  async create(createTaskDto: CreateTaskDto, currentUserId: string) {
+    // UT1017 (PA-1017.01): solo alguien de la casa crea tareas en ella. Antes era anónimo
+    await this.asegurarMiembro(createTaskDto.apartment_id, currentUserId);
+
     const title = createTaskDto.title.trim();
     if (!title) {
       throw new BadRequestException('El nombre de la tarea es obligatorio');
@@ -100,7 +107,7 @@ export class TasksService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, currentUserId: string) {
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: {
@@ -114,6 +121,8 @@ export class TasksService {
     if (!task) {
       throw new NotFoundException('Tarea no encontrada');
     }
+    // UT1017 (PA-1017.01): el detalle de una tarea solo lo ve alguien de su casa
+    await this.asegurarMiembro(task.apartment_id, currentUserId);
 
     return task;
   }
@@ -699,7 +708,7 @@ export class TasksService {
       select: {
         id: true,
         full_name: true,
-        availability_blocks: {
+        availability_free_slots: {
           select: { day_of_week: true, start_minute: true, end_minute: true },
         },
         google_busy_blocks: {
@@ -712,15 +721,15 @@ export class TasksService {
     const dayOfWeek = this.dayOfWeek(dueDate);
     const busy: BusyMember[] = [];
     for (const user of users) {
-      const slots = [
-        ...user.availability_blocks
+      const slots = busyIntervals(
+        user.availability_free_slots
           .filter((block) => block.day_of_week === dayOfWeek)
           .map((block) => ({ start: block.start_minute, end: block.end_minute })),
-        ...user.google_busy_blocks.map((block) => ({
+        user.google_busy_blocks.map((block) => ({
           start: this.localDateTimeMinutes(block.start_at, dueDate),
           end: this.localDateTimeMinutes(block.end_at, dueDate),
         })),
-      ].sort((a, b) => a.start - b.start);
+      );
 
       const slot = slots.find((s) => this.touches(startMinute, endMinute, s.start, s.end));
       if (slot) {

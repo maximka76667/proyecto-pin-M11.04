@@ -1,47 +1,43 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
+import { EditExpenseCard, NewExpenseCard } from '@/components/expense-form-cards';
 import { SettleUpCard } from '@/components/settle-up';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
+  expenseCategory,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
 
-// Aviso que se muestra al volver de guardar un gasto
+const C = ExpensePalette;
+const FONT = 'Aspekta';
+const BALANCE_CARD_HEIGHT = 138;
+const BALANCE_CARD_RADIUS = 28;
+const BALANCE_BUTTON_WIDTH = 145;
+const BALANCE_BUTTON_HEIGHT = 35;
+const BALANCE_GAP = 4;
+
 const notices: Record<string, string> = {
   receipt: 'Gasto del ticket guardado. Tu balance se ha actualizado.',
   updated: 'Gasto actualizado correctamente.',
 };
 
 type PersonalSummary = {
-  miResumen: {
-    esDeudor: boolean;
-    monto: number;
-    conceptos: string[];
-  };
+  miResumen: { esDeudor: boolean; monto: number; conceptos: string[] };
   mensaje: string;
 };
-
-// What the delete dialog needs to know about the expense or receipt
 type DisplayTransaction = DeleteTarget;
 
 const categoryLabels: Record<string, string> = {
@@ -54,25 +50,105 @@ const categoryLabels: Record<string, string> = {
   pending: 'Pendiente',
 };
 
+function formatBalance(amount: number) {
+  const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
+  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
+  if (entry.id === transactionId) return true;
+  const items = entry.kind === 'receipt' ? entry.items : [entry];
+  return items.some(
+    (item) =>
+      item.id === transactionId ||
+      item.shares.some((share) => share.transaction_id === transactionId),
+  );
+}
+
+function balanceCardPath(width: number) {
+  const inset = 0.75;
+  const left = inset;
+  const right = width - inset;
+  const top = inset;
+  const bottom = BALANCE_CARD_HEIGHT - inset;
+  const notchLeft = width - BALANCE_BUTTON_WIDTH - BALANCE_GAP * 2;
+  const notchTop = BALANCE_CARD_HEIGHT - BALANCE_BUTTON_HEIGHT - BALANCE_GAP * 2;
+  const notchRadius = (bottom - notchTop) / 2;
+  const radius = BALANCE_CARD_RADIUS;
+
+  return [
+    `M ${left + radius} ${top}`,
+    `H ${right - radius}`,
+    `A ${radius} ${radius} 0 0 1 ${right} ${top + radius}`,
+    `V ${notchTop - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${right - notchRadius} ${notchTop}`,
+    `H ${notchLeft + notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 0 ${notchLeft} ${notchTop + notchRadius}`,
+    `V ${bottom - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${notchLeft - notchRadius} ${bottom}`,
+    `H ${left + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left} ${bottom - radius}`,
+    `V ${top + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left + radius} ${top}`,
+    'Z',
+  ].join(' ');
+}
+
+function shortDate(date: string) {
+  return new Date(date)
+    .toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+    .replace('.', '');
+}
+
+function entryTitle(entry: ExpenseListEntry) {
+  if (entry.kind === 'receipt') return 'Ticket';
+  return entry.concept || categoryLabels[entry.category] || entry.category;
+}
+
+function entryBalance(entry: ExpenseListEntry) {
+  return entry.kind === 'receipt'
+    ? myReceiptBalanceCents(entry, USER_ID)
+    : myBalanceCents(entry, USER_ID);
+}
+
 export default function Transactions() {
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
+    notice?: string;
+    settleUp?: string;
+    newExpense?: string;
+    editExpense?: string;
+    expenseId?: string;
+    paymentId?: string;
+  }>();
+  const settlementCardVisible = settleUp === '1';
+  const newExpenseVisible = newExpense === '1';
+  const editingExpenseId = editExpense ?? null;
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
+  const [balanceCardWidth, setBalanceCardWidth] = useState(0);
   const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
-  // sube al saldar una deuda, para recargar el balance y la lista sin salir de la pantalla
   const [refreshKey, setRefreshKey] = useState(0);
-  // the expense or ticket whose sheet is open
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = transactions.find(({ id }) => id === selectedId) ?? null;
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
-  // Al cerrarse el aviso se quita el parámetro, para que no vuelva a salir al recargar la página,
-  // y se guarda el texto para que no desaparezca mientras se desvanece
   const noticeText = notice ? notices[notice] : undefined;
   const [lastNoticeText, setLastNoticeText] = useState('');
+
+  const clearActionParams = () => {
+    router.setParams({
+      settleUp: undefined,
+      newExpense: undefined,
+      editExpense: undefined,
+      expenseId: undefined,
+      paymentId: undefined,
+    });
+  };
 
   const dismissNotice = () => {
     setLastNoticeText(noticeText ?? '');
@@ -81,7 +157,6 @@ export default function Transactions() {
 
   const deleteTransaction = async () => {
     if (!transactionToDelete) return;
-
     try {
       const { kind, id, version } = transactionToDelete;
       await api(
@@ -90,18 +165,7 @@ export default function Transactions() {
       );
       setTransactionToDelete(null);
       setSuccess('Gasto eliminado correctamente.');
-      // the list is reloaded: deleting a product changes the total of its receipt
       setRefreshKey((key) => key + 1);
-
-      try {
-        const updatedSummary = (await api(
-          'GET',
-          `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
-        )) as PersonalSummary;
-        setSummary(updatedSummary);
-      } catch (summaryError) {
-        setError(errorMessage(summaryError));
-      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -110,8 +174,7 @@ export default function Transactions() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-
-      const loadTransactions = async () => {
+      const load = async () => {
         setLoading(true);
         setError('');
         try {
@@ -119,32 +182,31 @@ export default function Transactions() {
             'GET',
             `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
           )) as ExpenseListEntry[];
-
-          if (active) setTransactions(loaded);
-
-          try {
-            const summaryData = (await api(
-              'GET',
-              `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
-            )) as PersonalSummary;
-            if (active) setSummary(summaryData);
-          } catch (summaryError) {
-            if (active) setError(errorMessage(summaryError));
+          if (active) {
+            setTransactions(loaded);
+            if (expenseId) {
+              const entry = loaded.find((candidate) => containsTransaction(candidate, expenseId));
+              setSelectedId(entry?.id ?? null);
+            }
           }
+          const balance = (await api(
+            'GET',
+            `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
+          )) as PersonalSummary;
+          if (active) setSummary(balance);
         } catch (e) {
           if (active) setError(errorMessage(e));
         } finally {
           if (active) setLoading(false);
         }
       };
-
-      void loadTransactions();
+      void load();
       return () => {
         active = false;
       };
-    // refreshKey fuerza la recarga aunque no se use dentro del callback
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]),
+      // refreshKey intentionally triggers a reload after a mutation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey, expenseId]),
   );
 
   const refreshTransactions = () => {
@@ -152,6 +214,8 @@ export default function Transactions() {
     setRefreshKey((key) => key + 1);
     setTimeout(() => setRefreshing(false), 500);
   };
+
+  const preview = transactions.slice(0, 2);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -161,180 +225,193 @@ export default function Transactions() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={refreshTransactions}
-            tintColor={Palette.primary}
+            tintColor={C.accent}
           />
         }>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={Palette.text} />
-        </Pressable>
-
         <View style={styles.header}>
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.eyebrow}>MIS GASTOS</Text>
-              <Text style={styles.title}>Dinero</Text>
-            </View>
-            <Pressable onPress={() => router.push('/escanearticket')} style={styles.scanButton}>
-              <MaterialCommunityIcons name="line-scan" size={20} color={Palette.onPrimary} />
-              <Text style={styles.scanButtonText}>Ticket</Text>
-            </Pressable>
+          <View>
+            <Text style={styles.title}>GASTOS</Text>
+            <Text style={styles.subtitle}>Consulta los movimientos</Text>
           </View>
+          <Pressable
+            accessibilityLabel="Añadir gasto"
+            onPress={() =>
+              router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
+            }
+            style={styles.addButton}>
+            <MaterialCommunityIcons name="plus" size={24} color={C.onPrimary} />
+          </Pressable>
         </View>
 
-        <Pressable
-          onPress={() => router.push('/transactions/new')}
-          style={({ pressed }) => [styles.newExpense, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="plus" size={20} color={Palette.onPrimary} />
-          <Text style={styles.newExpenseText}>Añadir gasto</Text>
-        </Pressable>
+        {summary ? (
+          <View
+            onLayout={({ nativeEvent }) => setBalanceCardWidth(nativeEvent.layout.width)}
+            style={styles.balanceCard}>
+            {balanceCardWidth > 0 ? (
+              <Svg
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                viewBox={`0 0 ${balanceCardWidth} ${BALANCE_CARD_HEIGHT}`}
+                preserveAspectRatio="none">
+                <Path
+                  d={balanceCardPath(balanceCardWidth)}
+                  fill={C.surface}
+                  stroke={C.border}
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            ) : null}
+            <Text style={styles.balanceLabel}>BALANCE JOM</Text>
+            <View style={styles.balanceAmountRow}>
+              <Text style={styles.balanceAmount}>
+                {formatBalance(
+                  summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
+                )}
+              </Text>
+            </View>
+            <Text numberOfLines={1} style={styles.balanceMessage}>
+              {summary.mensaje}
+            </Text>
+            <Pressable
+              onPress={() =>
+                router.setParams({
+                  newExpense: undefined,
+                  editExpense: undefined,
+                  settleUp: settlementCardVisible ? undefined : '1',
+                  paymentId: undefined,
+                })
+              }
+              style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
+              <Text style={styles.refundButtonText}>Gestionar pagos</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-        {loading ? <ActivityIndicator color={Palette.primary} size="large" /> : null}
+        {settlementCardVisible ? (
+          <SettleUpCard
+            apartmentId={APARTMENT_ID}
+            refreshKey={refreshKey}
+            paymentId={paymentId}
+            onSettled={() => setRefreshKey((key) => key + 1)}
+          />
+        ) : null}
+
+        {loading ? <LoadingIndicator color={C.accent} size="large" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {success ? <Text style={styles.success}>{success}</Text> : null}
 
-        {summary ? (
-          <Pressable
-            onPress={() => router.push('/transactions/summary')}
-            style={({ pressed }) => [styles.balanceCard, pressed && styles.pressed]}>
-            <Text style={styles.balanceLabel}>MI BALANCE</Text>
-            <Text style={styles.balanceAmount}>
-              {summary.miResumen.esDeudor ? '-' : '+'}
-              {summary.miResumen.monto.toFixed(2)} €
-            </Text>
-            <Text style={styles.balanceMessage}>{summary.mensaje}</Text>
-            <View style={styles.balanceFooter}>
-              <Text style={styles.balanceHint}>Ver detalle del balance</Text>
-              <MaterialCommunityIcons name="arrow-right" size={20} color={Palette.onPrimary} />
-            </View>
-          </Pressable>
-        ) : null}
-
-        <SettleUpCard
-          apartmentId={APARTMENT_ID}
-          refreshKey={refreshKey}
-          onSettled={() => setRefreshKey((key) => key + 1)}
-        />
-
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Mis gastos</Text>
-          <Text style={styles.sectionCaption}>{transactions.length}</Text>
+          <Text style={styles.sectionTitle}>MOVIMIENTOS</Text>
+          <Pressable onPress={() => router.push('/transactions/movements')} style={styles.seeMore}>
+            <Text style={styles.seeMoreText}>ver más</Text>
+            <MaterialCommunityIcons name="chevron-right" size={16} color={C.secondary} />
+          </Pressable>
         </View>
 
-        {transactions.length > 0 ? (
-          <View style={styles.transactionList}>
-            {transactions.map((entry) => {
-              const isReceipt = entry.kind === 'receipt';
-              const paidByMe = entry.paidByCurrentUser;
-              const settlement = !isReceipt && entry.type === 'SETTLEMENT';
-              // what the user gets back (+) or owes (-) from this expense
-              const balanceCents = isReceipt
-                ? myReceiptBalanceCents(entry, USER_ID)
-                : myBalanceCents(entry, USER_ID);
-              const title = isReceipt
-                ? 'Ticket'
-                : entry.concept || categoryLabels[entry.category] || entry.category;
-              const status = isReceipt
-                ? paidByMe
-                  ? `Pagaste tú · ${entry.items.length} productos`
-                  : `Pagó ${entry.payer.full_name}`
-                : settlement
-                  ? paidByMe
-                    ? `Pagaste a ${entry.shares[0]?.user.full_name ?? ''}`
-                    : `${entry.payer.full_name} te pagó`
-                  : paidByMe
-                    ? `Pagaste tú · ${entry.shares.map((share) => share.user.full_name).join(', ')}`
-                    : `Pagó ${entry.payer.full_name}`;
-
+        {preview.length ? (
+          <View style={styles.previewRow}>
+            {preview.map((entry) => {
+              const balance = entryBalance(entry);
+              const category = expenseCategory(entry);
+              const tone = expenseTone(category);
               return (
-                <View key={entry.id} style={[styles.entry, isReceipt && styles.entryCard]}>
-                  <Pressable
-                    onPress={() => setSelectedId(entry.id)}
-                    style={({ pressed }) => [
-                      styles.transaction,
-                      isReceipt && styles.transactionInCard,
-                      pressed && styles.pressed,
-                    ]}>
-                    <View style={[styles.categoryIcon, !paidByMe && styles.categoryIconOther]}>
+                <Pressable
+                  key={entry.id}
+                  onPress={() => setSelectedId(entry.id)}
+                  style={({ pressed }) => [
+                    styles.movementCard,
+                    {
+                      backgroundColor: tone.background,
+                      borderColor: tone.border,
+                    },
+                    pressed && styles.pressed,
+                  ]}>
+                  <View style={styles.movementTop}>
+                    <View style={[styles.movementIcon, { backgroundColor: tone.iconBackground }]}>
                       <MaterialCommunityIcons
-                        name={
-                          isReceipt
-                            ? 'receipt-text-outline'
-                            : paidByMe
-                              ? 'cart-outline'
-                              : 'home-outline'
-                        }
+                        name={expenseIcon(category)}
                         size={20}
-                        color={Palette.primary}
+                        color={tone.border}
                       />
                     </View>
-                    <View style={styles.transactionInfo}>
-                      <Text style={styles.transactionCategory}>{title}</Text>
-                      <Text style={styles.transactionStatus}>{status}</Text>
-                      <Text style={styles.transactionDate}>
-                        {new Date(entry.date).toLocaleDateString('es-ES')}
-                      </Text>
-                    </View>
-                    <View style={styles.transactionActions}>
-                      <Text style={styles.transactionAmount}>
-                        {Number(entry.total_amount).toFixed(2)} €
-                      </Text>
-                      <Text
-                        style={[
-                          styles.transactionBalance,
-                          balanceCents > 0 && styles.balancePositive,
-                          balanceCents < 0 && styles.negativeAmount,
-                        ]}>
-                        {signedAmount(balanceCents)}
-                      </Text>
-                    </View>
-                  </Pressable>
-                  {isReceipt ? (
-                    <Pressable onPress={() => setSelectedId(entry.id)} style={styles.receiptItems}>
-                      {entry.items.map((item) => {
-                        const itemCents = myBalanceCents(item, USER_ID);
-                        return (
-                          <View key={item.id} style={styles.receiptItem}>
-                            <Text style={styles.receiptItemBullet}>-</Text>
-                            <Text style={styles.receiptItemName} numberOfLines={1}>
-                              {item.concept || categoryLabels[item.category] || item.category}
-                            </Text>
-                            <View style={styles.receiptItemAmounts}>
-                              <Text style={styles.receiptItemAmount}>
-                                {Number(item.total_amount).toFixed(2)} €
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.transactionBalance,
-                                  itemCents > 0 && styles.balancePositive,
-                                  itemCents < 0 && styles.negativeAmount,
-                                ]}>
-                                {signedAmount(itemCents)}
-                              </Text>
-                            </View>
-                          </View>
-                        );
-                      })}
-                    </Pressable>
-                  ) : null}
-                </View>
+                    <Text style={styles.movementDate}>{shortDate(entry.date)}</Text>
+                  </View>
+                  <View style={styles.movementBottom}>
+                    <Text numberOfLines={1} style={styles.movementTitle}>
+                      {entryTitle(entry)}
+                    </Text>
+                    <Text numberOfLines={1} style={styles.movementAmount}>
+                      {signedAmount(balance).replace('.', ',').replace(' €', '€')}
+                    </Text>
+                  </View>
+                </Pressable>
               );
             })}
           </View>
         ) : !loading ? (
-          <Text style={styles.muted}>No hay gastos para mostrar.</Text>
+          <Text style={styles.muted}>Todavía no hay movimientos.</Text>
         ) : null}
+
+        <View style={styles.scannerSection}>
+          <View style={styles.scannerCopy}>
+            <Text style={styles.sectionTitle}>ESCÁNER</Text>
+            <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
+          </View>
+          <Pressable
+            onPress={() => router.push('/escanearticket')}
+            style={({ pressed }) => [
+              styles.pillButton,
+              styles.scanButton,
+              pressed && styles.pressed,
+            ]}>
+            <Text style={styles.pillButtonText}>Escanear ticket</Text>
+          </Pressable>
+        </View>
       </ScrollView>
+
       <ExpenseSheet
         entry={selected}
         userId={USER_ID}
-        onClose={() => setSelectedId(null)}
+        onClose={() => {
+          setSelectedId(null);
+          router.setParams({ expenseId: undefined });
+        }}
         onEdit={(id) => {
           setSelectedId(null);
-          router.push({ pathname: '/transactions/edit', params: { id } });
+          router.setParams({
+            settleUp: undefined,
+            newExpense: undefined,
+            editExpense: id,
+            expenseId: undefined,
+            paymentId: undefined,
+          });
         }}
         onDelete={(target) => {
           setSelectedId(null);
+          router.setParams({ expenseId: undefined });
           setTransactionToDelete(target);
+        }}
+      />
+      <NewExpenseCard
+        visible={newExpenseVisible}
+        onClose={clearActionParams}
+        onSaved={() => {
+          clearActionParams();
+          setSuccess('Gasto guardado correctamente.');
+          setRefreshKey((key) => key + 1);
+        }}
+      />
+      <EditExpenseCard
+        id={editingExpenseId}
+        visible={editingExpenseId !== null}
+        onClose={clearActionParams}
+        onSaved={() => {
+          clearActionParams();
+          setSuccess('Gasto actualizado correctamente.');
+          setRefreshKey((key) => key + 1);
         }}
       />
       <Modal
@@ -344,21 +421,9 @@ export default function Transactions() {
         onRequestClose={() => setTransactionToDelete(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
-            <View style={styles.confirmationIcon}>
-              <MaterialCommunityIcons name="trash-can-outline" size={24} color={Palette.error} />
-            </View>
+            <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
             <Text style={styles.confirmationTitle}>Cancelar gasto</Text>
-            <Text style={styles.confirmationMessage}>
-              ¿Quieres eliminar{' '}
-              {transactionToDelete
-                ? `${transactionToDelete.amount.toFixed(2)} € de ${
-                    transactionToDelete.concept ||
-                    categoryLabels[transactionToDelete.category] ||
-                    transactionToDelete.category
-                  }`
-                : 'este gasto'}
-              ?
-            </Text>
+            <Text style={styles.confirmationMessage}>¿Quieres eliminar este gasto?</Text>
             <View style={styles.confirmationActions}>
               <Pressable onPress={() => setTransactionToDelete(null)} style={styles.cancelButton}>
                 <Text style={styles.cancelButtonText}>No</Text>
@@ -382,207 +447,250 @@ export default function Transactions() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     flexGrow: 1,
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 32,
-    gap: 18,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
+    gap: 25,
   },
-  entry: { gap: 6 },
-  entryCard: {
-    gap: 0,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 16,
-    backgroundColor: Palette.surface,
-    overflow: 'hidden',
-  },
-  transactionInCard: {
-    borderWidth: 0,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
-  },
-  receiptItems: {
-    gap: 8,
-    marginHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
-  receiptItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 4,
-  },
-  receiptItemBullet: { fontSize: 14, color: Palette.textSecondary },
-  receiptItemName: { flex: 1, fontSize: 14, color: Palette.textSecondary },
-  receiptItemAmount: { fontSize: 14, color: Palette.text },
-  receiptItemAmounts: { alignItems: 'flex-end' },
-  back: { alignSelf: 'flex-start', paddingTop: 8 },
-  header: { gap: 6 },
-  headerRow: {
+  header: {
+    minHeight: 85,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  scanButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: Palette.primary,
+  title: {
+    fontFamily: FONT,
+    fontSize: 50,
+    lineHeight: 56,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
   },
-  scanButtonText: { fontSize: 12, fontWeight: '800', color: Palette.onPrimary },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    color: Palette.primary,
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    letterSpacing: 0,
+    color: C.text,
   },
-  title: { fontSize: 32, fontWeight: '800', color: Palette.text },
-  balanceCard: {
-    gap: 8,
-    padding: 20,
-    borderRadius: 20,
-    backgroundColor: Palette.primary,
-  },
-  pressed: { opacity: 0.85 },
-  newExpense: {
-    flexDirection: 'row',
+  addButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: C.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    minHeight: 48,
-    borderRadius: 16,
-    backgroundColor: Palette.primary,
   },
-  newExpenseText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
+  balanceCard: {
+    height: BALANCE_CARD_HEIGHT,
+    position: 'relative',
+    padding: 16,
+    paddingBottom: 10,
+    marginTop: 23,
+  },
   balanceLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    color: Palette.onPrimary,
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    letterSpacing: -0.3,
+    color: C.text,
   },
-  balanceAmount: { fontSize: 36, fontWeight: '800', color: Palette.onPrimary },
-  balanceMessage: { fontSize: 14, lineHeight: 20, color: Palette.onPrimary },
-  balanceFooter: {
-    flexDirection: 'row',
+  balanceAmountRow: {
+    position: 'absolute',
+    top: 48,
+    right: 17,
+  },
+  balanceAmount: {
+    fontFamily: FONT,
+    fontSize: 36,
+    fontWeight: '300',
+    lineHeight: 44,
+    letterSpacing: -0.5,
+    includeFontPadding: false,
+    color: C.accent,
+  },
+  balanceMessage: {
+    position: 'absolute',
+    left: 16,
+    bottom: 8,
+    maxWidth: '52%',
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.text,
+  },
+  refundButton: {
+    position: 'absolute',
+    right: BALANCE_GAP,
+    bottom: BALANCE_GAP,
+    width: BALANCE_BUTTON_WIDTH,
+    height: BALANCE_BUTTON_HEIGHT,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: C.buttonBorder,
+    borderRadius: 20,
+    backgroundColor: C.accent,
   },
-  balanceHint: { fontSize: 14, fontWeight: '700', color: Palette.onPrimary },
+  refundButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 24,
+    color: C.onPrimary,
+  },
+  balanceMessageButton: { flex: 1 },
+  // 44 de alto: zona táctil mínima (PA-1698.03)
+  pillButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 17,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.buttonBorder,
+    backgroundColor: C.accent,
+  },
+  pillButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 24,
+    color: C.onPrimary,
+  },
+  pressed: { opacity: 0.78 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 40,
   },
-  sectionTitle: { fontSize: 21, fontWeight: '800', color: Palette.text },
-  sectionCaption: { fontSize: 13, color: Palette.textSecondary },
-  transactionList: { gap: 10 },
-  transaction: {
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    color: C.text,
+  },
+  // El relleno lleva la zona táctil a 44 de alto y el margen negativo lo compensa, para no mover
+  // nada de sitio (PA-1698.03)
+  seeMore: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 16,
-    backgroundColor: Palette.surface,
+    gap: 2,
+    paddingVertical: 14,
+    marginVertical: -14,
   },
-  categoryIcon: {
-    width: 42,
-    height: 42,
+  seeMoreText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  previewRow: { flexDirection: 'row', gap: 18, marginTop: -14 },
+  movementCard: {
+    flex: 1,
+    minHeight: 164,
+    justifyContent: 'space-between',
+    padding: 11,
+    borderWidth: 1.2,
+    borderRadius: 23,
+  },
+  movementTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  movementIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: Palette.peach,
   },
-  categoryIconOther: { backgroundColor: Palette.mint },
-  transactionInfo: { flex: 1, gap: 3 },
-  transactionCategory: { fontSize: 15, fontWeight: '700', color: Palette.text },
-  transactionStatus: { fontSize: 12, color: Palette.textSecondary },
-  transactionDate: { fontSize: 11, color: Palette.textSecondary },
-  transactionAmount: {
+  movementDate: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.secondary,
+    textTransform: 'lowercase',
+  },
+  movementBottom: { gap: 3 },
+  movementTitle: {
+    fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '800',
-    color: Palette.text,
+    fontWeight: '400',
+    lineHeight: 20,
+    color: C.text,
   },
-  transactionBalance: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.textSecondary,
+  movementAmount: {
+    fontFamily: FONT,
+    fontSize: 36,
+    fontWeight: '300',
+    lineHeight: 40,
+    color: C.text,
   },
-  balancePositive: { color: Palette.primary },
-  transactionActions: { alignItems: 'flex-end', gap: 8 },
-  negativeAmount: { color: Palette.error },
-  pendingAmount: { color: Palette.textSecondary },
-  error: { fontSize: 14, color: Palette.error },
-  success: { fontSize: 14, color: Palette.primary, fontWeight: '700' },
-  muted: { fontSize: 14, color: Palette.textSecondary },
+  scannerSection: {
+    marginTop: 43,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  scannerCopy: { gap: 5 },
+  scannerCaption: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  scanButton: { minWidth: 142 },
+  muted: { fontFamily: FONT, fontSize: 14, color: C.muted, marginTop: -12 },
+  error: { fontFamily: FONT, fontSize: 14, color: C.error },
+  success: { fontFamily: FONT, fontSize: 13, color: C.accent },
   modalBackdrop: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(31,42,36,0.45)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
   },
   confirmation: {
     width: '100%',
     maxWidth: 380,
+    alignSelf: 'center',
     gap: 12,
     padding: 24,
     borderRadius: 22,
-    backgroundColor: Palette.background,
+    backgroundColor: C.surface,
   },
-  confirmationIcon: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 24,
-    backgroundColor: '#FBE9E7',
-  },
-  confirmationTitle: { fontSize: 22, fontWeight: '800', color: Palette.text },
-  confirmationMessage: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: Palette.textSecondary,
-  },
+  confirmationTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
+  confirmationMessage: { fontFamily: FONT, fontSize: 15, color: C.secondary },
   confirmationActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   cancelButton: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: Palette.segment,
+    backgroundColor: '#484848',
   },
-  cancelButtonText: { fontSize: 15, fontWeight: '800', color: Palette.text },
+  cancelButtonText: { fontFamily: FONT, fontSize: 15, color: C.text },
   deleteButton: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: Palette.error,
+    backgroundColor: '#B3261E',
   },
-  deleteButtonText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Palette.onPrimary,
-  },
-  snackbar: { backgroundColor: Palette.primary },
+  deleteButtonText: { fontFamily: FONT, fontSize: 15, fontWeight: '700', color: C.text },
+  snackbar: { backgroundColor: C.surface },
 });

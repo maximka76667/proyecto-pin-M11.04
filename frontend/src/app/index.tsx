@@ -1,11 +1,15 @@
-import { router, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
+  Animated,
+  Easing,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -13,44 +17,225 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api, getCurrentUser, hasAuthToken, type CurrentUser } from '@/lib/api';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { APARTMENT_ID } from '@/constants/dev-session';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import {
+  ApiError,
+  api,
+  errorMessage,
+  getCurrentUser,
+  hasAuthToken,
+  type CurrentUser,
+} from '@/lib/api';
+import {
+  createApartmentNote,
+  deleteApartmentNote,
+  fetchApartmentNotes,
+  type ApartmentNote,
+} from '@/lib/notes';
 import {
   destination,
   fetchNotifications,
+  markNotificationRead,
   type AppNotification,
+  type NotificationType,
 } from '@/lib/notifications';
+import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 
-// Colores oficiales extraídos directamente del diseño de Bellas Artes (3. Home.png)
-const DesignColors = {
-  background: '#FFFFFF',
-  surfaceCard: '#FFFFFF',
-  tablonBackground: '#EDEDED',
-  textPrimary: '#000000',
-  textSecondary: '#777777',
-  border: '#E2E2E2',
-  borderPill: '#CCCCCC',
-  avatarBg: '#D9D9D9',
-  ringTrack: '#EEEEEE',
-  ringActive: '#000000',
-  cornerFold: '#B5B5B5',
-} as const;
+const FONT = 'Aspekta';
+const MAX_NOTE_LENGTH = 280;
+const MAX_VISIBLE_NOTIFICATIONS = 3;
+const WALLET_HEADER_STEP = 54;
+const NOTE_STYLES_STORAGE_KEY = 'jomis_note_visual_prefs_v1';
 
-type TaskApiItem = {
-  id: string;
-  status: string;
-  assignments?: {
-    id: string;
-    user_id: string;
-    status: string;
-  }[];
+type NoteIconName = keyof typeof MaterialCommunityIcons.glyphMap;
+
+type NoteColorTheme = {
+  key: string;
+  label: string;
+  background: string;
+  border: string;
+  icon: string;
+  defaultIcon: NoteIconName;
 };
 
-type TablonNote = {
-  id: string;
-  initial: string;
-  text: string;
-  time: string;
+// Colores sólidos (HEX opacos) del diseño JOMIS para evitar transparencias al solaparse
+const NOTE_THEMES: NoteColorTheme[] = [
+  {
+    key: 'lavender',
+    label: 'Lila',
+    background: '#403542',
+    border: '#DF9EE6',
+    icon: '#E8B3ED',
+    defaultIcon: 'egg-fried',
+  },
+  {
+    key: 'blue',
+    label: 'Azul',
+    background: '#35404A',
+    border: '#A1CAF4',
+    icon: '#C4E0FF',
+    defaultIcon: 'bed-outline',
+  },
+  {
+    key: 'terracotta',
+    label: 'Coral',
+    background: '#49342F',
+    border: '#E99070',
+    icon: '#F3B198',
+    defaultIcon: 'heart-broken-outline',
+  },
+  {
+    key: 'gold',
+    label: 'Dorado',
+    background: '#403818',
+    border: '#D9AE11',
+    icon: '#EBD063',
+    defaultIcon: 'lightbulb-outline',
+  },
+];
+
+const NOTE_ICON_OPTIONS: { name: NoteIconName | null; label: string }[] = [
+  { name: 'heart-outline', label: 'Corazón' },
+  { name: 'egg-fried', label: 'Comida' },
+  { name: 'bed-outline', label: 'Visita' },
+  { name: 'heart-broken-outline', label: 'Aviso' },
+  { name: 'cart-outline', label: 'Compra' },
+  { name: 'pizza', label: 'Cena' },
+  { name: 'trash-can-outline', label: 'Basura' },
+  { name: 'broom', label: 'Limpieza' },
+  { name: 'lightbulb-outline', label: 'Idea' },
+  { name: null, label: 'Sin dibujo' },
+];
+
+type NoteVisualPref = {
+  themeIndex: number;
+  icon: NoteIconName | null;
 };
+
+// Preferencias visuales opcionales por id de nota (el contenido y autor viven siempre en PostgreSQL)
+let memoryVisualPrefs: Record<string, NoteVisualPref> | null = null;
+
+function readNoteVisualPrefs(): Record<string, NoteVisualPref> {
+  if (memoryVisualPrefs !== null) return memoryVisualPrefs;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(NOTE_STYLES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, NoteVisualPref>;
+        if (parsed && typeof parsed === 'object') {
+          memoryVisualPrefs = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignorar si el almacenamiento local está bloqueado
+    }
+  }
+  memoryVisualPrefs = {};
+  return {};
+}
+
+function saveNoteVisualPref(noteId: string, pref: NoteVisualPref) {
+  const current = { ...readNoteVisualPrefs(), [noteId]: pref };
+  memoryVisualPrefs = current;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(NOTE_STYLES_STORAGE_KEY, JSON.stringify(current));
+    } catch {
+      // Ignorar errores de cuota
+    }
+  }
+}
+
+function hashNoteIndex(id: string): number {
+  let acc = 0;
+  for (let i = 0; i < id.length; i++) {
+    acc = (acc * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return acc % 3;
+}
+
+function resolveNoteVisual(
+  note: ApartmentNote,
+  prefs: Record<string, NoteVisualPref>,
+): { theme: NoteColorTheme; icon: NoteIconName | null } {
+  const custom = prefs[note.id];
+  if (custom) {
+    const theme = NOTE_THEMES[custom.themeIndex % NOTE_THEMES.length];
+    return { theme, icon: custom.icon };
+  }
+  const theme = NOTE_THEMES[hashNoteIndex(note.id)];
+  return { theme, icon: 'heart-outline' };
+}
+
+const notificationIcons: Record<NotificationType, NoteIconName> = {
+  task_assigned: 'clipboard-text-outline',
+  task_due_soon: 'clock-alert-outline',
+  swap_requested: 'swap-horizontal',
+  swap_accepted: 'check-circle-outline',
+  swap_rejected: 'close-circle-outline',
+  verification_requested: 'clipboard-check-outline',
+  verification_approved: 'check-decagram-outline',
+  verification_rejected: 'clipboard-remove-outline',
+  expense_added: 'cash-plus',
+  expense_updated: 'pencil-outline',
+  expense_deleted: 'trash-can-outline',
+  payment_marked: 'credit-card-clock-outline',
+  payment_confirmed: 'cash-check',
+  payment_rejected: 'cash-remove',
+};
+
+function primaryLinkLabel(type: NotificationType): string {
+  switch (type) {
+    case 'verification_requested':
+      return 'Revisar tarea';
+    case 'expense_added':
+    case 'expense_updated':
+    case 'expense_deleted':
+      return 'Ver gastos';
+    case 'payment_rejected':
+      return 'Saldar deudas';
+    case 'payment_confirmed':
+      return 'Ver pagos';
+    case 'swap_accepted':
+      return 'Ver intercambios';
+    case 'task_assigned':
+    case 'task_due_soon':
+    case 'swap_rejected':
+    case 'verification_approved':
+    case 'verification_rejected':
+      return 'Ver tarea';
+    default:
+      return 'Ver detalle';
+  }
+}
+
+function sortNotesByDateDesc(list: ApartmentNote[]): ApartmentNote[] {
+  return [...list].sort((a, b) => {
+    const timeA = Date.parse(a.created_at) || 0;
+    const timeB = Date.parse(b.created_at) || 0;
+    return timeB - timeA;
+  });
+}
+
+function formatTimeAgo(dateString?: string): string {
+  if (!dateString) return 'Reciente';
+  try {
+    const diff = Date.now() - new Date(dateString).getTime();
+    if (isNaN(diff) || diff < 0) return 'Hace un momento';
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 1) return 'Hace un momento';
+    if (minutes < 60) return `Hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Hace ${hours} h`;
+    const days = Math.floor(hours / 24);
+    return `Hace ${days} d`;
+  } catch {
+    return 'Reciente';
+  }
+}
 
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
@@ -71,6 +256,11 @@ export default function Welcome() {
       void getCurrentUser()
         .then((currentUser) => {
           if (!active) return;
+          // Tutorial de bienvenida (UT1148). Misma regla que el layout, antes que la del hogar
+          if (shouldShowWelcome(currentUser)) {
+            router.replace('/tutorial' as Href);
+            return;
+          }
           if (currentUser.user_apartments.length === 0) {
             router.replace({
               pathname: '/household',
@@ -79,8 +269,14 @@ export default function Welcome() {
             return;
           }
           setUser(currentUser);
+          // Con hogar y sin terminar el tutorial: toca el recorrido por la barra
+          if (isTutorialPending(currentUser)) startTour();
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          if (active && error instanceof ApiError && error.status === 401) {
+            router.replace('/auth' as Href);
+            return;
+          }
           if (active) setUser(null);
         })
         .finally(() => {
@@ -95,306 +291,791 @@ export default function Welcome() {
   if (!checked) {
     return (
       <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" />
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={DesignColors.textPrimary} />
+          <LoadingIndicator size="large" color={C.accent} />
         </View>
       </SafeAreaView>
     );
   }
 
-  if (checked && user?.user_apartments.length) {
+  if (user?.user_apartments.length) {
     return (
-      <HomeView
-        user={user}
-        apartmentId={user.user_apartments[0].apartment_id}
-        verified={verified === '1'}
+      <Home
+        name={user.full_name}
+        userId={user.id}
+        apartmentId={user.user_apartments[0].apartment_id || APARTMENT_ID}
       />
     );
   }
-
   return null;
 }
 
-function HomeView({
-  user,
+function Home({
+  name,
+  userId,
   apartmentId,
-  verified,
 }: {
-  user: CurrentUser;
+  name: string;
+  userId: string;
   apartmentId: string;
-  verified: boolean;
 }) {
+  // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [loadingNotifications, setLoadingNotifications] = useState(true);
-  const [errorNotifications, setErrorNotifications] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState('');
+  const [actingNotifId, setActingNotifId] = useState<string | null>(null);
 
-  // Estadísticas reales calculadas de las tareas de la base de datos
-  const [taskStats, setTaskStats] = useState<{
-    total: number;
-    completed: number;
-    percentage: number;
-  }>({ total: 0, completed: 0, percentage: 0 });
+  // Notas reales desde PostgreSQL (siempre ordenadas de más reciente a más antigua)
+  const [notes, setNotes] = useState<ApartmentNote[]>([]);
+  const [notesLoading, setNotesLoading] = useState(true);
+  const [notesError, setNotesError] = useState('');
+  const [notesDeckOffset, setNotesDeckOffset] = useState(0);
+  const [visualPrefs, setVisualPrefs] = useState<Record<string, NoteVisualPref>>(() =>
+    readNoteVisualPrefs(),
+  );
 
-  // Notas del Tablón (avisos rápidos del piso persistidos localmente)
-  const [notes, setNotes] = useState<TablonNote[]>(() => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        const saved = window.localStorage.getItem('room8_tablon_notes');
-        if (saved) return JSON.parse(saved);
-      } catch {}
+  // Modales y estado de acciones de notas
+  const [composerVisible, setComposerVisible] = useState(false);
+  const [noteContent, setNoteContent] = useState('');
+  const [selectedThemeIndex, setSelectedThemeIndex] = useState(0);
+  const [selectedIcon, setSelectedIcon] = useState<NoteIconName | null>('heart-outline');
+  const [composerError, setComposerError] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+
+  const [previewNote, setPreviewNote] = useState<ApartmentNote | null>(null);
+  const [previewAnim] = useState(() => new Animated.Value(0));
+  const [showAllNotes, setShowAllNotes] = useState(false);
+  const [noteToDelete, setNoteToDelete] = useState<ApartmentNote | null>(null);
+  const [deletingNote, setDeletingNote] = useState(false);
+
+  // Toast flotante discreto para feedback inmediato
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAnim] = useState(() => new Animated.Value(0));
+
+  const showToast = useCallback(
+    (msg: string) => {
+      setToastMessage(msg);
+      toastAnim.setValue(0);
+      Animated.timing(toastAnim, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+      setTimeout(() => {
+        Animated.timing(toastAnim, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(() => {
+          setToastMessage((curr) => (curr === msg ? null : curr));
+        });
+      }, 2800);
+    },
+    [toastAnim],
+  );
+
+  const loadNotifications = useCallback(async () => {
+    setNotificationsError('');
+    setNotificationsLoading(true);
+    try {
+      const items = await fetchNotifications(apartmentId);
+      setNotifications((items ?? []).filter((item) => !item.is_read));
+    } catch (error) {
+      setNotificationsError(errorMessage(error));
+    } finally {
+      setNotificationsLoading(false);
     }
-    return [];
-  });
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newNoteText, setNewNoteText] = useState('');
+  }, [apartmentId]);
 
-  const loadDashboardData = useCallback(() => {
-    setLoadingNotifications(true);
-    setErrorNotifications(false);
-
-    // Consulta en paralelo de notificaciones (alertas del hogar) y tareas
-    Promise.allSettled([
-      fetchNotifications(apartmentId),
-      api('GET', `/tasks?apartment_id=${encodeURIComponent(apartmentId)}`),
-    ]).then(([notifsResult, tasksResult]) => {
-      // 1. Avisos reales de la base de datos
-      if (notifsResult.status === 'fulfilled') {
-        setNotifications(notifsResult.value ?? []);
-        setErrorNotifications(false);
-      } else {
-        // Manejo controlado de fallos de red/servidor (PA1)
-        setErrorNotifications(true);
-      }
-      setLoadingNotifications(false);
-
-      // 2. Progreso real calculado únicamente desde las tareas asignadas a este usuario
-      if (tasksResult.status === 'fulfilled') {
-        const taskList = (tasksResult.value ?? []) as TaskApiItem[];
-        const myAssignments: { id: string; status: string }[] = [];
-
-        for (const task of taskList) {
-          if (Array.isArray(task.assignments)) {
-            for (const a of task.assignments) {
-              if (a.user_id && a.user_id.toLowerCase() === user.id.toLowerCase()) {
-                myAssignments.push(a);
-              }
-            }
-          }
-        }
-
-        const total = myAssignments.length;
-        const completed = myAssignments.filter(
-          (a) => a.status === 'completed' || a.status === 'waiting_verification',
-        ).length;
-
-        // Si el usuario no tiene tareas asignadas: 100% (todo al día)
-        const percentage = total === 0 ? 100 : Math.round((completed / total) * 100);
-        setTaskStats({ total, completed, percentage });
-      }
-    });
-  }, [apartmentId, user.id]);
+  const loadNotes = useCallback(async () => {
+    setNotesError('');
+    setNotesLoading(true);
+    try {
+      const items = await fetchApartmentNotes(apartmentId);
+      setNotes(sortNotesByDateDesc(items ?? []));
+    } catch (error) {
+      setNotesError(errorMessage(error));
+    } finally {
+      setNotesLoading(false);
+    }
+  }, [apartmentId]);
 
   useFocusEffect(
     useCallback(() => {
-      loadDashboardData();
-    }, [loadDashboardData]),
+      void loadNotifications();
+      void loadNotes();
+    }, [loadNotes, loadNotifications]),
   );
 
-  const handleAddNote = () => {
-    if (!newNoteText.trim()) return;
-    const initial = (user.full_name || 'U').charAt(0).toUpperCase();
-    const newEntry: TablonNote = {
-      id: Date.now().toString(),
-      initial,
-      text: newNoteText.trim(),
-      time: 'Hace un momento',
-    };
-    setNotes((prev) => {
-      const updated = [newEntry, ...prev];
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem('room8_tablon_notes', JSON.stringify(updated));
-        } catch {}
-      }
-      return updated;
+  // ─── Acciones de NOTIFICACIONES (pila Apple Wallet) ──────────────────────────────────
+
+  const handleRotateNotificationToFront = useCallback((targetId: string) => {
+    setNotifications((prev) => {
+      const idx = prev.findIndex((n) => n.id === targetId);
+      if (idx <= 0) return prev;
+      const visibleCount = Math.min(prev.length, MAX_VISIBLE_NOTIFICATIONS);
+      const visible = prev.slice(0, visibleCount);
+      const queueRest = prev.slice(visibleCount);
+      const clicked = visible[idx];
+      const others = visible.filter((n) => n.id !== targetId);
+      const oldActive = others[0];
+      const remainingMiddle = others.slice(1);
+      const rotatedVisible = oldActive
+        ? [clicked, ...remainingMiddle, oldActive]
+        : [clicked, ...remainingMiddle];
+      return [...rotatedVisible, ...queueRest];
     });
-    setNewNoteText('');
-    setIsModalOpen(false);
+  }, []);
+
+  const handleRemoveNotification = useCallback(
+    async (item: AppNotification) => {
+      setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+      try {
+        await markNotificationRead(item.id);
+      } catch (error) {
+        showToast(errorMessage(error));
+        void loadNotifications();
+      }
+    },
+    [loadNotifications, showToast],
+  );
+
+  const handleSwapDecision = useCallback(
+    async (item: AppNotification, action: 'accept' | 'reject'): Promise<boolean> => {
+      if (!item.reference_id) {
+        router.push('/chores/swaps' as Href);
+        return false;
+      }
+      setActingNotifId(item.id);
+      try {
+        await api(
+          'POST',
+          `/tasks/swap-requests/${encodeURIComponent(item.reference_id)}/${action}`,
+        );
+        await markNotificationRead(item.id).catch(() => undefined);
+        showToast(action === 'accept' ? 'Intercambio aceptado' : 'Solicitud rechazada');
+        return true;
+      } catch (error) {
+        showToast(errorMessage(error));
+        return false;
+      } finally {
+        setActingNotifId(null);
+      }
+    },
+    [showToast],
+  );
+
+  const handlePaymentDecision = useCallback(
+    async (item: AppNotification, action: 'confirm' | 'reject'): Promise<boolean> => {
+      if (!item.reference_id) {
+        router.push({ pathname: '/transactions', params: { settleUp: '1' } });
+        return false;
+      }
+      setActingNotifId(item.id);
+      try {
+        await api('POST', `/transactions/${encodeURIComponent(item.reference_id)}/${action}`);
+        await markNotificationRead(item.id).catch(() => undefined);
+        showToast(action === 'confirm' ? 'Pago confirmado' : 'Pago rechazado');
+        return true;
+      } catch (error) {
+        showToast(errorMessage(error));
+        return false;
+      } finally {
+        setActingNotifId(null);
+      }
+    },
+    [showToast],
+  );
+
+  // ─── Lógica de NOTAS (base de datos real + orden por fecha + desplazamiento en Home) ──
+
+  const handleNotesShiftForward = useCallback(
+    (steps: number) => {
+      if (notes.length <= 1) return;
+      setNotesDeckOffset((prev) => (prev + steps) % notes.length);
+    },
+    [notes.length],
+  );
+
+  const handleNotesShiftPrev = useCallback(() => {
+    if (notes.length <= 1) return;
+    setNotesDeckOffset((prev) => (prev - 1 + notes.length) % notes.length);
+  }, [notes.length]);
+
+  const deckNotes = useMemo(() => {
+    if (notes.length <= 1) return notes;
+    const offset = ((notesDeckOffset % notes.length) + notes.length) % notes.length;
+    if (offset === 0) return notes;
+    return [...notes.slice(offset), ...notes.slice(0, offset)];
+  }, [notes, notesDeckOffset]);
+
+  const openNotePreview = useCallback(
+    (note: ApartmentNote) => {
+      setPreviewNote(note);
+      previewAnim.setValue(0);
+      Animated.spring(previewAnim, {
+        toValue: 1,
+        friction: 7,
+        tension: 85,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    },
+    [previewAnim],
+  );
+
+  const closeNotePreview = useCallback(
+    (afterClose?: () => void) => {
+      Animated.timing(previewAnim, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start(() => {
+        setPreviewNote(null);
+        afterClose?.();
+      });
+    },
+    [previewAnim],
+  );
+
+  const openComposer = () => {
+    const nextTheme = notes.length % NOTE_THEMES.length;
+    setComposerError('');
+    setNoteContent('');
+    setSelectedThemeIndex(nextTheme);
+    setSelectedIcon('heart-outline');
+    setComposerVisible(true);
   };
 
-  const firstName = (user.full_name || 'USUARIO').split(' ')[0].toUpperCase();
+  const saveNote = async () => {
+    const trimmed = noteContent.trim();
+    if (!trimmed) {
+      setComposerError('La nota no puede estar vacía.');
+      return;
+    }
+    if (trimmed.length > MAX_NOTE_LENGTH) {
+      setComposerError(`La nota no puede superar los ${MAX_NOTE_LENGTH} caracteres.`);
+      return;
+    }
+    if (savingNote) return;
 
-  const estadoTitle =
-    taskStats.percentage >= 50 ? '¡Todo en orden!' : 'Tareas pendientes';
-  const estadoSubtitle =
-    taskStats.total === 0
-      ? 'No tienes tareas pendientes asignadas.'
-      : taskStats.completed === taskStats.total
-        ? 'Has completado todas tus tareas asignadas.'
-        : taskStats.percentage >= 50
-          ? `Has realizado ${taskStats.completed} de ${taskStats.total} de tus tareas.`
-          : `Tienes ${taskStats.total - taskStats.completed} tareas pendientes por realizar.`;
+    setSavingNote(true);
+    setComposerError('');
+    try {
+      const created = await createApartmentNote(apartmentId, trimmed);
+      saveNoteVisualPref(created.id, { themeIndex: selectedThemeIndex, icon: selectedIcon });
+      setVisualPrefs(readNoteVisualPrefs());
+      setNotes((current) => sortNotesByDateDesc([created, ...current]));
+      setNotesDeckOffset(0);
+      setNoteContent('');
+      setComposerVisible(false);
+      showToast('Nota publicada');
+    } catch (error) {
+      setComposerError(errorMessage(error));
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const confirmDeleteNote = async () => {
+    if (!noteToDelete || deletingNote) return;
+    setDeletingNote(true);
+    try {
+      await deleteApartmentNote(noteToDelete.id);
+      setNotes((current) => current.filter((item) => item.id !== noteToDelete.id));
+      setNotesDeckOffset(0);
+      setNoteToDelete(null);
+      setPreviewNote(null);
+      showToast('Nota eliminada');
+    } catch (error) {
+      showToast(errorMessage(error));
+    } finally {
+      setDeletingNote(false);
+    }
+  };
+
+  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase('es-ES') ?? '';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {verified ? <VerificationNotice /> : null}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="light-content" />
 
-        {/* Cabecera / Saludo en tipografía sin serifa (Aspekta / Grotesque) */}
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.greetingTitle}>HOLA, {firstName}</Text>
-          <Text style={styles.greetingSubtitle}>Bienvenido a tu hogar</Text>
+          <Text style={styles.homeTitle} accessibilityRole="header">
+            HOLA {firstName}
+          </Text>
+          <Text style={styles.homeSubtitle}>Bienvenido a tu JOM</Text>
         </View>
 
-        {/* Tarjeta de Estado con Círculo de Progreso Dinámico (Móvil y Web) */}
-        <Pressable
-          style={styles.cardEstado}
-          onPress={() => router.push('/chores' as Href)}
-        >
-          <View style={styles.estadoInfo}>
-            <Text style={styles.sectionHeading}>ESTADO</Text>
-            <Text style={styles.estadoTitle}>{estadoTitle}</Text>
-            <Text style={styles.estadoSubtitle}>{estadoSubtitle}</Text>
-          </View>
-          <ProgressCircle percentage={taskStats.percentage} />
-        </Pressable>
-
-        {/* Sección 1: NOTIFICACIONES (Alertas de gastos, deudas y tareas - PA3) */}
+        {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeading}>NOTIFICACIONES</Text>
+          <SectionHeading
+            title="NOTIFICACIONES"
+            onMore={() => router.push('/notifications')}
+            moreLabel={
+              notifications.length > MAX_VISIBLE_NOTIFICATIONS
+                ? `ver todas (${notifications.length}) >`
+                : 'ver todas >'
+            }
+          />
 
-          {loadingNotifications ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="small" color={DesignColors.textPrimary} />
+          {notificationsLoading ? (
+            <View style={styles.statusPanel}>
+              <LoadingIndicator color={C.accent} size="small" />
             </View>
-          ) : errorNotifications ? (
-            // Manejo controlado de fallo de red (PA1)
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>
-                No se pudieron cargar las alertas en este momento.
-              </Text>
-              <Pressable style={styles.retryButton} onPress={loadDashboardData}>
-                <Text style={styles.retryButtonText}>Reintentar</Text>
+          ) : notificationsError ? (
+            <View style={styles.statusPanel}>
+              <Text style={styles.errorText}>{notificationsError}</Text>
+              <Pressable onPress={() => void loadNotifications()} hitSlop={8}>
+                <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
           ) : notifications.length === 0 ? (
-            // Estado vacío limpio cuando no hay avisos (PA2 - Escenario A)
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>No tienes avisos pendientes por ahora</Text>
+            <View style={styles.statusPanel}>
+              <Text style={styles.emptyText}>
+                Estás al día, no tienes notificaciones pendientes.
+              </Text>
             </View>
           ) : (
-            // Contenedor con altura acotada y scroll interno (PA2 - Escenario B)
-            // Evita que múltiples avisos empujen o desborden el resto de la vista
-            <ScrollView
-              style={styles.notificationsScrollContainer}
-              contentContainerStyle={styles.notificationsScrollContent}
-              nestedScrollEnabled={true}
-              showsVerticalScrollIndicator={true}
-            >
-              {notifications.map((item) => {
-                const itemTitle = item.title || item.body || 'Nuevo aviso';
-                const initialLetter = itemTitle.charAt(0).toUpperCase();
-                const targetRoute = destination(item) ?? ('/notifications' as Href);
+            <NotificationsWalletStack
+              notifications={notifications}
+              actingNotifId={actingNotifId}
+              onRotateToFront={handleRotateNotificationToFront}
+              onRemove={handleRemoveNotification}
+              onSwapDecision={handleSwapDecision}
+              onPaymentDecision={handlePaymentDecision}
+            />
+          )}
+        </View>
 
+        {/* Sección 2: NOTAS (Pila horizontal 1:1 conectada a PostgreSQL + swipe + modal 2 cols) */}
+        <View style={styles.section}>
+          <SectionHeading
+            title="NOTAS"
+            onMore={notes.length > 0 ? () => setShowAllNotes(true) : undefined}
+            moreLabel={notes.length > 3 ? `ver más (${notes.length}) >` : 'ver más >'}
+          />
+
+          {notesLoading ? (
+            <View style={styles.statusPanel}>
+              <LoadingIndicator color={C.accent} size="small" />
+            </View>
+          ) : notesError ? (
+            <View style={styles.statusPanel}>
+              <Text style={styles.errorText}>{notesError}</Text>
+              <Pressable onPress={() => void loadNotes()} hitSlop={8}>
+                <Text style={styles.retryText}>Reintentar</Text>
+              </Pressable>
+            </View>
+          ) : notes.length === 0 ? (
+            <View style={styles.statusPanel}>
+              <Text style={styles.emptyText}>
+                Deja una nota para compartirla con tus compañeros.
+              </Text>
+            </View>
+          ) : (
+            <NotesHorizontalDeck
+              notes={deckNotes}
+              visualPrefs={visualPrefs}
+              onShiftForward={handleNotesShiftForward}
+              onShiftPrev={handleNotesShiftPrev}
+              onPreviewFront={openNotePreview}
+            />
+          )}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Añadir nota"
+            onPress={openComposer}
+            style={({ pressed }) => [styles.addNoteButton, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="plus" size={22} color={C.text} />
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      {/* Toast flotante discreto */}
+      {toastMessage ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.toastBar,
+            {
+              opacity: toastAnim,
+              transform: [
+                {
+                  translateY: toastAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [12, 0],
+                  }),
+                },
+              ],
+            },
+          ]}>
+          <MaterialCommunityIcons name="check-circle-outline" size={16} color={C.accent} />
+          <Text style={styles.toastText}>{toastMessage}</Text>
+        </Animated.View>
+      ) : null}
+
+      {/* Modal para crear nueva nota (guardada en PostgreSQL) */}
+      <Modal
+        visible={composerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setComposerVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Nueva nota</Text>
+              <Pressable
+                onPress={() => setComposerVisible(false)}
+                hitSlop={10}
+                style={styles.dismissButton}>
+                <MaterialCommunityIcons name="close" size={15} color={C.text} />
+              </Pressable>
+            </View>
+            <Text style={styles.modalHint}>La verá todo el mundo en tu piso.</Text>
+
+            <Text style={styles.modalFieldLabel}>Color</Text>
+            <View style={styles.themePickerRow}>
+              {NOTE_THEMES.map((theme, idx) => {
+                const selected = idx === selectedThemeIndex;
                 return (
                   <Pressable
-                    key={item.id}
-                    style={styles.notificationCard}
-                    onPress={() => router.push(targetRoute)}
-                  >
-                    <View style={styles.avatarCircle}>
-                      <Text style={styles.avatarLetter}>{initialLetter}</Text>
-                    </View>
-                    <View style={styles.notificationContent}>
-                      <Text style={styles.notificationTitle} numberOfLines={2}>
-                        {itemTitle}
-                      </Text>
-                      {item.body && item.body !== item.title ? (
-                        <Text style={styles.notificationBody} numberOfLines={1}>
-                          {item.body}
-                        </Text>
-                      ) : null}
-                      <Text style={styles.timeText}>{formatTimeAgo(item.created_at)}</Text>
-                    </View>
+                    key={theme.key}
+                    onPress={() => setSelectedThemeIndex(idx)}
+                    accessibilityLabel={`Color ${theme.label}`}
+                    style={[
+                      styles.colorSwatch,
+                      {
+                        backgroundColor: theme.background,
+                        borderColor: theme.border,
+                        borderWidth: selected ? 2.5 : 1,
+                      },
+                    ]}>
+                    <View style={[styles.colorSwatchInner, { backgroundColor: theme.icon }]} />
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={styles.modalFieldLabel}>Dibujo (opcional)</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.iconPickerRow}>
+              {NOTE_ICON_OPTIONS.map((option) => {
+                const selected = selectedIcon === option.name;
+                const currentTheme = NOTE_THEMES[selectedThemeIndex];
+                return (
+                  <Pressable
+                    key={option.label}
+                    onPress={() => setSelectedIcon(option.name)}
+                    accessibilityLabel={option.label}
+                    style={[
+                      styles.iconOptionPill,
+                      selected && {
+                        borderColor: currentTheme.border,
+                        backgroundColor: currentTheme.background,
+                      },
+                    ]}>
+                    {option.name ? (
+                      <MaterialCommunityIcons
+                        name={option.name}
+                        size={19}
+                        color={selected ? currentTheme.icon : C.secondary}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name="cancel"
+                        size={17}
+                        color={selected ? C.text : C.secondary}
+                      />
+                    )}
                   </Pressable>
                 );
               })}
             </ScrollView>
-          )}
 
-          <Pressable
-            style={styles.pillButton}
-            onPress={() => router.push('/notifications' as Href)}
-          >
-            <Text style={styles.pillButtonText}>Ver todas</Text>
-          </Pressable>
-        </View>
-
-        {/* Sección 2: TABLÓN DE AVISOS (Diseño con fondo gris y esquina doblada de Bellas Artes) */}
-        <View style={styles.tablonCard}>
-          <Text style={styles.sectionHeading}>TABLÓN DE AVISOS</Text>
-
-          {notes.length === 0 ? (
-            <View style={styles.emptyTablonBox}>
-              <Text style={styles.emptyTablonText}>
-                Tablón al día. Pulsa &quot;Añadir aviso&quot; para dejar una nota al piso.
+            <TextInput
+              autoFocus
+              multiline
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder="Escribe algo para tus compañeros..."
+              placeholderTextColor={C.secondary}
+              value={noteContent}
+              onChangeText={(text) => {
+                setNoteContent(text);
+                if (composerError) setComposerError('');
+              }}
+              style={styles.noteInput}
+              textAlignVertical="top"
+            />
+            <View style={styles.composerFooterRow}>
+              {composerError ? <Text style={styles.errorText}>{composerError}</Text> : <View />}
+              <Text style={styles.characterCount}>
+                {noteContent.length}/{MAX_NOTE_LENGTH}
               </Text>
             </View>
-          ) : (
-            notes.map((note) => (
-              <View key={note.id} style={styles.avisoItem}>
-                <View style={styles.avatarCircleTablon}>
-                  <Text style={styles.avatarLetterTablon}>{note.initial}</Text>
-                </View>
-                <View style={styles.avisoContent}>
-                  <Text style={styles.avisoText}>{note.text}</Text>
-                  <Text style={styles.timeText}>{note.time}</Text>
-                </View>
-              </View>
-            ))
-          )}
 
-          {/* Esquina doblada de la nota de papel */}
-          <View style={styles.cornerFoldContainer}>
-            <View style={styles.cornerFoldTriangle} />
+            <Pressable
+              disabled={!noteContent.trim() || savingNote}
+              onPress={() => void saveNote()}
+              style={[
+                styles.saveButton,
+                (!noteContent.trim() || savingNote) && styles.disabledButton,
+              ]}>
+              {savingNote ? (
+                <LoadingIndicator color={C.onPrimary} size="small" />
+              ) : (
+                <Text style={styles.saveButtonText}>Compartir nota</Text>
+              )}
+            </Pressable>
           </View>
         </View>
+      </Modal>
 
-        <Pressable style={styles.pillButton} onPress={() => setIsModalOpen(true)}>
-          <Text style={styles.pillButtonText}>Añadir aviso</Text>
-        </Pressable>
-      </ScrollView>
+      {/* Modal animado para previsualizar una nota individual */}
+      <Modal
+        visible={previewNote !== null}
+        transparent
+        animationType="none"
+        onRequestClose={() => closeNotePreview()}>
+        {previewNote
+          ? (() => {
+              const { theme, icon } = resolveNoteVisual(previewNote, visualPrefs);
+              const isAuthor = previewNote.created_by === userId;
+              const initial =
+                previewNote.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+              return (
+                <Animated.View style={[styles.previewBackdrop, { opacity: previewAnim }]}>
+                  <Pressable
+                    style={StyleSheet.absoluteFill}
+                    onPress={() => closeNotePreview()}
+                    accessibilityLabel="Cerrar vista previa"
+                  />
+                  <Animated.View
+                    style={[
+                      styles.previewCard,
+                      {
+                        backgroundColor: theme.background,
+                        borderColor: theme.border,
+                        opacity: previewAnim,
+                        transform: [
+                          {
+                            scale: previewAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.88, 1],
+                            }),
+                          },
+                          {
+                            translateY: previewAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [18, 0],
+                            }),
+                          },
+                        ],
+                      },
+                    ]}>
+                    <View style={styles.previewHeader}>
+                      <View style={styles.noteFooter}>
+                        <View style={[styles.previewAvatar, { backgroundColor: theme.icon }]}>
+                          <Text style={styles.previewAvatarInitial}>{initial}</Text>
+                        </View>
+                        <View style={styles.previewAuthorMeta}>
+                          <Text style={styles.previewAuthorName} numberOfLines={1}>
+                            {previewNote.creator.full_name}
+                          </Text>
+                          <Text style={styles.noteTimeText}>
+                            {formatTimeAgo(previewNote.created_at)}
+                          </Text>
+                        </View>
+                      </View>
+                      <Pressable
+                        onPress={() => closeNotePreview()}
+                        hitSlop={8}
+                        accessibilityLabel="Cerrar"
+                        style={styles.dismissButton}>
+                        <MaterialCommunityIcons name="close" size={14} color={C.text} />
+                      </Pressable>
+                    </View>
 
-      {/* Modal interactivo para añadir notas al tablón */}
-      <Modal visible={isModalOpen} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>Nuevo aviso para el hogar</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Escribe tu aviso aquí (ej. compras, avisos de visitas)..."
-              placeholderTextColor="#888888"
-              value={newNoteText}
-              onChangeText={setNewNoteText}
-              multiline
-              autoFocus
-            />
-            <View style={styles.modalButtonsRow}>
+                    <ScrollView
+                      style={styles.previewBodyScroll}
+                      showsVerticalScrollIndicator={false}>
+                      <Text style={styles.previewBodyText}>{previewNote.content}</Text>
+                    </ScrollView>
+
+                    {icon ? (
+                      <View style={styles.previewIconWrap}>
+                        <MaterialCommunityIcons name={icon} size={52} color={theme.icon} />
+                      </View>
+                    ) : null}
+
+                    <View style={styles.previewActionsRow}>
+                      {isAuthor ? (
+                        <Pressable
+                          onPress={() => {
+                            const target = previewNote;
+                            closeNotePreview(() => setNoteToDelete(target));
+                          }}
+                          style={({ pressed }) => [
+                            styles.previewDeleteBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <MaterialCommunityIcons
+                            name="trash-can-outline"
+                            size={15}
+                            color={C.text}
+                          />
+                          <Text style={styles.previewDeleteText}>Borrar</Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        onPress={() => closeNotePreview()}
+                        style={({ pressed }) => [
+                          styles.previewClosePill,
+                          pressed && styles.pressed,
+                        ]}>
+                        <Text style={styles.saveButtonText}>Cerrar</Text>
+                      </Pressable>
+                    </View>
+                  </Animated.View>
+                </Animated.View>
+              );
+            })()
+          : null}
+      </Modal>
+
+      {/* Modal "ver más >" en cuadrícula de 2 columnas ordenadas por fecha */}
+      <Modal
+        visible={showAllNotes}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAllNotes(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, styles.allNotesModalCard]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Todas las notas</Text>
               <Pressable
-                style={[styles.modalButton, styles.modalCancelButton]}
-                onPress={() => setIsModalOpen(false)}
-              >
-                <Text style={styles.modalButtonText}>Cancelar</Text>
+                onPress={() => setShowAllNotes(false)}
+                hitSlop={10}
+                style={styles.dismissButton}>
+                <MaterialCommunityIcons name="close" size={15} color={C.text} />
+              </Pressable>
+            </View>
+
+            {notes.length === 0 ? (
+              <Text style={styles.emptyModalText}>Aún no hay notas en tu piso.</Text>
+            ) : (
+              <ScrollView style={styles.allNotesList} showsVerticalScrollIndicator={false}>
+                <View style={styles.allNotesGrid}>
+                  {notes.map((note) => {
+                    const { theme, icon } = resolveNoteVisual(note, visualPrefs);
+                    const isAuthor = note.created_by === userId;
+                    const initial =
+                      note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+                    return (
+                      <Pressable
+                        key={note.id}
+                        onPress={() => {
+                          setShowAllNotes(false);
+                          setTimeout(() => openNotePreview(note), 160);
+                        }}
+                        style={({ pressed }) => [
+                          styles.gridNoteCard,
+                          { backgroundColor: theme.background, borderColor: theme.border },
+                          pressed && styles.pressed,
+                        ]}>
+                        <View style={styles.gridNoteTopBar}>
+                          <Text style={styles.gridNoteTime} numberOfLines={1}>
+                            {formatTimeAgo(note.created_at)}
+                          </Text>
+                          {isAuthor ? (
+                            <Pressable
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                setShowAllNotes(false);
+                                setTimeout(() => setNoteToDelete(note), 140);
+                              }}
+                              hitSlop={6}
+                              accessibilityLabel="Eliminar nota"
+                              style={({ pressed }) => [
+                                styles.gridCircleActionBtn,
+                                pressed && styles.pressed,
+                              ]}>
+                              <MaterialCommunityIcons
+                                name="trash-can-outline"
+                                size={13}
+                                color={C.text}
+                              />
+                            </Pressable>
+                          ) : null}
+                        </View>
+
+                        <Text style={styles.gridNoteText} numberOfLines={4}>
+                          {note.content}
+                        </Text>
+
+                        <View style={styles.gridNoteIconRow}>
+                          {icon ? (
+                            <MaterialCommunityIcons name={icon} size={28} color={theme.icon} />
+                          ) : null}
+                        </View>
+
+                        <View style={styles.noteFooter}>
+                          <View style={[styles.gridNoteAvatar, { backgroundColor: theme.icon }]}>
+                            <Text style={styles.gridNoteAvatarInitial}>{initial}</Text>
+                          </View>
+                          <Text style={styles.gridNoteAuthor} numberOfLines={1}>
+                            {note.creator.full_name}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            )}
+
+            <Pressable
+              style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
+              onPress={() => {
+                setShowAllNotes(false);
+                openComposer();
+              }}>
+              <Text style={styles.saveButtonText}>Añadir nueva nota</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Confirmación antes de borrar una nota de la base de datos */}
+      <Modal
+        visible={noteToDelete !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNoteToDelete(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
+            <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
+            <View style={styles.confirmActions}>
+              <Pressable
+                disabled={deletingNote}
+                onPress={() => setNoteToDelete(null)}
+                style={styles.cancelButton}>
+                <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
-                style={[styles.modalButton, styles.modalSubmitButton]}
-                onPress={handleAddNote}
-              >
-                <Text style={[styles.modalButtonText, styles.modalSubmitText]}>Publicar</Text>
+                disabled={deletingNote}
+                onPress={() => void confirmDeleteNote()}
+                style={[styles.saveButton, styles.deleteConfirmButton]}>
+                {deletingNote ? (
+                  <LoadingIndicator color={C.text} size="small" />
+                ) : (
+                  <Text style={styles.deleteConfirmText}>Borrar</Text>
+                )}
               </Pressable>
             </View>
           </View>
@@ -404,525 +1085,1447 @@ function HomeView({
   );
 }
 
-// Círculo de progreso dinámico compatible al 100% con móvil nativo (iOS / Android) y Web
-function ProgressCircle({ percentage }: { percentage: number }) {
-  const pct = Math.max(0, Math.min(100, percentage));
+// ─── 1. Pila vertical de NOTIFICACIONES (Apple Wallet + Swipe + Diseño Aspekta) ──────────
 
-  if (Platform.OS === 'web') {
-    const deg = Math.round((pct / 100) * 360);
-    return (
-      <View style={styles.progressContainer}>
-        <View
-          style={[
-            styles.progressRingWeb,
-            {
-              backgroundImage: `conic-gradient(${DesignColors.ringActive} 0deg ${deg}deg, ${DesignColors.ringTrack} ${deg}deg 360deg)` as any,
-            },
-          ]}
-        >
-          <View style={styles.progressHole}>
-            <Text style={styles.progressText}>{pct}%</Text>
-          </View>
+function NotificationsWalletStack({
+  notifications,
+  actingNotifId,
+  onRotateToFront,
+  onRemove,
+  onSwapDecision,
+  onPaymentDecision,
+}: {
+  notifications: AppNotification[];
+  actingNotifId: string | null;
+  onRotateToFront: (id: string) => void;
+  onRemove: (item: AppNotification) => Promise<void> | void;
+  onSwapDecision: (item: AppNotification, action: 'accept' | 'reject') => Promise<boolean>;
+  onPaymentDecision: (item: AppNotification, action: 'confirm' | 'reject') => Promise<boolean>;
+}) {
+  const [cardWidth, setCardWidth] = useState(330);
+  const [swipeX] = useState(() => new Animated.Value(0));
+  const [activeOpacity] = useState(() => new Animated.Value(1));
+  const [activeSlideY] = useState(() => new Animated.Value(0));
+  const [rotateAnim] = useState(() => new Animated.Value(0));
+  const [rotatingBackIdx, setRotatingBackIdx] = useState<number | null>(null);
+  const [dismissingBackId, setDismissingBackId] = useState<string | null>(null);
+  const [backDismissX] = useState(() => new Animated.Value(0));
+  const [backDismissOpacity] = useState(() => new Animated.Value(1));
+  const [isDismissing, setIsDismissing] = useState(false);
+
+  const isStackBusy = isDismissing || rotatingBackIdx !== null || dismissingBackId !== null;
+
+  const visible = useMemo(() => notifications.slice(0, MAX_VISIBLE_NOTIFICATIONS), [notifications]);
+  const backCards = useMemo(() => visible.slice(1).reverse(), [visible]);
+  const activeCard = visible[0];
+
+  const triggerFrontSlideIn = useCallback(() => {
+    activeSlideY.setValue(-26);
+    Animated.timing(activeSlideY, {
+      toValue: 0,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [activeSlideY]);
+
+  const rotateBackCardToFront = useCallback(
+    (item: AppNotification, backIdx: number) => {
+      if (isStackBusy) return;
+      setRotatingBackIdx(backIdx);
+      rotateAnim.setValue(0);
+      Animated.timing(rotateAnim, {
+        toValue: 1,
+        duration: 230,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }).start(() => {
+        onRotateToFront(item.id);
+        rotateAnim.setValue(0);
+        setRotatingBackIdx(null);
+      });
+    },
+    [isStackBusy, onRotateToFront, rotateAnim],
+  );
+
+  const dismissBackWithAnimation = useCallback(
+    (item: AppNotification) => {
+      if (isStackBusy) return;
+      setDismissingBackId(item.id);
+      backDismissX.setValue(0);
+      backDismissOpacity.setValue(1);
+      Animated.parallel([
+        Animated.timing(backDismissX, {
+          toValue: cardWidth + 30,
+          duration: 185,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(backDismissOpacity, {
+          toValue: 0,
+          duration: 165,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start(() => {
+        void onRemove(item);
+        backDismissX.setValue(0);
+        backDismissOpacity.setValue(1);
+        setDismissingBackId(null);
+      });
+    },
+    [backDismissOpacity, backDismissX, cardWidth, isStackBusy, onRemove],
+  );
+
+  const dismissActiveWithAnimation = useCallback(
+    (item: AppNotification, direction: -1 | 1 = 1) => {
+      if (isStackBusy) return;
+      setIsDismissing(true);
+      Animated.parallel([
+        Animated.timing(swipeX, {
+          toValue: direction * (cardWidth + 40),
+          duration: 200,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(activeOpacity, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]).start(() => {
+        void onRemove(item);
+        swipeX.setValue(0);
+        activeOpacity.setValue(1);
+        setIsDismissing(false);
+        triggerFrontSlideIn();
+      });
+    },
+    [activeOpacity, cardWidth, isStackBusy, onRemove, swipeX, triggerFrontSlideIn],
+  );
+
+  const springActiveBack = useCallback(() => {
+    Animated.parallel([
+      Animated.spring(swipeX, {
+        toValue: 0,
+        friction: 6,
+        tension: 95,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(activeOpacity, {
+        toValue: 1,
+        duration: 140,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [activeOpacity, swipeX]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, g) =>
+          !isStackBusy && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+        onPanResponderMove: (_, g) => {
+          if (isStackBusy) return;
+          swipeX.setValue(g.dx);
+          const ratio = Math.min(1, Math.abs(g.dx) / Math.max(cardWidth * 0.85, 200));
+          activeOpacity.setValue(1 - ratio * 0.45);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (isStackBusy || !activeCard) return;
+          const threshold = cardWidth * 0.3;
+          if (Math.abs(g.dx) >= threshold || Math.abs(g.vx) > 0.65) {
+            dismissActiveWithAnimation(activeCard, g.dx < 0 ? -1 : 1);
+            return;
+          }
+          springActiveBack();
+        },
+        onPanResponderTerminate: () => {
+          if (!isStackBusy) {
+            springActiveBack();
+          }
+        },
+      }),
+    [
+      activeCard,
+      activeOpacity,
+      cardWidth,
+      dismissActiveWithAnimation,
+      isStackBusy,
+      springActiveBack,
+      swipeX,
+    ],
+  );
+
+  if (!activeCard) return null;
+
+  const isBusy = actingNotifId === activeCard.id || isStackBusy;
+  const activeTitle = activeCard.title || 'Nuevo aviso';
+  const activeBody = activeCard.body && activeCard.body !== activeCard.title ? activeCard.body : '';
+  const targetRoute = destination(activeCard) ?? ('/notifications' as Href);
+
+  const renderActions = () => {
+    if (activeCard.type === 'swap_requested') {
+      return (
+        <View style={styles.swapActions}>
+          <Pressable
+            disabled={isBusy}
+            onPress={async () => {
+              const ok = await onSwapDecision(activeCard, 'accept');
+              if (ok) dismissActiveWithAnimation(activeCard, 1);
+            }}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.acceptButton,
+              (pressed || isBusy) && styles.pressed,
+            ]}>
+            {actingNotifId === activeCard.id ? (
+              <LoadingIndicator color={C.onPrimary} size="small" />
+            ) : (
+              <Text style={styles.acceptText}>Aceptar cambio</Text>
+            )}
+          </Pressable>
+          <Pressable
+            disabled={isBusy}
+            onPress={async () => {
+              const ok = await onSwapDecision(activeCard, 'reject');
+              if (ok) dismissActiveWithAnimation(activeCard, -1);
+            }}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.rejectButton,
+              (pressed || isBusy) && styles.pressed,
+            ]}>
+            <Text style={styles.rejectText}>Rechazar cambio</Text>
+          </Pressable>
         </View>
+      );
+    }
+
+    if (activeCard.type === 'payment_marked') {
+      return (
+        <View style={styles.swapActions}>
+          <Pressable
+            disabled={isBusy}
+            onPress={async () => {
+              const ok = await onPaymentDecision(activeCard, 'confirm');
+              if (ok) dismissActiveWithAnimation(activeCard, 1);
+            }}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.acceptButton,
+              (pressed || isBusy) && styles.pressed,
+            ]}>
+            {actingNotifId === activeCard.id ? (
+              <LoadingIndicator color={C.onPrimary} size="small" />
+            ) : (
+              <Text style={styles.acceptText}>Confirmar pago</Text>
+            )}
+          </Pressable>
+          <Pressable
+            disabled={isBusy}
+            onPress={async () => {
+              const ok = await onPaymentDecision(activeCard, 'reject');
+              if (ok) dismissActiveWithAnimation(activeCard, -1);
+            }}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.rejectButton,
+              (pressed || isBusy) && styles.pressed,
+            ]}>
+            <Text style={styles.rejectText}>Rechazar pago</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (activeCard.type === 'expense_added' || activeCard.type === 'expense_updated') {
+      return (
+        <View style={styles.swapActions}>
+          <Pressable
+            onPress={() => router.push(targetRoute)}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.acceptButton,
+              pressed && styles.pressed,
+            ]}>
+            <Text style={styles.acceptText}>Ver gastos</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
+            style={({ pressed }) => [
+              styles.swapButton,
+              styles.rejectButton,
+              pressed && styles.pressed,
+            ]}>
+            <Text style={styles.rejectText}>Saldar deudas</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    const secondaryLabel =
+      activeCard.type === 'verification_approved' ||
+      activeCard.type === 'payment_confirmed' ||
+      activeCard.type === 'swap_accepted' ||
+      activeCard.type === 'expense_deleted'
+        ? 'Entendido'
+        : 'Marcar leída';
+
+    return (
+      <View style={styles.swapActions}>
+        <Pressable
+          onPress={() => router.push(targetRoute)}
+          style={({ pressed }) => [
+            styles.swapButton,
+            styles.acceptButton,
+            pressed && styles.pressed,
+          ]}>
+          <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
+        </Pressable>
+        <Pressable
+          disabled={isBusy}
+          onPress={() => dismissActiveWithAnimation(activeCard, 1)}
+          style={({ pressed }) => [
+            styles.swapButton,
+            styles.rejectButton,
+            pressed && styles.pressed,
+          ]}>
+          <Text style={styles.rejectText}>{secondaryLabel}</Text>
+        </Pressable>
       </View>
     );
-  }
+  };
 
-  // En móvil nativo (iOS / Android): rotación matemática precisa de semicírculos con recorte
-  const firstAngle = Math.min(180, (pct / 100) * 360);
-  const secondAngle = pct <= 50 ? 0 : Math.min(180, ((pct - 50) / 100) * 360);
+  const activeTranslateY =
+    rotatingBackIdx !== null
+      ? rotateAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, -(backCards.length * WALLET_HEADER_STEP)],
+        })
+      : activeSlideY;
 
-  const firstRotate = -135 + firstAngle;
-  const secondRotate = 45 + secondAngle;
+  const activeBodyFade =
+    rotatingBackIdx !== null
+      ? rotateAnim.interpolate({
+          inputRange: [0, 0.55],
+          outputRange: [1, 0],
+          extrapolate: 'clamp',
+        })
+      : 1;
 
   return (
-    <View style={styles.progressContainer}>
-      {/* Pista completa de fondo en gris suave */}
-      <View style={styles.nativeTrackRing} />
+    <View
+      style={styles.walletStackWrap}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0 && Math.abs(w - cardWidth) > 2) {
+          setCardWidth(w);
+        }
+      }}>
+      {backCards.map((item, idx) => {
+        const isBeingPromoted = rotatingBackIdx === idx;
+        const isShiftingDown = rotatingBackIdx !== null && idx < rotatingBackIdx;
+        const isBeingRemoved = dismissingBackId === item.id;
 
-      {/* Primer semicírculo (0% - 50%: de 12 a 6 en el sentido de las agujas del reloj) */}
-      {pct > 0 ? (
-        <View style={styles.halfWrapRight}>
-          <View
+        const targetShiftY = isBeingPromoted
+          ? (backCards.length - idx) * WALLET_HEADER_STEP
+          : isShiftingDown
+            ? WALLET_HEADER_STEP
+            : 0;
+
+        const backTranslateY =
+          rotatingBackIdx !== null && targetShiftY !== 0
+            ? rotateAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, targetShiftY],
+              })
+            : 0;
+
+        const cardZIndex = isBeingPromoted ? 30 : idx + 2;
+
+        return (
+          <Animated.View
+            key={item.id}
             style={[
-              styles.nativeHalfCircle,
-              styles.nativeCircleRightPos,
-              { transform: [{ rotate: `${firstRotate}deg` }] },
-            ]}
-          />
-        </View>
-      ) : null}
+              styles.notifCard,
+              styles.notifCardBack,
+              idx > 0 && styles.notifCardStacked,
+              {
+                zIndex: cardZIndex,
+                elevation: cardZIndex,
+                opacity: isBeingRemoved ? backDismissOpacity : 1,
+                transform: [
+                  { translateX: isBeingRemoved ? backDismissX : 0 },
+                  { translateY: backTranslateY },
+                ],
+              },
+            ]}>
+            <Pressable
+              disabled={isStackBusy}
+              onPress={() => rotateBackCardToFront(item, idx)}
+              style={styles.notifBackHitArea}>
+              <View style={styles.notificationHeader}>
+                <View style={styles.notificationTitleButton}>
+                  <MaterialCommunityIcons
+                    name={notificationIcons[item.type]}
+                    size={18}
+                    color={C.text}
+                  />
+                  <Text numberOfLines={1} style={styles.notificationTitle}>
+                    {item.title || 'Nuevo aviso'}
+                  </Text>
+                </View>
+                <Pressable
+                  disabled={isStackBusy}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    dismissBackWithAnimation(item);
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel="Descartar notificación"
+                  style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
+                  <MaterialCommunityIcons name="close" size={14} color={C.text} />
+                </Pressable>
+              </View>
+            </Pressable>
+          </Animated.View>
+        );
+      })}
 
-      {/* Segundo semicírculo (50% - 100%: de 6 a 12) */}
-      {pct > 50 ? (
-        <View style={styles.halfWrapLeft}>
-          <View
-            style={[
-              styles.nativeHalfCircle,
-              styles.nativeCircleLeftPos,
-              { transform: [{ rotate: `${secondRotate}deg` }] },
-            ]}
-          />
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={[
+          styles.notifCard,
+          styles.notifCardActive,
+          backCards.length > 0 && styles.notifCardStacked,
+          {
+            zIndex: rotatingBackIdx !== null ? 1 : backCards.length + 5,
+            elevation: rotatingBackIdx !== null ? 1 : backCards.length + 5,
+            opacity: activeOpacity,
+            transform: [{ translateX: swipeX }, { translateY: activeTranslateY }],
+          },
+        ]}>
+        <View style={styles.notificationHeader}>
+          <Pressable
+            onPress={() => router.push(targetRoute)}
+            style={styles.notificationTitleButton}>
+            <MaterialCommunityIcons
+              name={notificationIcons[activeCard.type]}
+              size={18}
+              color={C.text}
+            />
+            <Text numberOfLines={1} style={styles.notificationTitle}>
+              {activeTitle}
+            </Text>
+          </Pressable>
+          <Pressable
+            disabled={isBusy}
+            onPress={() => dismissActiveWithAnimation(activeCard, 1)}
+            hitSlop={8}
+            accessibilityLabel="Descartar notificación"
+            style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="close" size={14} color={C.text} />
+          </Pressable>
         </View>
-      ) : null}
 
-      {/* Agujero interior con el texto del porcentaje */}
-      <View style={styles.progressHoleNative}>
-        <Text style={styles.progressText}>{pct}%</Text>
-      </View>
+        <Animated.View style={[styles.notifExpandedBody, { opacity: activeBodyFade }]}>
+          <Text numberOfLines={3} style={styles.notificationBody}>
+            {activeBody || formatTimeAgo(activeCard.created_at)}
+          </Text>
+          {renderActions()}
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }
 
-function VerificationNotice() {
+// ─── 2. Pila horizontal de NOTAS (1:1 PDF + base de datos real + animaciones fluidas) ────
+
+function NotesHorizontalDeck({
+  notes,
+  visualPrefs,
+  onShiftForward,
+  onShiftPrev,
+  onPreviewFront,
+}: {
+  notes: ApartmentNote[];
+  visualPrefs: Record<string, NoteVisualPref>;
+  onShiftForward: (steps: number) => void;
+  onShiftPrev: () => void;
+  onPreviewFront: (note: ApartmentNote) => void;
+}) {
+  const [stageWidth, setStageWidth] = useState(340);
+  const [panX] = useState(() => new Animated.Value(0));
+  const [doubleAdvanceAnim] = useState(() => new Animated.Value(0));
+  const [isDoubleAdvancing, setIsDoubleAdvancing] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  const count = notes.length;
+  const visibleCount = Math.min(count, 3);
+  const cardWidth =
+    visibleCount === 1
+      ? Math.min(stageWidth, 240)
+      : visibleCount === 2
+        ? stageWidth * 0.56
+        : stageWidth * 0.54;
+  const stepX = visibleCount === 2 ? stageWidth * 0.44 : stageWidth * 0.23;
+  const swipeDistance = Math.max(cardWidth * 1.15, 190);
+
+  const runSwipeLeft = useCallback(() => {
+    if (isAnimating || count <= 1) return;
+    setIsAnimating(true);
+    Animated.timing(panX, {
+      toValue: -swipeDistance,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(() => {
+      onShiftForward(1);
+      panX.setValue(0);
+      setIsAnimating(false);
+    });
+  }, [count, isAnimating, onShiftForward, panX, swipeDistance]);
+
+  const runSwipeRight = useCallback(() => {
+    if (isAnimating || count <= 1) return;
+    setIsAnimating(true);
+    Animated.timing(panX, {
+      toValue: swipeDistance,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(() => {
+      onShiftPrev();
+      panX.setValue(0);
+      setIsAnimating(false);
+    });
+  }, [count, isAnimating, onShiftPrev, panX, swipeDistance]);
+
+  // Al pulsar la 3ª tarjeta: las 2 de delante se esconden a la izquierda y la 3ª avanza al frente
+  const runAdvanceTwo = useCallback(() => {
+    if (isAnimating || count < 3) return;
+    setIsAnimating(true);
+    setIsDoubleAdvancing(true);
+    doubleAdvanceAnim.setValue(0);
+    Animated.timing(doubleAdvanceAnim, {
+      toValue: 1,
+      duration: 270,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(() => {
+      onShiftForward(2);
+      doubleAdvanceAnim.setValue(0);
+      setIsDoubleAdvancing(false);
+      setIsAnimating(false);
+    });
+  }, [count, doubleAdvanceAnim, isAnimating, onShiftForward]);
+
+  const springCenter = useCallback(() => {
+    Animated.spring(panX, {
+      toValue: 0,
+      friction: 7,
+      tension: 100,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [panX]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, g) =>
+          !isAnimating && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.15,
+        onPanResponderMove: (_, g) => {
+          if (isAnimating) return;
+          const factor = count > 1 ? 1 : 0.22;
+          panX.setValue(g.dx * factor);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (isAnimating) return;
+          if (count > 1 && (g.dx < -55 || g.vx < -0.45)) {
+            runSwipeLeft();
+            return;
+          }
+          if (count > 1 && (g.dx > 55 || g.vx > 0.45)) {
+            runSwipeRight();
+            return;
+          }
+          springCenter();
+        },
+        onPanResponderTerminate: () => {
+          if (!isAnimating) {
+            springCenter();
+          }
+        },
+      }),
+    [count, isAnimating, panX, runSwipeLeft, runSwipeRight, springCenter],
+  );
+
+  const handleCardTap = (note: ApartmentNote, slot: number) => {
+    if (isAnimating) return;
+    if (slot === 0) {
+      onPreviewFront(note);
+      return;
+    }
+    if (slot === 1) {
+      runSwipeLeft();
+      return;
+    }
+    runAdvanceTwo();
+  };
+
+  const leftProgress = panX.interpolate({
+    inputRange: [-swipeDistance, 0],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
+  const rightProgress = panX.interpolate({
+    inputRange: [0, swipeDistance],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
+  const visibleNotes = useMemo(() => notes.slice(0, visibleCount), [notes, visibleCount]);
+  const prevNote = count > 1 ? notes[count - 1] : null;
+  const nextOneNote = count >= 3 ? notes[3 % count] : null;
+  const nextTwoNote = count >= 3 ? notes[4 % count] : null;
+
+  const renderSlots = useMemo(
+    () =>
+      visibleNotes
+        .map((note, slot) => ({
+          note,
+          slot,
+          zIndex: visibleCount - slot + 5,
+        }))
+        .reverse(),
+    [visibleCount, visibleNotes],
+  );
+
+  const renderCardContent = (note: ApartmentNote) => {
+    const { theme, icon } = resolveNoteVisual(note, visualPrefs);
+    const initial = note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+    return (
+      <>
+        <Text numberOfLines={4} style={styles.noteContent}>
+          {note.content}
+        </Text>
+        {icon ? (
+          <MaterialCommunityIcons
+            name={icon}
+            size={36}
+            color={theme.icon}
+            style={styles.noteIcon}
+          />
+        ) : null}
+        <View style={styles.noteFooter}>
+          <View style={[styles.authorAvatar, { backgroundColor: theme.icon }]}>
+            <Text style={styles.authorInitial}>{initial}</Text>
+          </View>
+          <Text numberOfLines={1} style={styles.noteAuthor}>
+            {note.creator.full_name}
+          </Text>
+        </View>
+      </>
+    );
+  };
+
   return (
-    <View style={styles.verificationNotice}>
-      <Text style={styles.verificationNoticeText}>
-        Email verificado correctamente. Bienvenido a Room8.
-      </Text>
+    <View
+      style={styles.notesFanStage}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0 && Math.abs(w - stageWidth) > 2) {
+          setStageWidth(w);
+        }
+      }}>
+      {isDoubleAdvancing && nextTwoNote ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 2,
+              elevation: 2,
+              transform: [{ translateX: stepX * 2 }],
+            },
+          ]}>
+          {(() => {
+            const { theme } = resolveNoteVisual(nextTwoNote, visualPrefs);
+            return (
+              <View
+                style={[
+                  styles.noteCard,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}>
+                {renderCardContent(nextTwoNote)}
+              </View>
+            );
+          })()}
+        </View>
+      ) : null}
+
+      {nextOneNote ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 3,
+              elevation: 3,
+              opacity: isDoubleAdvancing
+                ? 1
+                : leftProgress.interpolate({
+                    inputRange: [0, 0.04, 1],
+                    outputRange: [0, 1, 1],
+                  }),
+              transform: [
+                {
+                  translateX: isDoubleAdvancing
+                    ? doubleAdvanceAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [stepX * 2, stepX],
+                      })
+                    : stepX * 2,
+                },
+              ],
+            },
+          ]}>
+          {(() => {
+            const { theme } = resolveNoteVisual(nextOneNote, visualPrefs);
+            return (
+              <View
+                style={[
+                  styles.noteCard,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}>
+                {renderCardContent(nextOneNote)}
+              </View>
+            );
+          })()}
+        </Animated.View>
+      ) : null}
+
+      {renderSlots.map(({ note, slot, zIndex }) => {
+        const { theme } = resolveNoteVisual(note, visualPrefs);
+
+        let translateX: Animated.AnimatedInterpolation<number>;
+        let opacity: Animated.AnimatedInterpolation<number> | number = 1;
+
+        if (isDoubleAdvancing) {
+          if (slot === 0) {
+            translateX = doubleAdvanceAnim.interpolate({
+              inputRange: [0, 0.72, 1],
+              outputRange: [0, -swipeDistance, -swipeDistance],
+            });
+            opacity = doubleAdvanceAnim.interpolate({
+              inputRange: [0, 0.45, 0.72, 1],
+              outputRange: [1, 0.85, 0, 0],
+            });
+          } else if (slot === 1) {
+            translateX = doubleAdvanceAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [stepX, -swipeDistance],
+            });
+            opacity = doubleAdvanceAnim.interpolate({
+              inputRange: [0, 0.65, 1],
+              outputRange: [1, 0.8, 0],
+            });
+          } else {
+            translateX = doubleAdvanceAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [stepX * 2, 0],
+            });
+          }
+        } else if (slot === 0) {
+          translateX = panX.interpolate({
+            inputRange: [-swipeDistance, 0, swipeDistance],
+            outputRange: [-swipeDistance, 0, stepX],
+            extrapolate: 'clamp',
+          });
+          opacity = panX.interpolate({
+            inputRange: [-swipeDistance, -swipeDistance * 0.55, 0],
+            outputRange: [0.15, 0.96, 1],
+            extrapolate: 'clamp',
+          });
+        } else if (slot === 1) {
+          translateX = panX.interpolate({
+            inputRange: [-swipeDistance, 0, swipeDistance],
+            outputRange: [0, stepX, visibleCount >= 3 ? stepX * 2 : stepX],
+            extrapolate: 'clamp',
+          });
+        } else {
+          translateX = leftProgress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [stepX * 2, stepX],
+          });
+        }
+
+        return (
+          <Animated.View
+            key={note.id}
+            {...(slot === 0 ? panResponder.panHandlers : {})}
+            style={[
+              styles.fanCardSlot,
+              {
+                width: cardWidth,
+                zIndex,
+                elevation: zIndex,
+                opacity,
+                transform: [{ translateX }],
+              },
+            ]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Nota de ${note.creator.full_name}: ${note.content}`}
+              onPress={() => handleCardTap(note, slot)}
+              style={[
+                styles.noteCard,
+                { backgroundColor: theme.background, borderColor: theme.border },
+              ]}>
+              {renderCardContent(note)}
+            </Pressable>
+          </Animated.View>
+        );
+      })}
+
+      {prevNote && !isDoubleAdvancing ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 20,
+              elevation: 20,
+              opacity: rightProgress.interpolate({
+                inputRange: [0, 0.04, 1],
+                outputRange: [0, 1, 1],
+              }),
+              transform: [
+                {
+                  translateX: rightProgress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-cardWidth - 20, 0],
+                  }),
+                },
+              ],
+            },
+          ]}>
+          {(() => {
+            const { theme } = resolveNoteVisual(prevNote, visualPrefs);
+            return (
+              <View
+                style={[
+                  styles.noteCard,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}>
+                {renderCardContent(prevNote)}
+              </View>
+            );
+          })()}
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
 
-function formatTimeAgo(dateString?: string): string {
-  if (!dateString) return 'Reciente';
-  try {
-    const diff = Date.now() - new Date(dateString).getTime();
-    if (isNaN(diff) || diff < 0) return 'Hace un momento';
-    const minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'Hace un momento';
-    if (minutes < 60) return `Hace ${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `Hace ${hours} h`;
-    const days = Math.floor(hours / 24);
-    return `Hace ${days} d`;
-  } catch {
-    return 'Reciente';
-  }
+function SectionHeading({
+  title,
+  onMore,
+  moreLabel = 'ver más >',
+}: {
+  title: string;
+  onMore?: () => void;
+  moreLabel?: string;
+}) {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {onMore ? (
+        <Pressable accessibilityRole="link" onPress={onMore} hitSlop={8}>
+          <Text style={styles.moreText}>{moreLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
-
-// Tipografía estándar del sistema sin serifa (SF Pro en iOS, Roboto en Android, system-ui en Web)
-const fontSans = Platform.select({
-  web: 'system-ui',
-  default: undefined,
-});
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: DesignColors.background,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  greetingTitle: {
-    fontFamily: fontSans,
-    fontSize: 32,
-    fontWeight: '900',
-    color: DesignColors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  greetingSubtitle: {
-    fontFamily: fontSans,
-    fontSize: 15,
-    color: DesignColors.textPrimary,
-    marginTop: 4,
-    fontWeight: '400',
-  },
-  cardEstado: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: DesignColors.border,
-    padding: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-    backgroundColor: DesignColors.surfaceCard,
-  },
-  estadoInfo: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  sectionHeading: {
-    fontFamily: fontSans,
-    fontSize: 20,
-    fontWeight: '900',
-    color: DesignColors.textPrimary,
-    letterSpacing: -0.3,
-    marginBottom: 10,
-  },
-  estadoTitle: {
-    fontFamily: fontSans,
-    fontSize: 15,
-    fontWeight: '700',
-    color: DesignColors.textPrimary,
-    marginTop: 2,
-  },
-  estadoSubtitle: {
-    fontFamily: fontSans,
-    fontSize: 13,
-    color: DesignColors.textSecondary,
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  progressContainer: {
-    width: 86,
-    height: 86,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  progressRingWeb: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: DesignColors.ringTrack,
-  },
-  progressHole: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: DesignColors.surfaceCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nativeTrackRing: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 8,
-    borderColor: DesignColors.ringTrack,
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  halfWrapRight: {
-    position: 'absolute',
-    top: 0,
-    left: 43,
-    width: 43,
-    height: 86,
-    overflow: 'hidden',
-  },
-  halfWrapLeft: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 43,
-    height: 86,
-    overflow: 'hidden',
-  },
-  nativeHalfCircle: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 8,
-    borderColor: DesignColors.ringActive,
-    borderBottomColor: 'transparent',
-    borderLeftColor: 'transparent',
-    position: 'absolute',
-    top: 0,
-  },
-  nativeCircleRightPos: {
-    left: -43,
-  },
-  nativeCircleLeftPos: {
-    left: 0,
-  },
-  progressHoleNative: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: DesignColors.surfaceCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'absolute',
-    zIndex: 10,
-  },
-  progressText: {
-    fontFamily: fontSans,
-    fontSize: 18,
-    fontWeight: '800',
-    color: DesignColors.textPrimary,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  notificationsScrollContainer: {
-    maxHeight: 270,
-    marginBottom: 6,
-  },
-  notificationsScrollContent: {
-    paddingBottom: 4,
-  },
-  notificationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: DesignColors.border,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 10,
-    backgroundColor: DesignColors.surfaceCard,
-  },
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DesignColors.avatarBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  avatarLetter: {
-    fontFamily: fontSans,
-    fontSize: 15,
-    fontWeight: '800',
-    color: DesignColors.textPrimary,
-  },
-  notificationContent: {
-    flex: 1,
-  },
-  notificationTitle: {
-    fontFamily: fontSans,
-    fontSize: 14,
-    fontWeight: '600',
-    color: DesignColors.textPrimary,
-    lineHeight: 18,
-  },
-  notificationBody: {
-    fontFamily: fontSans,
-    fontSize: 13,
-    color: DesignColors.textSecondary,
-    marginTop: 2,
-    lineHeight: 17,
-  },
-  timeText: {
-    fontFamily: fontSans,
-    fontSize: 12,
-    color: DesignColors.textSecondary,
-    marginTop: 3,
-  },
-  pillButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: DesignColors.borderPill,
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    backgroundColor: DesignColors.surfaceCard,
-    marginTop: 4,
-    marginBottom: 16,
-  },
-  pillButtonText: {
-    fontFamily: fontSans,
-    fontSize: 13,
-    fontWeight: '600',
-    color: DesignColors.textPrimary,
-  },
-  tablonCard: {
-    backgroundColor: DesignColors.tablonBackground,
-    borderRadius: 24,
-    padding: 20,
-    paddingBottom: 24,
-    position: 'relative',
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  emptyTablonBox: {
-    paddingVertical: 10,
-  },
-  emptyTablonText: {
-    fontFamily: fontSans,
-    fontSize: 13,
-    color: DesignColors.textSecondary,
-    fontStyle: 'italic',
-    lineHeight: 18,
-  },
-  avisoItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 14,
-    paddingVertical: 4,
-  },
-  avatarCircleTablon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DesignColors.avatarBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    marginTop: 2,
-  },
-  avatarLetterTablon: {
-    fontFamily: fontSans,
-    fontSize: 15,
-    fontWeight: '800',
-    color: DesignColors.textPrimary,
-  },
-  avisoContent: {
-    flex: 1,
-  },
-  avisoText: {
-    fontFamily: fontSans,
-    fontSize: 14,
-    fontWeight: '600',
-    color: DesignColors.textPrimary,
-    lineHeight: 19,
-  },
-  cornerFoldContainer: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 28,
-    height: 28,
-    overflow: 'hidden',
-    borderBottomRightRadius: 24,
-  },
-  cornerFoldTriangle: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 0,
-    height: 0,
-    borderStyle: 'solid',
-    borderTopWidth: 28,
-    borderLeftWidth: 28,
-    borderTopColor: DesignColors.cornerFold,
-    borderLeftColor: 'transparent',
-  },
+  safeArea: { flex: 1, backgroundColor: C.background },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: C.background,
   },
-  loadingBox: {
-    paddingVertical: 20,
-    alignItems: 'center',
+  container: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    paddingHorizontal: 17,
+    paddingTop: 16,
+    paddingBottom: 28,
+    gap: 40,
   },
-  errorBox: {
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#FDECEC',
-    marginTop: 10,
-  },
-  errorText: {
-    color: '#C53030',
-    fontSize: 13,
+  header: { gap: 0 },
+  homeTitle: {
+    fontFamily: FONT,
+    fontSize: 40,
+    lineHeight: 47,
     fontWeight: '500',
-    marginBottom: 6,
+    color: C.text,
   },
-  retryButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: DesignColors.surfaceCard,
-    borderWidth: 1,
-    borderColor: DesignColors.border,
+  homeSubtitle: {
+    fontFamily: FONT,
+    fontSize: 16,
+    lineHeight: 20,
+    color: C.text,
   },
-  retryButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: DesignColors.textPrimary,
-  },
-  emptyBox: {
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: DesignColors.border,
+  section: { gap: 16 },
+  sectionHeading: {
+    minHeight: 28,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
-    backgroundColor: DesignColors.surfaceCard,
+    justifyContent: 'space-between',
+    paddingHorizontal: 3,
+  },
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 21,
+    lineHeight: 27,
+    color: C.text,
+  },
+  moreText: {
+    fontFamily: FONT,
+    fontSize: 11,
+    color: C.text,
+  },
+  statusPanel: {
+    minHeight: 68,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 22,
+    backgroundColor: C.background,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   emptyText: {
-    fontFamily: fontSans,
-    fontSize: 14,
-    color: DesignColors.textSecondary,
-    fontStyle: 'italic',
-  },
-  verificationNotice: {
-    marginBottom: 16,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#E3EBE4',
-  },
-  verificationNoticeText: {
-    color: '#2F6B55',
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.secondary,
     textAlign: 'center',
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+  errorText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.error,
+    textAlign: 'center',
   },
-  modalContainer: {
+  retryText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.accent,
+  },
+  walletStackWrap: { width: '100%' },
+  notifCard: {
     width: '100%',
-    maxWidth: 400,
-    backgroundColor: DesignColors.surfaceCard,
-    borderRadius: 20,
-    padding: 20,
-  },
-  modalTitle: {
-    fontFamily: fontSans,
-    fontSize: 18,
-    fontWeight: '800',
-    color: DesignColors.textPrimary,
-    marginBottom: 14,
-  },
-  modalInput: {
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: DesignColors.border,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 90,
-    textAlignVertical: 'top',
-    fontSize: 14,
-    color: DesignColors.textPrimary,
-    marginBottom: 16,
+    borderColor: C.border,
+    paddingHorizontal: 14,
   },
-  modalButtonsRow: {
+  notifCardStacked: {
+    marginTop: -22,
+  },
+  notifCardBack: {
+    backgroundColor: '#242424',
+    height: 76,
+    paddingTop: 13,
+  },
+  notifBackHitArea: {
+    width: '100%',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
+  },
+  notifCardActive: {
+    backgroundColor: C.background,
+    paddingTop: 14,
+    paddingBottom: 15,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+  },
+  notificationHeader: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    alignItems: 'center',
     gap: 10,
   },
-  modalButton: {
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 18,
+  notificationTitleButton: {
+    flex: 1,
+    minHeight: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
-  modalCancelButton: {
+  notificationTitle: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '500',
+    color: C.text,
+  },
+  dismissButton: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+    backgroundColor: C.segment,
+  },
+  notifExpandedBody: {
+    marginTop: 10,
+    gap: 12,
+  },
+  notificationBody: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.secondary,
+  },
+  swapActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  swapButton: {
+    flex: 1,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+  },
+  acceptButton: { backgroundColor: '#DF9EE6' },
+  rejectButton: { backgroundColor: C.accent },
+  acceptText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: C.onPrimary,
+  },
+  rejectText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: C.onPrimary,
+  },
+  notesFanStage: {
+    height: 168,
+    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  fanCardSlot: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    height: 168,
+  },
+  noteCard: {
+    flex: 1,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: DesignColors.borderPill,
+    borderRadius: 22,
+    padding: 12,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
-  modalSubmitButton: {
-    backgroundColor: DesignColors.textPrimary,
+  noteContent: {
+    zIndex: 1,
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 16,
+    color: C.text,
   },
-  modalButtonText: {
-    fontFamily: fontSans,
+  noteIcon: {
+    position: 'absolute',
+    right: 12,
+    bottom: 42,
+    opacity: 0.92,
+  },
+  noteFooter: {
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  authorAvatar: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+  },
+  authorInitial: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '500',
+    color: C.onPrimary,
+  },
+  noteAuthor: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.text,
+  },
+  noteTimeText: {
+    fontFamily: FONT,
+    fontSize: 11,
+    color: C.secondary,
+  },
+  addNoteButton: {
+    width: 40,
+    height: 40,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: C.segment,
+  },
+  toastBar: {
+    position: 'absolute',
+    bottom: 18,
+    left: 24,
+    right: 24,
+    maxWidth: 460,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#2B2B2B',
+    borderColor: C.buttonBorder,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    elevation: 14,
+  },
+  toastText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.text,
+  },
+  modalBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 460,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: '#222222',
+    padding: 18,
+    gap: 10,
+  },
+  allNotesModalCard: {
+    maxHeight: '82%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  modalTitle: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '500',
+    color: C.text,
+  },
+  modalHint: {
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.secondary,
+  },
+  modalFieldLabel: {
+    fontFamily: FONT,
+    fontSize: 11.5,
+    color: C.secondary,
+    marginTop: 2,
+  },
+  themePickerRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  colorSwatch: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorSwatchInner: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  iconPickerRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 4,
+  },
+  iconOptionPill: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#404040',
+    backgroundColor: C.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteInput: {
+    minHeight: 100,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 16,
+    backgroundColor: C.background,
+    padding: 12,
+    fontFamily: FONT,
+    fontSize: 14,
+    color: C.text,
+  },
+  composerFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  characterCount: {
+    fontFamily: FONT,
+    fontSize: 11,
+    color: C.secondary,
+  },
+  saveButton: {
+    minHeight: 42,
+    borderRadius: 999,
+    backgroundColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  disabledButton: { opacity: 0.45 },
+  saveButtonText: {
+    fontFamily: FONT,
     fontSize: 13,
     fontWeight: '600',
-    color: DesignColors.textPrimary,
+    color: C.onPrimary,
   },
-  modalSubmitText: {
-    color: '#FFFFFF',
+  confirmActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
   },
+  cancelButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.segment,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.text,
+  },
+  deleteConfirmButton: {
+    flex: 1,
+    backgroundColor: '#B3261E',
+  },
+  deleteConfirmText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '600',
+    color: C.text,
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  previewCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 26,
+    borderWidth: 1.4,
+    padding: 20,
+    maxHeight: '72%',
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 16,
+  },
+  previewAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewAvatarInitial: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '600',
+    color: C.onPrimary,
+  },
+  previewAuthorMeta: { flexShrink: 1 },
+  previewAuthorName: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '500',
+    color: C.text,
+  },
+  previewBodyScroll: { maxHeight: 220 },
+  previewBodyText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    lineHeight: 22,
+    color: C.text,
+  },
+  previewIconWrap: {
+    alignItems: 'flex-end',
+    marginTop: 12,
+    marginBottom: 16,
+  },
+  previewActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  previewDeleteBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 40,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.segment,
+  },
+  previewDeleteText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.text,
+  },
+  previewClosePill: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 999,
+    backgroundColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  allNotesList: { maxHeight: 420 },
+  emptyModalText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.secondary,
+    textAlign: 'center',
+    paddingVertical: 20,
+  },
+  allNotesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  gridNoteCard: {
+    width: '48%',
+    minHeight: 166,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 11,
+    justifyContent: 'space-between',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
+  },
+  gridNoteTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 6,
+  },
+  gridNoteTime: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 10,
+    color: C.secondary,
+  },
+  gridCircleActionBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: C.segment,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridNoteText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 16,
+    color: C.text,
+  },
+  gridNoteIconRow: {
+    alignItems: 'flex-end',
+    marginVertical: 4,
+    minHeight: 28,
+  },
+  gridNoteAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridNoteAvatarInitial: {
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: '600',
+    color: C.onPrimary,
+  },
+  gridNoteAuthor: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 11.5,
+    color: C.text,
+  },
+  pressed: { opacity: 0.72 },
 });

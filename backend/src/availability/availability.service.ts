@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
+import { gapsOutside } from './busy-time';
 import { DAYS, ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 
 export function toMinutes(hhmm: string): number {
@@ -19,7 +21,7 @@ export class AvailabilityService {
 
     // Mis franjas, con etiqueta (solo yo la veo)
     async getMine(userId: string) {
-        const rows = await this.prisma.availabilityBlock.findMany({
+        const rows = await this.prisma.availabilityFreeSlot.findMany({
             where: { user_id: userId },
         });
         return {
@@ -42,24 +44,12 @@ export class AvailabilityService {
             label: b.label?.trim() || null,
         }));
 
-        // Se guarda la semana entera de una vez: una franja de hoy que ya existía y empieza antes
-        // de ahora no es "nueva en el pasado" y no debe impedir guardar el resto
-        const existing = await this.prisma.availabilityBlock.findMany({
-            where: { user_id: userId },
-            select: { day_of_week: true, start_minute: true, end_minute: true },
-        });
-        const alreadySaved = (b: { day_of_week: string; start_minute: number; end_minute: number }) =>
-            existing.some((e) =>
-                e.day_of_week === b.day_of_week
-                && e.start_minute === b.start_minute
-                && e.end_minute === b.end_minute);
-
+        // Las franjas son semanales y recurrentes (sin fecha concreta), así que no se comparan
+        // con la hora actual: una franja del lunes de 08:00 a 10:00 vale para todos los lunes,
+        // aunque hoy sea lunes y ya sean las 12:00
         for (const b of data) {
             if (b.end_minute <= b.start_minute) {
                 throw new BadRequestException('End time must be after start time');
-            }
-            if (b.day_of_week === this.currentDay() && b.start_minute < this.currentMinute() && !alreadySaved(b)) {
-                throw new BadRequestException('Availability cannot start in the past');
             }
         }
         for (const day of DAYS) {
@@ -74,19 +64,17 @@ export class AvailabilityService {
         }
 
         await this.prisma.$transaction([
-            this.prisma.availabilityBlock.deleteMany({ where: { user_id: userId } }),
-            this.prisma.availabilityBlock.createMany({ data }),
+            this.prisma.availabilityFreeSlot.deleteMany({ where: { user_id: userId } }),
+            this.prisma.availabilityFreeSlot.createMany({ data }),
         ]);
         return this.getMine(userId);
     }
 
     // Calendario del hogar: sin etiquetas, los demás solo ven "ocupado"
-    async getHousehold(apartmentId: string, currentUserId?: string) {
-        const apartment = await this.prisma.apartment.findUnique({
-            where: { id: apartmentId },
-            select: { id: true },
-        });
-        if (!apartment) throw new NotFoundException('Apartment not found');
+    async getHousehold(apartmentId: string, currentUserId: string) {
+        // UT1017 (PA-1017.01): el horario de la casa solo lo ven sus miembros. Un piso que no
+        // existe da el mismo 403 que uno ajeno
+        await asegurarMiembro(this.prisma, apartmentId, currentUserId);
 
         const users = await this.prisma.user.findMany({
             where: { user_apartments: { some: { apartment_id: apartmentId } } },
@@ -94,7 +82,7 @@ export class AvailabilityService {
                 id: true,
                 full_name: true,
                 avatar_url: true,
-                availability_blocks: {
+                availability_free_slots: {
                     select: { day_of_week: true, start_minute: true, end_minute: true },
                 },
             },
@@ -107,7 +95,7 @@ export class AvailabilityService {
                 full_name: u.full_name,
                 avatar_url: u.avatar_url,
                 isCurrentUser: u.id === currentUserId,
-                blocks: this.sort(u.availability_blocks).map((b) => ({
+                blocks: this.sort(u.availability_free_slots).map((b) => ({
                     day_of_week: b.day_of_week,
                     start: toHHmm(b.start_minute),
                     end: toHHmm(b.end_minute),
@@ -120,17 +108,14 @@ export class AvailabilityService {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) {
             throw new BadRequestException('Invalid calendar date range');
         }
-        const membership = await this.prisma.userApartment.findUnique({
-            where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartmentId } },
-            select: { user_id: true },
-        });
-        if (!membership) throw new NotFoundException('Apartment not found');
+        // UT1017 (PA-1017.01): 403 "No perteneces a este piso", como el resto de datos de la casa
+        await asegurarMiembro(this.prisma, apartmentId, currentUserId);
         const startDate = new Date(`${from}T00:00:00.000Z`);
         const endDate = new Date(`${to}T00:00:00.000Z`);
         const [users, assignments] = await Promise.all([
             this.prisma.user.findMany({
                 where: { user_apartments: { some: { apartment_id: apartmentId } } },
-                select: { id: true, full_name: true, availability_blocks: true, google_busy_blocks: { where: { event_date: { gte: startDate, lt: endDate } } } },
+                select: { id: true, full_name: true, availability_free_slots: true, google_busy_blocks: { where: { event_date: { gte: startDate, lt: endDate } } } },
             }),
             this.prisma.taskAssignment.findMany({
                 where: { due_date: { gte: startDate, lt: endDate }, task: { apartment_id: apartmentId } },
@@ -141,8 +126,13 @@ export class AvailabilityService {
         for (const user of users) {
             for (const day of this.eachDate(from, to)) {
                 const dayName = this.weekday(day);
-                for (const block of user.availability_blocks.filter((b) => b.day_of_week === dayName)) {
-                    events.push({ id: `weekly-${user.id}-${day}-${block.start_minute}`, user_id: user.id, person: user.full_name, title: 'Ocupado', date: day, start: toHHmm(block.start_minute), end: toHHmm(block.end_minute), kind: 'busy' });
+                // Las franjas guardadas son las libres: el calendario sigue mostrando "Ocupado"
+                // en todo lo que queda fuera de ellas
+                const free = user.availability_free_slots
+                    .filter((b) => b.day_of_week === dayName)
+                    .map((b) => ({ start: b.start_minute, end: b.end_minute }));
+                for (const gap of gapsOutside(free)) {
+                    events.push({ id: `weekly-${user.id}-${day}-${gap.start}`, user_id: user.id, person: user.full_name, title: 'Ocupado', date: day, start: toHHmm(gap.start), end: toHHmm(gap.end), kind: 'busy' });
                 }
             }
             for (const block of user.google_busy_blocks) {
@@ -177,31 +167,6 @@ export class AvailabilityService {
 
     private localTime(value: Date) {
         return new Intl.DateTimeFormat('en-GB', { timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(value);
-    }
-
-    private currentDay() {
-        const day = new Intl.DateTimeFormat('en-US', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            weekday: 'long',
-        }).format(new Date()).toLowerCase();
-        return day === 'monday' ? 'monday'
-            : day === 'tuesday' ? 'tuesday'
-                : day === 'wednesday' ? 'wednesday'
-                    : day === 'thursday' ? 'thursday'
-                        : day === 'friday' ? 'friday'
-                            : day === 'saturday' ? 'saturday'
-                                : 'sunday';
-    }
-
-    private currentMinute() {
-        const parts = new Intl.DateTimeFormat('en-GB', {
-            timeZone: process.env.CALENDAR_TIME_ZONE ?? 'Europe/Madrid',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-        }).formatToParts(new Date());
-        return Number(parts.find((part) => part.type === 'hour')?.value) * 60
-            + Number(parts.find((part) => part.type === 'minute')?.value);
     }
 
     private sort<T extends { day_of_week: string; start_minute: number }>(rows: T[]) {

@@ -10,5 +10,7 @@ import { ExpensesService } from './expenses.service';
   imports: [UsersModule],
   controllers: [TransactionsController, ExpensesController],
   providers: [TransactionsService, ExpensesService],
+  // Para saber si alguien tiene cuentas pendientes antes de salir de una casa (UT1017)
+  exports: [TransactionsService],
 })
 export class TransactionsModule {}

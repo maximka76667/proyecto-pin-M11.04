@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma } from '@prisma/client';
+import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -37,6 +38,8 @@ export class PointsService {
     if (!assignment) {
       throw new NotFoundException('Asignación no encontrada');
     }
+    // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
+    await asegurarMiembro(this.prisma, assignment.task.apartment_id, userId);
     if (assignment.user_id !== userId) {
       throw new ForbiddenException(
         'Solo la persona asignada puede completar la tarea',

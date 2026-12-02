@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { clearCurrentSessionIds } from '@/constants/dev-session';
 import { api, setAuthToken } from '@/lib/api';
 import { quitarPush } from '@/lib/push';
+import { resetTutorial } from '@/lib/tutorial';
 
 // Cierre de sesión (PA-1015.05 y PA-1015.06).
 // 1. Avisa al backend para que anule la sesión allí y el token deje de valer aunque alguien lo
@@ -18,6 +19,7 @@ export function logout() {
     quitarPush();
     setAuthToken(null);
     clearCurrentSessionIds();
+    resetTutorial();
   } catch {
     // Nada debe impedir salir
   } finally {
