@@ -7,4 +7,6 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   testMatch: ['<rootDir>/src/**/*.test.ts?(x)'],
+  // Las pruebas de la versión web (*.web.test.tsx) van con jest.web.config.js: npm run test:web
+  testPathIgnorePatterns: ['/node_modules/', '\\.web\\.test\\.tsx?$'],
 };
