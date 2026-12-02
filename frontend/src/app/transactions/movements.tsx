@@ -115,7 +115,12 @@ export default function Movements() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable onPress={() => router.replace('/transactions')} hitSlop={12} style={styles.back}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver a Gastos"
+          onPress={() => router.replace('/transactions')}
+          hitSlop={12}
+          style={styles.back}>
           <MaterialCommunityIcons name="chevron-left" size={18} color={C.text} />
         </Pressable>
         <View style={styles.header}>
@@ -136,6 +141,7 @@ export default function Movements() {
                 const tone = expenseTone(expenseCategory(entry));
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={entry.id}
                     onPress={() => setSelectedId(entry.id)}
                     style={({ pressed }) => [

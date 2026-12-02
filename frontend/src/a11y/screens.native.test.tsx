@@ -11,10 +11,32 @@ import {
 import { isHostSwitch, isHostTextInput } from '@testing-library/react-native/dist/helpers/host-component-names';
 import type { TestInstance } from 'test-renderer';
 
+import AvailabilityScreen from '@/app/availability';
+import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
-import { USER_ID } from '@/constants/dev-session';
+import ChoreListScreen from '@/app/chores/list';
+import Welcome from '@/app/index';
+import Transactions from '@/app/transactions';
+import Movements from '@/app/transactions/movements';
+import Tutorial from '@/app/tutorial';
+import { BottomNav } from '@/components/bottom-nav';
+import { APARTMENT_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
-import { dateKey } from '@/lib/week';
+
+import {
+  AVISOS,
+  COMPAÑEROS,
+  DEUDAS,
+  EVENTOS,
+  MI_BALANCE,
+  MIEMBROS,
+  MIS_HUECOS,
+  MOVIMIENTOS,
+  NOTAS,
+  TAREAS,
+  TAREAS_DEL_PLAN,
+  USUARIO,
+} from './datos';
 
 // RNF-02 · Método 3: en la versión nativa (iOS, la de jest-expo), cada elemento con el que se
 // puede interactuar (botones, enlaces, campos de texto, interruptores) tiene un rol y un nombre
@@ -33,74 +55,167 @@ import { dateKey } from '@/lib/week';
 //
 // Simulado: el servidor (api) y la navegación (expo-router). Las pantallas son las de verdad.
 
-jest.mock('@/lib/api', () => ({
-  api: jest.fn(),
-  errorMessage: (error: unknown) => (error instanceof Error ? error.message : 'Error al conectar'),
-}));
+// La ruta y los parámetros de la pantalla que se está probando (los lee el expo-router simulado)
+const mockNavegacion = { ruta: '/', params: {} as Record<string, string> };
+
+// Los mismos que el Método 1 (screens.web.test.tsx)
+jest.mock('@/lib/api', () => {
+  const api = jest.fn();
+  class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return {
+    api,
+    ApiError,
+    errorMessage: (error: unknown) => (error instanceof Error ? error.message : 'Error al conectar'),
+    // Con sesión iniciada; el usuario sale del servidor simulado (GET /auth/me)
+    hasAuthToken: () => true,
+    getCurrentUser: () => api('GET', '/auth/me'),
+  };
+});
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
-  const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false };
+  const router = {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    setParams: jest.fn(),
+    canGoBack: () => false,
+  };
   return {
     router,
     useRouter: () => router,
-    usePathname: () => '/chores',
-    useLocalSearchParams: () => ({}),
+    usePathname: () => mockNavegacion.ruta,
+    useLocalSearchParams: () => mockNavegacion.params,
     useFocusEffect: (efecto: () => void) => useEffect(efecto, [efecto]),
   };
 });
 
-// ─── Datos ──────────────────────────────────────────────────────────────────────────────
-
-const BETO = 'b2b2b2b2-2222-4222-8222-222222222222';
-const hoy = dateKey(new Date());
-
-const asignacion = (id: string, user_id: string, status: string, extra: object = {}) => ({
-  id,
-  user_id,
-  status,
-  due_date: hoy,
-  due_time: null,
-  verifier_id: null,
-  user: { full_name: user_id === USER_ID ? 'Tú' : 'Beto' },
-  ...extra,
-});
-
-// Una tarea mía por hacer y una de Beto que me toca verificar: así salen las dos clases de tarjeta
-const TAREAS = [
-  { id: 't1', title: 'Fregar los platos', points: 10, assignments: [asignacion('a1', USER_ID, 'pending')] },
-  {
-    id: 't2',
-    title: 'Sacar la basura',
-    points: 5,
-    assignments: [asignacion('a2', BETO, 'waiting_verification', { verifier_id: USER_ID })],
-  },
-];
+// Los datos (lo que contesta el servidor) son los del Método 1: ./datos.ts
 
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
 type Pantalla = {
   nombre: string;
   Componente: ComponentType;
+  // Ruta de la app (la que devuelve usePathname) y sus parámetros
+  ruta: string;
+  params?: Record<string, string>;
   // Lo que contesta el servidor: por cada comienzo de ruta, los datos. Una ruta que no esté aquí
   // hace fallar la petición, para que se note
-  respuestas: Record<string, unknown>;
-  // Un texto que solo sale cuando la pantalla ya ha cargado sus datos
-  esperar: string;
+  respuestas?: Record<string, unknown>;
+  // Un texto que solo sale cuando la pantalla ya ha cargado sus datos, o una función que espera a
+  // lo que haga falta (la barra no tiene texto, solo iconos con etiqueta)
+  esperar: string | (() => Promise<unknown>);
 };
 
+// Cada pantalla rediseñada, cargada, con los mismos datos que en el Método 1. Una pantalla nueva
+// es una entrada más
 const PANTALLAS: Pantalla[] = [
+  {
+    nombre: 'Barra inferior',
+    Componente: BottomNav,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO },
+    esperar: () => screen.findByLabelText('Inicio'),
+  },
+  {
+    nombre: 'Inicio',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+  },
   {
     nombre: 'Tareas',
     Componente: ChoresScreen,
+    ruta: '/chores',
     respuestas: { '/tasks/verifications': [], '/tasks': TAREAS },
     esperar: 'Fregar los platos',
+  },
+  {
+    nombre: 'Disponibilidad',
+    Componente: AvailabilityScreen,
+    ruta: '/availability',
+    respuestas: {
+      '/availability/google/status': { connected: false, configured: true },
+      '/availability/me': { blocks: MIS_HUECOS },
+    },
+    esperar: 'Mañana',
+  },
+  {
+    nombre: 'Disponibilidad de la casa',
+    Componente: HouseAvailabilityScreen,
+    ruta: '/availability/house',
+    respuestas: {
+      '/availability/google/sync': {},
+      '/availability/apartment/': { members: MIEMBROS },
+      '/availability/calendar': { events: EVENTOS },
+    },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Plan de tareas',
+    Componente: ChoreListScreen,
+    ruta: '/chores/list',
+    respuestas: {
+      '/tasks/swap-requests': [],
+      '/tasks': TAREAS_DEL_PLAN,
+      '/availability/google/sync': {},
+      '/availability/calendar': { events: EVENTOS },
+    },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Dinero',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+  },
+  {
+    nombre: 'Dinero · nuevo gasto',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { newExpense: '1' },
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE, '/apartments/': COMPAÑEROS },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Dinero · saldar cuentas',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: {
+      '/expenses': MOVIMIENTOS,
+      '/transactions/': MI_BALANCE,
+      [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
+    },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Movimientos',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+  },
+  {
+    nombre: 'Tutorial',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    esperar: 'Organiza tu casa.',
   },
 ];
 
 // ─── Ayudas ─────────────────────────────────────────────────────────────────────────────
 
-function prepararServidor(respuestas: Record<string, unknown>) {
+function prepararServidor(respuestas: Record<string, unknown> = {}) {
   const prefijos = Object.keys(respuestas).sort((a, b) => b.length - a.length);
   jest.mocked(api).mockImplementation(async (_metodo: string, ruta: string) => {
     const prefijo = prefijos.find((p) => ruta.startsWith(p));
@@ -111,22 +226,28 @@ function prepararServidor(respuestas: Record<string, unknown>) {
 
 const esPulsable = (elemento: TestInstance) => typeof elemento.props.onClick === 'function';
 
+// El nombre que leerá el lector de pantalla, sin los caracteres de las fuentes de iconos
+// (@expo/vector-icons pinta cada icono como un carácter de uso privado de Unicode): no son
+// palabras y el lector no sabe leerlos, así que un botón que solo lleva un icono no tiene nombre
+const USO_PRIVADO = /[-\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;
+const nombreDe = (elemento: TestInstance) =>
+  (computeAccessibleName(elemento) ?? '').replace(USO_PRIVADO, '').replace(/\s+/g, ' ').trim();
+
 // Lo que no cumple, en una línea por elemento, para saber cuál es al leer el fallo
 function problemasDe(elemento: TestInstance): string[] {
   const problemas: string[] = [];
   const pulsable = esPulsable(elemento);
   const rol = getRole(elemento);
-  const nombre = computeAccessibleName(elemento)?.trim();
+  const nombre = nombreDe(elemento);
   if (pulsable && elemento.props.accessible === false) problemas.push('no lo alcanza el lector de pantalla (accessible={false})');
   if (pulsable && rol === 'none') problemas.push('sin rol');
   if (!nombre) problemas.push('sin nombre');
   return problemas;
 }
 
-// Una descripción del elemento para el mensaje: su nombre si tiene, si no su texto de prueba o
-// lo que lleva dentro
+// Una descripción del elemento para el mensaje: su tipo, su nombre (sin iconos) y su rol
 function describir(elemento: TestInstance): string {
-  const nombre = computeAccessibleName(elemento)?.trim();
+  const nombre = nombreDe(elemento);
   const rol = getRole(elemento);
   const tipo = isHostTextInput(elemento) ? 'campo de texto' : isHostSwitch(elemento) ? 'interruptor' : 'pulsable';
   return `${tipo} «${nombre || '(sin nombre)'}» rol=${rol}`;
@@ -136,6 +257,8 @@ function describir(elemento: TestInstance): string {
 
 describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa', (pantalla) => {
   beforeEach(() => {
+    mockNavegacion.ruta = pantalla.ruta;
+    mockNavegacion.params = pantalla.params ?? {};
     jest.clearAllMocks();
     prepararServidor(pantalla.respuestas);
   });
@@ -153,7 +276,8 @@ describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa',
         </PaperProvider>
       </SafeAreaProvider>,
     );
-    await screen.findAllByText(pantalla.esperar);
+    if (typeof pantalla.esperar === 'string') await screen.findAllByText(pantalla.esperar);
+    else await pantalla.esperar();
 
     const interactivos = (screen.root?.queryAll(
       (elemento) => esPulsable(elemento) || isHostTextInput(elemento) || isHostSwitch(elemento),

@@ -220,6 +220,7 @@ export default function AvailabilityScreen() {
         }>
         <View style={styles.header}>
           <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={goBack}
             style={({ pressed, hovered }) => [
@@ -421,7 +422,7 @@ const styles = StyleSheet.create({
   },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   // 44×44: zona táctil mínima (PA-1698.03)
-    
+
   header: { gap: 6 },
   back: {
     width: 44,

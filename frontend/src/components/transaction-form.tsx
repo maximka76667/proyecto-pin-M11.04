@@ -150,11 +150,15 @@ export function TransactionForm({
       contentContainerStyle={[styles.container, presentation === 'card' && styles.cardContainer]}
       keyboardShouldPersistTaps="handled">
       <View style={styles.topBar}>
-        <Pressable onPress={onCancel} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          onPress={onCancel}
+          hitSlop={12}>
           <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
         </Pressable>
         <Text style={styles.screenTitle}>{title}</Text>
-        <Pressable onPress={save} disabled={saving} hitSlop={12}>
+        <Pressable accessibilityRole="button" onPress={save} disabled={saving} hitSlop={12}>
           {saving ? (
             <LoadingIndicator color={Palette.primary} />
           ) : (
@@ -201,6 +205,8 @@ export function TransactionForm({
           const selected = category === item.value;
           return (
             <Pressable
+              accessibilityRole="radio"
+              aria-checked={selected}
               key={item.value}
               onPress={() => setCategory(item.value)}
               style={[styles.chip, selected && styles.chipActive]}>
@@ -218,7 +224,7 @@ export function TransactionForm({
       <View style={styles.debtorHeaderRow}>
         <Text style={styles.label}>¿Quién comparte el gasto?</Text>
         {allowDebtorChange && allowMultipleDebtors && roommates.length > 0 ? (
-          <Pressable onPress={toggleAll} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={toggleAll} hitSlop={8}>
             <Text style={styles.selectAllText}>
               {selectedDebtorIds.length === roommates.length
                 ? 'Deseleccionar todo'
@@ -248,6 +254,8 @@ export function TransactionForm({
             const selected = selectedDebtorIds.includes(member.id);
             return (
               <Pressable
+                accessibilityRole="checkbox"
+                aria-checked={selected}
                 key={member.id}
                 onPress={() =>
                   !allowDebtorChange
@@ -286,6 +294,7 @@ export function TransactionForm({
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
+        accessibilityRole="button"
         onPress={save}
         disabled={saving}
         style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>

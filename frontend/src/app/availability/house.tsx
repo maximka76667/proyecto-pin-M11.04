@@ -207,6 +207,7 @@ export default function HouseAvailabilityScreen() {
         }>
         <View style={styles.header}>
           <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={goBack}
             style={({ pressed, hovered }) => [

@@ -28,11 +28,19 @@ function CardModal({
       animationType="slide"
       onRequestClose={onClose}
       aria-label={label}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.card} onPress={() => undefined}>
-          {children}
-        </Pressable>
-      </Pressable>
+      {/* Tocar fuera de la tarjeta la cierra. El fondo y la tarjeta eran dos Pressable, uno dentro
+          del otro: en iOS un pulsable es un único elemento para VoiceOver, que leía todo el
+          formulario de un tirón y no llegaba a sus campos. Ahora el fondo es un botón «Cerrar»
+          detrás de la tarjeta y la tarjeta, una vista normal (RNF-02, hallazgo 27) */}
+      <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View style={styles.card}>{children}</View>
+      </View>
     </Modal>
   );
 }
@@ -72,12 +80,7 @@ export function EditExpenseCard({ id, ...props }: Props & { id: string | null })
       onSaved={props.onSaved}
       label="Editar gasto">
       {props.visible && id ? (
-        <EditExpenseCardContent
-          key={id}
-          id={id}
-          onClose={props.onClose}
-          onSaved={props.onSaved}
-        />
+        <EditExpenseCardContent key={id} id={id} onClose={props.onClose} onSaved={props.onSaved} />
       ) : null}
     </CardModal>
   );

@@ -631,7 +631,7 @@ function SwipeableNotification({
         </Pressable>
       </View>
       <>
-        <Pressable onPress={() => onOpen(item)}>
+        <Pressable accessibilityRole="button" onPress={() => onOpen(item)}>
           <Text numberOfLines={1} style={styles.notificationBody}>
             {item.body}
           </Text>
@@ -639,6 +639,7 @@ function SwipeableNotification({
         {item.type === 'swap_requested' ? (
           <View style={styles.swapActions}>
             <Pressable
+              accessibilityRole="button"
               disabled={!item.reference_id || acting}
               onPress={() => onRespond(item, 'accept')}
               style={[styles.swapButton, styles.acceptButton]}>
@@ -649,6 +650,7 @@ function SwipeableNotification({
               )}
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={!item.reference_id || acting}
               onPress={() => onRespond(item, 'reject')}
               style={[styles.swapButton, styles.rejectButton]}>

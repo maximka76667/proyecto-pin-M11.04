@@ -142,11 +142,18 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 17 | Method 1 · Tareas · marcar hecha sin deslizar · axe | An expanded task card is a button containing another control (the details link) | serious (`nested-interactive`) | Fixed and confirmed (2026-12-02): only the header is the button, the details go beside it |
 | 18 | Method 1 · Tareas · verificar sin deslizar (WCAG 2.5.1 check, not axe) | A flatmate's task to verify can only be confirmed or rejected by swiping | WCAG 2.5.1 (level A) | Fixed and confirmed (2026-12-02): Confirmar / Rechazar buttons in the expanded card, swiping kept |
 | 19 | Gestures · swipe a task to verify to the left | The "Rechazar tarea" dialog has no accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
-| 20 | Method 3 · Tareas (native) | The week arrows "Semana anterior" / "Semana siguiente" have no role: a screen reader does not say they are buttons | (Method 3: no role) | Fix applied (2026-12-02), not yet confirmed |
+| 20 | Method 3 · Tareas (native) | The week arrows "Semana anterior" / "Semana siguiente" have no role: a screen reader does not say they are buttons | (Method 3: no role) | Fixed and confirmed (2026-12-02) |
+| 21 | Method 3 · Inicio (native) | Notification cards and swap buttons without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 22 | Method 3 · Disponibilidad (both) (native) | "Volver" without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 23 | Method 3 · Plan (native) | 32 buttons without role (actions, week arrows, days) | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 24 | Method 3 · Dinero (native) | 5 kinds of buttons/rows without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 25 | Method 3 · Saldar cuentas (native) | Debt rows without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 26 | Method 3 · Movimientos (native) | Back arrow without role or name; rows without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 27 | Method 3 · Nuevo gasto (native) | Whole form read as one element (nested pressables); ✕ without role or name; chips, people, buttons without role | (Method 3) | Fixed and confirmed (2026-12-02) |
 
 Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
 
-Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other modals may lack a dialog name. The week arrows of `app/chores/list.tsx` (Plan) have no role, like those of finding 20; Method 3 has not run on that screen yet. (The `accessibilityState` observation is closed by row 15.)
+Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other modals may lack a dialog name. (The Plan week-arrows observation is closed by finding 23.) (The `accessibilityState` observation is closed by row 15.)
 
 ### Coverage changes per file (28-test run vs. scoped 20-test run, 2026-12-02)
 
@@ -173,3 +180,14 @@ Observations from code reading, **not measured and not fixed** (only what a test
 | components/settle-up.tsx (76-test run) | 61.11 → 86.95 | 59.52 → 87.2 |
 
 The drop in `settle-up.tsx` came with adding a pending payment notice to its sample data: lines 284-289 were rendered before and are not now, so with a notice the card seems to show a different part. Not investigated.
+
+## Method 3: labels and roles on the native build
+
+Test: `frontend/src/a11y/screens.native.test.tsx` (React Native Testing Library 14.1.1 + test-renderer 1.3.1, jest-expo iOS, run with `npm test`). Same data as Method 1 (`src/a11y/datos.ts`). Every reachable pressable, text input and switch must have a role and a name (icon-font characters do not count as a name), and no pressable may be `accessible={false}`.
+
+| Run (2026-12-02) | States | Pass | Fail | Elements reported |
+|---|---|---|---|---|
+| First run, Tareas only | 1 | 0 | 1 | 2 (finding 20) |
+| After fix 20 | 1 | 1 | 0 | 0 |
+| 11 loaded states | 11 | 3 | 8 | ~90 (findings 21-27) |
+| After fixes 21-27 | 11 | **11** | 0 | 0 |

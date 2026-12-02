@@ -44,7 +44,7 @@ The full working notes, findings and measured results are in `docs/AVD Entrega f
 | Method 2, contrast of the palette | `frontend/src/constants/theme.contrast.test.ts` | `npm test` |
 | Colour guard / `accessibilityState` guard | `frontend/src/constants/colors.guard.test.ts`, `frontend/src/a11y/accessibility-state.guard.test.ts` | `npm test` |
 | Method 1, axe on the web build | `frontend/src/a11y/screens.web.test.tsx` | `npm run test:web` (coverage: `npm run test:web:cov`) |
-| Method 3, labels and roles on the native build | `frontend/src/a11y/screens.native.test.tsx` (being written) | `npm test` |
+| Method 3, labels and roles on the native build | `frontend/src/a11y/screens.native.test.tsx` | `npm test` |
 | Simulated gestures (exploratory, flaky in jsdom, not in CI) | `frontend/src/a11y/gestos.web.test.tsx` | `npm run test:web:gestos` |
 
 Run all commands from `frontend/`. CI runs `npm test` and `npm run test:web`.
@@ -85,6 +85,18 @@ In `screens.web.test.tsx`, add an entry to the `PANTALLAS` array:
 - Coverage scope is computed automatically (`jest.web.config.js`): every file in `src/app` and
   `src/components` that imports `@/constants/theme` (or its re-exports) is counted. A redesigned
   screen joins it by importing the theme.
+
+## Adding a screen to Method 3 (native labels and roles)
+
+In `screens.native.test.tsx`, add an entry to its `PANTALLAS` array with the same fields
+(`nombre`, `Componente`, `ruta`, `params`, `respuestas`, `esperar`). Put the screen's server data in
+`src/a11y/datos.ts`, shared with Method 1, so both methods use the same answers. The test then
+checks every reachable pressable, text input and switch for a role and a name. Icon-font characters
+do not count as a name: an icon-only button needs `accessibilityLabel`.
+
+Never nest a `Pressable` inside another one (for example a "tap outside to close" backdrop around a
+card): on iOS the outer one becomes a single element and VoiceOver cannot reach what is inside. Use
+a backdrop button behind a plain `View` card, as in `components/expense-form-cards.tsx`.
 
 ## When a test fails
 

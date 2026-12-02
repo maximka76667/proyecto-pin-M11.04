@@ -235,6 +235,7 @@ export default function Transactions() {
             <Text style={styles.subtitle}>Consulta los movimientos</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Añadir gasto"
             onPress={() =>
               router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
@@ -277,6 +278,7 @@ export default function Transactions() {
               {summary.mensaje}
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={() =>
                 router.setParams({
                   newExpense: undefined,
@@ -306,7 +308,10 @@ export default function Transactions() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>MOVIMIENTOS</Text>
-          <Pressable onPress={() => router.push('/transactions/movements')} style={styles.seeMore}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/transactions/movements')}
+            style={styles.seeMore}>
             <Text style={styles.seeMoreText}>ver más</Text>
             <MaterialCommunityIcons name="chevron-right" size={16} color={C.secondary} />
           </Pressable>
@@ -320,6 +325,7 @@ export default function Transactions() {
               const tone = expenseTone(category);
               return (
                 <Pressable
+                  accessibilityRole="button"
                   key={entry.id}
                   onPress={() => setSelectedId(entry.id)}
                   style={({ pressed }) => [
@@ -362,6 +368,7 @@ export default function Transactions() {
             <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             onPress={() => router.push('/escanearticket')}
             style={({ pressed }) => [
               styles.pillButton,

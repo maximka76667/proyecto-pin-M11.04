@@ -264,6 +264,8 @@ export function SettleUpCard({
 
               return (
                 <Pressable
+                  accessibilityRole="radio"
+                  aria-checked={isSelected}
                   key={key}
                   disabled={!selectable}
                   onPress={() => setSelectedKey(isSelected ? null : key)}
@@ -333,9 +335,7 @@ export function SettleUpCard({
         animationType="fade"
         onRequestClose={cerrarDialogo}
         aria-label={dialogo ? TEXTOS[dialogo.accion].titulo : undefined}>
-        <Pressable
-          style={styles.dialogBackdrop}
-          onPress={cerrarDialogo}>
+        <Pressable style={styles.dialogBackdrop} onPress={cerrarDialogo}>
           <Pressable style={styles.dialog} onPress={() => undefined}>
             <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
