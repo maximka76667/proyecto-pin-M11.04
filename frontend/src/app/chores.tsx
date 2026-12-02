@@ -859,7 +859,6 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 18,
     fontWeight: '400',
     lineHeight: 22,
@@ -964,7 +963,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.secondary,
     textAlign: 'center',
   },
@@ -1021,7 +1019,6 @@ const styles = StyleSheet.create({
   statusHighlight: { color: C.tones.maintenance.border, fontWeight: '500' },
   statusMessage: {
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 12,
     fontWeight: '300',
     lineHeight: 18,
@@ -1079,7 +1076,6 @@ const styles = StyleSheet.create({
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 11,
     fontWeight: '300',
     lineHeight: 15,

@@ -309,7 +309,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   loading: { alignItems: 'center', paddingVertical: 32 },

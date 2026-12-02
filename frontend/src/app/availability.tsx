@@ -435,7 +435,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
