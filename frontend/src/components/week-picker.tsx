@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glass } from '@/constants/theme';
 import { DAY_LABELS, addDays, dateKey, formatWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -29,9 +30,9 @@ function WeekArrow({ progress, direction }: { progress: Animated.Value; directio
           backgroundColor: progress.interpolate({
             inputRange: [0, 1, 2],
             outputRange: [
-              'rgba(255, 255, 255, 0)',
-              'rgba(255, 255, 255, 0.14)',
-              'rgba(255, 255, 255, 0.22)',
+              Glass.idle,
+              Glass.hover,
+              Glass.pressed,
             ],
             extrapolate: 'clamp',
           }),

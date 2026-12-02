@@ -21,6 +21,7 @@ import { Palette } from '@/constants/onboarding';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { NoteColors, Overlay, PersonColors } from '@/constants/theme';
 import {
   ApiError,
   api,
@@ -44,11 +45,7 @@ import {
 } from '@/lib/notes';
 
 const FONT = 'Aspekta';
-const NOTE_COLORS = [
-  { background: '#403542', border: '#DF9EE6', icon: '#E8B3ED' },
-  { background: '#35404A', border: '#A1CAF4', icon: '#C4E0FF' },
-  { background: '#49342F', border: '#E99070', icon: '#F3B198' },
-];
+const NOTE_COLORS = NoteColors;
 const notificationIcons: Record<NotificationType, keyof typeof MaterialCommunityIcons.glyphMap> = {
   task_assigned: 'clipboard-text-outline',
   task_due_soon: 'clock-alert-outline',
@@ -752,7 +749,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 8,
   },
-  acceptButton: { backgroundColor: '#DF9EE6' },
+  acceptButton: { backgroundColor: PersonColors.pink },
   rejectButton: { backgroundColor: C.accent },
   acceptText: { fontFamily: FONT, fontSize: 11, color: C.background },
   rejectText: { fontFamily: FONT, fontSize: 11, color: C.background },
@@ -808,7 +805,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     padding: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.62)',
+    backgroundColor: Overlay.backdrop,
   },
   modalCard: {
     gap: 12,
@@ -841,7 +838,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.background },
   disabledButton: { opacity: 0.5 },
-  deleteButton: { backgroundColor: '#7A3333' },
+  deleteButton: { backgroundColor: C.dangerMuted },
   confirmActions: { flexDirection: 'row', gap: 10 },
   cancelButton: {
     flex: 1,

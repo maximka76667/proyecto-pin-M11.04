@@ -18,6 +18,7 @@ import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   DAYS,
@@ -468,7 +469,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    backgroundColor: Overlay.tint,
   },
   googleNote: {
     flexDirection: 'row',

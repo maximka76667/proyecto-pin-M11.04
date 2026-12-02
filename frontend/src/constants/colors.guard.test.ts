@@ -9,6 +9,9 @@ import { join, relative } from 'node:path';
 // valiendo cuando llegue el diseño nuevo: una pantalla nueva con un color escrito a mano lo
 // hace fallar.
 //
+// Mientras queden pantallas sin rediseñar (las del diseño claro anterior), este test falla a
+// propósito: su lista es lo que falta por pasar a theme.ts al rediseñarlas.
+//
 // Qué cuenta como color suelto: un texto entre comillas que sea solo #RGB, #RRGGBB, #RRGGBBAA,
 // rgb(…), rgba(…), hsl(…) o hsla(…). No detecta nombres de color ('white', 'red'…), porque
 // esas palabras también aparecen como texto normal; usarlos para pintar también va contra la

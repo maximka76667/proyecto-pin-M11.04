@@ -44,6 +44,23 @@ export const BaseColors = {
   yellow: '#D9AE11',
   orange: '#E99070',
   blue: '#A1CAF4',
+  // Versiones claras y oscuras de los colores de persona (notas de Inicio, etiquetas de Tareas)
+  pinkLight: '#E8B3ED',
+  blueLight: '#C4E0FF',
+  orangeLight: '#F3B198',
+  plum: '#B25FBC',
+  plumDark: '#403542',
+  maroon: '#7A3333',
+
+  // Estelas de deslizar (Tareas y el botón deslizable)
+  chartreuse: '#93A800',
+  moss: '#4C5700',
+  mint: '#5CFF9D',
+  emerald: '#00E676',
+  mintPale: '#E6FFF0',
+  rose: '#FF6B8B',
+  crimson: '#FF1744',
+  blush: '#FFE0E6',
 
   // Tonos oscuros de Gastos
   mustard: '#B39A22',
@@ -153,6 +170,8 @@ export const ExpensePalette = {
   danger: B.red,
   // Asa de las hojas que se deslizan desde abajo
   handle: B.iron,
+  // Fondo de borrar más apagado (Inicio)
+  dangerMuted: B.maroon,
   peach: B.cocoa,
   sun: B.mustard,
   mint: B.navy,
@@ -191,6 +210,29 @@ export const Palette = {
 // Capa oscura detrás de un diálogo, una hoja o el recorrido del tutorial
 export const Overlay = {
   backdrop: withAlpha(B.black, 0.65),
+  // Velo oscuro muy suave sobre un color (la flecha del aviso de Google en Disponibilidad)
+  tint: withAlpha(B.black, 0.12),
+} as const;
+
+// Efecto cristal sobre el fondo oscuro: el círculo de la flecha de Tareas y las flechas de semana
+export const Glass = {
+  fill: withAlpha(B.white, 0.17),
+  rim: withAlpha(B.white, 0.4),
+  // Brillo por dentro arriba, borde oscuro por dentro abajo y sombra por fuera
+  highlight: withAlpha(B.white, 0.45),
+  shade: withAlpha(B.black, 0.2),
+  shadow: withAlpha(B.black, 0.4),
+  // Fondo de una flecha en reposo, con el ratón encima y pulsada
+  idle: withAlpha(B.white, 0),
+  hover: withAlpha(B.white, 0.14),
+  pressed: withAlpha(B.white, 0.22),
+} as const;
+
+// Texto oscuro sobre una tarjeta de color (las tareas de Tareas)
+export const TextOnColor = {
+  strong: withAlpha(B.black, 0.75),
+  // Tarea hecha que falta verificar
+  muted: withAlpha(B.black, 0.65),
 } as const;
 
 // Brillos del acento lima
@@ -204,6 +246,32 @@ export const Glow = {
 export const LIME_GLOW: ViewStyle = {
   boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: Glow.lime }],
 };
+
+// ─── Colores de piezas concretas del diseño ─────────────────────────────────────────────
+
+// Notas de Inicio: cada nota toma uno de estos, por turno
+export const NoteColors = [
+  { background: B.plumDark, border: PersonColors.pink, icon: B.pinkLight },
+  { background: B.navy, border: PersonColors.blue, icon: B.blueLight },
+  { background: B.cocoa, border: PersonColors.orange, icon: B.orangeLight },
+] as const;
+
+// Tareas: la etiqueta «la verifica otra persona», un rosa lila más oscuro que el de las tareas
+// de otras personas
+export const ChoreColors = {
+  otherDeep: B.plum,
+} as const;
+
+// Estelas de deslizar: degradado de lejos (far) a cerca (near), rayas de velocidad (streak) y,
+// si no es blanco, el texto de encima (label)
+export const Trails = {
+  // Botón «Reasignar»
+  reassign: { near: B.chartreuse, far: B.moss, streak: B.lime },
+  // Confirmar o marcar como hecha
+  confirm: { near: B.mint, far: B.emerald, streak: B.mintPale, label: B.ink },
+  // Rechazar
+  reject: { near: B.rose, far: B.crimson, streak: B.blush, label: B.ink },
+} as const;
 
 // ─── Letra y espaciado ──────────────────────────────────────────────────────────────────
 

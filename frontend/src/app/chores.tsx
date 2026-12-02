@@ -27,6 +27,7 @@ import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { ChoreColors, Glass, TextOnColor } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
@@ -41,8 +42,8 @@ const CARD_SHIFT = 6;
 const CARD_HOVER_MS = 160;
 // Efecto cristal del círculo de la flecha: un relleno blanco muy transparente y un borde fino y
 // claro (más un brillo por arriba y una sombra suave, en el estilo del círculo)
-const GLASS_FILL = 'rgba(255, 255, 255, 0.17)';
-const GLASS_RIM = 'rgba(255, 255, 255, 0.4)';
+const GLASS_FILL = Glass.fill;
+const GLASS_RIM = Glass.rim;
 // Grosor de la barra de progreso de la tarjeta de estado
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
@@ -50,7 +51,7 @@ const BAR_SIDE_INSET = 16;
 // Color de las tareas de otras personas: el rosa lila de las casillas de disponibilidad. La
 // etiqueta del caso «la verifica otra persona» es una versión más oscura
 const OTHER_FILL = C.tones.maintenance.border;
-const OTHER_DEEP = '#B25FBC';
+const OTHER_DEEP = ChoreColors.otherDeep;
 // Margen lateral de los textos de la tarjeta de estado (20, como en el diseño): el título y el
 // mensaje a la izquierda, el porcentaje a la derecha. El mensaje va abajo, a la altura del botón
 const STATUS_INSET = 20;
@@ -904,7 +905,7 @@ const styles = StyleSheet.create({
   // Lo que se ve al abrir la tarea
   taskDetails: { gap: 6 },
   detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
-  detailOnColor: { color: 'rgba(0, 0, 0, 0.75)' },
+  detailOnColor: { color: TextOnColor.strong },
   detailOnDone: { color: C.secondary },
   detailLink: {
     fontFamily: FONT,
@@ -938,7 +939,7 @@ const styles = StyleSheet.create({
   taskText: { flex: 1, fontFamily: FONT, fontSize: 16, fontWeight: '400' },
   taskTextPending: { color: C.onPrimary },
   // Hecha pero sin verificar todavía: tachada, pero con el texto oscuro (no gris) y con su color
-  taskTextWaiting: { color: 'rgba(0, 0, 0, 0.65)', textDecorationLine: 'line-through' },
+  taskTextWaiting: { color: TextOnColor.muted, textDecorationLine: 'line-through' },
   taskTextDone: { color: C.secondary, textDecorationLine: 'line-through' },
   assignee: {
     fontFamily: FONT,
@@ -1068,11 +1069,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: [
       // Brillo por dentro, arriba
-      { offsetX: 0, offsetY: 2, blurRadius: 3, color: 'rgba(255, 255, 255, 0.45)', inset: true },
+      { offsetX: 0, offsetY: 2, blurRadius: 3, color: Glass.highlight, inset: true },
       // Borde más oscuro por dentro, abajo, para dar volumen
-      { offsetX: 0, offsetY: -2, blurRadius: 3, color: 'rgba(0, 0, 0, 0.2)', inset: true },
+      { offsetX: 0, offsetY: -2, blurRadius: 3, color: Glass.shade, inset: true },
       // Sombra suave por fuera
-      { offsetX: 0, offsetY: 3, blurRadius: 8, color: 'rgba(0, 0, 0, 0.4)' },
+      { offsetX: 0, offsetY: 3, blurRadius: 8, color: Glass.shadow },
     ],
   },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
