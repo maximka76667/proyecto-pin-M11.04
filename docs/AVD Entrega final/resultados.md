@@ -40,9 +40,9 @@ Test: `frontend/src/constants/colors.guard.test.ts` (run with `npm test`). It ch
 
 ## 3. Method 1 · axe on the web version of the redesigned screens
 
-Test: `frontend/src/a11y/screens.web.test.tsx` (run with `npm run test:web`; on CI since 2026-12-02, step "Tests web (accesibilidad, RNF-02)", not yet seen running on GitHub). Criterion: 0 violations of impact critical or serious. Colour contrast is not part of it: jest-axe turns it off because it does not work in jsdom.
+Tests: `frontend/src/a11y/screens.web.test.tsx` and `frontend/src/a11y/gestos.web.test.tsx` (run with `npm run test:web`; on CI since 2026-12-02, step "Tests web (accesibilidad, RNF-02)", not yet seen running on GitHub). Criterion: 0 violations of impact critical or serious. Colour contrast is not part of it: jest-axe turns it off because it does not work in jsdom.
 
-Last complete run, by the user on 2026-12-02: **82 of 82 pass** (20 first; 22 with the bottom bar and the tutorial tour; 28 with three Movimientos interaction states; 36 with four Inicio interaction states; 40 with two Dinero interaction states; 56 with a server-error variant of the 8 screens that load data; 66 with five Inicio action tests; 70 with two Disponibilidad action tests; 76 with three settle-up action tests; 82 with three Tareas tests; all with 0 violations after the fixes).
+Last complete run, by the user on 2026-12-02: **93 of 93 pass** in 2 files (20 first; 22 with the bottom bar and the tutorial tour; 28 with three Movimientos interaction states; 36 with four Inicio interaction states; 40 with two Dinero interaction states; 56 with a server-error variant of the 8 screens that load data; 66 with five Inicio action tests; 70 with two Disponibilidad action tests; 76 with three settle-up action tests; 82 with three Tareas tests; 88 with three WCAG 2.5.1 checks; 93 with five real gestures in `gestos.web.test.tsx`; all with 0 violations after the fixes).
 
 | Screen or state | Renders on the web | axe, critical or serious |
 |---|---|---|
@@ -86,6 +86,8 @@ Command: `npm run test:web:cov`. Scope: files in `src/app` and `src/components` 
 | 70 tests: + Disponibilidad actions (mark an hour and save; choose another day, with a WCAG 4.1.2 state check) | **65.25 %** | **55.73 %** | **56.16 %** | **66.38 %** |
 | 76 tests: + Dinero settle-up actions (notify a payment, confirm one, reject one), each with a WCAG 4.1.2 dialog check | **66.9 %** | **58.39 %** | **57.5 %** | **68.13 %** |
 | 82 tests: + Tareas (show completed with an `aria-expanded` check, another day with a selected-state check, next week), + the `accessibilityState` fix everywhere | **67.48 %** | **58.83 %** | **58.86 %** | **68.69 %** |
+| 88 tests: + WCAG 2.5.1 checks (verify, reassign and mark done without dragging) and the card fixes | **69.18 %** | **60.54 %** | **60.73 %** | **70.33 %** |
+| 93 tests in 2 files: + 5 real gestures (`gestos.web.test.tsx`: swipe to mark done, short swipe does nothing, swipe to confirm, swipe to reject, drag the reassign button) | **73.46 %** | **65.07 %** | **66.15 %** | **74.7 %** |
 
 Per file, scoped run with 20 tests (file names as Jest printed them; some are cut by Jest):
 
@@ -136,8 +138,9 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 14 | Method 1 · Tareas · completadas (WCAG 4.1.2 check, not axe) | The "Completadas" toggle does not expose whether it is open: screen readers cannot tell if the completed tasks are shown | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02) |
 | 15 | Root cause of 1, 11, 13, 14 (user's decision) | Every remaining `accessibilityState` with `checked` / `selected` / `expanded` / `busy` lost that state on the web | WCAG 4.1.2 (level A) | Fixed in 10 files (attribute chosen by role) and kept by a new guard test; confirmed (2026-12-02): guard passes |
 | 16 | Method 1 · Tareas · reasignar sin deslizar (WCAG 2.5.1 check, not axe) | The "Reasignar" slide button does nothing on a `click` (Enter / Space, assistive tools); a mouse or finger tap works | WCAG 2.1.1, 2.5.1 (level A) | Fixed and confirmed (2026-12-02): `onClick` = same as a tap |
-| 17 | Method 1 · Tareas · marcar hecha sin deslizar · axe | An expanded task card is a button containing another control (the details link) | serious (`nested-interactive`) | Fix applied (2026-12-02): only the header is the button, the details go beside it; not yet confirmed |
-| 18 | Method 1 · Tareas · verificar sin deslizar (WCAG 2.5.1 check, not axe) | A flatmate's task to verify can only be confirmed or rejected by swiping | WCAG 2.5.1 (level A) | Fix applied (2026-12-02): Confirmar / Rechazar buttons in the expanded card, swiping kept; not yet confirmed |
+| 17 | Method 1 · Tareas · marcar hecha sin deslizar · axe | An expanded task card is a button containing another control (the details link) | serious (`nested-interactive`) | Fixed and confirmed (2026-12-02): only the header is the button, the details go beside it |
+| 18 | Method 1 · Tareas · verificar sin deslizar (WCAG 2.5.1 check, not axe) | A flatmate's task to verify can only be confirmed or rejected by swiping | WCAG 2.5.1 (level A) | Fixed and confirmed (2026-12-02): Confirmar / Rechazar buttons in the expanded card, swiping kept |
+| 19 | Gestures · swipe a task to verify to the left | The "Rechazar tarea" dialog has no accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
 
 Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
 
@@ -153,6 +156,10 @@ Observations from code reading, **not measured and not fixed** (only what a test
 | components/expense-sheet.tsx | 22.22 → 77.77 | 24 → 76 |
 | app/transactions/movements.tsx | 65.75 → 73.97 | 67.18 → 76.56 |
 | app/index.tsx (36-test run) | 42.85 → 52.15 | 46.01 → 54.49 |
+| components/swipe-row.tsx (93-test run) | 61.9 → 93.65 | 62.5 → 92.85 |
+| components/reject-modal.tsx (93-test run) | 70 → 90 | 70 → 90 |
+| components/slide-button.tsx (93-test run) | 66.19 → 77.46 | 66.66 → 78.78 |
+| app/chores.tsx (93-test run) | 72.94 → 82.12 | 72.67 → 82.51 |
 | app/chores.tsx (82-test run) | 67.16 → 70.64 | 67.79 → 71.18 |
 | components/week-picker.tsx (82-test run) | 78.57 → 92.85 | 78.57 → 92.85 |
 | app/availability.tsx (70-test run) | 52.06 → 69.42 | 51.35 → 70.27 |

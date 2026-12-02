@@ -39,7 +39,14 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
   const valid = reason.trim().length >= MIN_REASON;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    // aria-label: el nombre del diálogo para el lector de pantalla, el mismo que su título; sin él
+    // solo anuncia «diálogo» (RNF-02, hallazgo 19)
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      aria-label="Rechazar tarea">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}>
