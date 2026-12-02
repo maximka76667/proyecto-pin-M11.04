@@ -47,8 +47,8 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 - [x] **Task 3, Method 1:** first prove axe on one screen of the web build in Jest (`react-native-web` + jsdom, a separate Jest project). Then one test per agreed screen.
   - Progress (2026-12-02): proven on Tareas; harness `frontend/src/a11y/screens.web.test.tsx`. Passing: Tareas, Tutorial, Disponibilidad de la casa, Plan de tareas. Disponibilidad (after fixing finding 1 (section 10 of the working file): the hour toggles have no `aria-checked` on the web, so screen readers did not hear which hours are marked). Then Movimientos, Dinero (plus its new-expense and settle-up cards, finding 2) and Inicio. **Done: 20 of 20 pass on 2026-12-02.**
   - [x] Fix finding 1: `aria-checked={on}` instead of `accessibilityState={{ checked: on }}` in `availability.tsx`. Applied and confirmed on 2026-12-02.
-  - [x] Fix finding 2: the new-expense / edit-expense dialog (`CardModal`) had no accessible name; `aria-label` on its `Modal`, applied and confirmed on 2026-12-02. Then review the other 12 files with `<Modal>`.
-  - [ ] Review the other uses of `accessibilityState` with `checked`, `selected` or `expanded` (19 uses in 14 files): on the web `react-native-web` 0.21 drops that state.
+  - [x] Fix finding 2: the new-expense / edit-expense dialog (`CardModal`) had no accessible name; `aria-label` on its `Modal`, applied and confirmed on 2026-12-02. Observation, **not fixed** (same rule): by code reading, the other 12 files with `<Modal>` may also lack a dialog name; their dialogs only open on interaction and no test has opened them.
+  - Observation, **not fixed** (rule decided by the user on 2026-12-02: only what a test finds is fixed): by code reading, other uses of `accessibilityState` with `checked`, `selected` or `expanded` (19 uses in 14 files) probably lose that state on the web too. No test has failed on them.
 - [ ] **Task 4, report:** counts per method, contrast table, violations, bugs and what happened to them, what was not done.
 
 ### 4.3 Memoria

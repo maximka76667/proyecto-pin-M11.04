@@ -1,0 +1,108 @@
+# AVD-PIN · Entrega final · Resultados medidos (RNF-02)
+
+Only results from real runs, with date and who ran them. Plans, rules and the implementation log are in `avd-entrega-final.md`; what is left is in `avd-entrega-final-pendiente.md`. This file is updated after every run.
+
+Environment: Node 24.18.1, Jest 30, `jest-expo` 58, `react-native-web` 0.21.4, `jest-axe` 11 (axe-core 4.12). Branch `avd/rnf-02`.
+
+---
+
+## 1. Method 2 · Contrast of the default palette (`Theme`)
+
+Test: `frontend/src/constants/theme.contrast.test.ts` (run with `npm test`). Run by the user on 2026-12-02: **passing, 16 tests** (3 rule tests + 13 pairs).
+
+| Foreground | Background | Measured ratio | Minimum | Result |
+|---|---|---|---|---|
+| text | background | 17.40:1 | 4.5:1 | pass |
+| text | surface | 12.08:1 | 4.5:1 | pass |
+| text | surfaceBehind | 14.16:1 | 4.5:1 | pass |
+| textSecondary | background | 10.08:1 | 4.5:1 | pass |
+| textSecondary | surface | 7.00:1 | 4.5:1 | pass |
+| textSecondary | surfaceBehind | 8.20:1 | 4.5:1 | pass |
+| onLime | lime | 18.70:1 | 4.5:1 | pass |
+| border | background | 4.91:1 | 3:1 | pass |
+| border | surface | **3.41:1** | 3:1 | pass (smallest margin) |
+| border | surfaceBehind | 3.99:1 | 3:1 | pass |
+| limeBorder | background | 10.72:1 | 3:1 | pass |
+| limeBorder | surface | 7.45:1 | 3:1 | pass |
+| limeBorder | surfaceBehind | 8.72:1 | 3:1 | pass |
+
+Pairs are derived from the key names of `Theme`, so a redesign is tested without editing the test. Not covered: colours painted over transparent layers.
+
+## 2. Colours outside `theme.ts` (guard test)
+
+Test: `frontend/src/constants/colors.guard.test.ts` (run with `npm test`). It checks every file and is **red on purpose** until the pages not yet redesigned are redesigned (user's decision, 2026-12-02).
+
+| Run (2026-12-02, by the user) | Colour literals outside `theme.ts` | Files |
+|---|---|---|
+| First run | 106 | 27 |
+| After moving the colours of the first group of redesigned files (1a) | 91 | 20 |
+| After moving the colours of every redesigned file (1b) | not run yet (my count: about 56, all in pages not yet redesigned) | (my count: 15) |
+
+## 3. Method 1 · axe on the web version of the redesigned screens
+
+Test: `frontend/src/a11y/screens.web.test.tsx` (run with `npm run test:web`; on CI since 2026-12-02, step "Tests web (accesibilidad, RNF-02)", not yet seen running on GitHub). Criterion: 0 violations of impact critical or serious. Colour contrast is not part of it: jest-axe turns it off because it does not work in jsdom.
+
+Last complete run, by the user on 2026-12-02: **20 of 20 pass**.
+
+| Screen or state | Renders on the web | axe, critical or serious |
+|---|---|---|
+| Inicio | yes | 0 |
+| Disponibilidad | yes | 0 (after fixing finding 1) |
+| Disponibilidad de la casa | yes | 0 |
+| Tareas | yes | 0 |
+| Plan de tareas | yes | 0 |
+| Dinero | yes | 0 |
+| Dinero · nuevo gasto | yes | 0 (after fixing finding 2) |
+| Dinero · saldar cuentas | yes | 0 |
+| Movimientos | yes | 0 |
+| Tutorial | yes | 0 |
+
+Redesigned routes tested: 8 of 8 (by counting the files that import the new palette, `_layout.tsx` excluded), plus 2 extra states of Dinero.
+
+## 4. Coverage of Method 1 (code rendered while axe checked)
+
+Command: `npm run test:web:cov`. Scope: files in `src/app` and `src/components` that import the new palette, without `_layout.tsx` (22 files on 2026-12-02).
+
+| Run (2026-12-02, by the user) | Statements | Branches | Functions | Lines |
+|---|---|---|---|---|
+| **Before this work: no web or accessibility tests existed** | **0 %** | **0 %** | **0 %** | **0 %** |
+| First run with the 20 tests, measured over the wrong set (all of `src/app` and `src/components`, light pages included) | 25.01 % | 19.42 % | 23.18 % | 25.59 % |
+| **Same 20 tests, scoped to the redesigned files** (22 files) | **53.41 %** | **45.68 %** | **44.42 %** | **54.48 %** |
+
+Per file, scoped run with 20 tests (file names as Jest printed them; some are cut by Jest):
+
+| File | Statements | Branches | Functions | Lines |
+|---|---|---|---|---|
+| app/availability.tsx | 50.41 | 51.13 | 50 | 49.54 |
+| app/chores.tsx | 66.66 | 63.63 | 56.71 | 67.23 |
+| app/index.tsx | 42.85 | 46.15 | 27.86 | 46.01 |
+| app/tutorial.tsx | 62.96 | 41.17 | 60 | 65.38 |
+| app/availability/house.tsx | 81.53 | 57.14 | 81.81 | 80.7 |
+| app/chores/list.tsx | 58.15 | 52.38 | 45.76 | 58.92 |
+| app/transactions/index.tsx | 49.61 | 44.92 | 30.23 | 52.99 |
+| app/transactions/movements.tsx | 65.75 | 63.15 | 50 | 67.18 |
+| components/bottom-nav.tsx | 0 | 0 | 0 | 0 |
+| components/expense-form-cards.tsx | 11.76 | 14.28 | 30 | 12.9 |
+| components/expense-sheet.tsx | 22.22 | 2.27 | 7.14 | 24 |
+| components/…tor.tsx (loading indicator) | 100 | 66.66 | 100 | 100 |
+| components/…ard.tsx (notched card) | 55.81 | 20 | 63.63 | 55.26 |
+| components/…dal.tsx (reject modal) | 70 | 29.41 | 25 | 70 |
+| components/settle-up.tsx | 64.44 | 52.57 | 70.83 | 63.09 |
+| components/slide-button.tsx | 57.14 | 18.18 | 36 | 56.92 |
+| components/swipe-row.tsx | 61.9 | 36.23 | 38.88 | 62.5 |
+| components/tab-tour.tsx | 0 | 0 | 0 | 0 |
+| components/trail-fill.tsx | 44.44 | 58.33 | 16.66 | 50 |
+| components/transaction-form.tsx | 51.56 | 53.92 | 52.94 | 52.38 |
+| components/tutorial-illustration.tsx | 59.61 | 55.88 | 59.09 | 60.78 |
+| components/week-picker.tsx | 78.57 | 100 | 66.66 | 78.57 |
+
+Reading: what is not rendered was not checked by axe. Most of the gap is UI that only appears after an interaction (dialogs, the expense sheet, expanded rows) and the bar and tour drawn by the app shell. Goal set by the user: as close to 100 % as possible within this scope.
+
+## 5. Findings
+
+| # | Found by | What | Impact (axe) | Outcome |
+|---|---|---|---|---|
+| 1 | Method 1 · Disponibilidad | Hour toggles exposed as checkboxes without `aria-checked`: screen readers did not hear which hours are marked | critical (`aria-required-attr`) | Fixed and confirmed (2026-12-02) |
+| 2 | Method 1 · Dinero · nuevo gasto | Dialog without accessible name: screen readers announced only "dialog" | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+
+Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other uses of `accessibilityState` with `checked` / `selected` / `expanded` may lose that state on the web; other modals may lack a dialog name.

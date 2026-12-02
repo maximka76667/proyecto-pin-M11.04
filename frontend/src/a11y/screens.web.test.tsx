@@ -8,12 +8,15 @@ import AvailabilityScreen from '@/app/availability';
 import Welcome from '@/app/index';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import { BottomNav } from '@/components/bottom-nav';
+import { TabTour } from '@/components/tab-tour';
 import ChoreListScreen from '@/app/chores/list';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
+import { resetTutorial, setTabRect, startTour, TOUR_STEPS } from '@/lib/tutorial';
 import { dateKey } from '@/lib/week';
 
 // RNF-02 · Método 1 (axe-core mediante jest-axe) sobre la versión web de las pantallas
@@ -339,11 +342,43 @@ type Pantalla = {
   // Lo que contesta el servidor: por cada comienzo de ruta, los datos. Una ruta que no esté aquí
   // hace fallar la petición, para que se note
   respuestas?: Record<string, unknown>;
-  // Un texto que solo sale cuando la pantalla ya ha cargado sus datos
-  esperar: string;
+  // Un texto que solo sale cuando la pantalla ya ha cargado sus datos, o una función que espera
+  // a lo que haga falta (por ejemplo, un papel ARIA cuando no hay texto)
+  esperar: string | (() => Promise<unknown>);
+  // Antes de pintar y después de cada prueba: para preparar y deshacer estado que no es de la
+  // pantalla (el recorrido del tutorial, por ejemplo)
+  antes?: () => void;
+  despues?: () => void;
+  // Lo que se pulsa después de cargar para llegar al estado que se revisa (abrir un diálogo,
+  // desplegar una tarea…). Así axe revisa también lo que solo sale al interactuar
+  pasos?: () => Promise<void>;
 };
 
+// La barra inferior y el recorrido del tutorial los pinta el marco de la app (_layout.tsx), no
+// una pantalla: aquí se pintan juntos, como en Inicio durante el recorrido
+function MarcoDeLaApp() {
+  return (
+    <>
+      <BottomNav />
+      <TabTour />
+    </>
+  );
+}
+
 const PANTALLAS: Pantalla[] = [
+  {
+    nombre: 'Barra inferior y recorrido del tutorial',
+    Componente: MarcoDeLaApp,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO },
+    antes: () => {
+      startTour();
+      // En jsdom nada tiene tamaño y la barra no puede medir sus pestañas: se les da un sitio
+      TOUR_STEPS.forEach((_, i) => setTabRect(i, { x: 40 + i * 80, y: 780, width: 60, height: 40 }));
+    },
+    despues: () => resetTutorial(),
+    esperar: TOUR_STEPS[0].text,
+  },
   {
     nombre: 'Inicio',
     Componente: Welcome,
@@ -479,19 +514,32 @@ describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (p
     mockNavegacion.ruta = pantalla.ruta;
     mockNavegacion.params = pantalla.params ?? {};
     prepararServidor(pantalla.respuestas);
+    pantalla.antes?.();
   });
+
+  afterEach(() => {
+    pantalla.despues?.();
+  });
+
+  // Espera a que la pantalla haya cargado y hace los pasos que lleven al estado que se revisa
+  async function llegarAlEstado() {
+    const { esperar } = pantalla;
+    if (typeof esperar === 'string') await screen.findByText(esperar);
+    else await esperar();
+    await pantalla.pasos?.();
+  }
 
   it('se pinta en el DOM con react-native-web y enseña sus datos', async () => {
     const { container } = pintar(pantalla);
 
-    expect(await screen.findByText(pantalla.esperar)).toBeTruthy();
+    await llegarAlEstado();
     // Elementos HTML de verdad: es lo que axe necesita para revisar la pantalla
     expect(container.querySelectorAll('div').length).toBeGreaterThan(0);
   });
 
   it('no tiene violaciones de accesibilidad críticas ni graves (axe)', async () => {
     pintar(pantalla);
-    await screen.findByText(pantalla.esperar);
+    await llegarAlEstado();
     terminarAnimacionesDeModales();
 
     // Todo el documento, no solo el contenedor: en la web los Modal se pintan fuera de él, colgando
