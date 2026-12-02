@@ -70,6 +70,9 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
     <View style={styles.picker}>
       <View style={styles.weekNav}>
         <HoverPressable
+          // Sin rol, el lector de pantalla lee «Semana anterior» sin decir que es un botón (RNF-02,
+          // hallazgo 20)
+          accessibilityRole="button"
           accessibilityLabel="Semana anterior"
           hitSlop={10}
           onPress={() => onChangeWeek(-1)}>
@@ -77,6 +80,7 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
         </HoverPressable>
         <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
         <HoverPressable
+          accessibilityRole="button"
           accessibilityLabel="Semana siguiente"
           hitSlop={10}
           onPress={() => onChangeWeek(1)}>

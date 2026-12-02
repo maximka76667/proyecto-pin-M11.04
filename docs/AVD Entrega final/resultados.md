@@ -142,10 +142,11 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 17 | Method 1 · Tareas · marcar hecha sin deslizar · axe | An expanded task card is a button containing another control (the details link) | serious (`nested-interactive`) | Fixed and confirmed (2026-12-02): only the header is the button, the details go beside it |
 | 18 | Method 1 · Tareas · verificar sin deslizar (WCAG 2.5.1 check, not axe) | A flatmate's task to verify can only be confirmed or rejected by swiping | WCAG 2.5.1 (level A) | Fixed and confirmed (2026-12-02): Confirmar / Rechazar buttons in the expanded card, swiping kept |
 | 19 | Gestures · swipe a task to verify to the left | The "Rechazar tarea" dialog has no accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 20 | Method 3 · Tareas (native) | The week arrows "Semana anterior" / "Semana siguiente" have no role: a screen reader does not say they are buttons | (Method 3: no role) | Fix applied (2026-12-02), not yet confirmed |
 
 Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
 
-Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other modals may lack a dialog name. (The `accessibilityState` observation is closed by row 15.)
+Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other modals may lack a dialog name. The week arrows of `app/chores/list.tsx` (Plan) have no role, like those of finding 20; Method 3 has not run on that screen yet. (The `accessibilityState` observation is closed by row 15.)
 
 ### Coverage changes per file (28-test run vs. scoped 20-test run, 2026-12-02)
 
