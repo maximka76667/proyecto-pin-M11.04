@@ -5,6 +5,7 @@ import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import AvailabilityScreen from '@/app/availability';
+import Welcome from '@/app/index';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
@@ -32,10 +33,25 @@ import { dateKey } from '@/lib/week';
 // La ruta y los parámetros de la pantalla que se está probando (los lee el expo-router simulado)
 const mockNavegacion = { ruta: '/', params: {} as Record<string, string> };
 
-jest.mock('@/lib/api', () => ({
-  api: jest.fn(),
-  errorMessage: (error: unknown) => String(error),
-}));
+jest.mock('@/lib/api', () => {
+  const api = jest.fn();
+  // Sin el atajo `readonly status` en el constructor: babel-jest no lo admite dentro de jest.mock
+  class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return {
+    api,
+    ApiError,
+    errorMessage: (error: unknown) => String(error),
+    // Con sesión iniciada; el usuario sale del servidor simulado, como en la app (GET /auth/me)
+    hasAuthToken: () => true,
+    getCurrentUser: () => api('GET', '/auth/me'),
+  };
+});
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -269,6 +285,49 @@ const DEUDAS = [
   },
 ];
 
+// Inicio: con hogar y el tutorial ya hecho (si no, la pantalla llevaría al tutorial o a crear el
+// hogar). Tres avisos, uno de ellos una petición de intercambio con sus botones, y dos notas
+const USUARIO = {
+  id: USER_ID,
+  email: 'ana@ejemplo.com',
+  full_name: 'Ana López',
+  is_landlord: false,
+  tutorial_completed_at: '2026-11-01T10:00:00.000Z',
+  user_apartments: [{ apartment_id: APARTMENT_ID }],
+};
+const aviso = (id: string, type: string, title: string, body: string, reference_id: string | null) => ({
+  id,
+  type,
+  title,
+  body,
+  reference_id,
+  is_read: false,
+  created_at: `${hoy}T09:00:00.000Z`,
+});
+const AVISOS = [
+  aviso('n1', 'swap_requested', 'Beto quiere cambiar una tarea', 'Te ofrece Sacar la basura por Fregar los platos', 'sw1'),
+  aviso('n2', 'expense_added', 'Nuevo gasto', 'Beto ha añadido Factura de la luz', 'g2'),
+  aviso('n3', 'task_due_soon', 'Tarea para hoy', 'Fregar los platos vence hoy', 't1'),
+];
+const NOTAS = [
+  {
+    id: 'nota1',
+    apartment_id: APARTMENT_ID,
+    created_by: BETO,
+    content: 'Mañana viene el fontanero a las 10',
+    created_at: `${hoy}T08:00:00.000Z`,
+    creator: { full_name: 'Beto García' },
+  },
+  {
+    id: 'nota2',
+    apartment_id: APARTMENT_ID,
+    created_by: USER_ID,
+    content: 'Queda poco detergente',
+    created_at: `${hoy}T07:00:00.000Z`,
+    creator: { full_name: 'Ana López' },
+  },
+];
+
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
 type Pantalla = {
@@ -285,6 +344,13 @@ type Pantalla = {
 };
 
 const PANTALLAS: Pantalla[] = [
+  {
+    nombre: 'Inicio',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+  },
   {
     nombre: 'Tareas',
     Componente: ChoresScreen,
