@@ -45,6 +45,10 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 - [ ] **Task 1, Method 2, contrast:** `frontend/src/constants/theme.contrast.test.ts`. It reads `Theme`, the default dark lime design (and the dark groups that take their colours from it), and reports the ratio of every text/background pair. Pass: 4.5:1 normal text, 3:1 large text. The light `Palette` is left out, because all pages are assumed dark.
 - [ ] **Task 2, Method 3:** labels and roles of interactive elements on the agreed native screens (React Native Testing Library).
 - [ ] **Task 3, Method 1:** first prove axe on one screen of the web build in Jest (`react-native-web` + jsdom, a separate Jest project). Then one test per agreed screen.
+  - Progress (2026-12-02): proven on Tareas; harness `frontend/src/a11y/screens.web.test.tsx`. Passing: Tareas, Tutorial, Disponibilidad de la casa, Plan de tareas. Disponibilidad (after fixing finding 1 (section 10 of the working file): the hour toggles have no `aria-checked` on the web, so screen readers did not hear which hours are marked). Still to add: Movimientos, Dinero, Inicio.
+  - [x] Fix finding 1: `aria-checked={on}` instead of `accessibilityState={{ checked: on }}` in `availability.tsx`. Applied and confirmed on 2026-12-02.
+  - [ ] Fix finding 2: the new-expense / edit-expense dialog (`CardModal`) has no accessible name; `aria-label` on its `Modal` applied on 2026-12-02, waiting for the test run to confirm. Then review the other 12 files with `<Modal>`.
+  - [ ] Review the other uses of `accessibilityState` with `checked`, `selected` or `expanded` (19 uses in 14 files): on the web `react-native-web` 0.21 drops that state.
 - [ ] **Task 4, report:** counts per method, contrast table, violations, bugs and what happened to them, what was not done.
 
 ### 4.3 Memoria
@@ -56,5 +60,6 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 ### 4.4 Commit and upload
 
 - [ ] Commit the work on `avd/rnf-02` (the user runs git). Include the moved `docs/` folders: git currently sees the old Entrega 2 files as deleted and the new folders as untracked.
+- [x] CI runs the Method 1 screen tests: step "Tests web (accesibilidad, RNF-02)" added to the frontend job of `.github/workflows/ci.yml` on 2026-12-02 (`npm run test:web -- --ci`, with `if: ${{ !cancelled() }}` so it runs even though the guard makes the previous "Tests" step fail on purpose). Not yet seen running on GitHub.
 - [ ] Open the PR; CI must pass (backend build and tests, frontend `tsc`, lint and tests).
 - [ ] Final read of the memoria for numbers that do not match the repo; upload.
