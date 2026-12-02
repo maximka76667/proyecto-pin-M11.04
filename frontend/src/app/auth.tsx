@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -15,6 +15,7 @@ import {
   validateEmail,
   validateNewPassword,
 } from '@/lib/password-policy';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type Mode = 'login' | 'register';
 type HouseMode = 'create' | 'join';

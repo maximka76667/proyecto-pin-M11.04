@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type PublicBalance = {
   apartment: { name: string };

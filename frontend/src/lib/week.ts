@@ -1,7 +1,13 @@
 // Ayudas para trabajar por semanas (de lunes a domingo), compartidas por las pantallas que
 // enseñan una semana con su selector de días
+import { dateLocale, type AppLanguage } from '@/lib/language';
 
 export const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+export const BASQUE_DAY_LABELS = ['Al', 'Ar', 'Az', 'Og', 'Or', 'Lr', 'Ig'];
+
+export function weekdayLabels(language: AppLanguage) {
+  return language === 'eu' ? BASQUE_DAY_LABELS : DAY_LABELS;
+}
 
 export function startOfWeek(date: Date) {
   const result = new Date(date);
@@ -23,7 +29,7 @@ export function dateKey(date: Date | string) {
 }
 
 function shortMonth(date: Date) {
-  return date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  return date.toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '');
 }
 
 // "16-22 oct 2026", o "28 sep-4 oct 2026" cuando la semana cambia de mes

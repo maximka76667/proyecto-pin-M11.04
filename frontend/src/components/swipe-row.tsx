@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
 
 import { TrailFill, type TrailColors } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Text } from '@/components/localized-ui';
 
 const FONT = 'Aspekta';
 // Mismo redondeo que las tareas de la lista, para que lo que aparece detrás encaje

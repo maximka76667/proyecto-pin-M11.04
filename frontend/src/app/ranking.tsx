@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/month';
+import { Pressable, Text } from '@/components/localized-ui';
+import { useAppLanguage } from '@/lib/language';
 
 // GET /points/ranking: puntos del mes y totales de cada miembro de la casa
 type RankingRow = {
@@ -24,6 +26,7 @@ type RankingResponse = { month: string; ranking: RankingRow[] };
 const medalColors: Record<number, string> = { 1: '#E0A82E', 2: '#9AA3AE', 3: '#B87A4B' };
 
 export default function RankingScreen() {
+  useAppLanguage();
   const [month, setMonth] = useState(currentMonth);
   const [data, setData] = useState<RankingResponse | null>(null);
   const [loading, setLoading] = useState(true);

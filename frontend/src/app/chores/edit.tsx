@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { ChoreForm, closeChoreForm, type ChoreFormValues } from '@/components/chore-form';
 import { Palette } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type TaskToEdit = {
   title: string;

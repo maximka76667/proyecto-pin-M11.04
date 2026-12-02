@@ -2,16 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import {
-  Animated,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Snackbar } from 'react-native-paper';
+import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HoverPressable } from '@/components/hover-pressable';
@@ -28,6 +19,9 @@ import {
   type Day,
   type MyBlock,
 } from '@/lib/availability';
+import { Snackbar, Text } from '@/components/localized-ui';
+import { useAppLanguage } from '@/lib/language';
+import { weekdayLabels } from '@/lib/week';
 
 const FONT = 'Aspekta';
 const CHIP_SELECTED = C.tones.maintenance.border;
@@ -51,6 +45,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AvailabilityScreen() {
+  const language = useAppLanguage();
   const { connected: googleCallback } = useLocalSearchParams<{ connected?: string }>();
   const [day, setDay] = useState<Day>(() => DAYS[(new Date().getDay() + 6) % 7].key);
   // Lo último guardado en el servidor: de ahí se conservan las horas que la cuadrícula no enseña
@@ -237,7 +232,7 @@ export default function AvailabilityScreen() {
         </View>
 
         <View style={styles.daysRow}>
-          {DAYS.map((d) => {
+          {DAYS.map((d, index) => {
             const active = d.key === day;
             return (
               <HoverPressable
@@ -268,7 +263,9 @@ export default function AvailabilityScreen() {
                         }),
                       },
                     ]}>
-                    <Text style={[styles.dayText, active && styles.dayTextActive]}>{d.short}</Text>
+                    <Text style={[styles.dayText, active && styles.dayTextActive]}>
+                      {weekdayLabels(language)[index]}
+                    </Text>
                   </Animated.View>
                 )}
               </HoverPressable>

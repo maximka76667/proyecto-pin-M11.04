@@ -38,7 +38,7 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   });
 
   it('la pestaña de la cartera sale marcada cuando se está en Gastos', () => {
-    expect(barra).toMatch(/tab\.href === pathname/);
+    expect(barra).toMatch(/isTabActive\(tab\.href, pathname\)/);
     expect(barra).toMatch(/active \? styles\.expenseActiveIcon/);
   });
 

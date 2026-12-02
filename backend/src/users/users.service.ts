@@ -34,6 +34,7 @@ export class UsersService {
           full_name: true,
           avatar_url: true,
           password_hash: true,
+          preferred_language: true,
           user_apartments: {
             select: {
               joined_at: true,
@@ -82,6 +83,7 @@ export class UsersService {
       email: user.email,
       full_name: user.full_name,
       avatar_url: user.avatar_url ?? null,
+      preferred_language: user.preferred_language ?? 'es',
       has_password: Boolean(user.password_hash),
       apartments: user.user_apartments.map(({ joined_at, apartment }: any) => ({
         id: apartment.id,
@@ -113,6 +115,9 @@ export class UsersService {
         data: {
           ...(updateUserDto.full_name !== undefined && {
             full_name: updateUserDto.full_name,
+          }),
+          ...(updateUserDto.preferred_language !== undefined && {
+            preferred_language: updateUserDto.preferred_language,
           }),
         },
       });

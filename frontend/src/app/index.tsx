@@ -1,18 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Animated,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Animated, Modal, PanResponder, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -40,6 +29,8 @@ import {
   fetchApartmentNotes,
   type ApartmentNote,
 } from '@/lib/notes';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 const FONT = 'Aspekta';
 const NOTE_COLORS = [
@@ -65,6 +56,7 @@ const notificationIcons: Record<NotificationType, keyof typeof MaterialCommunity
 };
 
 export default function Welcome() {
+  useAppLanguage();
   const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
     inviteCode?: string;
     verified?: string;
@@ -247,7 +239,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
     }
   };
 
-  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase('es-ES') ?? '';
+  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase(dateLocale()) ?? '';
   const visibleNotes = notes.slice(0, showAllNotes ? notes.length : 3);
 
   return (
@@ -342,7 +334,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
                   <View style={styles.noteFooter}>
                     <View style={[styles.authorAvatar, { backgroundColor: colors.icon }]}>
                       <Text style={styles.authorInitial}>
-                        {note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES')}
+                        {note.creator.full_name.trim().charAt(0).toLocaleUpperCase(dateLocale())}
                       </Text>
                     </View>
                     <Text numberOfLines={1} style={styles.noteAuthor}>
@@ -463,7 +455,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <Text style={styles.selectedNoteContent}>{selectedNotification?.body}</Text>
             {selectedNotification ? (
               <Text style={styles.notificationDate}>
-                {new Date(selectedNotification.created_at).toLocaleDateString('es-ES', {
+                {new Date(selectedNotification.created_at).toLocaleDateString(dateLocale(), {
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',

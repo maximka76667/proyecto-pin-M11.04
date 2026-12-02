@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from 'react-native';
 
 import { Palette } from '@/constants/onboarding';
+import { Text } from '@/components/localized-ui';
 
 // Which reader the app is waiting for. 'fallback' is shown after Gemini has failed
 export type ScanStep = 'gemini' | 'fallback';

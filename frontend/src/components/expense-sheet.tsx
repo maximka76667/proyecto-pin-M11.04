@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import {
@@ -13,6 +13,7 @@ import {
   myBalanceCents,
   myReceiptBalanceCents,
 } from '@/lib/expenses';
+import { Pressable, Text } from '@/components/localized-ui';
 
 // What the delete confirmation needs to know about the expense or receipt being deleted
 export type DeleteTarget = {

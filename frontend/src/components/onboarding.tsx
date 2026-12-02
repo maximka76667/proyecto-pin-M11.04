@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { StyleSheet, TextInputProps, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette, Radius } from '@/constants/onboarding';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={styles.eyebrow}>{children}</Text>;

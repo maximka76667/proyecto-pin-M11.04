@@ -1,4 +1,5 @@
 // Meses con el formato "AAAA-MM", el mismo que usa el backend en /points
+import { dateLocale } from '@/lib/language';
 
 export function currentMonth() {
   const now = new Date();
@@ -15,7 +16,7 @@ export function shiftMonth(month: string, amount: number) {
 // "noviembre de 2026"
 export function monthLabel(month: string) {
   const [year, monthNumber] = month.split('-').map(Number);
-  return new Date(year, monthNumber - 1, 1).toLocaleDateString('es-ES', {
+  return new Date(year, monthNumber - 1, 1).toLocaleDateString(dateLocale(), {
     month: 'long',
     year: 'numeric',
   });

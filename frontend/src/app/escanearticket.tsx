@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { APARTMENT_ID } from '@/constants/dev-session';
 
@@ -16,6 +16,7 @@ import { receiptErrorMessage, ReceiptSplit } from '@/components/receipt-split';
 import { TicketScanner } from '@/components/ticket-scanner';
 import { Palette } from '@/constants/onboarding';
 import { errorMessage, ScannedTicket } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
 
 //const APARTMENT_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 

@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { dateLocale } from '@/lib/language';
 
 export type DocumentKind = 'file' | 'link';
 
@@ -67,7 +68,7 @@ export function documentIcon(doc: ApartmentDocument): IconName {
 }
 
 export function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-ES', {
+  return new Date(iso).toLocaleDateString(dateLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

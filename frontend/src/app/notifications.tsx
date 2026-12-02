@@ -1,9 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -17,6 +16,8 @@ import {
   type NotificationCategory,
   type NotificationType,
 } from '@/lib/notifications';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 // Notificaciones de tareas (UT1019): asignaciones nuevas, solicitudes de intercambio y sus
 // respuestas, y tareas que vencen pronto. Y de gastos (UT1018): avisos de cobro, gastos
@@ -95,7 +96,7 @@ function timeAgo(createdAt: string, now: number) {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'ayer';
   if (days < 7) return `hace ${days} días`;
-  return created.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return created.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 function unreadSummary(unread: number) {
@@ -104,6 +105,7 @@ function unreadSummary(unread: number) {
 }
 
 export default function NotificationsScreen() {
+  useAppLanguage();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

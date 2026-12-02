@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { DAY_LABELS, addDays, dateKey, formatWeek } from '@/lib/week';
+import { addDays, dateKey, formatWeek, weekdayLabels } from '@/lib/week';
+import { useAppLanguage } from '@/lib/language';
+import { Text } from '@/components/localized-ui';
 
 const FONT = 'Aspekta';
 
@@ -65,6 +67,7 @@ function WeekArrow({ progress, direction }: { progress: Animated.Value; directio
 // El selector de semana y de día que usan Tareas y la vista de la casa: las flechas con el
 // intervalo de fechas y, debajo, los siete días con su número
 export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }: Props) {
+  const language = useAppLanguage();
   return (
     <View style={styles.picker}>
       <View style={styles.weekNav}>
@@ -84,7 +87,7 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
       </View>
 
       <View style={styles.daysRow}>
-        {DAY_LABELS.map((label, index) => {
+        {weekdayLabels(language).map((label, index) => {
           const day = addDays(weekStart, index);
           const key = dateKey(day);
           const active = key === selectedDay;

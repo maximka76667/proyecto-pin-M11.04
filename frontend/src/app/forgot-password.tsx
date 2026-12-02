@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { CodeField, EmailField, PasswordField } from '@/components/password-field';
 import { PasswordScreen } from '@/components/password-screen';
@@ -15,6 +15,7 @@ import {
   type FieldErrors,
   type PasswordField as Field,
 } from '@/lib/password-policy';
+import { Pressable, Text } from '@/components/localized-ui';
 
 const RESEND_SECONDS = 60;
 

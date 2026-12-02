@@ -1,10 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
@@ -20,6 +19,8 @@ import {
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
@@ -52,7 +53,7 @@ const categoryLabels: Record<string, string> = {
 
 function formatBalance(amount: number) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+  return `${sign}${Math.abs(amount).toLocaleString(dateLocale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -99,7 +100,7 @@ function balanceCardPath(width: number) {
 
 function shortDate(date: string) {
   return new Date(date)
-    .toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+    .toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })
     .replace('.', '');
 }
 
@@ -115,6 +116,7 @@ function entryBalance(entry: ExpenseListEntry) {
 }
 
 export default function Transactions() {
+  useAppLanguage();
   const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;

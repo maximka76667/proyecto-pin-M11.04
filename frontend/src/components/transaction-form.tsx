@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
 const FONT = 'Aspekta';

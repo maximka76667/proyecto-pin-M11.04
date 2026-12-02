@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname } from 'expo-router';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Jomis } from '@/constants/jomis';
 import { finishTutorial, nextTourStep, TOUR_STEPS, useTutorial } from '@/lib/tutorial';
+import { Pressable, Text } from '@/components/localized-ui';
 
 // Recorrido del tutorial de bienvenida por la barra inferior (UT1148). Oscurece la pantalla
 // menos la pestaña del paso, la rodea con un anillo y explica para qué sirve en una tarjeta.

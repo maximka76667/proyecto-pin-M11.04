@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 type Candidate = {
   id: string;
@@ -17,13 +19,14 @@ type Candidate = {
 };
 
 function formatDay(value: string) {
-  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES', {
+  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString(dateLocale(), {
     month: 'short',
     day: 'numeric',
   });
 }
 
 export default function RequestSwapScreen() {
+  useAppLanguage();
   const { assignmentId, taskId } = useLocalSearchParams<{
     assignmentId?: string;
     taskId?: string;

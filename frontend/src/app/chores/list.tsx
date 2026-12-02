@@ -1,20 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, Platform, SafeAreaView, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
@@ -22,6 +10,9 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { APARTMENT_ID } from '@/constants/dev-session';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
+import { weekdayLabels } from '@/lib/week';
 // Aviso que se muestra después de crear, editar o borrar una tarea
 const notices: Record<string, string> = {
   created: 'Tarea creada correctamente.',
@@ -63,8 +54,6 @@ type CalendarEvent = {
   kind: 'busy' | 'task';
 };
 
-const dayLabels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
 const frequencyLabels: Record<ChoreFrequency, string> = {
   none: 'Una vez',
   daily: 'Diaria',
@@ -99,22 +88,23 @@ function dateKey(date: Date | string) {
 // "Sep 21 – 27", o "Sep 28 – Oct 4" cuando la semana cambia de mes
 function formatWeekTitle(weekStart: Date) {
   const weekEnd = addDays(weekStart, 6);
-  const start = weekStart.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
+  const start = weekStart.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
   const end =
     weekEnd.getMonth() === weekStart.getMonth()
       ? weekEnd.getDate()
-      : weekEnd.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
+      : weekEnd.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
   return `${start} – ${end}`;
 }
 
 // "MON 21": se usa solo la fecha de due_date para que la zona horaria no la cambie de día
 function formatDueDay(dueDate: string) {
   const date = new Date(`${dateKey(dueDate)}T00:00:00`);
-  const weekday = date.toLocaleDateString('es-ES', { weekday: 'short' }).toUpperCase();
+  const weekday = date.toLocaleDateString(dateLocale(), { weekday: 'short' }).toUpperCase();
   return `${weekday} ${date.getDate()}`;
 }
 
 export default function ChoreListScreen() {
+  const language = useAppLanguage();
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const today = new Date();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
@@ -317,7 +307,7 @@ export default function ChoreListScreen() {
       </View>
 
       <View style={styles.daysRow}>
-        {dayLabels.map((label, index) => {
+        {weekdayLabels(language).map((label, index) => {
           const day = addDays(week, index);
           const dayKey = dateKey(day);
           const selected = dayKey === selectedDay;

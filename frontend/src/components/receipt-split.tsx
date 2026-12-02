@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { LIMIT_MESSAGE, ReceiptItem, receiptTotals } from '@/components/receipt-editor';
 import { Palette } from '@/constants/onboarding';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
 import { splitExpense } from '@/lib/expense-split';
+import { Pressable, Text } from '@/components/localized-ui';
 
 // What POST /transactions/from-receipt returns
 export type ReceiptExpense = {

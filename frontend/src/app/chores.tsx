@@ -1,18 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  Easing,
-  LayoutAnimation,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Snackbar } from 'react-native-paper';
+import { Animated, Easing, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -29,6 +18,7 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
 
 const FONT = 'Aspekta';
 const REASSIGN_WIDTH = 145;

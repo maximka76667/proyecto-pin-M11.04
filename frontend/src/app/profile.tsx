@@ -2,21 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { ReactNode, useCallback, useState } from 'react';
-import {
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Modal, Platform, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -33,6 +20,8 @@ import { ApiError, api, apiUpload, hasAuthToken } from '@/lib/api';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { logout } from '@/lib/session';
+import { dateLocale, LANGUAGES, type AppLanguage, useAppLanguage } from '@/lib/language';
+import { Pressable, Snackbar, Text, TextInput } from '@/components/localized-ui';
 
 const CARD = '#FFFFFF';
 
@@ -41,6 +30,7 @@ type Profile = {
   id: string;
   email: string | null;
   full_name: string;
+  preferred_language?: AppLanguage;
   avatar_url?: string | null;
   has_password: boolean;
   apartments: {
@@ -63,16 +53,17 @@ const notices: Record<string, string> = {
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
 function formatJoinedDate(joinedAt?: string) {
-  if (!joinedAt) return 'desde sep 2025';
-  const d = new Date(joinedAt);
-  if (isNaN(d.getTime())) return 'desde sep 2025';
-  return `desde ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+  const date = joinedAt ? new Date(joinedAt) : new Date(2025, 8, 1);
+  const validDate = Number.isNaN(date.getTime()) ? new Date(2025, 8, 1) : date;
+  const month = validDate.toLocaleDateString(dateLocale(), { month: 'long' });
+  return dateLocale() === 'eu-ES'
+    ? `${validDate.getFullYear()}ko ${month.replace(/a$/, '')}etik`
+    : `desde ${month} ${validDate.getFullYear()}`;
 }
 
 export default function ProfileScreen() {
+  useAppLanguage();
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
@@ -536,6 +527,17 @@ export default function ProfileScreen() {
 
         {/* Sección CUENTA (Cambio de contraseña + Logout - UT1015) */}
         <Section label="Cuenta">
+          <Row
+            icon="translate"
+            tint={Palette.lavender}
+            title="Idioma"
+            subtitle={
+              LANGUAGES.find((language) => language.code === profile.preferred_language)?.label ??
+              'Español'
+            }
+            onPress={() => router.push('/language' as Href)}
+          />
+          <View style={styles.divider} />
           {profile.has_password ? (
             <Row
               icon="lock-outline"

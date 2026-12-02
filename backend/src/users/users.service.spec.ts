@@ -56,6 +56,7 @@ describe('UsersService', () => {
         email: 'alex@example.com',
         full_name: 'Alex Morgan',
         password_hash: 'hash123',
+        preferred_language: 'es',
         user_apartments: [
           {
             apartment: {
@@ -74,6 +75,7 @@ describe('UsersService', () => {
         email: 'alex@example.com',
         full_name: 'Alex Morgan',
         avatar_url: null,
+        preferred_language: 'es',
         has_password: true,
         apartments: [
           {

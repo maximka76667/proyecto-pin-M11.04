@@ -1,18 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import {
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { errorMessage } from '@/lib/api';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 export type ChoreCategory = 'cleaning' | 'maintenance' | 'shopping' | 'other';
 export type ChoreFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';

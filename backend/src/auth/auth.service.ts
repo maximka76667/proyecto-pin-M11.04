@@ -231,6 +231,7 @@ export class AuthService {
         email: true,
         full_name: true,
         is_landlord: true,
+        preferred_language: true,
         // La app decide con esto si enseña el tutorial de bienvenida (UT1148)
         tutorial_completed_at: true,
         user_apartments: { select: { apartment_id: true } },

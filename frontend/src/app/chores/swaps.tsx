@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 type SwapAssignment = {
   id: string;
@@ -28,7 +29,7 @@ type SwapRequest = {
 };
 
 function slot(assignment: SwapAssignment) {
-  const day = new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES', {
+  const day = new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString(dateLocale(), {
     month: 'short',
     day: 'numeric',
   });
@@ -36,6 +37,7 @@ function slot(assignment: SwapAssignment) {
 }
 
 export default function SwapsInboxScreen() {
+  useAppLanguage();
   const { noticeText, swapId } = useLocalSearchParams<{ noticeText?: string; swapId?: string }>();
   const [requests, setRequests] = useState<SwapRequest[]>([]);
   const [loading, setLoading] = useState(true);

@@ -1,17 +1,8 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 const FONT = 'Aspekta';
 // Lo mismo que pide el servidor y la pantalla de verificación

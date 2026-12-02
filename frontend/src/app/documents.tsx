@@ -3,19 +3,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -36,10 +25,13 @@ import {
   type ApartmentDocument,
   type DocumentAccess,
 } from '@/lib/documents';
+import { Pressable, Snackbar, Text, TextInput } from '@/components/localized-ui';
+import { useAppLanguage } from '@/lib/language';
 
 type Source = 'file' | 'link';
 
 export default function Documents() {
+  useAppLanguage();
   const [docs, setDocs] = useState<ApartmentDocument[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

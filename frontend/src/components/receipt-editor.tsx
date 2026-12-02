@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 
 import { Palette } from '@/constants/onboarding';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 // shared = false: the product is only for the user who pays, it is not split.
 // unit_price = null: the scanner could not read it, the user has to fill it in

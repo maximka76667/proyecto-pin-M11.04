@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Eyebrow, Field, PrimaryButton, SegmentedControl } from '@/components/onboarding';
 import { Palette } from '@/constants/onboarding';
 import { Apartment, api, errorMessage } from '@/lib/api';
+import { Text } from '@/components/localized-ui';
 
 type Mode = 'create' | 'join';
 

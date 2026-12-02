@@ -1,22 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Animated,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Animated, Platform, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 // GET /tasks/plan/preview: propuesta de reparto de la semana siguiente
 type PlannedItem = {
@@ -48,7 +40,7 @@ const TIME_FORMAT_ERROR = 'Usa el formato HH:mm (por ejemplo 09:30)';
 // "lunes, 16 de noviembre"
 function dayLabel(date: string) {
   const [year, month, day] = date.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString('es-ES', {
+  return new Date(year, month - 1, day).toLocaleDateString(dateLocale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -93,6 +85,7 @@ function Skeleton({ height, width = '100%' }: { height: number; width?: `${numbe
 }
 
 export default function PlanScreen() {
+  useAppLanguage();
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [items, setItems] = useState<EditableItem[]>([]);
   const [validated, setValidated] = useState<{

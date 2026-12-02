@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Eyebrow, PrimaryButton } from '@/components/onboarding';
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
+import { Text } from '@/components/localized-ui';
+import { translateText } from '@/lib/language';
 
 export default function HouseholdCreated() {
   const {
@@ -31,7 +33,10 @@ export default function HouseholdCreated() {
       const invitation = await api('POST', `/apartments/${encodeURIComponent(id)}/invitation`);
       setInviteCode(invitation.invite_code);
     } catch (e) {
-      Alert.alert('No se pudo generar la invitación', errorMessage(e));
+      Alert.alert(
+        translateText('No se pudo generar la invitación'),
+        translateText(errorMessage(e)),
+      );
     } finally {
       setLoading(false);
     }

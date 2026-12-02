@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Button, Dialog, Portal, Snackbar } from 'react-native-paper';
+import { Button, Dialog, Portal } from 'react-native-paper';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
+import { Pressable, Snackbar, Text } from '@/components/localized-ui';
+import { translateText } from '@/lib/language';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
 
@@ -324,7 +326,7 @@ export function SettleUpCard({
           onDismiss={() => !enviando && setDialogoVisible(false)}
           style={styles.dialog}>
           <Dialog.Title style={styles.dialogTitle}>
-            {dialogo ? TEXTOS[dialogo.accion].titulo : ''}
+            {translateText(dialogo ? TEXTOS[dialogo.accion].titulo : '')}
           </Dialog.Title>
           <Dialog.Content>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
@@ -334,14 +336,14 @@ export function SettleUpCard({
               onPress={() => setDialogoVisible(false)}
               disabled={enviando}
               textColor={Palette.textSecondary}>
-              Cancelar
+              {translateText('Cancelar')}
             </Button>
             <Button
               onPress={ejecutar}
               loading={enviando}
               disabled={enviando}
               textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
-              {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
+              {translateText(dialogo ? TEXTOS[dialogo.accion].confirmar : '')}
             </Button>
           </Dialog.Actions>
         </Dialog>

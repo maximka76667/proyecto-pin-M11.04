@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,6 +17,8 @@ import {
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
+import { Pressable, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
@@ -43,7 +45,7 @@ function balanceFor(entry: ExpenseListEntry) {
 }
 
 function dateLabel(date: string) {
-  return new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  return new Date(date).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' });
 }
 
 function dateKey(date: string) {
@@ -52,6 +54,7 @@ function dateKey(date: string) {
 }
 
 export default function Movements() {
+  useAppLanguage();
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

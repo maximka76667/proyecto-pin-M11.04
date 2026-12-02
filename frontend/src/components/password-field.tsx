@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { StyleSheet, TextInputProps, View } from 'react-native';
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { RESET_CODE_DIGITS } from '@/lib/password-policy';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 
 type BaseProps = {
   label: string;

@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 
 import { TransactionForm, TransactionFormValues } from './transaction-form';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 

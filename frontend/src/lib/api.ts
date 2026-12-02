@@ -4,6 +4,11 @@ import { File as ExpoFile } from 'expo-file-system';
 import { router, type Href } from 'expo-router';
 import { clearCurrentSessionIds, setCurrentSessionIds } from '@/constants/dev-session';
 import {
+  isAppLanguage,
+  setAppLanguage,
+  type AppLanguage,
+} from '@/lib/language';
+import {
   clearStoredToken,
   loadStoredToken,
   readStoredTokenSync,
@@ -90,6 +95,7 @@ export type CurrentUser = {
   id: string;
   email: string | null;
   full_name: string;
+  preferred_language?: AppLanguage;
   avatar_url?: string | null;
   is_landlord: boolean;
   // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
@@ -122,6 +128,7 @@ export function hasAuthToken() {
 
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = (await api('GET', '/auth/me')) as CurrentUser;
+  setAppLanguage(isAppLanguage(user.preferred_language) ? user.preferred_language : 'es');
   setCurrentSessionIds(user.id, user.user_apartments[0]?.apartment_id);
   return user;
 }

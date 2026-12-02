@@ -1,19 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  PanResponder,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, StyleSheet, View } from 'react-native';
 
 import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Text } from '@/components/localized-ui';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho

@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
-import { StyleSheet, Text, View, type TextProps } from 'react-native';
+import { StyleSheet, View, type TextProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Jomis, PersonColors, tone, type PersonColor } from '@/constants/jomis';
+import { Text } from '@/components/localized-ui';
 
 // Ilustraciones de las pantallas de bienvenida del tutorial (UT1148). Las tres comparten la
 // estética del diseño JOMIS (tarjetas oscuras con borde gris, Aspekta, flechas a mano alzada e

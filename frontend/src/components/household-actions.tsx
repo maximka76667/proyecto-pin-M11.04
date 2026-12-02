@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Palette } from '@/constants/onboarding';
 import { api, errorMessage, type Member } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
 
 // La casa del usuario tal como la devuelve GET /apartments (UT1017). members_count cuenta
 // también al usuario

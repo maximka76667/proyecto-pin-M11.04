@@ -1,24 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Image,
-  Modal,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Modal, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
 import { Palette, Radius } from '@/constants/onboarding';
 import { USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { Pressable, Snackbar, Text, TextInput } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 type TaskDetails = {
   apartment_id: string;
@@ -133,10 +124,11 @@ function parseAssignmentDay(value: string) {
 
 function formatAssignmentDay(value: string, options: Intl.DateTimeFormatOptions) {
   const day = value.slice(0, 10);
-  return new Date(`${day}T00:00:00`).toLocaleDateString('es-ES', options);
+  return new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), options);
 }
 
 export default function ChoreDetailsScreen() {
+  useAppLanguage();
   const { taskId, swapNotice } = useLocalSearchParams<{
     taskId?: string;
     swapNotice?: string;

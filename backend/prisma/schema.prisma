@@ -17,6 +17,7 @@ model User {
   password_hash              String?
   google_subject             String?                   @unique
   email_verified_at          DateTime?
+  preferred_language         String                    @default("es")
   // Cuándo terminó u omitió el tutorial de bienvenida (UT1148). Null = todavía no lo ha visto
   tutorial_completed_at      DateTime?
   user_apartments            UserApartment[]

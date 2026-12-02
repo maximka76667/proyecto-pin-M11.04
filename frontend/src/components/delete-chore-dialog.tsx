@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette } from '@/constants/onboarding';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type DeleteChoreDialogProps = {
   visible: boolean;

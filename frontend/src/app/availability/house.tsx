@@ -1,8 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Snackbar } from 'react-native-paper';
+import { Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HoverPressable } from '@/components/hover-pressable';
@@ -20,6 +19,8 @@ import {
   toIntervals,
 } from '@/lib/house-availability';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { Snackbar, Text } from '@/components/localized-ui';
+import { dateLocale, useAppLanguage } from '@/lib/language';
 
 const FONT = 'Aspekta';
 // Lo libre se pinta en verde (como lo mío en Tareas) y las tareas en rosa (como lo de otras
@@ -124,6 +125,7 @@ function MemberCard({ member, events }: { member: HouseMember; events: CalendarE
 }
 
 export default function HouseAvailabilityScreen() {
+  useAppLanguage();
   const [members, setMembers] = useState<HouseMember[]>([]);
   const [events, setEvents] = useState<CalendarEntry[]>([]);
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
@@ -236,7 +238,7 @@ export default function HouseAvailabilityScreen() {
         ) : (
           <>
             <Text style={styles.date}>
-              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('es-ES', {
+              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(dateLocale(), {
                 weekday: 'long',
                 day: 'numeric',
                 month: 'long',

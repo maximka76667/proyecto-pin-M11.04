@@ -1,11 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  Pressable,
-  type PressableProps,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Animated, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from '@/components/localized-ui';
 
 // `progress` es un valor animado: 0 en reposo, 1 con el ratón encima y 2 mientras se pulsa. Va
 // pasando de uno a otro con un muelle, así que sirve para animar con `interpolate` lo que se

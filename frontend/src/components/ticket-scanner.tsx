@@ -1,11 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ScanProgress, ScanStep } from '@/components/scan-progress';
 import { Palette } from '@/constants/onboarding';
 import { ApiError, apiUpload, ConnectionError, ScannedTicket } from '@/lib/api';
+import { Pressable, Text } from '@/components/localized-ui';
 
 type Source = 'camera' | 'library';
 
