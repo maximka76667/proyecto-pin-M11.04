@@ -267,6 +267,22 @@ export default function ChoresScreen() {
   // que me toca verificar se confirman a la derecha y se rechazan a la izquierda
   const renderRow = (row: Row, hint = false) => {
     const kind = taskKind(row.assignment, USER_ID);
+    // Lo mismo que los gestos, con botones: verificar sin deslizar (RNF-02, hallazgo 18;
+    // WCAG 2.5.1). Deslizar sigue funcionando igual
+    const actions: PillAction[] | undefined =
+      kind === 'toVerify'
+        ? [
+            { label: 'Confirmar', onPress: () => void approve(row) },
+            {
+              label: 'Rechazar',
+              secondary: true,
+              onPress: () => {
+                setRejectError('');
+                setRejecting(row);
+              },
+            },
+          ]
+        : undefined;
     const pill = (
       <TaskPill
         assignment={row.assignment}
@@ -275,6 +291,8 @@ export default function ChoresScreen() {
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
         expanded={expandedId === row.assignment.id}
         onToggle={() => toggleExpanded(row.assignment.id)}
+        actions={actions}
+        disabled={busy}
       />
     );
     if (kind === 'mine') {
@@ -578,6 +596,9 @@ const FREQUENCY_LABELS: Record<string, string> = {
   monthly: 'Mensual',
 };
 
+// Un botón de la tarjeta abierta que hace lo mismo que un gesto
+type PillAction = { label: string; onPress: () => void; secondary?: boolean };
+
 function TaskPill({
   assignment,
   task,
@@ -585,6 +606,8 @@ function TaskPill({
   dueToday,
   expanded,
   onToggle,
+  actions,
+  disabled,
 }: {
   assignment: Assignment;
   task: Task;
@@ -592,6 +615,8 @@ function TaskPill({
   dueToday: boolean;
   expanded: boolean;
   onToggle: () => void;
+  actions?: PillAction[];
+  disabled?: boolean;
 }) {
   const kind = taskKind(assignment, USER_ID);
   const owner = firstName(assignment.user.full_name);
@@ -665,19 +690,20 @@ function TaskPill({
     mine: 'Desliza a la derecha para marcarla como hecha.',
     other: `Es de ${owner}.`,
     mineVerifying: `La verifica ${verifier}.`,
-    toVerify: 'Desliza a la derecha para confirmarla, o a la izquierda para rechazarla.',
+    toVerify:
+      'Desliza a la derecha para confirmarla, o a la izquierda para rechazarla, o usa los botones.',
     otherVerifying: `${owner} la ha hecho y la verifica ${verifier}.`,
     mineDone: 'Completada.',
     otherDone: `La completó ${owner}.`,
   };
   const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 
+  // El marco de la tarjeta no es un botón: solo lo es la cabecera. Los detalles (con su enlace y
+  // sus botones) van al lado, dentro del mismo marco, y no dentro del botón: un control dentro de
+  // otro no lo maneja bien ni el lector de pantalla ni el teclado (RNF-02, hallazgo 17)
   return (
-    <Pressable
-      accessibilityRole="button"
-      aria-expanded={expanded}
-      onPress={onToggle}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.taskPill,
         look.pill,
         look.chip && styles.taskPillWithChip,
@@ -685,9 +711,12 @@ function TaskPill({
         expanded && styles.taskPillExpanded,
         // Brillan mis tareas de hoy que aún no he hecho
         kind === 'mine' && dueToday && LIME_GLOW,
-        pressed && styles.pressed,
       ]}>
-      <View style={styles.taskTop}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={expanded}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.taskTop, pressed && styles.pressed]}>
         <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, look.text]}>
           {task.title}
         </Text>
@@ -712,7 +741,7 @@ function TaskPill({
             style={styles.taskChevron}
           />
         </View>
-      </View>
+      </Pressable>
       {expanded ? (
         <View style={styles.taskDetails}>
           {task.description ? (
@@ -729,9 +758,30 @@ function TaskPill({
             }>
             <Text style={[styles.detailLink, detailColor]}>Ver todos los detalles</Text>
           </Pressable>
+          {actions?.length ? (
+            <View style={styles.detailActions}>
+              {actions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={action.onPress}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    action.secondary && styles.detailButtonSecondary,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text
+                    style={[styles.detailButtonText, action.secondary && styles.detailButtonTextSecondary]}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -906,6 +956,23 @@ const styles = StyleSheet.create({
   taskChevron: { opacity: 0.7 },
   // Lo que se ve al abrir la tarea
   taskDetails: { gap: 6 },
+  // Botones de la tarjeta abierta. 44 de alto: zona táctil mínima
+  detailActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  detailButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: C.background,
+  },
+  detailButtonSecondary: {
+    borderWidth: 1,
+    borderColor: C.background,
+    backgroundColor: 'transparent',
+  },
+  detailButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.text },
+  detailButtonTextSecondary: { color: TextOnColor.strong },
   detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
   detailOnColor: { color: TextOnColor.strong },
   detailOnDone: { color: C.secondary },

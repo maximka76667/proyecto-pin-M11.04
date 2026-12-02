@@ -201,6 +201,11 @@ export const SlideButton = memo(function SlideButton({
         accessibilityLabel={`${label}. Desliza hacia la izquierda`}
         accessibilityActions={[{ name: 'activate', label }]}
         onAccessibilityAction={() => run.finish(TAP_FINISH_MS)}
+        // Activarlo sin arrastrar (RNF-02, hallazgo 16; WCAG 2.5.1 y 2.1.1): Intro o Espacio sobre
+        // el botón, y las ayudas técnicas, mandan un `click` que no pasa por el gesto. Hace lo mismo
+        // que un toque. Con el ratón llegan los dos (el toque y el click): el segundo recorrido
+        // sustituye al primero y solo el que termina confirma, así que se activa una sola vez
+        onClick={() => run.finish(TAP_FINISH_MS)}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
         style={[

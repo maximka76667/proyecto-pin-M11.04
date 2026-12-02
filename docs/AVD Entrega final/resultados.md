@@ -135,6 +135,9 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 13 | Method 1 · Tareas · otro día (WCAG 4.1.2 check, not axe) | In the week picker, the selected day exposes no state: screen readers cannot tell which day is shown | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02) |
 | 14 | Method 1 · Tareas · completadas (WCAG 4.1.2 check, not axe) | The "Completadas" toggle does not expose whether it is open: screen readers cannot tell if the completed tasks are shown | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02) |
 | 15 | Root cause of 1, 11, 13, 14 (user's decision) | Every remaining `accessibilityState` with `checked` / `selected` / `expanded` / `busy` lost that state on the web | WCAG 4.1.2 (level A) | Fixed in 10 files (attribute chosen by role) and kept by a new guard test; confirmed (2026-12-02): guard passes |
+| 16 | Method 1 · Tareas · reasignar sin deslizar (WCAG 2.5.1 check, not axe) | The "Reasignar" slide button does nothing on a `click` (Enter / Space, assistive tools); a mouse or finger tap works | WCAG 2.1.1, 2.5.1 (level A) | Fixed and confirmed (2026-12-02): `onClick` = same as a tap |
+| 17 | Method 1 · Tareas · marcar hecha sin deslizar · axe | An expanded task card is a button containing another control (the details link) | serious (`nested-interactive`) | Fix applied (2026-12-02): only the header is the button, the details go beside it; not yet confirmed |
+| 18 | Method 1 · Tareas · verificar sin deslizar (WCAG 2.5.1 check, not axe) | A flatmate's task to verify can only be confirmed or rejected by swiping | WCAG 2.5.1 (level A) | Fix applied (2026-12-02): Confirmar / Rechazar buttons in the expanded card, swiping kept; not yet confirmed |
 
 Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
 

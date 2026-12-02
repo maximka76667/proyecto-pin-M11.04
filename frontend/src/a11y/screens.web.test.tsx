@@ -415,6 +415,9 @@ async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
   await esperarDialogo();
 }
 
+// La navegación simulada, para comprobar a dónde lleva un botón
+const navegacion = () => jest.requireMock<{ router: { push: jest.Mock } }>('expo-router').router;
+
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
 type Pantalla = {
@@ -885,6 +888,59 @@ const PANTALLAS: Pantalla[] = [
       expect(screen.queryByText('Fregar los platos')).toBeNull();
     },
   },
+  // WCAG 2.5.1 (gestos de puntero, nivel A): lo que se hace deslizando tiene que poder hacerse
+  // también con una pulsación, sin arrastrar. Si no, quien usa lector de pantalla, un pulsador o
+  // tiene poca movilidad no puede hacerlo
+  {
+    nombre: 'Tareas · verificar sin deslizar (WCAG 2.5.1)',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      // La tarea de Beto que me toca verificar: en la lista se confirma o se rechaza deslizándola.
+      // Se despliega y se busca otra forma de hacerlo
+      await pulsar('Sacar la basura');
+      await screen.findByText('Ver todos los detalles');
+      // Un control propio que empiece por la acción: la tarjeta desplegada también es un botón y su
+      // nombre incluye la pista «Desliza … para confirmarla, o … para rechazarla», que no cuenta
+      expect(screen.queryAllByRole('button', { name: /^(confirmar|verificar)/i })).not.toHaveLength(0);
+      expect(screen.queryAllByRole('button', { name: /^rechazar/i })).not.toHaveLength(0);
+    },
+  },
+  {
+    nombre: 'Tareas · reasignar sin deslizar (WCAG 2.5.1 y 2.1.1)',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      const boton = await screen.findByLabelText('Reasignar. Desliza hacia la izquierda');
+      // WCAG 2.1.1: se puede llegar con el teclado
+      expect(boton.tabIndex).toBeGreaterThanOrEqual(0);
+      // WCAG 2.5.1: una pulsación hace lo mismo que deslizarlo (abre el plan de tareas)
+      fireEvent.click(boton);
+      await waitFor(() => expect(navegacion().push).toHaveBeenCalledWith('/chores/plan'));
+    },
+  },
+  {
+    nombre: 'Tareas · marcar hecha sin deslizar (WCAG 2.5.1)',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      // Mi tarea: en la lista se marca deslizándola. Desplegada, lleva a la pantalla de la tarea,
+      // que tiene el botón «Marcar como hecha» (eso se ve leyendo el código: esa pantalla aún no
+      // está rediseñada y no entra en estas pruebas)
+      await pulsar('Fregar los platos');
+      await pulsar('Ver todos los detalles');
+      expect(navegacion().push).toHaveBeenCalledWith({
+        pathname: '/chores/details',
+        params: { taskId: 't1' },
+      });
+    },
+  },
   {
     nombre: 'Tutorial',
     Componente: Tutorial,
@@ -962,8 +1018,9 @@ describe.each([...PANTALLAS, ...CON_ERROR_DEL_SERVIDOR])('RNF-02 · Método 1 ·
   beforeEach(() => {
     mockNavegacion.ruta = pantalla.ruta;
     mockNavegacion.params = pantalla.params ?? {};
-    // Sin las llamadas de la prueba anterior: si no, «ya ha pedido sus datos» se cumpliría solo
-    jest.mocked(api).mockClear();
+    // Sin las llamadas de la prueba anterior (servidor, navegación…): si no, «ya ha pedido sus
+    // datos» o «ha navegado» se cumplirían solos. Las implementaciones se quedan
+    jest.clearAllMocks();
     prepararServidor(pantalla.respuestas, pantalla.fallar);
     pantalla.antes?.();
   });
