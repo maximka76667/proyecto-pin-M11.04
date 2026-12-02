@@ -123,6 +123,11 @@ function MemberCard({ member, events }: { member: HouseMember; events: CalendarE
   );
 }
 
+// El servidor desconecta Google cuando el permiso ha caducado o se ha retirado (invalid_grant):
+// se dice, para que no parezca que Google ya no tiene eventos (PA-1703.05)
+export const GOOGLE_DESCONECTADO =
+  'Google Calendar se ha desconectado porque el permiso ha caducado o se ha retirado. Vuelve a conectarlo en Disponibilidad.';
+
 export default function HouseAvailabilityScreen() {
   const [members, setMembers] = useState<HouseMember[]>([]);
   const [events, setEvents] = useState<CalendarEntry[]>([]);
@@ -142,7 +147,8 @@ export default function HouseAvailabilityScreen() {
       const to = dateKey(addDays(week, 7));
       // Que Google falle no debe esconder el calendario: se sigue con lo que ya hay guardado
       try {
-        await api('POST', '/availability/google/sync', { from, to });
+        const sync = await api('POST', '/availability/google/sync', { from, to });
+        if (sync?.connected === false) setMessage(GOOGLE_DESCONECTADO);
       } catch (e) {
         setMessage(errorMessage(e));
       }
