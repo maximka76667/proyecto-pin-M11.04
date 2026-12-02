@@ -821,7 +821,8 @@ export default function ChoreDetailsScreen() {
                       key={member.id}
                       onPress={() => toggleAssignee(member)}
                       accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected, disabled: unavailable && !selected }}
+                      aria-checked={selected}
+                      accessibilityState={{ disabled: unavailable && !selected }}
                       style={[
                         styles.memberOption,
                         selected && styles.memberOptionSelected,

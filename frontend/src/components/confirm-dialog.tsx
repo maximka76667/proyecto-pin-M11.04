@@ -57,7 +57,8 @@ export function ConfirmDialog({
               onPress={onConfirm}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityState={{ disabled: loading, busy: loading }}
+              accessibilityState={{ disabled: loading }}
+              aria-busy={loading}
               style={[styles.confirmButton, primary && styles.confirmPrimary]}>
               {loading ? (
                 <LoadingIndicator color={Palette.onPrimary} />

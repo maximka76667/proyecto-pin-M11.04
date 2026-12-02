@@ -569,6 +569,17 @@ export default function ProfileScreen() {
                 }
                 onPress={() => goTo('/availability')}
               />
+              {household && inviteCode ? (
+                <PillRow
+                  label="Balance del piso"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/shared-balance',
+                      params: { inviteCode },
+                    })
+                  }
+                />
+              ) : null}
               <View style={styles.pillRow}>
                 <Text style={styles.pillText} numberOfLines={1}>
                   Recordatorios de tareas

@@ -207,6 +207,7 @@ export default function HouseAvailabilityScreen() {
         }>
         <View style={styles.header}>
           <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={goBack}
             style={({ pressed, hovered }) => [
@@ -309,7 +310,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   loading: { alignItems: 'center', paddingVertical: 32 },

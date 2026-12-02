@@ -60,6 +60,13 @@ export class UsersController {
     return this.usersService.removeAvatar(userId);
   }
 
+  // El usuario ha terminado u omitido el tutorial de bienvenida (UT1148). Se guarda en el
+  // backend y no en el móvil para que no vuelva a salir en otro dispositivo
+  @Post('me/tutorial')
+  completeTutorial(@CurrentUser() userId: string) {
+    return this.usersService.completeTutorial(userId);
+  }
+
   @Get()
   findAll() {
     return this.usersService.findAll();

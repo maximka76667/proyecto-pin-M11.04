@@ -99,7 +99,8 @@ export function PasswordScreen({
               onPress={onSubmit}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityState={{ disabled: loading, busy: loading }}
+              accessibilityState={{ disabled: loading }}
+              aria-busy={loading}
               style={({ pressed }) => [
                 styles.submit,
                 (pressed || loading) && styles.submitPressed,

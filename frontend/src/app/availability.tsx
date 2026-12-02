@@ -18,6 +18,7 @@ import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   DAYS,
@@ -219,6 +220,7 @@ export default function AvailabilityScreen() {
         }>
         <View style={styles.header}>
           <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={goBack}
             style={({ pressed, hovered }) => [
@@ -243,7 +245,11 @@ export default function AvailabilityScreen() {
               <HoverPressable
                 key={d.key}
                 accessibilityLabel={d.long}
-                accessibilityState={{ selected: active }}
+                // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web
+                // ya no lee accessibilityState y el lector no sabría qué día se está editando
+                // (RNF-02, hallazgo 11). No se usa radio ni tab: piden moverse con las flechas
+                accessibilityRole="button"
+                aria-pressed={active}
                 onPress={() => setDay(d.key)}>
                 {({ progress }) => (
                   <Animated.View
@@ -329,7 +335,10 @@ export default function AvailabilityScreen() {
                         key={hour}
                         accessibilityRole="checkbox"
                         accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
-                        accessibilityState={{ checked: on }}
+                        // aria-checked y no accessibilityState: en la web, react-native-web 0.21 ya
+                        // no lee accessibilityState y el lector de pantalla no sabría si está
+                        // marcada (RNF-02). En el móvil funciona igual
+                        aria-checked={on}
                         disabled={!loaded}
                         onPress={() => toggle(hour)}
                         style={({ pressed, hovered }) => [
@@ -411,11 +420,14 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 22,
   },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // 44×44: zona táctil mínima (PA-1698.03)
+
   header: { gap: 6 },
   back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: C.surface,
@@ -432,7 +444,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
@@ -465,7 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    backgroundColor: Overlay.tint,
   },
   googleNote: {
     flexDirection: 'row',

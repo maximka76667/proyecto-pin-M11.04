@@ -27,6 +27,7 @@ import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { ChoreColors, Glass, TextOnColor } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
@@ -41,8 +42,8 @@ const CARD_SHIFT = 6;
 const CARD_HOVER_MS = 160;
 // Efecto cristal del círculo de la flecha: un relleno blanco muy transparente y un borde fino y
 // claro (más un brillo por arriba y una sombra suave, en el estilo del círculo)
-const GLASS_FILL = 'rgba(255, 255, 255, 0.17)';
-const GLASS_RIM = 'rgba(255, 255, 255, 0.4)';
+const GLASS_FILL = Glass.fill;
+const GLASS_RIM = Glass.rim;
 // Grosor de la barra de progreso de la tarjeta de estado
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
@@ -50,7 +51,7 @@ const BAR_SIDE_INSET = 16;
 // Color de las tareas de otras personas: el rosa lila de las casillas de disponibilidad. La
 // etiqueta del caso «la verifica otra persona» es una versión más oscura
 const OTHER_FILL = C.tones.maintenance.border;
-const OTHER_DEEP = '#B25FBC';
+const OTHER_DEEP = ChoreColors.otherDeep;
 // Margen lateral de los textos de la tarjeta de estado (20, como en el diseño): el título y el
 // mensaje a la izquierda, el porcentaje a la derecha. El mensaje va abajo, a la altura del botón
 const STATUS_INSET = 20;
@@ -266,6 +267,22 @@ export default function ChoresScreen() {
   // que me toca verificar se confirman a la derecha y se rechazan a la izquierda
   const renderRow = (row: Row, hint = false) => {
     const kind = taskKind(row.assignment, USER_ID);
+    // Lo mismo que los gestos, con botones: verificar sin deslizar (RNF-02, hallazgo 18;
+    // WCAG 2.5.1). Deslizar sigue funcionando igual
+    const actions: PillAction[] | undefined =
+      kind === 'toVerify'
+        ? [
+            { label: 'Confirmar', onPress: () => void approve(row) },
+            {
+              label: 'Rechazar',
+              secondary: true,
+              onPress: () => {
+                setRejectError('');
+                setRejecting(row);
+              },
+            },
+          ]
+        : undefined;
     const pill = (
       <TaskPill
         assignment={row.assignment}
@@ -274,6 +291,8 @@ export default function ChoresScreen() {
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
         expanded={expandedId === row.assignment.id}
         onToggle={() => toggleExpanded(row.assignment.id)}
+        actions={actions}
+        disabled={busy}
       />
     );
     if (kind === 'mine') {
@@ -459,7 +478,9 @@ function TaskSection({
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: !collapsed }}
+          // aria-expanded y no accessibilityState: en la web react-native-web ya no lee
+          // accessibilityState y el lector no sabría si la sección está abierta (RNF-02, hallazgo 14)
+          aria-expanded={!collapsed}
           onPress={onToggle}
           style={styles.groupHeader}>
           <Text style={styles.groupLabel}>{label}</Text>
@@ -575,6 +596,9 @@ const FREQUENCY_LABELS: Record<string, string> = {
   monthly: 'Mensual',
 };
 
+// Un botón de la tarjeta abierta que hace lo mismo que un gesto
+type PillAction = { label: string; onPress: () => void; secondary?: boolean };
+
 function TaskPill({
   assignment,
   task,
@@ -582,6 +606,8 @@ function TaskPill({
   dueToday,
   expanded,
   onToggle,
+  actions,
+  disabled,
 }: {
   assignment: Assignment;
   task: Task;
@@ -589,6 +615,8 @@ function TaskPill({
   dueToday: boolean;
   expanded: boolean;
   onToggle: () => void;
+  actions?: PillAction[];
+  disabled?: boolean;
 }) {
   const kind = taskKind(assignment, USER_ID);
   const owner = firstName(assignment.user.full_name);
@@ -662,19 +690,20 @@ function TaskPill({
     mine: 'Desliza a la derecha para marcarla como hecha.',
     other: `Es de ${owner}.`,
     mineVerifying: `La verifica ${verifier}.`,
-    toVerify: 'Desliza a la derecha para confirmarla, o a la izquierda para rechazarla.',
+    toVerify:
+      'Desliza a la derecha para confirmarla, o a la izquierda para rechazarla, o usa los botones.',
     otherVerifying: `${owner} la ha hecho y la verifica ${verifier}.`,
     mineDone: 'Completada.',
     otherDone: `La completó ${owner}.`,
   };
   const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 
+  // El marco de la tarjeta no es un botón: solo lo es la cabecera. Los detalles (con su enlace y
+  // sus botones) van al lado, dentro del mismo marco, y no dentro del botón: un control dentro de
+  // otro no lo maneja bien ni el lector de pantalla ni el teclado (RNF-02, hallazgo 17)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded }}
-      onPress={onToggle}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.taskPill,
         look.pill,
         look.chip && styles.taskPillWithChip,
@@ -682,9 +711,12 @@ function TaskPill({
         expanded && styles.taskPillExpanded,
         // Brillan mis tareas de hoy que aún no he hecho
         kind === 'mine' && dueToday && LIME_GLOW,
-        pressed && styles.pressed,
       ]}>
-      <View style={styles.taskTop}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={expanded}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.taskTop, pressed && styles.pressed]}>
         <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, look.text]}>
           {task.title}
         </Text>
@@ -709,7 +741,7 @@ function TaskPill({
             style={styles.taskChevron}
           />
         </View>
-      </View>
+      </Pressable>
       {expanded ? (
         <View style={styles.taskDetails}>
           {task.description ? (
@@ -726,9 +758,30 @@ function TaskPill({
             }>
             <Text style={[styles.detailLink, detailColor]}>Ver todos los detalles</Text>
           </Pressable>
+          {actions?.length ? (
+            <View style={styles.detailActions}>
+              {actions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={action.onPress}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    action.secondary && styles.detailButtonSecondary,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text
+                    style={[styles.detailButtonText, action.secondary && styles.detailButtonTextSecondary]}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -859,7 +912,6 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 18,
     fontWeight: '400',
     lineHeight: 22,
@@ -903,8 +955,25 @@ const styles = StyleSheet.create({
   taskChevron: { opacity: 0.7 },
   // Lo que se ve al abrir la tarea
   taskDetails: { gap: 6 },
+  // Botones de la tarjeta abierta. 44 de alto: zona táctil mínima
+  detailActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  detailButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: C.background,
+  },
+  detailButtonSecondary: {
+    borderWidth: 1,
+    borderColor: C.background,
+    backgroundColor: 'transparent',
+  },
+  detailButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.text },
+  detailButtonTextSecondary: { color: TextOnColor.strong },
   detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
-  detailOnColor: { color: 'rgba(0, 0, 0, 0.75)' },
+  detailOnColor: { color: TextOnColor.strong },
   detailOnDone: { color: C.secondary },
   detailLink: {
     fontFamily: FONT,
@@ -938,7 +1007,7 @@ const styles = StyleSheet.create({
   taskText: { flex: 1, fontFamily: FONT, fontSize: 16, fontWeight: '400' },
   taskTextPending: { color: C.onPrimary },
   // Hecha pero sin verificar todavía: tachada, pero con el texto oscuro (no gris) y con su color
-  taskTextWaiting: { color: 'rgba(0, 0, 0, 0.65)', textDecorationLine: 'line-through' },
+  taskTextWaiting: { color: TextOnColor.muted, textDecorationLine: 'line-through' },
   taskTextDone: { color: C.secondary, textDecorationLine: 'line-through' },
   assignee: {
     fontFamily: FONT,
@@ -964,7 +1033,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.secondary,
     textAlign: 'center',
   },
@@ -993,9 +1061,8 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontWeight: '300',
     lineHeight: 44,
-    // Inclinado y en lima, para que destaque
+    // En lima, para que destaque
     color: C.accent,
-    transform: [{ skewX: '-10deg' }],
   },
   // Texto secundario bajo el título: pequeño, fino y de un blanco apagado, para que no compita con él
   // Una fila de la altura del botón, al pie de la tarjeta, con lo que lleve centrado
@@ -1021,7 +1088,6 @@ const styles = StyleSheet.create({
   statusHighlight: { color: C.tones.maintenance.border, fontWeight: '500' },
   statusMessage: {
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 12,
     fontWeight: '300',
     lineHeight: 18,
@@ -1068,18 +1134,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: [
       // Brillo por dentro, arriba
-      { offsetX: 0, offsetY: 2, blurRadius: 3, color: 'rgba(255, 255, 255, 0.45)', inset: true },
+      { offsetX: 0, offsetY: 2, blurRadius: 3, color: Glass.highlight, inset: true },
       // Borde más oscuro por dentro, abajo, para dar volumen
-      { offsetX: 0, offsetY: -2, blurRadius: 3, color: 'rgba(0, 0, 0, 0.2)', inset: true },
+      { offsetX: 0, offsetY: -2, blurRadius: 3, color: Glass.shade, inset: true },
       // Sombra suave por fuera
-      { offsetX: 0, offsetY: 3, blurRadius: 8, color: 'rgba(0, 0, 0, 0.4)' },
+      { offsetX: 0, offsetY: 3, blurRadius: 8, color: Glass.shadow },
     ],
   },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,
-    fontStyle: 'italic',
     fontSize: 11,
     fontWeight: '300',
     lineHeight: 15,

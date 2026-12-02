@@ -16,8 +16,10 @@ import {
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { NoteColors, Overlay, PersonColors } from '@/constants/theme';
 import {
   ApiError,
   api,
@@ -41,11 +43,7 @@ import {
 } from '@/lib/notes';
 
 const FONT = 'Aspekta';
-const NOTE_COLORS = [
-  { background: '#403542', border: '#DF9EE6', icon: '#E8B3ED' },
-  { background: '#35404A', border: '#A1CAF4', icon: '#C4E0FF' },
-  { background: '#49342F', border: '#E99070', icon: '#F3B198' },
-];
+const NOTE_COLORS = NoteColors;
 const notificationIcons: Record<NotificationType, keyof typeof MaterialCommunityIcons.glyphMap> = {
   task_assigned: 'clipboard-text-outline',
   task_due_soon: 'clock-alert-outline',
@@ -82,6 +80,12 @@ export default function Welcome() {
       void getCurrentUser()
         .then((currentUser) => {
           if (!active) return;
+          // Tutorial de bienvenida (UT1148). Misma regla que el layout, antes que la del hogar,
+          // para que los dos no compitan por la redirección
+          if (shouldShowWelcome(currentUser)) {
+            router.replace('/tutorial' as Href);
+            return;
+          }
           if (currentUser.user_apartments.length === 0) {
             router.replace({
               pathname: '/household',
@@ -90,6 +94,8 @@ export default function Welcome() {
             return;
           }
           setUser(currentUser);
+          // Con hogar y sin terminar el tutorial: toca el recorrido por la barra
+          if (isTutorialPending(currentUser)) startTour();
         })
         .catch((error: unknown) => {
           if (active && error instanceof ApiError && error.status === 401) {
@@ -223,6 +229,18 @@ function Home({ name, userId }: { name: string; userId: string }) {
     }
   };
 
+  // Un solo diálogo a la vez (RNF-02, hallazgo 7): con dos Modal abiertos, el de debajo queda en
+  // la web con aria-modal y sin papel de diálogo. Pedir el borrado cierra la nota y abre la
+  // confirmación; cancelar vuelve a la misma nota, así que el usuario no nota la diferencia
+  const askToRemoveNote = (note: ApartmentNote) => {
+    setSelectedNote(null);
+    setNoteToDelete(note);
+  };
+  const cancelRemoveNote = () => {
+    setSelectedNote(noteToDelete);
+    setNoteToDelete(null);
+  };
+
   const removeNote = async () => {
     if (!noteToDelete || deletingNote) return;
     setDeletingNote(true);
@@ -252,7 +270,11 @@ function Home({ name, userId }: { name: string; userId: string }) {
         </View>
 
         <View style={styles.section}>
-          <SectionHeading title="NOTIFICACIONES" />
+          <SectionHeading
+            title="NOTIFICACIONES"
+            onMore={() => router.push('/notifications')}
+            moreLabel="ver todas >"
+          />
           <View style={styles.notificationPanel}>
             {notificationsLoading ? <LoadingIndicator color={C.accent} size="small" /> : null}
             {notificationsError ? (
@@ -360,12 +382,18 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={composerVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setComposerVisible(false)}>
+        onRequestClose={() => setComposerVisible(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Nueva nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nueva nota</Text>
-              <Pressable onPress={() => setComposerVisible(false)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setComposerVisible(false)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
@@ -384,6 +412,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <Text style={styles.characterCount}>{noteContent.length}/280</Text>
             {notesError ? <Text style={styles.errorText}>{notesError}</Text> : null}
             <Pressable
+              accessibilityRole="button"
               disabled={!noteContent.trim() || savingNote}
               onPress={() => void saveNote()}
               style={[
@@ -404,19 +433,26 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={selectedNote !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedNote(null)}>
+        onRequestClose={() => setSelectedNote(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label={`Nota de ${selectedNote?.creator.full_name ?? ''}`}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nota de {selectedNote?.creator.full_name}</Text>
-              <Pressable onPress={() => setSelectedNote(null)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setSelectedNote(null)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
             <Text style={styles.selectedNoteContent}>{selectedNote?.content}</Text>
             {selectedNote?.created_by === userId ? (
               <Pressable
-                onPress={() => setNoteToDelete(selectedNote)}
+                accessibilityRole="button"
+                onPress={() => askToRemoveNote(selectedNote)}
                 style={[styles.saveButton, styles.deleteButton]}>
                 <Text style={styles.saveButtonText}>Borrar nota para todos</Text>
               </Pressable>
@@ -429,7 +465,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={selectedNotification !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedNotification(null)}>
+        onRequestClose={() => setSelectedNotification(null)}
+        // El nombre del diálogo para el lector de pantalla: el título del aviso (RNF-02)
+        aria-label={selectedNotification?.title ?? 'Aviso'}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -443,7 +481,11 @@ function Home({ name, userId }: { name: string; userId: string }) {
                 ) : null}
                 <Text style={styles.modalTitle}>{selectedNotification?.title}</Text>
               </View>
-              <Pressable onPress={() => setSelectedNotification(null)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setSelectedNotification(null)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
@@ -481,19 +523,23 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={noteToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setNoteToDelete(null)}>
+        onRequestClose={cancelRemoveNote}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label="Borrar nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
             <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
             <View style={styles.confirmActions}>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
-                onPress={() => setNoteToDelete(null)}
+                onPress={cancelRemoveNote}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
                 onPress={() => void removeNote()}
                 style={[styles.saveButton, styles.deleteButton]}>
@@ -601,7 +647,7 @@ function SwipeableNotification({
         </Pressable>
       </View>
       <>
-        <Pressable onPress={() => onOpen(item)}>
+        <Pressable accessibilityRole="button" onPress={() => onOpen(item)}>
           <Text numberOfLines={1} style={styles.notificationBody}>
             {item.body}
           </Text>
@@ -609,6 +655,7 @@ function SwipeableNotification({
         {item.type === 'swap_requested' ? (
           <View style={styles.swapActions}>
             <Pressable
+              accessibilityRole="button"
               disabled={!item.reference_id || acting}
               onPress={() => onRespond(item, 'accept')}
               style={[styles.swapButton, styles.acceptButton]}>
@@ -619,6 +666,7 @@ function SwipeableNotification({
               )}
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={!item.reference_id || acting}
               onPress={() => onRespond(item, 'reject')}
               style={[styles.swapButton, styles.rejectButton]}>
@@ -741,7 +789,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 8,
   },
-  acceptButton: { backgroundColor: '#DF9EE6' },
+  acceptButton: { backgroundColor: PersonColors.pink },
   rejectButton: { backgroundColor: C.accent },
   acceptText: { fontFamily: FONT, fontSize: 11, color: C.background },
   rejectText: { fontFamily: FONT, fontSize: 11, color: C.background },
@@ -797,7 +845,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     padding: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.62)',
+    backgroundColor: Overlay.backdrop,
   },
   modalCard: {
     gap: 12,
@@ -830,7 +878,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.background },
   disabledButton: { opacity: 0.5 },
-  deleteButton: { backgroundColor: '#7A3333' },
+  deleteButton: { backgroundColor: C.dangerMuted },
   confirmActions: { flexDirection: 'row', gap: 10 },
   cancelButton: {
     flex: 1,
