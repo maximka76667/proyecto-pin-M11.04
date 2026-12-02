@@ -64,7 +64,7 @@ export type NavTab = {
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 export const NAV_TABS: NavTab[] = [
   { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Calendario', icon: 'calendario', href: '/chores' },
   { label: 'Dinero', icon: 'gastos', href: '/transactions' },
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
@@ -73,7 +73,6 @@ export const NAV_TABS: NavTab[] = [
 // _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
 export const NAV_EXTRA_PAGES: string[] = [
   '/notifications',
-  '/chores',
   '/chores/create',
   '/chores/edit',
   '/chores/details',
@@ -92,11 +91,11 @@ export function showsBottomNav(pathname: string): boolean {
   );
 }
 
-// Las tareas no tienen pestaña propia: se abren desde Calendario, que queda iluminada
+// Las preferencias de tareas también pertenecen a la pestaña Calendario
 export function isTabActive(href: string, pathname: string): boolean {
   return (
     href === pathname ||
-    (href === '/availability' &&
+    (href === '/chores' &&
       (pathname.startsWith('/chores') || pathname === '/task-preferences'))
   );
 }
