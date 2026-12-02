@@ -19,7 +19,7 @@ type Tab = {
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 const tabs: Tab[] = [
   { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Calendario', icon: 'calendario', href: '/chores' },
   { label: 'Dinero', icon: 'gastos', href: '/transactions' },
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];

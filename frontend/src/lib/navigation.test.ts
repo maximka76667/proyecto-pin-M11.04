@@ -67,7 +67,7 @@ describe('PA-1698.01 Navegación principal', () => {
     expect(NAV_TABS.map((tab) => tab.label)).toEqual(['Inicio', 'Calendario', 'Dinero', 'Tú']);
     expect(NAV_TABS.map((tab) => tab.href)).toEqual([
       '/',
-      '/availability',
+      '/chores',
       '/transactions',
       '/profile',
     ]);
@@ -118,6 +118,7 @@ describe('PA-1698.01 Navegación principal', () => {
         ['Calendario'],
       );
     }
+    expect(NAV_TABS.filter((tab) => isTabActive(tab.href, '/availability'))).toEqual([]);
   });
 
   it('en Avisos la barra se ve pero no ilumina ninguna pestaña', () => {
