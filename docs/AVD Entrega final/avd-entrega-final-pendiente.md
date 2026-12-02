@@ -21,7 +21,7 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 
 ## 3. Decisions pending
 
-- [ ] **Unread dot on the "Tú" tab:** undecided. Nothing fetches the count, so the dot never shows (looks lost in a merge). Wire it back up or remove the leftovers. Not part of RNF-02 and does not block it; until then lint warns about `fetchUnreadCount` / `setUnread`.
+- [x] **Unread dot on the "Tú" tab:** removed. A teammate removed it on `main` (commits `b23d12b`, `6d07535`, 2026-12-02) and the merge into `avd/rnf-02` kept that. The merge also kept their tab-press rule (`tab.href !== pathname`, so Calendario opens Disponibilidad from a task page) and used `NAV_TABS` from `lib/navigation.ts` as the single tab list (user's choice).
 - [x] **Design to validate (decided 2026-12-02):** the project is in its design stage; for RNF-02 **all pages are assumed dark**, with the dark lime `Theme` as the design. The screens that still use the light `Palette` (34 files) or `ExpensePalette` (19 files) will be converted by the redesign, not by this work.
 - [ ] **Screen list for RNF-02**, to agree with the group (section 6 of the working file).
 - [ ] **Lighthouse:** the new memoria text drops it; confirm.

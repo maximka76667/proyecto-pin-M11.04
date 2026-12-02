@@ -7,10 +7,10 @@ import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
-import { fetchUnreadCount } from '@/lib/notifications';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
-// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698)
+// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698). Una sola lista,
+// la misma que prueba lib/navigation.test.ts
 const tabs = NAV_TABS;
 
 export function BottomNav() {
@@ -18,9 +18,6 @@ export function BottomNav() {
   const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
   const [hasHousehold, setHasHousehold] = useState(false);
-  // Avisos sin leer (tareas, UT1019, y gastos, UT1018): pintan un punto en la pestaña «Tú»,
-  // desde donde se abren
-  const [unread, setUnread] = useState(0);
   // El recorrido del tutorial (UT1148) necesita saber dónde está cada pestaña para señalarla
   const tabRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const measureTab = (index: number) => {
@@ -78,8 +75,6 @@ export function BottomNav() {
           // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
           const active = isTabActive(tab.href, pathname);
           const color = active ? C.onPrimary : C.text;
-          const hasUnread = tab.href === '/profile' && unread > 0;
-
           return (
             <Pressable
               key={tab.label}
@@ -89,11 +84,11 @@ export function BottomNav() {
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
               // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
-              accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : tab.label}
+              accessibilityLabel={tab.label}
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
-                if (!active) router.replace(tab.href);
+                if (tab.href !== pathname) router.replace(tab.href);
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={active ? styles.expenseActiveIcon : undefined}>
