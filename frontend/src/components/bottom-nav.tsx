@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
-import { showsBottomNav } from '@/lib/navigation';
+import { isTabActive, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
 type Tab = {
@@ -19,7 +19,7 @@ type Tab = {
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 const tabs: Tab[] = [
   { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/chores' },
+  { label: 'Calendario', icon: 'calendario', href: '/availability' },
   { label: 'Dinero', icon: 'gastos', href: '/transactions' },
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
@@ -83,10 +83,7 @@ export function BottomNav() {
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabs}>
       {tabs.map((tab, index) => {
-          const active =
-            tab.href === pathname ||
-            (tab.href === '/chores' &&
-              (pathname.startsWith('/chores/') || pathname === '/task-preferences'));
+          const active = isTabActive(tab.href, pathname);
           const color = active ? C.onPrimary : C.text;
           return (
             <Pressable
@@ -101,7 +98,7 @@ export function BottomNav() {
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
-                if (!active) router.replace(tab.href);
+                if (tab.href !== pathname) router.replace(tab.href);
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={active ? styles.expenseActiveIcon : undefined}>
