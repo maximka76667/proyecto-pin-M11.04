@@ -99,7 +99,14 @@ function Action({
 // actions to edit or delete it. Only the person who paid gets the actions.
 export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props) {
   return (
-    <Modal visible={entry !== null} transparent animationType="fade" onRequestClose={onClose}>
+    // aria-label: el nombre del diálogo para el lector de pantalla; sin él solo anuncia «diálogo»
+    // (RNF-02, hallazgo 3)
+    <Modal
+      visible={entry !== null}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      aria-label="Detalle del movimiento">
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => undefined}>
           {entry ? (

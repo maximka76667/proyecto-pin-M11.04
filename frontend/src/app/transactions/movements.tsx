@@ -195,7 +195,10 @@ export default function Movements() {
         visible={deleteTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}>
+        onRequestClose={() => setDeleteTarget(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
+        // hallazgo 4)
+        aria-label="Eliminar movimiento">
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
             <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />

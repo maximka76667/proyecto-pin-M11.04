@@ -42,7 +42,7 @@ Test: `frontend/src/constants/colors.guard.test.ts` (run with `npm test`). It ch
 
 Test: `frontend/src/a11y/screens.web.test.tsx` (run with `npm run test:web`; on CI since 2026-12-02, step "Tests web (accesibilidad, RNF-02)", not yet seen running on GitHub). Criterion: 0 violations of impact critical or serious. Colour contrast is not part of it: jest-axe turns it off because it does not work in jsdom.
 
-Last complete run, by the user on 2026-12-02: **20 of 20 pass**.
+Last complete run, by the user on 2026-12-02: **40 of 40 pass** (20 first; 22 with the bottom bar and the tutorial tour; 28 with three Movimientos interaction states; 36 with four Inicio interaction states; 40 with two Dinero interaction states).
 
 | Screen or state | Renders on the web | axe, critical or serious |
 |---|---|---|
@@ -56,6 +56,16 @@ Last complete run, by the user on 2026-12-02: **20 of 20 pass**.
 | Dinero · saldar cuentas | yes | 0 |
 | Movimientos | yes | 0 |
 | Tutorial | yes | 0 |
+| Movimientos · detalle de un gasto (expense sheet open) | yes | 0 (after fixing finding 3) |
+| Movimientos · editar gasto (edit card open) | yes | 0 |
+| Movimientos · confirmar borrado (confirmation open) | yes | 0 (after fixing finding 4) |
+| Inicio · nueva nota (form open) | yes | 0 (after fixing finding 8) |
+| Inicio · nota abierta (note open) | yes | 0 (after fixing finding 9) |
+| Inicio · borrar nota (confirmation open) | yes | 0 (after fixing findings 5 and 7) |
+| Inicio · aviso abierto (notification open) | yes | 0 (after fixing finding 6) |
+| Dinero · detalle de un gasto (expense sheet open) | yes | 0 |
+| Dinero · confirmar borrado (confirmation open) | yes | 0 (after fixing finding 10) |
+| Barra inferior y recorrido del tutorial (drawn by the app shell) | yes | 0 |
 
 Redesigned routes tested: 8 of 8 (by counting the files that import the new palette, `_layout.tsx` excluded), plus 2 extra states of Dinero.
 
@@ -68,6 +78,9 @@ Command: `npm run test:web:cov`. Scope: files in `src/app` and `src/components` 
 | **Before this work: no web or accessibility tests existed** | **0 %** | **0 %** | **0 %** | **0 %** |
 | First run with the 20 tests, measured over the wrong set (all of `src/app` and `src/components`, light pages included) | 25.01 % | 19.42 % | 23.18 % | 25.59 % |
 | **Same 20 tests, scoped to the redesigned files** (22 files) | **53.41 %** | **45.68 %** | **44.42 %** | **54.48 %** |
+| 28 tests: + bottom bar and tutorial tour, + Movimientos with the expense sheet, the edit card and the delete confirmation open | **59.87 %** | **52.15 %** | **49.9 %** | **61.09 %** |
+| 36 tests: + Inicio with the new-note form, an opened note, the delete-note confirmation and an opened notification | **60.93 %** | **52.77 %** | **51.66 %** | **62.05 %** |
+| 40 tests: + Dinero with the expense sheet and its delete confirmation open, + a pending payment notice in the settle-up card | **61.00 %** | **52.41 %** | **51.66 %** | **62.12 %** |
 
 Per file, scoped run with 20 tests (file names as Jest printed them; some are cut by Jest):
 
@@ -104,5 +117,28 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 |---|---|---|---|---|
 | 1 | Method 1 · Disponibilidad | Hour toggles exposed as checkboxes without `aria-checked`: screen readers did not hear which hours are marked | critical (`aria-required-attr`) | Fixed and confirmed (2026-12-02) |
 | 2 | Method 1 · Dinero · nuevo gasto | Dialog without accessible name: screen readers announced only "dialog" | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 3 | Method 1 · Movimientos · detalle de un gasto | Expense sheet dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 4 | Method 1 · Movimientos · confirmar borrado | Delete confirmation dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 5 | Method 1 · Inicio · borrar nota | Delete-note confirmation dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 6 | Method 1 · Inicio · aviso abierto | Notification detail dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 7 | Method 1 · Inicio · borrar nota | Stacked dialogs: the note dialog stays underneath with `aria-modal` but no `dialog` role | `aria-allowed-attr` | Fixed and confirmed (2026-12-02): one dialog at a time, cancel reopens the note |
+| 8 | Method 1 · Inicio · nueva nota | New-note dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 9 | Method 1 · Inicio · nota abierta | Opened-note dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
+| 10 | Method 1 · Dinero · confirmar borrado | Dinero's delete confirmation dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
 
 Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other uses of `accessibilityState` with `checked` / `selected` / `expanded` may lose that state on the web; other modals may lack a dialog name.
+
+### Coverage changes per file (28-test run vs. scoped 20-test run, 2026-12-02)
+
+| File | Statements before → after | Lines before → after |
+|---|---|---|
+| components/bottom-nav.tsx | 0 → 66 | 0 → 73.17 |
+| components/tab-tour.tsx | 0 → 96.29 | 0 → 100 |
+| components/expense-form-cards.tsx | 11.76 → 70.58 | 12.9 → 74.19 |
+| components/expense-sheet.tsx | 22.22 → 77.77 | 24 → 76 |
+| app/transactions/movements.tsx | 65.75 → 73.97 | 67.18 → 76.56 |
+| app/index.tsx (36-test run) | 42.85 → 52.15 | 46.01 → 54.49 |
+| app/transactions/index.tsx (40-test run) | 49.61 → 52.67 | 52.99 → 56.41 |
+| components/settle-up.tsx (40-test run) | 64.44 → **61.11** (went down) | 63.09 → 59.52 |
+
+The drop in `settle-up.tsx` came with adding a pending payment notice to its sample data: lines 284-289 were rendered before and are not now, so with a notice the card seems to show a different part. Not investigated.

@@ -286,6 +286,18 @@ const DEUDAS = [
     rol: 'deudor',
     acciones: ['marcar_pagado'],
   },
+  // Beto dice que me ha pagado 5,00 € y me toca confirmarlo o rechazarlo
+  {
+    deudorId: BETO,
+    deudor: 'Beto García',
+    acreedorId: USER_ID,
+    acreedor: 'Ana López',
+    monto: 5,
+    estado: 'pendiente_confirmacion',
+    pagoPendienteId: 'aviso-de-pago-1',
+    rol: 'acreedor',
+    acciones: ['confirmar_pago', 'rechazar_pago'],
+  },
 ];
 
 // Inicio: con hogar y el tutorial ya hecho (si no, la pantalla llevaría al tutorial o a crear el
@@ -311,6 +323,8 @@ const AVISOS = [
   aviso('n1', 'swap_requested', 'Beto quiere cambiar una tarea', 'Te ofrece Sacar la basura por Fregar los platos', 'sw1'),
   aviso('n2', 'expense_added', 'Nuevo gasto', 'Beto ha añadido Factura de la luz', 'g2'),
   aviso('n3', 'task_due_soon', 'Tarea para hoy', 'Fregar los platos vence hoy', 't1'),
+  // Sin tarea a la que ir: al tocarlo se abre su detalle en un diálogo, no otra pantalla
+  aviso('n4', 'task_assigned', 'Nueva tarea asignada', 'Te toca regar las plantas', null),
 ];
 const NOTAS = [
   {
@@ -354,6 +368,25 @@ type Pantalla = {
   pasos?: () => Promise<void>;
 };
 
+// Pulsa lo que tenga ese texto, como haría el usuario: el clic sube hasta el Pressable que lo
+// contiene. Si hay varios, el primero
+async function pulsar(texto: string) {
+  const [elemento] = await screen.findAllByText(texto);
+  fireEvent.click(elemento);
+}
+
+// Pulsa lo que tenga ese nombre accesible (aria-label): para botones que solo llevan un icono
+async function pulsarEtiqueta(nombre: string) {
+  fireEvent.click(await screen.findByLabelText(nombre));
+}
+
+// Espera a que haya un diálogo abierto. Antes termina las animaciones de los Modal, que es cuando
+// react-native-web les da el papel de diálogo
+async function esperarDialogo() {
+  terminarAnimacionesDeModales();
+  await screen.findByRole('dialog');
+}
+
 // La barra inferior y el recorrido del tutorial los pinta el marco de la app (_layout.tsx), no
 // una pantalla: aquí se pintan juntos, como en Inicio durante el recorrido
 function MarcoDeLaApp() {
@@ -392,6 +425,53 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/chores',
     respuestas: { '/tasks/verifications': [], '/tasks': TAREAS },
     esperar: 'Fregar los platos',
+  },
+  {
+    nombre: 'Inicio · nueva nota',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsarEtiqueta('Añadir nota');
+      await screen.findByText('Nueva nota');
+    },
+  },
+  {
+    nombre: 'Inicio · nota abierta',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // Una nota mía: así sale también el botón de borrarla
+      await pulsar('Queda poco detergente');
+      await screen.findByText('Borrar nota para todos');
+    },
+  },
+  {
+    nombre: 'Inicio · borrar nota',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsar('Queda poco detergente');
+      await pulsar('Borrar nota para todos');
+      await screen.findByText('¿Borrar esta nota?');
+    },
+  },
+  {
+    nombre: 'Inicio · aviso abierto',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // Su título sale en la lista y en el diálogo: se espera al diálogo
+      await pulsar('Nueva tarea asignada');
+      await esperarDialogo();
+    },
   },
   {
     nombre: 'Disponibilidad',
@@ -456,11 +536,70 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Carla Ruiz',
   },
   {
+    nombre: 'Dinero · detalle de un gasto',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await screen.findByText('Editar gasto');
+    },
+  },
+  {
+    nombre: 'Dinero · confirmar borrado',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Eliminar gasto');
+      await screen.findByText('¿Quieres eliminar este gasto?');
+    },
+  },
+  {
     nombre: 'Movimientos',
     Componente: Movements,
     ruta: '/transactions/movements',
     respuestas: { '/expenses': MOVIMIENTOS },
     esperar: 'Cena del viernes',
+  },
+  {
+    nombre: 'Movimientos · detalle de un gasto',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      // En un gasto suelto los botones son «Editar gasto» y «Eliminar gasto»
+      await screen.findByText('Editar gasto');
+    },
+  },
+  {
+    nombre: 'Movimientos · editar gasto',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS, '/apartments/': COMPAÑEROS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Editar gasto');
+      await screen.findByText('Guardar cambios');
+    },
+  },
+  {
+    nombre: 'Movimientos · confirmar borrado',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Eliminar gasto');
+      await screen.findByText('Eliminar movimiento');
+    },
   },
   {
     nombre: 'Tutorial',

@@ -229,6 +229,18 @@ function Home({ name, userId }: { name: string; userId: string }) {
     }
   };
 
+  // Un solo diálogo a la vez (RNF-02, hallazgo 7): con dos Modal abiertos, el de debajo queda en
+  // la web con aria-modal y sin papel de diálogo. Pedir el borrado cierra la nota y abre la
+  // confirmación; cancelar vuelve a la misma nota, así que el usuario no nota la diferencia
+  const askToRemoveNote = (note: ApartmentNote) => {
+    setSelectedNote(null);
+    setNoteToDelete(note);
+  };
+  const cancelRemoveNote = () => {
+    setSelectedNote(noteToDelete);
+    setNoteToDelete(null);
+  };
+
   const removeNote = async () => {
     if (!noteToDelete || deletingNote) return;
     setDeletingNote(true);
@@ -370,7 +382,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={composerVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setComposerVisible(false)}>
+        onRequestClose={() => setComposerVisible(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Nueva nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -414,7 +428,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={selectedNote !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedNote(null)}>
+        onRequestClose={() => setSelectedNote(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label={`Nota de ${selectedNote?.creator.full_name ?? ''}`}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -426,7 +442,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <Text style={styles.selectedNoteContent}>{selectedNote?.content}</Text>
             {selectedNote?.created_by === userId ? (
               <Pressable
-                onPress={() => setNoteToDelete(selectedNote)}
+                onPress={() => askToRemoveNote(selectedNote)}
                 style={[styles.saveButton, styles.deleteButton]}>
                 <Text style={styles.saveButtonText}>Borrar nota para todos</Text>
               </Pressable>
@@ -439,7 +455,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={selectedNotification !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedNotification(null)}>
+        onRequestClose={() => setSelectedNotification(null)}
+        // El nombre del diálogo para el lector de pantalla: el título del aviso (RNF-02)
+        aria-label={selectedNotification?.title ?? 'Aviso'}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -491,7 +509,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
         visible={noteToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setNoteToDelete(null)}>
+        onRequestClose={cancelRemoveNote}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label="Borrar nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
@@ -499,7 +519,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <View style={styles.confirmActions}>
               <Pressable
                 disabled={deletingNote}
-                onPress={() => setNoteToDelete(null)}
+                onPress={cancelRemoveNote}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>

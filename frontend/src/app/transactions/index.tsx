@@ -419,7 +419,10 @@ export default function Transactions() {
         visible={transactionToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setTransactionToDelete(null)}>
+        onRequestClose={() => setTransactionToDelete(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
+        // hallazgo 10)
+        aria-label="Cancelar gasto">
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
             <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
