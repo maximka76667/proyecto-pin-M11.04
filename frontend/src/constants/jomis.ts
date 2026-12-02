@@ -12,6 +12,8 @@ export const Jomis = {
   limeBorder: '#C1D636',
   onLime: '#000000',
   roundButton: '#535358',
+  // El mismo rojo que expense-palette.ts, legible sobre el fondo oscuro
+  error: '#FF8A80',
 } as const;
 
 // Colores de persona del diseño (avatares y etiquetas de nombre)
