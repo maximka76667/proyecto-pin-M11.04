@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -331,6 +331,7 @@ function Home({
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState('');
   const [notesDeckOffset, setNotesDeckOffset] = useState(0);
+  const [isHorizontalSwiping, setIsHorizontalSwiping] = useState(false);
   const [visualPrefs, setVisualPrefs] = useState<Record<string, NoteVisualPref>>(() =>
     readNoteVisualPrefs(),
   );
@@ -600,7 +601,10 @@ function Home({
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        scrollEnabled={!isHorizontalSwiping}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
@@ -645,6 +649,7 @@ function Home({
               onRemove={handleRemoveNotification}
               onSwapDecision={handleSwapDecision}
               onPaymentDecision={handlePaymentDecision}
+              onSwipeLockChange={setIsHorizontalSwiping}
             />
           )}
         </View>
@@ -677,10 +682,12 @@ function Home({
           ) : (
             <NotesHorizontalDeck
               notes={deckNotes}
+              deckKey={`${notesDeckOffset}-${notes.length}-${deckNotes[0]?.id ?? ''}`}
               visualPrefs={visualPrefs}
               onShiftForward={handleNotesShiftForward}
               onShiftPrev={handleNotesShiftPrev}
               onPreviewFront={openNotePreview}
+              onSwipeLockChange={setIsHorizontalSwiping}
             />
           )}
 
@@ -1094,6 +1101,7 @@ function NotificationsWalletStack({
   onRemove,
   onSwapDecision,
   onPaymentDecision,
+  onSwipeLockChange,
 }: {
   notifications: AppNotification[];
   actingNotifId: string | null;
@@ -1101,6 +1109,7 @@ function NotificationsWalletStack({
   onRemove: (item: AppNotification) => Promise<void> | void;
   onSwapDecision: (item: AppNotification, action: 'accept' | 'reject') => Promise<boolean>;
   onPaymentDecision: (item: AppNotification, action: 'confirm' | 'reject') => Promise<boolean>;
+  onSwipeLockChange: (locked: boolean) => void;
 }) {
   const [cardWidth, setCardWidth] = useState(330);
   const [swipeX] = useState(() => new Animated.Value(0));
@@ -1225,6 +1234,9 @@ function NotificationsWalletStack({
         onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_, g) =>
           !isStackBusy && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+        onPanResponderGrant: () => {
+          onSwipeLockChange(true);
+        },
         onPanResponderMove: (_, g) => {
           if (isStackBusy) return;
           swipeX.setValue(g.dx);
@@ -1232,6 +1244,7 @@ function NotificationsWalletStack({
           activeOpacity.setValue(1 - ratio * 0.45);
         },
         onPanResponderRelease: (_, g) => {
+          onSwipeLockChange(false);
           if (isStackBusy || !activeCard) return;
           const threshold = cardWidth * 0.3;
           if (Math.abs(g.dx) >= threshold || Math.abs(g.vx) > 0.65) {
@@ -1241,6 +1254,7 @@ function NotificationsWalletStack({
           springActiveBack();
         },
         onPanResponderTerminate: () => {
+          onSwipeLockChange(false);
           if (!isStackBusy) {
             springActiveBack();
           }
@@ -1252,6 +1266,7 @@ function NotificationsWalletStack({
       cardWidth,
       dismissActiveWithAnimation,
       isStackBusy,
+      onSwipeLockChange,
       springActiveBack,
       swipeX,
     ],
@@ -1544,22 +1559,30 @@ function NotificationsWalletStack({
 
 function NotesHorizontalDeck({
   notes,
+  deckKey,
   visualPrefs,
   onShiftForward,
   onShiftPrev,
   onPreviewFront,
+  onSwipeLockChange,
 }: {
   notes: ApartmentNote[];
+  deckKey: string;
   visualPrefs: Record<string, NoteVisualPref>;
   onShiftForward: (steps: number) => void;
   onShiftPrev: () => void;
   onPreviewFront: (note: ApartmentNote) => void;
+  onSwipeLockChange: (locked: boolean) => void;
 }) {
   const [stageWidth, setStageWidth] = useState(340);
-  const [panX] = useState(() => new Animated.Value(0));
-  const [doubleAdvanceAnim] = useState(() => new Animated.Value(0));
-  const [isDoubleAdvancing, setIsDoubleAdvancing] = useState(false);
+  // Único valor animado unificado: -1 (swipe derecha), 0 (reposo), +1 (swipe izquierda / 2ª tarjeta), +2 (3ª tarjeta)
+  const [shiftProgress] = useState(() => new Animated.Value(0));
   const [isAnimating, setIsAnimating] = useState(false);
+
+  // Al cambiar de deckKey tras el commit de React, reseteamos shiftProgress en el mismo frame sin saltos ni desincronización nativa
+  useLayoutEffect(() => {
+    shiftProgress.setValue(0);
+  }, [deckKey, shiftProgress]);
 
   const count = notes.length;
   const visibleCount = Math.min(count, 3);
@@ -1570,85 +1593,71 @@ function NotesHorizontalDeck({
         ? stageWidth * 0.56
         : stageWidth * 0.54;
   const stepX = visibleCount === 2 ? stageWidth * 0.44 : stageWidth * 0.23;
-  const swipeDistance = Math.max(cardWidth * 1.15, 190);
+  const swipeDistance = Math.max(cardWidth * 1.12, 185);
 
-  const runSwipeLeft = useCallback(() => {
-    if (isAnimating || count <= 1) return;
-    setIsAnimating(true);
-    Animated.timing(panX, {
-      toValue: -swipeDistance,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start(() => {
-      onShiftForward(1);
-      panX.setValue(0);
-      setIsAnimating(false);
-    });
-  }, [count, isAnimating, onShiftForward, panX, swipeDistance]);
-
-  const runSwipeRight = useCallback(() => {
-    if (isAnimating || count <= 1) return;
-    setIsAnimating(true);
-    Animated.timing(panX, {
-      toValue: swipeDistance,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start(() => {
-      onShiftPrev();
-      panX.setValue(0);
-      setIsAnimating(false);
-    });
-  }, [count, isAnimating, onShiftPrev, panX, swipeDistance]);
-
-  // Al pulsar la 3ª tarjeta: las 2 de delante se esconden a la izquierda y la 3ª avanza al frente
-  const runAdvanceTwo = useCallback(() => {
-    if (isAnimating || count < 3) return;
-    setIsAnimating(true);
-    setIsDoubleAdvancing(true);
-    doubleAdvanceAnim.setValue(0);
-    Animated.timing(doubleAdvanceAnim, {
-      toValue: 1,
-      duration: 270,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start(() => {
-      onShiftForward(2);
-      doubleAdvanceAnim.setValue(0);
-      setIsDoubleAdvancing(false);
-      setIsAnimating(false);
-    });
-  }, [count, doubleAdvanceAnim, isAnimating, onShiftForward]);
+  const animateShiftTo = useCallback(
+    (target: -1 | 1 | 2, duration: number) => {
+      if (isAnimating || count <= 1) return;
+      if (target === 2 && count < 3) return;
+      setIsAnimating(true);
+      onSwipeLockChange(false);
+      Animated.timing(shiftProgress, {
+        toValue: target,
+        duration,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }).start(({ finished }) => {
+        setIsAnimating(false);
+        if (!finished) {
+          shiftProgress.setValue(0);
+          return;
+        }
+        if (target === -1) {
+          onShiftPrev();
+        } else {
+          onShiftForward(target);
+        }
+      });
+    },
+    [count, isAnimating, onShiftForward, onShiftPrev, onSwipeLockChange, shiftProgress],
+  );
 
   const springCenter = useCallback(() => {
-    Animated.spring(panX, {
+    onSwipeLockChange(false);
+    Animated.spring(shiftProgress, {
       toValue: 0,
       friction: 7,
-      tension: 100,
+      tension: 110,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [panX]);
+  }, [onSwipeLockChange, shiftProgress]);
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_, g) =>
-          !isAnimating && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.15,
+          !isAnimating && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.15,
+        onPanResponderGrant: () => {
+          onSwipeLockChange(true);
+        },
         onPanResponderMove: (_, g) => {
           if (isAnimating) return;
-          const factor = count > 1 ? 1 : 0.22;
-          panX.setValue(g.dx * factor);
+          const factor = count > 1 ? 1 : 0.2;
+          const normalized = Math.max(-1, Math.min(1, (-g.dx * factor) / swipeDistance));
+          shiftProgress.setValue(normalized);
         },
         onPanResponderRelease: (_, g) => {
-          if (isAnimating) return;
-          if (count > 1 && (g.dx < -55 || g.vx < -0.45)) {
-            runSwipeLeft();
+          if (isAnimating) {
+            onSwipeLockChange(false);
             return;
           }
-          if (count > 1 && (g.dx > 55 || g.vx > 0.45)) {
-            runSwipeRight();
+          if (count > 1 && (g.dx < -48 || g.vx < -0.4)) {
+            animateShiftTo(1, 195);
+            return;
+          }
+          if (count > 1 && (g.dx > 48 || g.vx > 0.4)) {
+            animateShiftTo(-1, 195);
             return;
           }
           springCenter();
@@ -1656,11 +1665,81 @@ function NotesHorizontalDeck({
         onPanResponderTerminate: () => {
           if (!isAnimating) {
             springCenter();
+          } else {
+            onSwipeLockChange(false);
           }
         },
       }),
-    [count, isAnimating, panX, runSwipeLeft, runSwipeRight, springCenter],
+    [
+      animateShiftTo,
+      count,
+      isAnimating,
+      onSwipeLockChange,
+      shiftProgress,
+      springCenter,
+      swipeDistance,
+    ],
   );
+
+  // Interpolaciones fijas por slot (nunca cambian de grafo en NativeAnimatedModule -> cero tarjetas perdidas)
+  const slotAnims = useMemo(() => {
+    const slot1RightX = visibleCount >= 3 ? stepX * 2 : stepX;
+    const next1BaseX = visibleCount >= 3 ? stepX * 2 : stepX;
+    const next1EndX = visibleCount >= 3 ? stepX : stepX;
+
+    return {
+      prevX: shiftProgress.interpolate({
+        inputRange: [-1, 0],
+        outputRange: [0, -cardWidth - 20],
+        extrapolate: 'clamp',
+      }),
+      prevOpacity: shiftProgress.interpolate({
+        inputRange: [-1, -0.04, 0],
+        outputRange: [1, 1, 0],
+        extrapolate: 'clamp',
+      }),
+      slot0X: shiftProgress.interpolate({
+        inputRange: [-1, 0, 1, 2],
+        outputRange: [stepX, 0, -swipeDistance, -swipeDistance],
+        extrapolate: 'clamp',
+      }),
+      slot0Opacity: shiftProgress.interpolate({
+        inputRange: [-1, 0, 0.55, 1, 2],
+        outputRange: [1, 1, 0.96, 0, 0],
+        extrapolate: 'clamp',
+      }),
+      slot1X: shiftProgress.interpolate({
+        inputRange: [-1, 0, 1, 2],
+        outputRange: [slot1RightX, stepX, 0, -swipeDistance],
+        extrapolate: 'clamp',
+      }),
+      slot1Opacity: shiftProgress.interpolate({
+        inputRange: [-1, 0, 1, 1.55, 2],
+        outputRange: [1, 1, 1, 0.96, 0],
+        extrapolate: 'clamp',
+      }),
+      slot2X: shiftProgress.interpolate({
+        inputRange: [-1, 0, 1, 2],
+        outputRange: [stepX * 2, stepX * 2, stepX, 0],
+        extrapolate: 'clamp',
+      }),
+      next1X: shiftProgress.interpolate({
+        inputRange: [0, 1, 2],
+        outputRange: [next1BaseX, next1BaseX, next1EndX],
+        extrapolate: 'clamp',
+      }),
+      next1Opacity: shiftProgress.interpolate({
+        inputRange: [0, 0.04, 1, 2],
+        outputRange: [0, 1, 1, 1],
+        extrapolate: 'clamp',
+      }),
+      next2Opacity: shiftProgress.interpolate({
+        inputRange: [0, 1, 1.04, 2],
+        outputRange: [0, 0, 1, 1],
+        extrapolate: 'clamp',
+      }),
+    };
+  }, [cardWidth, shiftProgress, stepX, swipeDistance, visibleCount]);
 
   const handleCardTap = (note: ApartmentNote, slot: number) => {
     if (isAnimating) return;
@@ -1669,40 +1748,18 @@ function NotesHorizontalDeck({
       return;
     }
     if (slot === 1) {
-      runSwipeLeft();
+      animateShiftTo(1, 210);
       return;
     }
-    runAdvanceTwo();
+    animateShiftTo(2, 260);
   };
 
-  const leftProgress = panX.interpolate({
-    inputRange: [-swipeDistance, 0],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-
-  const rightProgress = panX.interpolate({
-    inputRange: [0, swipeDistance],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const visibleNotes = useMemo(() => notes.slice(0, visibleCount), [notes, visibleCount]);
+  const slot0Note = notes[0];
+  const slot1Note = visibleCount >= 2 ? notes[1] : null;
+  const slot2Note = visibleCount >= 3 ? notes[2] : null;
   const prevNote = count > 1 ? notes[count - 1] : null;
-  const nextOneNote = count >= 3 ? notes[3 % count] : null;
+  const nextOneNote = count >= 2 ? notes[visibleCount % count] : null;
   const nextTwoNote = count >= 3 ? notes[4 % count] : null;
-
-  const renderSlots = useMemo(
-    () =>
-      visibleNotes
-        .map((note, slot) => ({
-          note,
-          slot,
-          zIndex: visibleCount - slot + 5,
-        }))
-        .reverse(),
-    [visibleCount, visibleNotes],
-  );
 
   const renderCardContent = (note: ApartmentNote) => {
     const { theme, icon } = resolveNoteVisual(note, visualPrefs);
@@ -1732,8 +1789,32 @@ function NotesHorizontalDeck({
     );
   };
 
+  const renderStaticCard = (note: ApartmentNote) => {
+    const { theme } = resolveNoteVisual(note, visualPrefs);
+    return (
+      <View
+        style={[styles.noteCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+        {renderCardContent(note)}
+      </View>
+    );
+  };
+
+  const renderInteractiveCard = (note: ApartmentNote, slot: number) => {
+    const { theme } = resolveNoteVisual(note, visualPrefs);
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Nota de ${note.creator.full_name}: ${note.content}`}
+        onPress={() => handleCardTap(note, slot)}
+        style={[styles.noteCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+        {renderCardContent(note)}
+      </Pressable>
+    );
+  };
+
   return (
     <View
+      {...panResponder.panHandlers}
       style={styles.notesFanStage}
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width;
@@ -1741,8 +1822,10 @@ function NotesHorizontalDeck({
           setStageWidth(w);
         }
       }}>
-      {isDoubleAdvancing && nextTwoNote ? (
-        <View
+      {/* Capa de fondo 2 (se descubre en 2*stepX al pulsar la 3ª tarjeta) */}
+      {nextTwoNote ? (
+        <Animated.View
+          key="slot-next-2"
           pointerEvents="none"
           style={[
             styles.fanCardSlot,
@@ -1750,151 +1833,90 @@ function NotesHorizontalDeck({
               width: cardWidth,
               zIndex: 2,
               elevation: 2,
+              opacity: slotAnims.next2Opacity,
               transform: [{ translateX: stepX * 2 }],
             },
           ]}>
-          {(() => {
-            const { theme } = resolveNoteVisual(nextTwoNote, visualPrefs);
-            return (
-              <View
-                style={[
-                  styles.noteCard,
-                  { backgroundColor: theme.background, borderColor: theme.border },
-                ]}>
-                {renderCardContent(nextTwoNote)}
-              </View>
-            );
-          })()}
-        </View>
+          {renderStaticCard(nextTwoNote)}
+        </Animated.View>
       ) : null}
 
+      {/* Capa de fondo 1 (se descubre al deslizar a la izquierda o avanzar 2) */}
       {nextOneNote ? (
         <Animated.View
+          key="slot-next-1"
           pointerEvents="none"
           style={[
             styles.fanCardSlot,
             {
               width: cardWidth,
-              zIndex: 3,
-              elevation: 3,
-              opacity: isDoubleAdvancing
-                ? 1
-                : leftProgress.interpolate({
-                    inputRange: [0, 0.04, 1],
-                    outputRange: [0, 1, 1],
-                  }),
-              transform: [
-                {
-                  translateX: isDoubleAdvancing
-                    ? doubleAdvanceAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [stepX * 2, stepX],
-                      })
-                    : stepX * 2,
-                },
-              ],
+              zIndex: 4,
+              elevation: 4,
+              opacity: slotAnims.next1Opacity,
+              transform: [{ translateX: slotAnims.next1X }],
             },
           ]}>
-          {(() => {
-            const { theme } = resolveNoteVisual(nextOneNote, visualPrefs);
-            return (
-              <View
-                style={[
-                  styles.noteCard,
-                  { backgroundColor: theme.background, borderColor: theme.border },
-                ]}>
-                {renderCardContent(nextOneNote)}
-              </View>
-            );
-          })()}
+          {renderStaticCard(nextOneNote)}
         </Animated.View>
       ) : null}
 
-      {renderSlots.map(({ note, slot, zIndex }) => {
-        const { theme } = resolveNoteVisual(note, visualPrefs);
-
-        let translateX: Animated.AnimatedInterpolation<number>;
-        let opacity: Animated.AnimatedInterpolation<number> | number = 1;
-
-        if (isDoubleAdvancing) {
-          if (slot === 0) {
-            translateX = doubleAdvanceAnim.interpolate({
-              inputRange: [0, 0.72, 1],
-              outputRange: [0, -swipeDistance, -swipeDistance],
-            });
-            opacity = doubleAdvanceAnim.interpolate({
-              inputRange: [0, 0.45, 0.72, 1],
-              outputRange: [1, 0.85, 0, 0],
-            });
-          } else if (slot === 1) {
-            translateX = doubleAdvanceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [stepX, -swipeDistance],
-            });
-            opacity = doubleAdvanceAnim.interpolate({
-              inputRange: [0, 0.65, 1],
-              outputRange: [1, 0.8, 0],
-            });
-          } else {
-            translateX = doubleAdvanceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [stepX * 2, 0],
-            });
-          }
-        } else if (slot === 0) {
-          translateX = panX.interpolate({
-            inputRange: [-swipeDistance, 0, swipeDistance],
-            outputRange: [-swipeDistance, 0, stepX],
-            extrapolate: 'clamp',
-          });
-          opacity = panX.interpolate({
-            inputRange: [-swipeDistance, -swipeDistance * 0.55, 0],
-            outputRange: [0.15, 0.96, 1],
-            extrapolate: 'clamp',
-          });
-        } else if (slot === 1) {
-          translateX = panX.interpolate({
-            inputRange: [-swipeDistance, 0, swipeDistance],
-            outputRange: [0, stepX, visibleCount >= 3 ? stepX * 2 : stepX],
-            extrapolate: 'clamp',
-          });
-        } else {
-          translateX = leftProgress.interpolate({
-            inputRange: [0, 1],
-            outputRange: [stepX * 2, stepX],
-          });
-        }
-
-        return (
-          <Animated.View
-            key={note.id}
-            {...(slot === 0 ? panResponder.panHandlers : {})}
-            style={[
-              styles.fanCardSlot,
-              {
-                width: cardWidth,
-                zIndex,
-                elevation: zIndex,
-                opacity,
-                transform: [{ translateX }],
-              },
-            ]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Nota de ${note.creator.full_name}: ${note.content}`}
-              onPress={() => handleCardTap(note, slot)}
-              style={[
-                styles.noteCard,
-                { backgroundColor: theme.background, borderColor: theme.border },
-              ]}>
-              {renderCardContent(note)}
-            </Pressable>
-          </Animated.View>
-        );
-      })}
-
-      {prevNote && !isDoubleAdvancing ? (
+      {/* Slot 2 (derecha, z-index 6) */}
+      {slot2Note ? (
         <Animated.View
+          key="slot-2"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 6,
+              elevation: 6,
+              transform: [{ translateX: slotAnims.slot2X }],
+            },
+          ]}>
+          {renderInteractiveCard(slot2Note, 2)}
+        </Animated.View>
+      ) : null}
+
+      {/* Slot 1 (centro, z-index 8) */}
+      {slot1Note ? (
+        <Animated.View
+          key="slot-1"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 8,
+              elevation: 8,
+              opacity: slotAnims.slot1Opacity,
+              transform: [{ translateX: slotAnims.slot1X }],
+            },
+          ]}>
+          {renderInteractiveCard(slot1Note, 1)}
+        </Animated.View>
+      ) : null}
+
+      {/* Slot 0 (izquierda, frontal, z-index 10) */}
+      {slot0Note ? (
+        <Animated.View
+          key="slot-0"
+          style={[
+            styles.fanCardSlot,
+            {
+              width: cardWidth,
+              zIndex: 10,
+              elevation: 10,
+              opacity: slotAnims.slot0Opacity,
+              transform: [{ translateX: slotAnims.slot0X }],
+            },
+          ]}>
+          {renderInteractiveCard(slot0Note, 0)}
+        </Animated.View>
+      ) : null}
+
+      {/* Tarjeta anterior que entra desde la izquierda al hacer swipe a la derecha */}
+      {prevNote ? (
+        <Animated.View
+          key="slot-prev"
           pointerEvents="none"
           style={[
             styles.fanCardSlot,
@@ -1902,32 +1924,11 @@ function NotesHorizontalDeck({
               width: cardWidth,
               zIndex: 20,
               elevation: 20,
-              opacity: rightProgress.interpolate({
-                inputRange: [0, 0.04, 1],
-                outputRange: [0, 1, 1],
-              }),
-              transform: [
-                {
-                  translateX: rightProgress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-cardWidth - 20, 0],
-                  }),
-                },
-              ],
+              opacity: slotAnims.prevOpacity,
+              transform: [{ translateX: slotAnims.prevX }],
             },
           ]}>
-          {(() => {
-            const { theme } = resolveNoteVisual(prevNote, visualPrefs);
-            return (
-              <View
-                style={[
-                  styles.noteCard,
-                  { backgroundColor: theme.background, borderColor: theme.border },
-                ]}>
-                {renderCardContent(prevNote)}
-              </View>
-            );
-          })()}
+          {renderStaticCard(prevNote)}
         </Animated.View>
       ) : null}
     </View>
