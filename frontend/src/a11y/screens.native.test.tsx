@@ -1,14 +1,23 @@
 import type { ComponentType } from 'react';
 import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  isHiddenFromAccessibility,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 // Las reglas de React Native Testing Library para el rol y el nombre que lee el lector de
 // pantalla (VoiceOver / TalkBack): las mismas que usan sus consultas *ByRole
 import {
   computeAccessibleName,
   getRole,
 } from '@testing-library/react-native/dist/helpers/accessibility';
-import { isHostSwitch, isHostTextInput } from '@testing-library/react-native/dist/helpers/host-component-names';
+import {
+  isHostSwitch,
+  isHostTextInput,
+} from '@testing-library/react-native/dist/helpers/host-component-names';
 import type { TestInstance } from 'test-renderer';
 
 import AvailabilityScreen from '@/app/availability';
@@ -26,6 +35,10 @@ import { api } from '@/lib/api';
 import {
   AVISOS,
   COMPAÑEROS,
+  INICIO,
+  NOTAS_DE_SOBRA,
+  SALDAR,
+  TAREAS_RESPUESTAS,
   DEUDAS,
   EVENTOS,
   MI_BALANCE,
@@ -71,7 +84,8 @@ jest.mock('@/lib/api', () => {
   return {
     api,
     ApiError,
-    errorMessage: (error: unknown) => (error instanceof Error ? error.message : 'Error al conectar'),
+    errorMessage: (error: unknown) =>
+      error instanceof Error ? error.message : 'Error al conectar',
     // Con sesión iniciada; el usuario sale del servidor simulado (GET /auth/me)
     hasAuthToken: () => true,
     getCurrentUser: () => api('GET', '/auth/me'),
@@ -112,7 +126,30 @@ type Pantalla = {
   // Un texto que solo sale cuando la pantalla ya ha cargado sus datos, o una función que espera a
   // lo que haga falta (la barra no tiene texto, solo iconos con etiqueta)
   esperar: string | (() => Promise<unknown>);
+  // Lo que se pulsa después de cargar para llegar al estado que se revisa (abrir un diálogo,
+  // desplegar una tarea…): así se revisa también lo que solo sale al interactuar
+  pasos?: () => Promise<void>;
 };
+
+// Pulsa lo que tenga ese texto, como haría el usuario: la pulsación llega al pulsable que lo
+// contiene. Si hay varios, el primero
+async function pulsar(texto: string) {
+  const [elemento] = await screen.findAllByText(texto);
+  await fireEvent.press(elemento);
+}
+
+// Pulsa lo que tenga esa etiqueta (botones que solo llevan un icono)
+async function pulsarEtiqueta(etiqueta: string) {
+  const [elemento] = await screen.findAllByLabelText(etiqueta);
+  await fireEvent.press(elemento);
+}
+
+// Abre el diálogo de confirmación de una acción de la tarjeta de saldar cuentas
+async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
+  await pulsar(fila);
+  await pulsar(boton);
+  await screen.findByText(titulo);
+}
 
 // Cada pantalla rediseñada, cargada, con los mismos datos que en el Método 1. Una pantalla nueva
 // es una entrada más
@@ -183,7 +220,11 @@ const PANTALLAS: Pantalla[] = [
     Componente: Transactions,
     ruta: '/transactions',
     params: { newExpense: '1' },
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE, '/apartments/': COMPAÑEROS },
+    respuestas: {
+      '/expenses': MOVIMIENTOS,
+      '/transactions/': MI_BALANCE,
+      '/apartments/': COMPAÑEROS,
+    },
     esperar: 'Carla Ruiz',
   },
   {
@@ -210,6 +251,186 @@ const PANTALLAS: Pantalla[] = [
     Componente: Tutorial,
     ruta: '/tutorial',
     esperar: 'Organiza tu casa.',
+  },
+
+  // ── Lo que sale al interactuar: diálogos, tarjetas desplegadas, formularios ──
+  {
+    nombre: 'Inicio · nueva nota',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: INICIO,
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsarEtiqueta('Añadir nota');
+      await screen.findByText('Nueva nota');
+    },
+  },
+  {
+    nombre: 'Inicio · nota abierta',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: INICIO,
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // Una nota mía: así sale también el botón de borrarla
+      await pulsar('Queda poco detergente');
+      await screen.findByText('Borrar nota para todos');
+    },
+  },
+  {
+    nombre: 'Inicio · borrar nota',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: INICIO,
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsar('Queda poco detergente');
+      await pulsar('Borrar nota para todos');
+      await screen.findByText('¿Borrar esta nota?');
+    },
+  },
+  {
+    nombre: 'Inicio · aviso abierto',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: INICIO,
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // Se abre pulsando su texto (el título no es pulsable). Como no estaba leído, al abrirlo se
+      // marca como leído y sale de la lista: el título que queda es el del diálogo
+      await pulsar('Te toca regar las plantas');
+      await waitFor(() =>
+        expect(jest.mocked(api)).toHaveBeenCalledWith('PATCH', '/notifications/n4/read'),
+      );
+      await screen.findByText('Nueva tarea asignada');
+    },
+  },
+  {
+    nombre: 'Inicio · todas las notas',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { ...INICIO, '/notes': NOTAS_DE_SOBRA },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsar('ver más >');
+      await screen.findByText('ver menos >');
+    },
+  },
+  {
+    nombre: 'Tareas · completadas',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Completadas · 1');
+      await screen.findByText('Barrer la cocina');
+    },
+  },
+  {
+    nombre: 'Tareas · tarea por verificar desplegada',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Sacar la basura');
+      await screen.findByText('Ver todos los detalles');
+    },
+  },
+  {
+    nombre: 'Tareas · rechazar tarea',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Sacar la basura');
+      // El botón: detrás de la fila hay también un texto «Rechazar» (el que se ve al deslizar)
+      await fireEvent.press(await screen.findByRole('button', { name: 'Rechazar' }));
+      await screen.findByText('Rechazar tarea');
+    },
+  },
+  {
+    nombre: 'Dinero · detalle de un gasto',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await screen.findByText('Editar gasto');
+    },
+  },
+  {
+    nombre: 'Dinero · confirmar borrado',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Eliminar gasto');
+      await screen.findByText('¿Quieres eliminar este gasto?');
+    },
+  },
+  {
+    nombre: 'Dinero · avisar de un pago',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: SALDAR,
+    esperar: 'Carla Ruiz',
+    pasos: () => abrirConfirmacion('10,00 €', 'He realizado el pago', '¿Has realizado el pago?'),
+  },
+  {
+    nombre: 'Dinero · confirmar un pago recibido',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: SALDAR,
+    esperar: 'Carla Ruiz',
+    pasos: () =>
+      abrirConfirmacion(
+        '5,00 €',
+        'Confirmar pago recibido',
+        '¿Confirmas que has recibido el pago?',
+      ),
+  },
+  {
+    nombre: 'Movimientos · detalle de un gasto',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await screen.findByText('Editar gasto');
+    },
+  },
+  {
+    nombre: 'Movimientos · editar gasto',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS, '/apartments/': COMPAÑEROS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Editar gasto');
+      await screen.findByText('Guardar cambios');
+    },
+  },
+  {
+    nombre: 'Movimientos · confirmar borrado',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Eliminar gasto');
+      await screen.findByText('Eliminar movimiento');
+    },
   },
 ];
 
@@ -239,7 +460,8 @@ function problemasDe(elemento: TestInstance): string[] {
   const pulsable = esPulsable(elemento);
   const rol = getRole(elemento);
   const nombre = nombreDe(elemento);
-  if (pulsable && elemento.props.accessible === false) problemas.push('no lo alcanza el lector de pantalla (accessible={false})');
+  if (pulsable && elemento.props.accessible === false)
+    problemas.push('no lo alcanza el lector de pantalla (accessible={false})');
   if (pulsable && rol === 'none') problemas.push('sin rol');
   if (!nombre) problemas.push('sin nombre');
   return problemas;
@@ -249,7 +471,11 @@ function problemasDe(elemento: TestInstance): string[] {
 function describir(elemento: TestInstance): string {
   const nombre = nombreDe(elemento);
   const rol = getRole(elemento);
-  const tipo = isHostTextInput(elemento) ? 'campo de texto' : isHostSwitch(elemento) ? 'interruptor' : 'pulsable';
+  const tipo = isHostTextInput(elemento)
+    ? 'campo de texto'
+    : isHostSwitch(elemento)
+      ? 'interruptor'
+      : 'pulsable';
   return `${tipo} «${nombre || '(sin nombre)'}» rol=${rol}`;
 }
 
@@ -278,10 +504,13 @@ describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa',
     );
     if (typeof pantalla.esperar === 'string') await screen.findAllByText(pantalla.esperar);
     else await pantalla.esperar();
+    await pantalla.pasos?.();
 
-    const interactivos = (screen.root?.queryAll(
-      (elemento) => esPulsable(elemento) || isHostTextInput(elemento) || isHostSwitch(elemento),
-    ) ?? []).filter((elemento) => !isHiddenFromAccessibility(elemento));
+    const interactivos = (
+      screen.root?.queryAll(
+        (elemento) => esPulsable(elemento) || isHostTextInput(elemento) || isHostSwitch(elemento),
+      ) ?? []
+    ).filter((elemento) => !isHiddenFromAccessibility(elemento));
 
     // Que se haya encontrado algo: si no, la prueba pasaría sin revisar nada
     expect(interactivos.length).toBeGreaterThan(0);

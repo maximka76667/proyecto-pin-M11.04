@@ -1063,9 +1063,8 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontWeight: '300',
     lineHeight: 44,
-    // Inclinado y en lima, para que destaque
+    // En lima, para que destaque
     color: C.accent,
-    transform: [{ skewX: '-10deg' }],
   },
   // Texto secundario bajo el título: pequeño, fino y de un blanco apagado, para que no compita con él
   // Una fila de la altura del botón, al pie de la tarjeta, con lo que lleve centrado

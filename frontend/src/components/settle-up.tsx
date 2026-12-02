@@ -293,6 +293,7 @@ export function SettleUpCard({
 
                   return (
                     <Pressable
+                      accessibilityRole="button"
                       key={accion}
                       onPress={() => {
                         setDialogo({ accion, deuda: selected });
@@ -335,8 +336,17 @@ export function SettleUpCard({
         animationType="fade"
         onRequestClose={cerrarDialogo}
         aria-label={dialogo ? TEXTOS[dialogo.accion].titulo : undefined}>
-        <Pressable style={styles.dialogBackdrop} onPress={cerrarDialogo}>
-          <Pressable style={styles.dialog} onPress={() => undefined}>
+        {/* Tocar fuera la cierra. Eran dos Pressable, uno dentro del otro: en iOS un pulsable es un
+            único elemento para VoiceOver, que leía todo de un tirón y no llegaba a sus botones.
+            Ahora el fondo es un botón «Cerrar» detrás y el diálogo, una vista normal (RNF-02, hallazgo 33) */}
+        <View style={styles.dialogBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+            style={StyleSheet.absoluteFill}
+            onPress={cerrarDialogo}
+          />
+          <View style={styles.dialog}>
             <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
             <View style={styles.dialogActions}>
@@ -354,8 +364,8 @@ export function SettleUpCard({
                 {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
               </Button>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       <Portal>

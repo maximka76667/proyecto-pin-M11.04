@@ -212,10 +212,16 @@ export default function Movements() {
             <Text style={styles.paidBy}>¿Quieres eliminar este gasto?</Text>
             {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
             <View style={styles.actions}>
-              <Pressable onPress={() => setDeleteTarget(null)} style={styles.cancelButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDeleteTarget(null)}
+                style={styles.cancelButton}>
                 <Text style={styles.name}>Cancelar</Text>
               </Pressable>
-              <Pressable onPress={() => void deleteMovement()} style={styles.deleteButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteMovement()}
+                style={styles.deleteButton}>
                 <Text style={styles.deleteButtonText}>Eliminar</Text>
               </Pressable>
             </View>

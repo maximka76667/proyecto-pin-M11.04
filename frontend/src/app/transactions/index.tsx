@@ -436,10 +436,16 @@ export default function Transactions() {
             <Text style={styles.confirmationTitle}>Cancelar gasto</Text>
             <Text style={styles.confirmationMessage}>¿Quieres eliminar este gasto?</Text>
             <View style={styles.confirmationActions}>
-              <Pressable onPress={() => setTransactionToDelete(null)} style={styles.cancelButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTransactionToDelete(null)}
+                style={styles.cancelButton}>
                 <Text style={styles.cancelButtonText}>No</Text>
               </Pressable>
-              <Pressable onPress={() => void deleteTransaction()} style={styles.deleteButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteTransaction()}
+                style={styles.deleteButton}>
                 <Text style={styles.deleteButtonText}>Sí, eliminar</Text>
               </Pressable>
             </View>

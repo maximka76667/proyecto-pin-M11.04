@@ -150,6 +150,13 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 25 | Method 3 · Saldar cuentas (native) | Debt rows without role | (Method 3) | Fixed and confirmed (2026-12-02) |
 | 26 | Method 3 · Movimientos (native) | Back arrow without role or name; rows without role | (Method 3) | Fixed and confirmed (2026-12-02) |
 | 27 | Method 3 · Nuevo gasto (native) | Whole form read as one element (nested pressables); ✕ without role or name; chips, people, buttons without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 28 | Method 3 · Inicio · note dialogs (native) | Close ✕ without role or name; "Compartir nota", "Borrar nota para todos" without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 29 | Method 3 · Inicio · delete note (native) | "Cancelar" and "Borrar" without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 30 | Method 3 · Inicio · notification dialog (native) | Close ✕ without role or name | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 31 | Method 3 · Expense detail (native) | Whole sheet read as one element (nested pressables); Editar/Eliminar/Cerrar without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 32 | Method 3 · Dinero · delete confirmation (native) | "No" / "Sí, eliminar" without role | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 33 | Method 3 · Settle up (native) | Debt action buttons without role; confirmation dialog read as one element | (Method 3) | Fixed and confirmed (2026-12-02) |
+| 34 | Method 3 · Movimientos · delete confirmation (native) | "Cancelar" / "Eliminar" without role | (Method 3) | Fixed and confirmed (2026-12-02) |
 
 Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
 
@@ -190,4 +197,6 @@ Test: `frontend/src/a11y/screens.native.test.tsx` (React Native Testing Library 
 | First run, Tareas only | 1 | 0 | 1 | 2 (finding 20) |
 | After fix 20 | 1 | 1 | 0 | 0 |
 | 11 loaded states | 11 | 3 | 8 | ~90 (findings 21-27) |
-| After fixes 21-27 | 11 | **11** | 0 | 0 |
+| After fixes 21-27 | 11 | 11 | 0 | 0 |
+| + 15 states reached by pressing (dialogs, expanded cards, forms) | 26 | 15 | 11 | findings 28-34 (and 3 test-step corrections) |
+| After fixes 28-34 | 26 | **26** | 0 | 0 |

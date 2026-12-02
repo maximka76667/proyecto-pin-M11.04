@@ -85,7 +85,7 @@ function Action({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.item}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.item}>
       <View style={[styles.itemIcon, destructive && styles.itemIconDelete]}>
         <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
       </View>
@@ -107,8 +107,17 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
       animationType="fade"
       onRequestClose={onClose}
       aria-label="Detalle del movimiento">
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => undefined}>
+      {/* Tocar fuera la cierra. Eran dos Pressable, uno dentro del otro: en iOS un pulsable es un
+          único elemento para VoiceOver, que leía todo de un tirón y no llegaba a sus botones.
+          Ahora el fondo es un botón «Cerrar» detrás y la hoja, una vista normal (RNF-02, hallazgo 31) */}
+      <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View style={styles.sheet}>
           {entry ? (
             <SheetContent
               entry={entry}
@@ -118,8 +127,8 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
               onDelete={onDelete}
             />
           ) : null}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -239,7 +248,7 @@ function SheetContent({
           </>
         )
       ) : null}
-      <Pressable onPress={onClose} style={styles.close}>
+      <Pressable accessibilityRole="button" onPress={onClose} style={styles.close}>
         <Text style={styles.closeText}>Cerrar</Text>
       </Pressable>
     </>

@@ -389,7 +389,11 @@ function Home({ name, userId }: { name: string; userId: string }) {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nueva nota</Text>
-              <Pressable onPress={() => setComposerVisible(false)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setComposerVisible(false)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
@@ -408,6 +412,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <Text style={styles.characterCount}>{noteContent.length}/280</Text>
             {notesError ? <Text style={styles.errorText}>{notesError}</Text> : null}
             <Pressable
+              accessibilityRole="button"
               disabled={!noteContent.trim() || savingNote}
               onPress={() => void saveNote()}
               style={[
@@ -435,13 +440,18 @@ function Home({ name, userId }: { name: string; userId: string }) {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nota de {selectedNote?.creator.full_name}</Text>
-              <Pressable onPress={() => setSelectedNote(null)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setSelectedNote(null)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
             <Text style={styles.selectedNoteContent}>{selectedNote?.content}</Text>
             {selectedNote?.created_by === userId ? (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => askToRemoveNote(selectedNote)}
                 style={[styles.saveButton, styles.deleteButton]}>
                 <Text style={styles.saveButtonText}>Borrar nota para todos</Text>
@@ -471,7 +481,11 @@ function Home({ name, userId }: { name: string; userId: string }) {
                 ) : null}
                 <Text style={styles.modalTitle}>{selectedNotification?.title}</Text>
               </View>
-              <Pressable onPress={() => setSelectedNotification(null)} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={() => setSelectedNotification(null)}
+                hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={22} color={C.text} />
               </Pressable>
             </View>
@@ -518,12 +532,14 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
             <View style={styles.confirmActions}>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
                 onPress={cancelRemoveNote}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
                 onPress={() => void removeNote()}
                 style={[styles.saveButton, styles.deleteButton]}>
