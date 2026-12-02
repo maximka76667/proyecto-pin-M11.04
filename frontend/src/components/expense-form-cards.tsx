@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: Overlay.backdrop,
   },
   card: {
     width: '100%',

@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import {
   balanceText,
   categoryLabel,
@@ -243,7 +244,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.68)',
+    backgroundColor: Overlay.backdrop,
   },
   sheet: {
     width: '100%',
@@ -262,7 +263,7 @@ const styles = StyleSheet.create({
     height: 5,
     marginBottom: 20,
     borderRadius: 999,
-    backgroundColor: '#656565',
+    backgroundColor: ExpensePalette.handle,
   },
   header: {
     flexDirection: 'row',
@@ -351,9 +352,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
-  itemIconDelete: { backgroundColor: '#49342F' },
+  itemIconDelete: { backgroundColor: ExpensePalette.peach },
   itemText: {
     flex: 1,
     fontSize: 16,
@@ -374,7 +375,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 6,
     borderRadius: 15,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
 });

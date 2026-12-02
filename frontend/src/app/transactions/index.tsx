@@ -12,6 +12,7 @@ import { EditExpenseCard, NewExpenseCard } from '@/components/expense-form-cards
 import { SettleUpCard } from '@/components/settle-up';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
@@ -548,8 +549,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: C.onPrimary,
   },
-  balanceMessageButton: { flex: 1 },
-  balanceMessage: { fontFamily: FONT, fontSize: 11, color: C.secondary },
   // 44 de alto: zona táctil mínima (PA-1698.03)
   pillButton: {
     minHeight: 44,
@@ -582,7 +581,6 @@ const styles = StyleSheet.create({
     lineHeight: 34,
     color: C.text,
   },
-  sectionTitle: { fontFamily: FONT, fontSize: 21, fontWeight: '600', color: C.text },
   // El relleno lleva la zona táctil a 44 de alto y el margen negativo lo compensa, para no mover
   // nada de sitio (PA-1698.03)
   seeMore: {
@@ -662,7 +660,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   confirmation: {
     width: '100%',
@@ -682,7 +680,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   cancelButtonText: { fontFamily: FONT, fontSize: 15, color: C.text },
   deleteButton: {
@@ -691,7 +689,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#B3261E',
+    backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 15, fontWeight: '700', color: C.text },
   snackbar: { backgroundColor: C.surface },

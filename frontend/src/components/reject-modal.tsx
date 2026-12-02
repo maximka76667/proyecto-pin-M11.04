@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 // Lo mismo que pide el servidor y la pantalla de verificación
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   card: {
     width: '100%',

@@ -10,6 +10,7 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 - [x] **Colours, merge:** each colour written once in `BaseColors` (34 values, checked: no duplicates); transparent versions through `withAlpha` (checked: reproduces the 11 previous `rgba` values exactly).
 - [x] **Default design:** the dark lime design is `Theme`; `Jomis` is an alias; `Colors` / `useTheme()` return it. `ExpensePalette` takes the shared colours from `Theme`.
 - [x] **Not RNF-02, found on the way:** web crash `Cannot read properties of undefined (reading 'outline')` fixed. Cause: a merge left the bottom bar with old Material icon names that the redesigned `NavigationIcon` does not know. Fixed in `frontend/src/lib/navigation.ts` (icon typed as `NavigationIconName`). In `bottom-nav.tsx`, the active tab now uses the tested rule `isTabActive`, and dead code was removed.
+- [x] **Not RNF-02, found on the way:** `npx tsc --noEmit` failed with duplicate style keys in `frontend/src/app/transactions/index.tsx` (`balanceMessage`, `sectionTitle`). Same merge `7b5c45b`: it kept the redesign's styles and the tutorial branch's old ones, and the old ones (written later) won at runtime. Removed the old ones and an unused `balanceMessageButton`. **Visible change, intended:** the balance message and the MOVIMIENTOS / ESCÁNER titles now use the redesign's styles.
 
 ## 2. Checks to run now (the user runs them)
 
@@ -20,8 +21,8 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 
 ## 3. Decisions pending
 
-- [ ] **Unread dot on the "Tú" tab:** nothing fetches the count, so the dot never shows (looks lost in a merge). Wire it back up or remove the leftovers.
-- [ ] **Screens on the light `Palette` (34 files) and on `ExpensePalette` (19 files):** they keep the earlier designs. Converting them to the default dark lime `Theme` is a visual redesign, not part of the colour move. Decide if and when.
+- [ ] **Unread dot on the "Tú" tab:** undecided. Nothing fetches the count, so the dot never shows (looks lost in a merge). Wire it back up or remove the leftovers. Not part of RNF-02 and does not block it; until then lint warns about `fetchUnreadCount` / `setUnread`.
+- [x] **Design to validate (decided 2026-12-02):** the project is in its design stage; for RNF-02 **all pages are assumed dark**, with the dark lime `Theme` as the design. The screens that still use the light `Palette` (34 files) or `ExpensePalette` (19 files) will be converted by the redesign, not by this work.
 - [ ] **Screen list for RNF-02**, to agree with the group (section 6 of the working file).
 - [ ] **Lighthouse:** the new memoria text drops it; confirm.
 - [ ] **Exact delivery date.**
@@ -31,13 +32,17 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 
 ### 4.1 Colours, step 2
 
-- [ ] Replace the remaining colour literals in about 28 component files (about 90 literals) with names from `theme.ts`. Add a name to `BaseColors` / a group for each colour that is missing. No screen should change appearance. Do it in groups (light screens, dark screens, shared components) and check after each.
-- [ ] Final check: no colour literal left outside `theme.ts` (a `grep` over `frontend/src`, test files excluded).
+- [ ] Replace the remaining colour literals in about 28 component files (about 90 literals) with names from `theme.ts`. Add a name to `BaseColors` / a group for each colour that is missing. No screen should change appearance. Do it in groups (dark screens, shared components, then light screens) and check after each. The light screens will be redone by the redesign, so their literals are the lowest priority.
+  - [x] Group 1a (2026-12-02): `transactions/index.tsx`, `transactions/movements.tsx`, `expense-sheet.tsx`, `expense-form-cards.tsx`, `slide-button.tsx`, `reject-modal.tsx`, `tab-tour.tsx`. New in `theme.ts`: `Overlay.backdrop`, `Glow` (`LIME_GLOW` uses it), `ExpensePalette.danger` and `.handle`, base colour `iron`. Visual change: the dark backdrops of 0.62, 0.68 and 0.72 black became 0.65. `Theme` untouched (adding `#484848` to it would pair it with `border` at 2.58:1 and fail the contrast test).
+  - [ ] Group 1b: the other dark files (`chores.tsx`, `availability.tsx`, `index.tsx`, `trail-fill.tsx`, `week-picker.tsx`).
+  - [ ] Group 2: shared light components and light screens.
+- [ ] **Guard test** (permanent, not a one-off `grep`): a Jest test that scans `frontend/src` (test files excluded) and fails if any file other than `theme.ts` writes a colour literal. It fails until step 2 is finished, and afterwards it stops the redesign from bringing hardcoded colours back.
+- [ ] Colours moved in step 2 are named by meaning (`Overlay.backdrop`, `Status.danger`…), so the redesign only changes values in `theme.ts`.
 
 ### 4.2 RNF-02 validation (tasks of the working file)
 
 - [ ] **Task 0, setup:** install `jest-axe` and `@testing-library/react-native` (exact versions to confirm against React 19.3 and Jest 30).
-- [ ] **Task 1, Method 2, contrast:** `frontend/src/constants/theme.contrast.test.ts`. It reads the groups of `theme.ts` and reports the ratio of every text/background pair. Pass: 4.5:1 normal text, 3:1 large text. After step 2 it covers every colour of the app.
+- [ ] **Task 1, Method 2, contrast:** `frontend/src/constants/theme.contrast.test.ts`. It reads `Theme`, the default dark lime design (and the dark groups that take their colours from it), and reports the ratio of every text/background pair. Pass: 4.5:1 normal text, 3:1 large text. The light `Palette` is left out, because all pages are assumed dark.
 - [ ] **Task 2, Method 3:** labels and roles of interactive elements on the agreed native screens (React Native Testing Library).
 - [ ] **Task 3, Method 1:** first prove axe on one screen of the web build in Jest (`react-native-web` + jsdom, a separate Jest project). Then one test per agreed screen.
 - [ ] **Task 4, report:** counts per method, contrast table, violations, bugs and what happened to them, what was not done.

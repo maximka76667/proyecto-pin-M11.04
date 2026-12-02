@@ -14,6 +14,7 @@ import {
 import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glow } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho
@@ -245,7 +246,7 @@ const styles = StyleSheet.create({
   },
   // Con el ratón encima, un brillo más fuerte
   buttonHover: {
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: 'rgba(231, 254, 84, 0.6)' }],
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.limeStrong }],
   },
   text: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
 });

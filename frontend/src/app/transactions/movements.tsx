@@ -9,6 +9,7 @@ import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
 import { EditExpenseCard } from '@/components/expense-form-cards';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
@@ -303,7 +304,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   confirmation: {
     width: '100%',
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   deleteButton: {
     flex: 1,
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#B3261E',
+    backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
 });

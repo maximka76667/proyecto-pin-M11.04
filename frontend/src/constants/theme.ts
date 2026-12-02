@@ -32,6 +32,7 @@ export const BaseColors = {
   gray: '#888888',
   ash: '#B5B3B3',
   silver: '#C5C5C5',
+  iron: '#656565',
 
   // Acento lima
   lime: '#E7FE54',
@@ -148,6 +149,10 @@ export const ExpensePalette = {
   navBackground: withAlpha(B.ash, 0.4),
   backButtonBackground: withAlpha(B.periwinkle, 0.2),
   segment: B.slate,
+  // Fondo de los botones de borrar
+  danger: B.red,
+  // Asa de las hojas que se deslizan desde abajo
+  handle: B.iron,
   peach: B.cocoa,
   sun: B.mustard,
   mint: B.navy,
@@ -179,9 +184,25 @@ export const Palette = {
   error: B.red,
 } as const;
 
+// ─── Capas y brillos ────────────────────────────────────────────────────────────────────
+// Colores con transparencia. No entran en la prueba de contraste: el resultado depende de lo
+// que haya debajo
+
+// Capa oscura detrás de un diálogo, una hoja o el recorrido del tutorial
+export const Overlay = {
+  backdrop: withAlpha(B.black, 0.65),
+} as const;
+
+// Brillos del acento lima
+export const Glow = {
+  lime: withAlpha(B.lime, 0.32),
+  // Más fuerte, con el ratón encima del botón deslizable
+  limeStrong: withAlpha(B.lime, 0.6),
+} as const;
+
 // Brillo lima suave: el mismo para el botón deslizable y para el día seleccionado (antes en glow.ts)
 export const LIME_GLOW: ViewStyle = {
-  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: withAlpha(B.lime, 0.32) }],
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: Glow.lime }],
 };
 
 // ─── Letra y espaciado ──────────────────────────────────────────────────────────────────

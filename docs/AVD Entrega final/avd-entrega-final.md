@@ -37,7 +37,7 @@ Compared with the Entrega 2 plan: Method 3 (React Native Testing Library) is new
 
 ## 4. Open questions (decide before writing tests)
 
-0. **Decided on 2026-12-02: every colour of the app lives in `frontend/src/constants/theme.ts`.** Colours that are not there are moved there with a name; screens never write a colour literal. This is done **before** the final delivery, not after, so the memoria's Method 2 limitation sentence ("Hay 63 colores escritos directamente fuera de `theme.ts` … refactorización posterior a esta entrega") must be rewritten once the move is finished. Done so far: step 1, the palettes `ExpensePalette`, `Jomis`, `PersonColors`/`tone`, `Palette` (onboarding) and `LIME_GLOW` moved into `theme.ts`; the old files only re-export them. Then, also decided on 2026-12-02: **each colour is written once** (`BaseColors`, 34 values; transparent versions come from `withAlpha`), and **the dark lime design is the default** (`Theme`; `Jomis` is an alias; `Colors`/`useTheme()` return it; `ExpensePalette` takes the colours it shares with it from `Theme`). The light `Palette` (UT996) and `ExpensePalette` are earlier designs still used by some screens. No screen changes appearance with these steps. Pending: step 2, the literals left in about 28 component files.
+0. **Decided on 2026-12-02: every colour of the app lives in `frontend/src/constants/theme.ts`.** Colours that are not there are moved there with a name; screens never write a colour literal. This is done **before** the final delivery, not after, so the memoria's Method 2 limitation sentence ("Hay 63 colores escritos directamente fuera de `theme.ts` … refactorización posterior a esta entrega") must be rewritten once the move is finished. Done so far: step 1, the palettes `ExpensePalette`, `Jomis`, `PersonColors`/`tone`, `Palette` (onboarding) and `LIME_GLOW` moved into `theme.ts`; the old files only re-export them. Then, also decided on 2026-12-02: **each colour is written once** (`BaseColors`, 34 values; transparent versions come from `withAlpha`), and **the dark lime design is the default** (`Theme`; `Jomis` is an alias; `Colors`/`useTheme()` return it; `ExpensePalette` takes the colours it shares with it from `Theme`). The light `Palette` (UT996) and `ExpensePalette` are earlier designs still used by some screens. **For RNF-02 all pages are assumed dark** (the project is in its design stage; decided 2026-12-02): the validation targets the dark lime `Theme`, and the light screens will be converted by the redesign. No screen changes appearance with these steps. Pending: step 2, the literals left in about 28 component files.
 1. **The colour count in the memoria does not match my measurement** (becomes moot once decision 0 is finished). The text says "63 colores … en unos 15 archivos". Counting colour literals in `frontend/src` outside `theme.ts` on 2026-12-02:
    - hex values only, test files excluded: **129 in 22 files**;
    - hex and `rgb()`/`rgba()` in quotes, test files excluded: **168 in 31 files, 103 distinct values**.
@@ -84,6 +84,14 @@ Counts per method (passing, failing, test names), the contrast table, the violat
 
 ## 7. Working rules
 
+**Everything must keep working when the new design lands, without rewriting the tests** (asked by the user on 2026-12-02; the project is in its design stage):
+
+- The contrast test never hardcodes colour values or a hand-made pair list. It derives the pairs from the key names of `Theme` (foregrounds: keys starting with `text` or `on`; backgrounds: keys starting with `background` or `surface`) and checks every combination. A changed value or a new key following the convention is tested with no edit. A key that fits neither group makes the test fail with a message asking to name it, never pass silently.
+- A guard test keeps every colour in `theme.ts`: it scans `frontend/src` (test files excluded) and fails if any other file writes a colour literal (`#…`, `rgb(…)`, `rgba(…)`). This is what keeps the contrast test covering the whole app as the redesign adds screens.
+- Colours moved in step 2 get names by meaning (`Overlay.backdrop`, `Status.danger`…), not by today's look, so the redesign changes one value in `theme.ts` and every screen follows.
+- The screen tests (Methods 1 and 3) loop over one `SCREENS` list and check design-independent rules (labels, roles, axe rules). A new screen is one more line in that list.
+- Not automatic, and stated in the memoria: renaming `Theme` keys outside the convention, adding screens to `SCREENS`, and colours painted over transparent layers (not covered by the pair check).
+
 - The user runs every command (tests, installs, git). Give the command; do not run it.
 - Write tests one at a time so the user can correct them; wait for the result before the next.
 - After writing each test, add a row to section 9. After a test fails because of a real problem in the app, add a row to section 10. Do not log mistakes in my own tests.
@@ -104,6 +112,8 @@ On 2026-12-02 these edits were prepared for the Entrega 2 files and **not applie
 
 | Task / case | File | Test | Status |
 |---|---|---|---|
+| Task 1 · RNF-02 Method 2, contrast | `frontend/src/constants/theme.contrast.test.ts` | `cada clave de Theme es texto, fondo, borde o tiene un motivo para no tener pareja`; `cada color de texto onX tiene su fondo X en Theme`; `todos los colores son opacos (#RRGGBB)…`; one `%s sobre %s: al menos %s:1` per pair derived from the key names (13 pairs with today's `Theme`) | passing, 16 tests (run by the user on 2026-12-02). Measured ratios: text on background 17.40, on surface 12.08, on surfaceBehind 14.16; textSecondary 10.08 / 7.00 / 8.20; onLime on lime 18.70 (minimum 4.5); border 4.91 / 3.41 / 3.99; limeBorder 10.72 / 7.45 / 8.72 (minimum 3). Lowest margin: border on surface, 3.41:1 |
+| Guard · RNF-02, all colours in `theme.ts` | `frontend/src/constants/colors.guard.test.ts` | `ningún archivo de src/ fuera de constants/theme.ts escribe un color suelto`; `el detector reconoce los formatos de color y no confunde otros textos` | detector test passing; the guard **fails as expected** (run by the user on 2026-12-02): 106 colour literals outside `theme.ts`, in 27 files. After group 1a: 91 (run by the user on 2026-12-02). It turns green when colour step 2 is finished |
 
 ## 10. Failures and findings
 
