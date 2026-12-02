@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { configureAxe, toHaveNoViolations } from 'jest-axe';
 import type { ComponentType } from 'react';
 import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
@@ -49,7 +49,8 @@ jest.mock('@/lib/api', () => {
   return {
     api,
     ApiError,
-    errorMessage: (error: unknown) => String(error),
+    // Igual que el de la app: el mensaje del error, o «Error al conectar»
+    errorMessage: (error: unknown) => (error instanceof Error ? error.message : 'Error al conectar'),
     // Con sesión iniciada; el usuario sale del servidor simulado, como en la app (GET /auth/me)
     hasAuthToken: () => true,
     getCurrentUser: () => api('GET', '/auth/me'),
@@ -165,6 +166,25 @@ const MIS_HUECOS = [
   { day_of_week: diaDeHoy, start: '09:00', end: '12:00', label: null },
   { day_of_week: diaDeHoy, start: '18:00', end: '20:00', label: 'Gimnasio' },
 ];
+
+// Disponibilidad con acciones: al guardar, el servidor devuelve lo que ha recibido. Y otro día de
+// la semana que no sea hoy, para cambiar de día
+const DISPONIBILIDAD = {
+  '/availability/google/status': { connected: false, configured: true },
+  '/availability/me': (metodo: string) =>
+    metodo === 'PUT'
+      ? {
+          blocks: [...MIS_HUECOS, { day_of_week: diaDeHoy, start: '15:00', end: '16:00', label: null }],
+        }
+      : { blocks: MIS_HUECOS },
+};
+const otroDia = diaDeHoy === 'sunday' ? 'Lunes' : 'Domingo';
+
+// El estado de un control para el lector de pantalla: marcado, seleccionado o pulsado
+const estadoDe = (elemento: HTMLElement) =>
+  elemento.getAttribute('aria-checked') ??
+  elemento.getAttribute('aria-selected') ??
+  elemento.getAttribute('aria-pressed');
 
 // Plan de tareas: con todos los casos de la lista. Una mía, una de Beto, una sin asignar y una ya
 // hecha, de categorías y frecuencias distintas
@@ -345,6 +365,43 @@ const NOTAS = [
   },
 ];
 
+// Inicio con acciones: la nota que devuelve el servidor al crearla y una lista con más de tres
+// notas, para que salga «ver más»
+const NUEVA_NOTA = {
+  id: 'nota-nueva',
+  apartment_id: APARTMENT_ID,
+  created_by: USER_ID,
+  content: 'Hay pizza en la nevera',
+  created_at: `${hoy}T12:00:00.000Z`,
+  creator: { full_name: 'Ana López' },
+};
+const NOTAS_DE_SOBRA = [
+  ...NOTAS,
+  { ...NOTAS[1], id: 'nota3', content: 'Pagad el agua antes del viernes' },
+  { ...NOTAS[0], id: 'nota4', content: 'Se ha roto la persiana del salón' },
+  { ...NOTAS[1], id: 'nota5', content: 'Reunión de piso el domingo' },
+];
+const INICIO = { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes': NOTAS };
+
+// Dinero con la tarjeta de saldar cuentas: lo que contesta el servidor, también al avisar de un
+// pago (POST …/settle) y al confirmarlo o rechazarlo (POST /transactions/<aviso>/confirm|reject)
+const SALDAR = {
+  '/expenses': MOVIMIENTOS,
+  '/transactions/': MI_BALANCE,
+  [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
+  [`/transactions/${APARTMENT_ID}/settle`]: {},
+  '/transactions/aviso-de-pago-1/': {},
+};
+
+// Abre el diálogo de confirmación de una acción de la tarjeta y comprueba que se anuncia como
+// diálogo (WCAG 4.1.2: su función tiene que llegar al lector de pantalla, no solo verse)
+async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
+  await pulsar(fila);
+  await pulsar(boton);
+  await screen.findByText(titulo);
+  await esperarDialogo();
+}
+
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
 type Pantalla = {
@@ -366,6 +423,8 @@ type Pantalla = {
   // Lo que se pulsa después de cargar para llegar al estado que se revisa (abrir un diálogo,
   // desplegar una tarea…). Así axe revisa también lo que solo sale al interactuar
   pasos?: () => Promise<void>;
+  // El servidor falla en todas las peticiones (las variantes «· error del servidor»)
+  fallar?: boolean;
 };
 
 // Pulsa lo que tenga ese texto, como haría el usuario: el clic sube hasta el Pressable que lo
@@ -377,7 +436,13 @@ async function pulsar(texto: string) {
 
 // Pulsa lo que tenga ese nombre accesible (aria-label): para botones que solo llevan un icono
 async function pulsarEtiqueta(nombre: string) {
-  fireEvent.click(await screen.findByLabelText(nombre));
+  const [elemento] = await screen.findAllByLabelText(nombre);
+  fireEvent.click(elemento);
+}
+
+// Escribe en el campo de texto que tenga ese texto de ejemplo
+async function escribir(ejemplo: string, texto: string) {
+  fireEvent.change(await screen.findByPlaceholderText(ejemplo), { target: { value: texto } });
 }
 
 // Espera a que haya un diálogo abierto. Antes termina las animaciones de los Modal, que es cuando
@@ -474,6 +539,80 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
+    nombre: 'Inicio · compartir nota',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: {
+      ...INICIO,
+      '/notes': (metodo: string) => (metodo === 'POST' ? NUEVA_NOTA : NOTAS),
+    },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsarEtiqueta('Añadir nota');
+      await escribir('Escribe algo para tus compañeros...', 'Hay pizza en la nevera');
+      await pulsar('Compartir nota');
+      // La nota nueva sale en la lista y el servidor la ha recibido
+      await screen.findByText('Hay pizza en la nevera');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/notes', {
+        apartment_id: APARTMENT_ID,
+        content: 'Hay pizza en la nevera',
+      });
+    },
+  },
+  {
+    nombre: 'Inicio · aceptar intercambio',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { ...INICIO, '/tasks/swap-requests/': {} },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsar('Aceptar cambio');
+      await screen.findByText('Intercambio aceptado');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/tasks/swap-requests/sw1/accept');
+    },
+  },
+  {
+    nombre: 'Inicio · rechazar intercambio',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { ...INICIO, '/tasks/swap-requests/': {} },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      await pulsar('Rechazar cambio');
+      await screen.findByText('Solicitud rechazada');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/tasks/swap-requests/sw1/reject');
+    },
+  },
+  {
+    nombre: 'Inicio · descartar aviso',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: INICIO,
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // El primero de la lista: la petición de intercambio de Beto
+      await pulsarEtiqueta('Descartar notificación');
+      await waitFor(() =>
+        expect(screen.queryByText('Beto quiere cambiar una tarea')).toBeNull(),
+      );
+      expect(jest.mocked(api)).toHaveBeenCalledWith('PATCH', '/notifications/n1/read');
+    },
+  },
+  {
+    nombre: 'Inicio · todas las notas',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: { ...INICIO, '/notes': NOTAS_DE_SOBRA },
+    esperar: 'Mañana viene el fontanero a las 10',
+    pasos: async () => {
+      // Sin «ver más» solo salen tres
+      expect(screen.queryByText('Reunión de piso el domingo')).toBeNull();
+      await pulsar('ver más >');
+      await screen.findByText('Reunión de piso el domingo');
+      await screen.findByText('ver menos >');
+    },
+  },
+  {
     nombre: 'Disponibilidad',
     Componente: AvailabilityScreen,
     ruta: '/availability',
@@ -483,6 +622,44 @@ const PANTALLAS: Pantalla[] = [
     },
     // Las franjas del día solo salen cuando ya se han leído las horas guardadas
     esperar: 'Mañana',
+  },
+  {
+    nombre: 'Disponibilidad · marcar y guardar',
+    Componente: AvailabilityScreen,
+    ruta: '/availability',
+    respuestas: DISPONIBILIDAD,
+    esperar: 'Mañana',
+    pasos: async () => {
+      await pulsarEtiqueta('Libre a las 15:00');
+      // La hora queda marcada también para el lector de pantalla (hallazgo 1, en vivo)
+      expect(estadoDe(await screen.findByLabelText('Libre a las 15:00'))).toBe('true');
+      await pulsar('Guardar disponibilidad');
+      await screen.findByText('Disponibilidad guardada');
+      expect(jest.mocked(api)).toHaveBeenCalledWith(
+        'PUT',
+        '/availability/me',
+        expect.objectContaining({
+          blocks: expect.arrayContaining([{ day_of_week: diaDeHoy, start: '15:00', end: '16:00' }]),
+        }),
+      );
+    },
+  },
+  {
+    nombre: 'Disponibilidad · otro día',
+    Componente: AvailabilityScreen,
+    ruta: '/availability',
+    respuestas: DISPONIBILIDAD,
+    esperar: 'Mañana',
+    pasos: async () => {
+      await pulsarEtiqueta(otroDia);
+      // Ese día no tiene huecos guardados: ninguna hora sale marcada
+      await waitFor(async () =>
+        expect(estadoDe(await screen.findByLabelText('Libre a las 09:00'))).toBe('false'),
+      );
+      // WCAG 4.1.2 (nombre, función, valor): el día elegido tiene que anunciarse como elegido,
+      // no solo verse distinto
+      expect(estadoDe(await screen.findByLabelText(otroDia))).toBe('true');
+    },
   },
   {
     nombre: 'Disponibilidad de la casa',
@@ -559,6 +736,58 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
+    nombre: 'Dinero · avisar de un pago',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: SALDAR,
+    esperar: 'Carla Ruiz',
+    pasos: async () => {
+      // Lo que yo debo a Beto
+      await abrirConfirmacion('10,00 €', 'He realizado el pago', '¿Has realizado el pago?');
+      await pulsar('Sí, lo he pagado');
+      await screen.findByText('Aviso enviado');
+      expect(jest.mocked(api)).toHaveBeenCalledWith(
+        'POST',
+        `/transactions/${APARTMENT_ID}/settle`,
+        { acreedor_id: BETO, amount: '10.00' },
+      );
+    },
+  },
+  {
+    nombre: 'Dinero · confirmar un pago recibido',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: SALDAR,
+    esperar: 'Carla Ruiz',
+    pasos: async () => {
+      // El aviso de Beto de que me ha pagado
+      await abrirConfirmacion(
+        '5,00 €',
+        'Confirmar pago recibido',
+        '¿Confirmas que has recibido el pago?',
+      );
+      await pulsar('Confirmar');
+      await screen.findByText('Pago confirmado ✓');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/transactions/aviso-de-pago-1/confirm');
+    },
+  },
+  {
+    nombre: 'Dinero · rechazar un pago',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: SALDAR,
+    esperar: 'Carla Ruiz',
+    pasos: async () => {
+      await abrirConfirmacion('5,00 €', 'No lo he recibido', '¿No te ha llegado el pago?');
+      await pulsar('Rechazar');
+      await screen.findByText('Pago rechazado');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/transactions/aviso-de-pago-1/reject');
+    },
+  },
+  {
     nombre: 'Movimientos',
     Componente: Movements,
     ruta: '/transactions/movements',
@@ -616,13 +845,16 @@ const METRICAS = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
-function prepararServidor(respuestas: Record<string, unknown> = {}) {
+function prepararServidor(respuestas: Record<string, unknown> = {}, fallar = false) {
   // La ruta más larga primero: '/tasks/verifications' antes que '/tasks'
   const prefijos = Object.keys(respuestas).sort((a, b) => b.length - a.length);
   jest.mocked(api).mockImplementation(async (_metodo: string, ruta: string) => {
+    if (fallar) throw new Error('No se ha podido conectar con el servidor.');
     const prefijo = prefijos.find((p) => ruta.startsWith(p));
     if (prefijo === undefined) throw new Error(`Ruta no prevista en la prueba: ${ruta}`);
-    return respuestas[prefijo];
+    const respuesta = respuestas[prefijo];
+    // Una función contesta según el método: GET /notes da la lista y POST /notes la nota creada
+    return typeof respuesta === 'function' ? respuesta(_metodo, ruta) : respuesta;
   });
 }
 
@@ -648,11 +880,36 @@ function terminarAnimacionesDeModales() {
   });
 }
 
-describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (pantalla) => {
+// Espera a que la pantalla haya pedido sus datos y a que las peticiones fallidas se resuelvan
+async function esperarFallos() {
+  await waitFor(() => expect(jest.mocked(api)).toHaveBeenCalled());
+  // Unas vueltas para que se resuelvan también las peticiones que van una detrás de otra
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 0));
+    });
+  }
+}
+
+// Cada pantalla que pide datos tiene también su versión con el servidor caído: lo que se ve
+// entonces (el mensaje de error, el botón de reintentar o nada) también lo revisa axe. Se generan
+// solas a partir de PANTALLAS: una pantalla nueva tiene también su versión con error
+const CON_ERROR_DEL_SERVIDOR: Pantalla[] = PANTALLAS.filter(
+  (p) => p.respuestas && !p.pasos && !p.params,
+).map((p) => ({
+  ...p,
+  nombre: `${p.nombre} · error del servidor`,
+  fallar: true,
+  esperar: esperarFallos,
+}));
+
+describe.each([...PANTALLAS, ...CON_ERROR_DEL_SERVIDOR])('RNF-02 · Método 1 · $nombre en la versión web', (pantalla) => {
   beforeEach(() => {
     mockNavegacion.ruta = pantalla.ruta;
     mockNavegacion.params = pantalla.params ?? {};
-    prepararServidor(pantalla.respuestas);
+    // Sin las llamadas de la prueba anterior: si no, «ya ha pedido sus datos» se cumpliría solo
+    jest.mocked(api).mockClear();
+    prepararServidor(pantalla.respuestas, pantalla.fallar);
     pantalla.antes?.();
   });
 

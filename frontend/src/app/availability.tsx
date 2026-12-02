@@ -244,7 +244,11 @@ export default function AvailabilityScreen() {
               <HoverPressable
                 key={d.key}
                 accessibilityLabel={d.long}
-                accessibilityState={{ selected: active }}
+                // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web
+                // ya no lee accessibilityState y el lector no sabría qué día se está editando
+                // (RNF-02, hallazgo 11). No se usa radio ni tab: piden moverse con las flechas
+                accessibilityRole="button"
+                aria-pressed={active}
                 onPress={() => setDay(d.key)}>
                 {({ progress }) => (
                   <Animated.View
