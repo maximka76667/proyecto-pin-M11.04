@@ -8,8 +8,10 @@ import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
+import Transactions from '@/app/transactions';
+import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
-import { USER_ID } from '@/constants/dev-session';
+import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
 import { dateKey } from '@/lib/week';
 
@@ -182,6 +184,91 @@ const TAREAS_DEL_PLAN = [
   ]),
 ];
 
+// Movimientos: un gasto mío repartido con Beto, una factura de Beto de la que debo mi parte, un
+// ticket mío con dos productos y un pago de Beto para saldar lo que me debía
+const YO = { id: USER_ID, full_name: 'Ana López' };
+const BETO_PERSONA = { id: BETO, full_name: 'Beto García' };
+const gasto = (
+  id: string,
+  concept: string | null,
+  category: string,
+  total: string,
+  payer: typeof YO,
+  shares: { user: typeof YO; amount: string }[],
+  type: 'EXPENSE' | 'SETTLEMENT' = 'EXPENSE',
+) => ({
+  id,
+  version: 1,
+  type,
+  concept,
+  category,
+  total_amount: total,
+  date: hoy,
+  payer_participates: type === 'EXPENSE',
+  payer,
+  paidByCurrentUser: payer.id === USER_ID,
+  canEdit: payer.id === USER_ID && type === 'EXPENSE',
+  shares: shares.map((share, i) => ({ transaction_id: `${id}-d${i}`, ...share })),
+});
+const MOVIMIENTOS = [
+  { kind: 'expense', ...gasto('g1', 'Cena del viernes', 'entertainment', '30.00', YO, [{ user: BETO_PERSONA, amount: '15.00' }]) },
+  { kind: 'expense', ...gasto('g2', 'Factura de la luz', 'utilities', '60.00', BETO_PERSONA, [{ user: YO, amount: '30.00' }]) },
+  {
+    kind: 'receipt',
+    id: 'r1',
+    version: 1,
+    total_amount: '5.40',
+    date: hoy,
+    payer: YO,
+    paidByCurrentUser: true,
+    canEdit: true,
+    items: [
+      gasto('i1', 'Leche', 'supplies', '2.40', YO, [{ user: BETO_PERSONA, amount: '1.20' }]),
+      gasto('i2', 'Pan', 'supplies', '3.00', YO, [{ user: BETO_PERSONA, amount: '1.50' }]),
+    ],
+  },
+  { kind: 'expense', ...gasto('g3', null, 'payment', '20.00', BETO_PERSONA, [{ user: YO, amount: '20.00' }], 'SETTLEMENT') },
+];
+
+// Dinero: los mismos movimientos y mi balance, que sale de ellos: Beto me debe su parte de la cena
+const MI_BALANCE = {
+  miResumen: { esDeudor: false, monto: 15, conceptos: ['Cena del viernes'] },
+  mensaje: 'Beto te debe 15,00 €',
+};
+
+// Dinero con sus dos tarjetas abiertas. Nuevo gasto lee los compañeros del piso; saldar cuentas
+// lee las deudas: Carla me debe y yo debo a Beto. Carla solo sale aquí, así se sabe que la tarjeta
+// ya ha cargado (los nombres de los movimientos se repiten en la lista)
+const COMPAÑEROS = [
+  { id: USER_ID, full_name: 'Ana López', isCurrentUser: true },
+  { id: BETO, full_name: 'Beto García' },
+  { id: CARLA, full_name: 'Carla Ruiz' },
+];
+const DEUDAS = [
+  {
+    deudorId: CARLA,
+    deudor: 'Carla Ruiz',
+    acreedorId: USER_ID,
+    acreedor: 'Ana López',
+    monto: 7.5,
+    estado: 'por_pagar',
+    pagoPendienteId: null,
+    rol: 'acreedor',
+    acciones: [],
+  },
+  {
+    deudorId: USER_ID,
+    deudor: 'Ana López',
+    acreedorId: BETO,
+    acreedor: 'Beto García',
+    monto: 10,
+    estado: 'por_pagar',
+    pagoPendienteId: null,
+    rol: 'deudor',
+    acciones: ['marcar_pagado'],
+  },
+];
+
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
 type Pantalla = {
@@ -240,6 +327,41 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Regar las plantas',
   },
   {
+    nombre: 'Dinero',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    // El mensaje del balance solo sale cuando ya se ha leído
+    esperar: 'Beto te debe 15,00 €',
+  },
+  {
+    nombre: 'Dinero · nuevo gasto',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { newExpense: '1' },
+    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE, '/apartments/': COMPAÑEROS },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Dinero · saldar cuentas',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { settleUp: '1' },
+    respuestas: {
+      '/expenses': MOVIMIENTOS,
+      '/transactions/': MI_BALANCE,
+      [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
+    },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Movimientos',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { '/expenses': MOVIMIENTOS },
+    esperar: 'Cena del viernes',
+  },
+  {
     nombre: 'Tutorial',
     Componente: Tutorial,
     ruta: '/tutorial',
@@ -290,10 +412,12 @@ describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (p
   });
 
   it('no tiene violaciones de accesibilidad críticas ni graves (axe)', async () => {
-    const { container } = pintar(pantalla);
+    pintar(pantalla);
     await screen.findByText(pantalla.esperar);
 
-    const resultado = await axe(container);
+    // Todo el documento, no solo el contenedor: en la web los Modal se pintan fuera de él, colgando
+    // de <body>, y las tarjetas y diálogos también hay que revisarlos
+    const resultado = await axe(document.body);
 
     // Todo lo que axe ha encontrado, para el informe, también lo que no bloquea
     console.info(
