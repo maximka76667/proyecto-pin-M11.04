@@ -13,9 +13,21 @@ import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-function CardModal({ visible, onClose, children }: Props & { children: ReactNode }) {
+// `label` es el nombre del diálogo para el lector de pantalla: sin él solo anuncia «diálogo»,
+// sin decir para qué es (RNF-02)
+function CardModal({
+  visible,
+  onClose,
+  label,
+  children,
+}: Props & { label: string; children: ReactNode }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      aria-label={label}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => undefined}>
           {children}
@@ -27,7 +39,7 @@ function CardModal({ visible, onClose, children }: Props & { children: ReactNode
 
 export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
   return (
-    <CardModal visible={visible} onClose={onClose} onSaved={onSaved}>
+    <CardModal visible={visible} onClose={onClose} onSaved={onSaved} label="Nuevo gasto">
       {visible ? (
         <TransactionForm
           presentation="card"
@@ -54,7 +66,11 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
 
 export function EditExpenseCard({ id, ...props }: Props & { id: string | null }) {
   return (
-    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+    <CardModal
+      visible={props.visible}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+      label="Editar gasto">
       {props.visible && id ? (
         <EditExpenseCardContent
           key={id}

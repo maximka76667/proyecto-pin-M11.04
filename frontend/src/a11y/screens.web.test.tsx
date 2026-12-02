@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { configureAxe, toHaveNoViolations } from 'jest-axe';
 import type { ComponentType } from 'react';
 import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
@@ -396,6 +396,18 @@ function pintar({ Componente }: Pantalla) {
   );
 }
 
+// En el navegador, un Modal con animación (react-native-web) pasa a ser role="dialog" cuando
+// termina la animación de entrada, con el evento animationend. jsdom no anima y ese evento nunca
+// llega: el Modal se quedaría sin su papel de diálogo solo en la prueba. Se lanza a mano, como lo
+// haría el navegador, en cada antepasado del Modal (solo el de la animación lo escucha)
+function terminarAnimacionesDeModales() {
+  document.querySelectorAll('[aria-modal]').forEach((modal) => {
+    for (let nodo = modal.parentElement; nodo && nodo !== document.body; nodo = nodo.parentElement) {
+      fireEvent.animationEnd(nodo);
+    }
+  });
+}
+
 describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (pantalla) => {
   beforeEach(() => {
     mockNavegacion.ruta = pantalla.ruta;
@@ -414,6 +426,7 @@ describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (p
   it('no tiene violaciones de accesibilidad críticas ni graves (axe)', async () => {
     pintar(pantalla);
     await screen.findByText(pantalla.esperar);
+    terminarAnimacionesDeModales();
 
     // Todo el documento, no solo el contenedor: en la web los Modal se pintan fuera de él, colgando
     // de <body>, y las tarjetas y diálogos también hay que revisarlos
