@@ -4,8 +4,7 @@ import { File as ExpoFile } from 'expo-file-system';
 import { router, type Href } from 'expo-router';
 import { clearCurrentSessionIds, setCurrentSessionIds } from '@/constants/dev-session';
 import {
-  isAppLanguage,
-  setAppLanguage,
+  hydrateAppLanguage,
   type AppLanguage,
 } from '@/lib/language';
 import {
@@ -128,7 +127,7 @@ export function hasAuthToken() {
 
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = (await api('GET', '/auth/me')) as CurrentUser;
-  setAppLanguage(isAppLanguage(user.preferred_language) ? user.preferred_language : 'es');
+  hydrateAppLanguage(user.preferred_language);
   setCurrentSessionIds(user.id, user.user_apartments[0]?.apartment_id);
   return user;
 }

@@ -649,6 +649,10 @@ export function setAppLanguage(language: AppLanguage) {
   listeners.forEach((listener) => listener());
 }
 
+export function hydrateAppLanguage(preferredLanguage: unknown) {
+  if (isAppLanguage(preferredLanguage)) setAppLanguage(preferredLanguage);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -661,7 +665,11 @@ export function useAppLanguage() {
 export function translateText(text: string, language = currentLanguage) {
   if (language !== 'eu') return text;
   const normalized = text.replace(/\s+/g, ' ').trim();
-  return BASQUE[normalized] ?? text;
+  const translated = BASQUE[normalized];
+  if (translated === undefined) return text;
+  const leadingWhitespace = text.match(/^\s*/)?.[0] ?? '';
+  const trailingWhitespace = text.match(/\s*$/)?.[0] ?? '';
+  return `${leadingWhitespace}${translated}${trailingWhitespace}`;
 }
 
 export function dateLocale(language = currentLanguage) {
