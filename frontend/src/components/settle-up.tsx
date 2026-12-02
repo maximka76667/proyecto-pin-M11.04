@@ -200,6 +200,11 @@ export function SettleUpCard({
   const selected = listaDeudas.find((deuda) => debtKey(deuda) === selectedKey) ?? null;
   const hayAccionables = listaDeudas.some((deuda) => deuda.acciones.length > 0);
 
+  // Cerrar el diálogo de confirmación, salvo mientras se envía la acción
+  const cerrarDialogo = () => {
+    if (!enviando) setDialogoVisible(false);
+  };
+
   const ejecutar = async () => {
     if (!dialogo) return;
     const { accion, deuda } = dialogo;
@@ -326,11 +331,11 @@ export function SettleUpCard({
         visible={dialogoVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => !enviando && setDialogoVisible(false)}
+        onRequestClose={cerrarDialogo}
         aria-label={dialogo ? TEXTOS[dialogo.accion].titulo : undefined}>
         <Pressable
           style={styles.dialogBackdrop}
-          onPress={() => !enviando && setDialogoVisible(false)}>
+          onPress={cerrarDialogo}>
           <Pressable style={styles.dialog} onPress={() => undefined}>
             <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
