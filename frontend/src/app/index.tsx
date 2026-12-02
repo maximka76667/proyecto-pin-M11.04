@@ -16,9 +16,6 @@ import {
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Eyebrow } from '@/components/onboarding';
-import { Palette } from '@/constants/onboarding';
-import { getCurrentUser, hasAuthToken, type CurrentUser } from '@/lib/api';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -264,7 +261,11 @@ function Home({ name, userId }: { name: string; userId: string }) {
         </View>
 
         <View style={styles.section}>
-          <SectionHeading title="NOTIFICACIONES" />
+          <SectionHeading
+            title="NOTIFICACIONES"
+            onMore={() => router.push('/notifications')}
+            moreLabel="ver todas >"
+          />
           <View style={styles.notificationPanel}>
             {notificationsLoading ? <LoadingIndicator color={C.accent} size="small" /> : null}
             {notificationsError ? (

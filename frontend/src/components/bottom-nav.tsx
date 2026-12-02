@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
@@ -7,12 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
-import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
-import { fetchUnreadCount } from '@/lib/notifications';
+import { showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
-
-// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698)
-const tabs = NAV_TABS;
 
 type Tab = {
   label: string;
@@ -29,28 +24,11 @@ const tabs: Tab[] = [
   { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
 
-// Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de
-// _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
-const extraPages: string[] = [
-  '/notifications',
-  '/chores',
-  '/chores/create',
-  '/chores/edit',
-  '/chores/details',
-  '/chores/plan',
-  '/chores/swaps',
-  '/chores/swap',
-  '/task-preferences',
-];
-
 export function BottomNav() {
   const pathname = usePathname();
   const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
   const [hasHousehold, setHasHousehold] = useState(false);
-  // Avisos sin leer (tareas, UT1019, y gastos, UT1018): pintan un punto en la pestaña «Tú»,
-  // desde donde se abren
-  const [unread, setUnread] = useState(0);
   // El recorrido del tutorial (UT1148) necesita saber dónde está cada pestaña para señalarla
   const tabRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const measureTab = (index: number) => {
@@ -110,8 +88,6 @@ export function BottomNav() {
             (tab.href === '/chores' &&
               (pathname.startsWith('/chores/') || pathname === '/task-preferences'));
           const color = active ? C.onPrimary : C.text;
-          const hasUnread = tab.href === '/profile' && unread > 0;
-
           return (
             <Pressable
               key={tab.label}
@@ -121,7 +97,7 @@ export function BottomNav() {
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
               // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
-              accessibilityLabel={hasUnread ? `${tab.label}, tienes avisos sin leer` : tab.label}
+              accessibilityLabel={tab.label}
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
