@@ -330,7 +330,10 @@ export default function AvailabilityScreen() {
                         key={hour}
                         accessibilityRole="checkbox"
                         accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
-                        accessibilityState={{ checked: on }}
+                        // aria-checked y no accessibilityState: en la web, react-native-web 0.21 ya
+                        // no lee accessibilityState y el lector de pantalla no sabría si está
+                        // marcada (RNF-02). En el móvil funciona igual
+                        aria-checked={on}
                         disabled={!loaded}
                         onPress={() => toggle(hour)}
                         style={({ pressed, hovered }) => [
