@@ -460,7 +460,9 @@ function TaskSection({
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: !collapsed }}
+          // aria-expanded y no accessibilityState: en la web react-native-web ya no lee
+          // accessibilityState y el lector no sabría si la sección está abierta (RNF-02, hallazgo 14)
+          aria-expanded={!collapsed}
           onPress={onToggle}
           style={styles.groupHeader}>
           <Text style={styles.groupLabel}>{label}</Text>
@@ -673,7 +675,7 @@ function TaskPill({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ expanded }}
+      aria-expanded={expanded}
       onPress={onToggle}
       style={({ pressed }) => [
         styles.taskPill,

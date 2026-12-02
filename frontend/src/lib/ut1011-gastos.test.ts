@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { signedAmount } from './expenses';
+import { isTabActive } from './navigation';
 
 // UT1011 Vista de Gastos. Solo cambia la interfaz, así que el test lee el código de las pantallas
 // y comprueba lo que piden PA-1011.01 (Gastos) y PA-1011.02 (Movimientos). Cómo se ve de verdad lo
@@ -15,6 +16,9 @@ const read = (relative: string) => fs.readFileSync(path.join(SRC, relative), 'ut
 const gastos = read('app/transactions/index.tsx');
 const movimientos = read('app/transactions/movements.tsx');
 const barra = read('components/bottom-nav.tsx');
+// Las pestañas de la barra y sus destinos viven en lib/navigation.ts (NAV_TABS, UT1698): la barra
+// las pinta desde ahí
+const pestañas = read('lib/navigation.ts');
 const iconos = read('components/navigation-icon.tsx');
 
 // Texto que se pinta dentro de un <Text>: «>GASTOS<»
@@ -33,12 +37,15 @@ const formatoPantalla = (cents: number) =>
 
 describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   it('se llega con el icono de la cartera de la barra inferior', () => {
-    expect(barra).toMatch(/icon: 'gastos', href: '\/transactions'/);
+    expect(pestañas).toMatch(/icon: 'gastos', href: '\/transactions'/);
+    expect(barra).toMatch(/const tabs = NAV_TABS/);
     expect(iconos).toMatch(/gastos: \{/);
   });
 
   it('la pestaña de la cartera sale marcada cuando se está en Gastos', () => {
-    expect(barra).toMatch(/tab\.href === pathname/);
+    // La regla de qué pestaña se ilumina está en lib/navigation.ts (isTabActive) y la barra la usa
+    expect(barra).toMatch(/isTabActive\(tab\.href, pathname\)/);
+    expect(isTabActive('/transactions', '/transactions')).toBe(true);
     expect(barra).toMatch(/active \? styles\.expenseActiveIcon/);
   });
 

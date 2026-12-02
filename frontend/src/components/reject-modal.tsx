@@ -74,7 +74,8 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !valid || loading, busy: loading }}
+              accessibilityState={{ disabled: !valid || loading }}
+              aria-busy={loading}
               disabled={!valid || loading}
               onPress={() => onConfirm(reason.trim())}
               style={({ pressed }) => [

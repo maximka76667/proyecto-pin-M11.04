@@ -17,7 +17,7 @@ import Tutorial from '@/app/tutorial';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
 import { resetTutorial, setTabRect, startTour, TOUR_STEPS } from '@/lib/tutorial';
-import { dateKey } from '@/lib/week';
+import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 // RNF-02 · Método 1 (axe-core mediante jest-axe) sobre la versión web de las pantallas
 // rediseñadas. Criterio de RNF-02: cero violaciones de impacto crítico o grave.
@@ -180,11 +180,24 @@ const DISPONIBILIDAD = {
 };
 const otroDia = diaDeHoy === 'sunday' ? 'Lunes' : 'Domingo';
 
-// El estado de un control para el lector de pantalla: marcado, seleccionado o pulsado
+// El estado de un control para el lector de pantalla: marcado, seleccionado, pulsado o desplegado
 const estadoDe = (elemento: HTMLElement) =>
   elemento.getAttribute('aria-checked') ??
   elemento.getAttribute('aria-selected') ??
-  elemento.getAttribute('aria-pressed');
+  elemento.getAttribute('aria-pressed') ??
+  elemento.getAttribute('aria-expanded');
+
+// Tareas: otro día de esta misma semana (el selector solo enseña la semana de hoy), con el nombre
+// que le da el selector, y que no tiene tareas
+const hoyDate = new Date();
+const otroDiaDeLaSemana =
+  dateKey(hoyDate) === dateKey(startOfWeek(hoyDate)) ? addDays(hoyDate, 1) : addDays(hoyDate, -1);
+const nombreDelOtroDia = otroDiaDeLaSemana.toLocaleDateString('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const TAREAS_RESPUESTAS = { '/tasks/verifications': [], '/tasks': TAREAS };
 
 // Plan de tareas: con todos los casos de la lista. Una mía, una de Beto, una sin asignar y una ya
 // hecha, de categorías y frecuencias distintas
@@ -828,6 +841,48 @@ const PANTALLAS: Pantalla[] = [
       await pulsar('Cena del viernes');
       await pulsar('Eliminar gasto');
       await screen.findByText('Eliminar movimiento');
+    },
+  },
+  {
+    nombre: 'Tareas · completadas',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      // La hecha («Barrer la cocina») está plegada hasta que se despliega «Completadas»
+      expect(screen.queryByText('Barrer la cocina')).toBeNull();
+      await pulsar('Completadas · 1');
+      await screen.findByText('Barrer la cocina');
+      // WCAG 4.1.2: el botón tiene que anunciar que la sección está desplegada
+      // (el nombre lleva detrás el carácter del icono de la flecha: se busca por el principio)
+      expect(estadoDe(screen.getByRole('button', { name: /^Completadas · 1/ }))).toBe('true');
+    },
+  },
+  {
+    nombre: 'Tareas · otro día',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsarEtiqueta(nombreDelOtroDia);
+      // Las tareas de prueba son todas de hoy: ese día está libre
+      await screen.findByText('Día libre');
+      // WCAG 4.1.2: el día elegido tiene que anunciarse como elegido, no solo verse distinto
+      expect(estadoDe(await screen.findByLabelText(nombreDelOtroDia))).toBe('true');
+    },
+  },
+  {
+    nombre: 'Tareas · semana siguiente',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsarEtiqueta('Semana siguiente');
+      await screen.findByText('Día libre');
+      expect(screen.queryByText('Fregar los platos')).toBeNull();
     },
   },
   {

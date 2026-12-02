@@ -42,7 +42,7 @@ Test: `frontend/src/constants/colors.guard.test.ts` (run with `npm test`). It ch
 
 Test: `frontend/src/a11y/screens.web.test.tsx` (run with `npm run test:web`; on CI since 2026-12-02, step "Tests web (accesibilidad, RNF-02)", not yet seen running on GitHub). Criterion: 0 violations of impact critical or serious. Colour contrast is not part of it: jest-axe turns it off because it does not work in jsdom.
 
-Last complete run, by the user on 2026-12-02: **70 of 70 pass** (20 first; 22 with the bottom bar and the tutorial tour; 28 with three Movimientos interaction states; 36 with four Inicio interaction states; 40 with two Dinero interaction states; 56 with a server-error variant of the 8 screens that load data; 66 with five Inicio action tests; 70 with two Disponibilidad action tests; all with 0 violations after the fixes).
+Last complete run, by the user on 2026-12-02: **76 of 76 pass** (20 first; 22 with the bottom bar and the tutorial tour; 28 with three Movimientos interaction states; 36 with four Inicio interaction states; 40 with two Dinero interaction states; 56 with a server-error variant of the 8 screens that load data; 66 with five Inicio action tests; 70 with two Disponibilidad action tests; 76 with three settle-up action tests; all with 0 violations after the fixes).
 
 | Screen or state | Renders on the web | axe, critical or serious |
 |---|---|---|
@@ -84,6 +84,7 @@ Command: `npm run test:web:cov`. Scope: files in `src/app` and `src/components` 
 | 56 tests: + a « · error del servidor» variant of the 8 screens that load data (every request fails) | **62.16 %** | **53.94 %** | **52.25 %** | **63.12 %** |
 | 66 tests: + Inicio actions (share a note, accept and reject a swap, dismiss a notification, show all notes), each checking the request sent and the screen after it | **63.89 %** | **55.37 %** | **54.4 %** | **64.89 %** |
 | 70 tests: + Disponibilidad actions (mark an hour and save; choose another day, with a WCAG 4.1.2 state check) | **65.25 %** | **55.73 %** | **56.16 %** | **66.38 %** |
+| 76 tests: + Dinero settle-up actions (notify a payment, confirm one, reject one), each with a WCAG 4.1.2 dialog check | **66.9 %** | **58.39 %** | **57.5 %** | **68.13 %** |
 
 Per file, scoped run with 20 tests (file names as Jest printed them; some are cut by Jest):
 
@@ -129,9 +130,14 @@ Reading: what is not rendered was not checked by axe. Most of the gap is UI that
 | 9 | Method 1 · Inicio · nota abierta | Opened-note dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
 | 10 | Method 1 · Dinero · confirmar borrado | Dinero's delete confirmation dialog without accessible name | serious (`aria-dialog-name`) | Fixed and confirmed (2026-12-02) |
 | 11 | Method 1 · Disponibilidad · otro día (WCAG 4.1.2 check, not axe) | The selected day button exposes no state: screen readers cannot tell which day is being edited | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02) |
-| 12 | Method 1 · Dinero · settle-up actions (WCAG 4.1.2 check, not axe) | The settle-up confirmation (`react-native-paper` `Dialog`) is not announced as a dialog (no `role="dialog"`) | WCAG 4.1.2 (level A) | Open: fix proposed, pending approval |
+| 12 | Method 1 · Dinero · settle-up actions (WCAG 4.1.2 check, not axe) | The settle-up confirmation (`react-native-paper` `Dialog`) is not announced as a dialog (no `role="dialog"`) | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02): React Native `Modal` instead of Paper `Dialog` (visual check in the app not reported yet) |
+| 13 | Method 1 · Tareas · otro día (WCAG 4.1.2 check, not axe) | In the week picker, the selected day exposes no state: screen readers cannot tell which day is shown | WCAG 4.1.2 (level A) | Fixed and confirmed (2026-12-02) |
+| 14 | Method 1 · Tareas · completadas (WCAG 4.1.2 check, not axe) | The "Completadas" toggle does not expose whether it is open: screen readers cannot tell if the completed tasks are shown | WCAG 4.1.2 (level A) | Fix applied (2026-12-02), not yet confirmed |
+| 15 | Root cause of 1, 11, 13, 14 (user's decision) | Every remaining `accessibilityState` with `checked` / `selected` / `expanded` / `busy` lost that state on the web | WCAG 4.1.2 (level A) | Fixed in 10 files (attribute chosen by role) and kept by a new guard test; not yet run |
 
-Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other uses of `accessibilityState` with `checked` / `selected` / `expanded` may lose that state on the web; other modals may lack a dialog name.
+Observation **measured but not a finding** of any check we run: most button names include the private-use character of their icon (e.g. `Fregar los platos Tú󰅀`, `Completadas · 1󰅃`), which a screen reader may read as noise.
+
+Observations from code reading, **not measured and not fixed** (only what a test finds is fixed): other modals may lack a dialog name. (The `accessibilityState` observation is closed by row 15.)
 
 ### Coverage changes per file (28-test run vs. scoped 20-test run, 2026-12-02)
 
@@ -147,5 +153,6 @@ Observations from code reading, **not measured and not fixed** (only what a test
 | app/index.tsx (66-test run) | 54.3 → 67.74 | 56.28 → 70.05 |
 | app/transactions/index.tsx (40-test run) | 49.61 → 52.67 | 52.99 → 56.41 |
 | components/settle-up.tsx (40-test run) | 64.44 → **61.11** (went down) | 63.09 → 59.52 |
+| components/settle-up.tsx (76-test run) | 61.11 → 86.95 | 59.52 → 87.2 |
 
 The drop in `settle-up.tsx` came with adding a pending payment notice to its sample data: lines 284-289 were rendered before and are not now, so with a notice the card seems to show a different part. Not investigated.

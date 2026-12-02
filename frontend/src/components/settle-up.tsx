@@ -1,11 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Button, Dialog, Portal, Snackbar } from 'react-native-paper';
+import { Button, Portal, Snackbar } from 'react-native-paper';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
@@ -318,34 +319,41 @@ export function SettleUpCard({
         </>
       ) : null}
 
-      <Portal>
-        <Dialog
-          visible={dialogoVisible}
-          onDismiss={() => !enviando && setDialogoVisible(false)}
-          style={styles.dialog}>
-          <Dialog.Title style={styles.dialogTitle}>
-            {dialogo ? TEXTOS[dialogo.accion].titulo : ''}
-          </Dialog.Title>
-          <Dialog.Content>
+      {/* Modal de React Native y no Dialog de react-native-paper: el de Paper no es accesible
+          (lo dice su propio código) y en la web no se anunciaba como diálogo (RNF-02,
+          hallazgo 12). Mismo contenido y mismos botones; aria-label = su título */}
+      <Modal
+        visible={dialogoVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !enviando && setDialogoVisible(false)}
+        aria-label={dialogo ? TEXTOS[dialogo.accion].titulo : undefined}>
+        <Pressable
+          style={styles.dialogBackdrop}
+          onPress={() => !enviando && setDialogoVisible(false)}>
+          <Pressable style={styles.dialog} onPress={() => undefined}>
+            <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={() => setDialogoVisible(false)}
-              disabled={enviando}
-              textColor={Palette.textSecondary}>
-              Cancelar
-            </Button>
-            <Button
-              onPress={ejecutar}
-              loading={enviando}
-              disabled={enviando}
-              textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
-              {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+            <View style={styles.dialogActions}>
+              <Button
+                onPress={() => setDialogoVisible(false)}
+                disabled={enviando}
+                textColor={Palette.textSecondary}>
+                Cancelar
+              </Button>
+              <Button
+                onPress={ejecutar}
+                loading={enviando}
+                disabled={enviando}
+                textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
+                {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
+              </Button>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
+      <Portal>
         <Snackbar
           visible={aviso !== null}
           onDismiss={() => setAviso(null)}
@@ -494,9 +502,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Palette.error,
   },
+  dialogBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: Overlay.backdrop,
+  },
   dialog: {
+    width: '100%',
+    maxWidth: 420,
+    gap: 16,
+    padding: 24,
+    paddingBottom: 12,
     backgroundColor: Palette.surface,
     borderRadius: 16,
+  },
+  dialogActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
   },
   dialogTitle: {
     fontFamily: FONT,

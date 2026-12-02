@@ -391,7 +391,7 @@ export default function ChoreListScreen() {
         <View style={styles.segmented}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: !showHouseTasks }}
+            aria-pressed={!showHouseTasks}
             onPress={() => {
               setShowHouseTasks(false);
               setShowAllTasks(false);
@@ -403,7 +403,7 @@ export default function ChoreListScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: showHouseTasks }}
+            aria-pressed={showHouseTasks}
             onPress={() => {
               setShowHouseTasks(true);
               setShowAllTasks(false);
@@ -418,7 +418,7 @@ export default function ChoreListScreen() {
         {!showHouseTasks ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: showAllTasks }}
+            aria-pressed={showAllTasks}
             onPress={() => setShowAllTasks((current) => !current)}
             style={({ pressed }) => [styles.allTasksToggle, pressed && styles.pressed]}>
             <MaterialCommunityIcons

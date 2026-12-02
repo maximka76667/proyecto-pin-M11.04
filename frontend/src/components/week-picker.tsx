@@ -97,7 +97,10 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
                 day: 'numeric',
                 month: 'long',
               })}
-              accessibilityState={{ selected: active }}
+              // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web ya
+              // no lee accessibilityState y el lector no sabría qué día se ve (RNF-02, hallazgo 13)
+              accessibilityRole="button"
+              aria-pressed={active}
               onPress={() => onSelectDay(key)}
               style={styles.dayColumn}>
               {({ progress }) => (
