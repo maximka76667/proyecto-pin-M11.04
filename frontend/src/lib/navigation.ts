@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import type { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { NavigationIconName } from '@/components/navigation-icon';
 
 // Reglas de navegación de la app (UT1698): a dónde se redirige según la sesión, el hogar y el
 // tutorial, y en qué páginas se ve la barra inferior. Funciones puras, sin React, para poder
@@ -54,17 +54,19 @@ export function routeForUser(pathname: string, user: RouteUserState): string | n
 
 export type NavTab = {
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  // Los iconos del diseño (components/navigation-icon.tsx). Un nombre que no existe allí
+  // rompía la barra en tiempo de ejecución; con este tipo, TypeScript lo rechaza
+  icon: NavigationIconName;
   href: Extract<Href, string>;
 };
 
 // Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
 // La barra solo aparece en estas páginas, así que se mueve sola con el destino.
 export const NAV_TABS: NavTab[] = [
-  { label: 'Inicio', icon: 'home-outline', href: '/' },
-  { label: 'Calendario', icon: 'calendar-month-outline', href: '/availability' },
-  { label: 'Dinero', icon: 'credit-card-outline', href: '/transactions' },
-  { label: 'Tú', icon: 'account-outline', href: '/profile' },
+  { label: 'Inicio', icon: 'inicio', href: '/' },
+  { label: 'Calendario', icon: 'calendario', href: '/availability' },
+  { label: 'Dinero', icon: 'gastos', href: '/transactions' },
+  { label: 'Tú', icon: 'usuario', href: '/profile' },
 ];
 
 // Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de

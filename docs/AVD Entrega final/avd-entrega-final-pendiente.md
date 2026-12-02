@@ -1,0 +1,55 @@
+# AVD-PIN · Entrega final: what is left
+
+Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Branch: `avd/rnf-02`. This file is the checklist; the plan, the rules and the logs are in `docs/AVD Entrega final/avd-entrega-final.md`.
+
+## 1. Done (not yet verified by a run unless it says so)
+
+- [x] Final-delivery working file created: `docs/AVD Entrega final/avd-entrega-final.md` (RNF-02 text for the memoria, plan, open questions, logs).
+- [x] `docs/` reorganized into `AVD Entrega 2/` and `AVD Entrega final/`; cross-references updated.
+- [x] **Colours, step 1:** every palette moved into `frontend/src/constants/theme.ts`. The old files (`expense-palette.ts`, `jomis.ts`, `onboarding.ts`, `glow.ts`) only re-export.
+- [x] **Colours, merge:** each colour written once in `BaseColors` (34 values, checked: no duplicates); transparent versions through `withAlpha` (checked: reproduces the 11 previous `rgba` values exactly).
+- [x] **Default design:** the dark lime design is `Theme`; `Jomis` is an alias; `Colors` / `useTheme()` return it. `ExpensePalette` takes the shared colours from `Theme`.
+- [x] **Not RNF-02, found on the way:** web crash `Cannot read properties of undefined (reading 'outline')` fixed. Cause: a merge left the bottom bar with old Material icon names that the redesigned `NavigationIcon` does not know. Fixed in `frontend/src/lib/navigation.ts` (icon typed as `NavigationIconName`). In `bottom-nav.tsx`, the active tab now uses the tested rule `isTabActive`, and dead code was removed.
+
+## 2. Checks to run now (the user runs them)
+
+- [ ] `cd frontend && npx tsc --noEmit`
+- [ ] `npm run lint`: still expected to warn about `fetchUnreadCount` / `setUnread` in `bottom-nav.tsx` until decision 3.1 is made.
+- [ ] `npm test`
+- [ ] `npm run web`: the bottom bar shows its four icons, Calendario lights up on task pages, and **no screen changes appearance**.
+
+## 3. Decisions pending
+
+- [ ] **Unread dot on the "Tú" tab:** nothing fetches the count, so the dot never shows (looks lost in a merge). Wire it back up or remove the leftovers.
+- [ ] **Screens on the light `Palette` (34 files) and on `ExpensePalette` (19 files):** they keep the earlier designs. Converting them to the default dark lime `Theme` is a visual redesign, not part of the colour move. Decide if and when.
+- [ ] **Screen list for RNF-02**, to agree with the group (section 6 of the working file).
+- [ ] **Lighthouse:** the new memoria text drops it; confirm.
+- [ ] **Exact delivery date.**
+- [x] Calendario tab target: kept as `/availability`, as the UT1698 tests require (the redesign commit `2d3a142` had `/chores`). Change only if the group decides otherwise.
+
+## 4. Still to do
+
+### 4.1 Colours, step 2
+
+- [ ] Replace the remaining colour literals in about 28 component files (about 90 literals) with names from `theme.ts`. Add a name to `BaseColors` / a group for each colour that is missing. No screen should change appearance. Do it in groups (light screens, dark screens, shared components) and check after each.
+- [ ] Final check: no colour literal left outside `theme.ts` (a `grep` over `frontend/src`, test files excluded).
+
+### 4.2 RNF-02 validation (tasks of the working file)
+
+- [ ] **Task 0, setup:** install `jest-axe` and `@testing-library/react-native` (exact versions to confirm against React 19.3 and Jest 30).
+- [ ] **Task 1, Method 2, contrast:** `frontend/src/constants/theme.contrast.test.ts`. It reads the groups of `theme.ts` and reports the ratio of every text/background pair. Pass: 4.5:1 normal text, 3:1 large text. After step 2 it covers every colour of the app.
+- [ ] **Task 2, Method 3:** labels and roles of interactive elements on the agreed native screens (React Native Testing Library).
+- [ ] **Task 3, Method 1:** first prove axe on one screen of the web build in Jest (`react-native-web` + jsdom, a separate Jest project). Then one test per agreed screen.
+- [ ] **Task 4, report:** counts per method, contrast table, violations, bugs and what happened to them, what was not done.
+
+### 4.3 Memoria
+
+- [ ] Rewrite the Method 2 limitation in section 3.2.2. The sentence "Hay 63 colores escritos directamente fuera de `theme.ts` … refactorización posterior a esta entrega" stops being true once step 2 is done: all colours will be in `theme.ts`, so the contrast test reaches them all.
+- [ ] Results of the three methods, with the measured numbers only.
+- [ ] Deferred Entrega 2 doc edits (section 8 of the working file): probably not needed now that Entrega 2 is delivered. Apply only if asked.
+
+### 4.4 Commit and upload
+
+- [ ] Commit the work on `avd/rnf-02` (the user runs git). Include the moved `docs/` folders: git currently sees the old Entrega 2 files as deleted and the new folders as untracked.
+- [ ] Open the PR; CI must pass (backend build and tests, frontend `tsc`, lint and tests).
+- [ ] Final read of the memoria for numbers that do not match the repo; upload.

@@ -1,0 +1,113 @@
+# AVD-PIN · Entrega final: instructions for Claude Code
+
+Read this whole file before changing anything. It is the working file for the final AVD-PIN delivery, the same way `docs/AVD Entrega 2/avd-entrega-2.md` was for Entrega 2. Started on 2026-12-02, when part of the new design already existed.
+
+## 1. Context
+
+- Same repo and app as Entrega 2: `backend/` is NestJS + Prisma + Jest, `frontend/` is Expo / React Native.
+- Entrega 2 validated **RF-01**, **RF-02** and **RNF-01**. Everything about them is in `docs/AVD Entrega 2/avd-entrega-2.md` (sections 9, 10, 11), `docs/AVD Entrega 2/avd-entrega-2-memoria.md` and `docs/AVD Entrega 2/avd-entrega-2-pendiente.md`. Those tests must stay green.
+- The final delivery validates **RNF-02 Accesibilidad visual y contraste**, which Entrega 2 left as pending because the redesign was not finished.
+- **Deadline:** January 2027. `[TO CONFIRM: exact date]`
+
+## 2. RNF-02 text for the memoria (section 3.2.2)
+
+Supplied by the user on 2026-12-02. This is the source of truth for the method; the tasks below follow it.
+
+> **3.2.2 Accesibilidad visual y contraste (RNF-02, pendiente)**
+>
+> Herramientas: axe-core mediante jest-axe, Jest y React Native Testing Library.
+>
+> Cómo se validará, con tres métodos complementarios:
+>
+> - **Método 1, versión web (axe-core mediante jest-axe):** cada pantalla crítica de la versión web de Expo debe dar cero violaciones de impacto crítico o grave.
+> - **Método 2, contraste (Jest):** una prueba lee los colores de `frontend/src/constants/theme.ts` y exige al menos 4,5:1 para texto normal y 3:1 para texto grande. Limitación: solo cubre las combinaciones de la paleta. Hay 63 colores escritos directamente fuera de `theme.ts`, en unos 15 archivos, que esta prueba no alcanza. Mover esos colores a `theme.ts` está previsto como refactorización posterior a esta entrega.
+> - **Método 3, pantallas nativas (React Native Testing Library mediante Jest):** cada elemento interactivo debe tener etiqueta y rol de accesibilidad. Este método no comprueba el color.
+>
+> La lista de pantallas se acordará en el grupo antes de ejecutar las pruebas.
+
+Compared with the Entrega 2 plan: Method 3 (React Native Testing Library) is new, the limitation of the contrast test is now stated, and the optional Lighthouse audit is no longer mentioned.
+
+## 3. What exists in the frontend (verified 2026-12-02)
+
+- Expo `~58.0.23`, React Native `0.88.1`, React `19.3.0`, `react-native-web ^0.21.4` (the web build exists: `npm run web`).
+- Jest `~30.5.2` with the `jest-expo` preset. `frontend/jest.config.js` only runs `src/**/*.test.ts(x)` and maps `@/` to `src/`.
+- **Not installed:** `jest-axe`, `axe-core`, `@testing-library/react-native`. All three methods need a new dev dependency.
+- **The palette in `frontend/src/constants/theme.ts` is small:** `Colors.light` and `Colors.dark`, each with `text`, `background`, `backgroundElement`, `backgroundSelected`, `textSecondary`. `src/global.css` only defines fonts, no colours.
+- Screens live in `frontend/src/app/` (Expo Router): `auth`, `index`, `household`, `household-created`, `transactions/`, `shared-balance`, `escanearticket`, `chores`, `chores/`, `availability`, `availability/`, `task-preferences`, `documents`, `notifications`, `profile`, `ranking`, `change-password`, `forgot-password`, `tutorial`.
+
+## 4. Open questions (decide before writing tests)
+
+0. **Decided on 2026-12-02: every colour of the app lives in `frontend/src/constants/theme.ts`.** Colours that are not there are moved there with a name; screens never write a colour literal. This is done **before** the final delivery, not after, so the memoria's Method 2 limitation sentence ("Hay 63 colores escritos directamente fuera de `theme.ts` … refactorización posterior a esta entrega") must be rewritten once the move is finished. Done so far: step 1, the palettes `ExpensePalette`, `Jomis`, `PersonColors`/`tone`, `Palette` (onboarding) and `LIME_GLOW` moved into `theme.ts`; the old files only re-export them. Then, also decided on 2026-12-02: **each colour is written once** (`BaseColors`, 34 values; transparent versions come from `withAlpha`), and **the dark lime design is the default** (`Theme`; `Jomis` is an alias; `Colors`/`useTheme()` return it; `ExpensePalette` takes the colours it shares with it from `Theme`). The light `Palette` (UT996) and `ExpensePalette` are earlier designs still used by some screens. No screen changes appearance with these steps. Pending: step 2, the literals left in about 28 component files.
+1. **The colour count in the memoria does not match my measurement** (becomes moot once decision 0 is finished). The text says "63 colores … en unos 15 archivos". Counting colour literals in `frontend/src` outside `theme.ts` on 2026-12-02:
+   - hex values only, test files excluded: **129 in 22 files**;
+   - hex and `rgb()`/`rgba()` in quotes, test files excluded: **168 in 31 files, 103 distinct values**.
+
+   None of these gives 63 / 15. The difference may come from a different counting rule or an older version of the code. Decide the rule (for example "distinct colours used in screen styles") and correct the number in the memoria with the command that produced it.
+2. **Lighthouse:** the new text drops it. Confirm it is dropped and not just forgotten.
+3. **Method 1 technical risk:** axe-core inspects a DOM. In Jest that means rendering the screens through `react-native-web` in a `jsdom` environment (for example the `jest-expo/web` preset, as a separate Jest project). It has not been tried in this repo yet. Verify it with one screen before promising it for all of them.
+4. **Screen list:** to be agreed with the group. Write it into section 6 before running any test.
+5. **Exact delivery date.**
+
+## 5. Tasks, in order
+
+Same working rules as Entrega 2 (section 7). One test at a time.
+
+### Task 0: setup (the user runs the commands)
+
+`cd frontend && npm i -D jest-axe @types/jest-axe @testing-library/react-native` (exact packages to be confirmed when we start: they must be compatible with React 19.3 and Jest 30).
+
+### Task 1: Method 2, contrast (can start first: it is a pure test)
+
+- File: `frontend/src/constants/theme.contrast.test.ts`.
+- Compute the WCAG 2.1 contrast ratio (relative luminance) of each text / background pair in `Colors.light` and `Colors.dark`: `text` and `textSecondary` on `background`, `backgroundElement` and `backgroundSelected`.
+- Pass: at least 4.5:1 for normal text, 3:1 for large text. Write down which pairs are treated as large text and why.
+- If the redesign changes the palette, the test follows `theme.ts`, never a copy of the values.
+- Report the measured ratio of every pair, not only pass/fail.
+
+### Task 2: Method 3, labels and roles on native screens
+
+- React Native Testing Library through Jest. For each screen in the agreed list: every interactive element (buttons, inputs, toggles, links) has `accessibilityLabel` (or readable text) and `accessibilityRole`.
+- Screens that need data or navigation get mocked providers. Note every mock in the memoria.
+
+### Task 3: Method 1, axe on the web build
+
+- First prove the setup with one screen (open question 3). Then one test per screen in the list, asserting `toHaveNoViolations()` filtered to impact `critical` and `serious`.
+- Report every violation found, with its rule id and impact, even the ones that are not blocking.
+
+### Task 4: report
+
+Counts per method (passing, failing, test names), the contrast table, the violations, bugs found and what happened to them, and what was not done.
+
+## 6. Screen list (to agree)
+
+`[TO AGREE WITH THE GROUP]`
+
+## 7. Working rules
+
+- The user runs every command (tests, installs, git). Give the command; do not run it.
+- Write tests one at a time so the user can correct them; wait for the result before the next.
+- After writing each test, add a row to section 9. After a test fails because of a real problem in the app, add a row to section 10. Do not log mistakes in my own tests.
+- Test names and comments in Spanish, like the existing specs.
+- Do not change production code (components, styles, `theme.ts`) to make a test pass without telling the user first.
+- Never claim a result that was not measured.
+- Keep `frontend/src/lib/expense-split.ts` identical to the backend copy (`expense-split.sync.spec.ts`).
+
+## 8. Changes deferred from Entrega 2 docs
+
+On 2026-12-02 these edits were prepared for the Entrega 2 files and **not applied** (the user asked to keep them here instead). Apply them only if the user asks.
+
+- **`docs/AVD Entrega 2/avd-entrega-2-memoria.md`, RNF-02 paragraph in section 3.1:** replace the paragraph that mentions jest-axe, the contrast test and the optional Lighthouse audit with the text of section 2 of this file.
+- **`docs/AVD Entrega 2/avd-entrega-2.md`, section 2 (RNF-02 method):** list the three methods (jest-axe on the web build, contrast on `theme.ts` with its limitation, React Native Testing Library for labels and roles), drop Lighthouse. Section 3b table, accessibility row: tools become jest-axe, Jest and React Native Testing Library; drop "Lighthouse is an optional cross-check only".
+- **`docs/AVD Entrega 2/avd-entrega-2-pendiente.md`, RNF-02 checklist item:** describe the three methods instead of "jest-axe, contrast check, screen list to agree, optional Lighthouse".
+
+## 9. Implementation log
+
+| Task / case | File | Test | Status |
+|---|---|---|---|
+
+## 10. Failures and findings
+
+Only problems in the app found by a failing test. When it is an accessibility barrier, the "What failed" cell says which users it affects.
+
+| # | Found by | What failed | Cause | Outcome |
+|---|---|---|---|---|

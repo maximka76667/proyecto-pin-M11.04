@@ -18,7 +18,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Eyebrow } from '@/components/onboarding';
 import { Palette } from '@/constants/onboarding';
-import { getCurrentUser, hasAuthToken, type CurrentUser } from '@/lib/api';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
