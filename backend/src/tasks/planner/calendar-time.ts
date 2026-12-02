@@ -24,7 +24,7 @@ export function todayKey(now: Date = new Date()): DateKey {
   }).format(now);
 }
 
-// Nombre del día de la semana de una fecha, como lo guarda AvailabilityBlock
+// Nombre del día de la semana de una fecha, como lo guarda AvailabilityFreeSlot
 export function weekdayOf(date: DateKey): string {
   return DAY_NAMES[new Date(`${date}T00:00:00.000Z`).getUTCDay()];
 }

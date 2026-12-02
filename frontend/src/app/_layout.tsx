@@ -7,10 +7,12 @@ import { useEffect, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
+import { ExpensePalette } from '@/constants/expense-palette';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
 import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
@@ -109,6 +111,7 @@ export default function RootLayout() {
   return (
     <PaperProvider theme={colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <StatusBar style="light" />
         <AnimatedSplashOverlay />
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
         <View style={styles.app}>
@@ -129,7 +132,7 @@ export default function RootLayout() {
 function RouteLoading() {
   return (
     <View style={styles.loading}>
-      <LoadingIndicator size="large" color="#E5FF3B" />
+      <LoadingIndicator size="large" color={ExpensePalette.accent} />
     </View>
   );
 }
@@ -140,6 +143,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#191919',
+    backgroundColor: ExpensePalette.background,
   },
 });

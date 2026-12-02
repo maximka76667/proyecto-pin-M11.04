@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,10 +11,11 @@ import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
 import { EditExpenseCard, NewExpenseCard } from '@/components/expense-form-cards';
 import { SettleUpCard } from '@/components/settle-up';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
+  expenseCategory,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
@@ -21,6 +23,11 @@ import {
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
+const BALANCE_CARD_HEIGHT = 138;
+const BALANCE_CARD_RADIUS = 28;
+const BALANCE_BUTTON_WIDTH = 145;
+const BALANCE_BUTTON_HEIGHT = 35;
+const BALANCE_GAP = 4;
 
 const notices: Record<string, string> = {
   receipt: 'Gasto del ticket guardado. Tu balance se ha actualizado.',
@@ -45,7 +52,49 @@ const categoryLabels: Record<string, string> = {
 
 function formatBalance(amount: number) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-  return `${sign}${Math.abs(amount).toLocaleString('es-ES', { maximumFractionDigits: 1 })}`;
+  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
+  if (entry.id === transactionId) return true;
+  const items = entry.kind === 'receipt' ? entry.items : [entry];
+  return items.some(
+    (item) =>
+      item.id === transactionId ||
+      item.shares.some((share) => share.transaction_id === transactionId),
+  );
+}
+
+function balanceCardPath(width: number) {
+  const inset = 0.75;
+  const left = inset;
+  const right = width - inset;
+  const top = inset;
+  const bottom = BALANCE_CARD_HEIGHT - inset;
+  const notchLeft = width - BALANCE_BUTTON_WIDTH - BALANCE_GAP * 2;
+  const notchTop = BALANCE_CARD_HEIGHT - BALANCE_BUTTON_HEIGHT - BALANCE_GAP * 2;
+  const notchRadius = (bottom - notchTop) / 2;
+  const radius = BALANCE_CARD_RADIUS;
+
+  return [
+    `M ${left + radius} ${top}`,
+    `H ${right - radius}`,
+    `A ${radius} ${radius} 0 0 1 ${right} ${top + radius}`,
+    `V ${notchTop - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${right - notchRadius} ${notchTop}`,
+    `H ${notchLeft + notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 0 ${notchLeft} ${notchTop + notchRadius}`,
+    `V ${bottom - notchRadius}`,
+    `A ${notchRadius} ${notchRadius} 0 0 1 ${notchLeft - notchRadius} ${bottom}`,
+    `H ${left + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left} ${bottom - radius}`,
+    `V ${top + radius}`,
+    `A ${radius} ${radius} 0 0 1 ${left + radius} ${top}`,
+    'Z',
+  ].join(' ');
 }
 
 function shortDate(date: string) {
@@ -66,38 +115,40 @@ function entryBalance(entry: ExpenseListEntry) {
 }
 
 export default function Transactions() {
-  const { notice, settleUp, newExpense, editExpense } = useLocalSearchParams<{
+  const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;
     newExpense?: string;
     editExpense?: string;
+    expenseId?: string;
+    paymentId?: string;
   }>();
+  const settlementCardVisible = settleUp === '1';
+  const newExpenseVisible = newExpense === '1';
+  const editingExpenseId = editExpense ?? null;
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
+  const [balanceCardWidth, setBalanceCardWidth] = useState(0);
   const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [settlementCardVisible, setSettlementCardVisible] = useState(false);
-  const [newExpenseVisible, setNewExpenseVisible] = useState(false);
-  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = transactions.find(({ id }) => id === selectedId) ?? null;
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
   const noticeText = notice ? notices[notice] : undefined;
   const [lastNoticeText, setLastNoticeText] = useState('');
 
-  useEffect(() => {
-    if (settleUp === '1') {
-      setSettlementCardVisible(true);
-    }
-    if (newExpense === '1') setNewExpenseVisible(true);
-    if (editExpense) setEditingExpenseId(editExpense);
-    if (settleUp === '1' || newExpense === '1' || editExpense) {
-      router.setParams({ settleUp: undefined, newExpense: undefined, editExpense: undefined });
-    }
-  }, [settleUp, newExpense, editExpense]);
+  const clearActionParams = () => {
+    router.setParams({
+      settleUp: undefined,
+      newExpense: undefined,
+      editExpense: undefined,
+      expenseId: undefined,
+      paymentId: undefined,
+    });
+  };
 
   const dismissNotice = () => {
     setLastNoticeText(noticeText ?? '');
@@ -131,7 +182,13 @@ export default function Transactions() {
             'GET',
             `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
           )) as ExpenseListEntry[];
-          if (active) setTransactions(loaded);
+          if (active) {
+            setTransactions(loaded);
+            if (expenseId) {
+              const entry = loaded.find((candidate) => containsTransaction(candidate, expenseId));
+              setSelectedId(entry?.id ?? null);
+            }
+          }
           const balance = (await api(
             'GET',
             `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
@@ -147,7 +204,9 @@ export default function Transactions() {
       return () => {
         active = false;
       };
-    }, [refreshKey]),
+      // refreshKey intentionally triggers a reload after a mutation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey, expenseId]),
   );
 
   const refreshTransactions = () => {
@@ -176,39 +235,58 @@ export default function Transactions() {
           </View>
           <Pressable
             accessibilityLabel="Añadir gasto"
-            onPress={() => setNewExpenseVisible(true)}
+            onPress={() =>
+              router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
+            }
             style={styles.addButton}>
-            <MaterialCommunityIcons name="plus" size={24} color={C.background} />
+            <MaterialCommunityIcons name="plus" size={24} color={C.onPrimary} />
           </Pressable>
         </View>
 
         {summary ? (
-          <View style={styles.balanceCard}>
-            <Text style={styles.balanceLabel}>
-              BALANCE {summary.miResumen.esDeudor ? 'PENDIENTE' : 'A FAVOR'}
-            </Text>
+          <View
+            onLayout={({ nativeEvent }) => setBalanceCardWidth(nativeEvent.layout.width)}
+            style={styles.balanceCard}>
+            {balanceCardWidth > 0 ? (
+              <Svg
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                viewBox={`0 0 ${balanceCardWidth} ${BALANCE_CARD_HEIGHT}`}
+                preserveAspectRatio="none">
+                <Path
+                  d={balanceCardPath(balanceCardWidth)}
+                  fill={C.surface}
+                  stroke={C.border}
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            ) : null}
+            <Text style={styles.balanceLabel}>BALANCE JOM</Text>
             <View style={styles.balanceAmountRow}>
               <Text style={styles.balanceAmount}>
                 {formatBalance(
                   summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
-                )}{' '}
-                €
+                )}
               </Text>
             </View>
-            <View style={styles.balanceBottom}>
-              <Pressable
-                onPress={() => router.push('/transactions/summary')}
-                style={styles.balanceMessageButton}>
-                <Text numberOfLines={1} style={styles.balanceMessage}>
-                  {summary.mensaje}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setSettlementCardVisible((visible) => !visible)}
-                style={({ pressed }) => [styles.pillButton, pressed && styles.pressed]}>
-                <Text style={styles.pillButtonText}>Pagar deudas</Text>
-              </Pressable>
-            </View>
+            <Text numberOfLines={1} style={styles.balanceMessage}>
+              {summary.mensaje}
+            </Text>
+            <Pressable
+              onPress={() =>
+                router.setParams({
+                  newExpense: undefined,
+                  editExpense: undefined,
+                  settleUp: settlementCardVisible ? undefined : '1',
+                  paymentId: undefined,
+                })
+              }
+              style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
+              <Text style={styles.refundButtonText}>Gestionar pagos</Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -216,6 +294,7 @@ export default function Transactions() {
           <SettleUpCard
             apartmentId={APARTMENT_ID}
             refreshKey={refreshKey}
+            paymentId={paymentId}
             onSettled={() => setRefreshKey((key) => key + 1)}
           />
         ) : null}
@@ -236,7 +315,8 @@ export default function Transactions() {
           <View style={styles.previewRow}>
             {preview.map((entry) => {
               const balance = entryBalance(entry);
-              const tone = expenseTone(entry.kind === 'receipt' ? 'other' : entry.category);
+              const category = expenseCategory(entry);
+              const tone = expenseTone(category);
               return (
                 <Pressable
                   key={entry.id}
@@ -250,11 +330,11 @@ export default function Transactions() {
                     pressed && styles.pressed,
                   ]}>
                   <View style={styles.movementTop}>
-                    <View style={[styles.movementIcon, { backgroundColor: tone.border }]}>
+                    <View style={[styles.movementIcon, { backgroundColor: tone.iconBackground }]}>
                       <MaterialCommunityIcons
-                        name={entry.kind === 'receipt' ? 'receipt-text-outline' : 'food-outline'}
+                        name={expenseIcon(category)}
                         size={20}
-                        color={C.text}
+                        color={tone.border}
                       />
                     </View>
                     <Text style={styles.movementDate}>{shortDate(entry.date)}</Text>
@@ -278,7 +358,7 @@ export default function Transactions() {
         <View style={styles.scannerSection}>
           <View style={styles.scannerCopy}>
             <Text style={styles.sectionTitle}>ESCÁNER</Text>
-            <Text style={styles.scannerCaption}>Añade gastos con un solo clic</Text>
+            <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
           </View>
           <Pressable
             onPress={() => router.push('/escanearticket')}
@@ -295,21 +375,31 @@ export default function Transactions() {
       <ExpenseSheet
         entry={selected}
         userId={USER_ID}
-        onClose={() => setSelectedId(null)}
+        onClose={() => {
+          setSelectedId(null);
+          router.setParams({ expenseId: undefined });
+        }}
         onEdit={(id) => {
           setSelectedId(null);
-          setEditingExpenseId(id);
+          router.setParams({
+            settleUp: undefined,
+            newExpense: undefined,
+            editExpense: id,
+            expenseId: undefined,
+            paymentId: undefined,
+          });
         }}
         onDelete={(target) => {
           setSelectedId(null);
+          router.setParams({ expenseId: undefined });
           setTransactionToDelete(target);
         }}
       />
       <NewExpenseCard
         visible={newExpenseVisible}
-        onClose={() => setNewExpenseVisible(false)}
+        onClose={clearActionParams}
         onSaved={() => {
-          setNewExpenseVisible(false);
+          clearActionParams();
           setSuccess('Gasto guardado correctamente.');
           setRefreshKey((key) => key + 1);
         }}
@@ -317,9 +407,9 @@ export default function Transactions() {
       <EditExpenseCard
         id={editingExpenseId}
         visible={editingExpenseId !== null}
-        onClose={() => setEditingExpenseId(null)}
+        onClose={clearActionParams}
         onSaved={() => {
-          setEditingExpenseId(null);
+          clearActionParams();
           setSuccess('Gasto actualizado correctamente.');
           setRefreshKey((key) => key + 1);
         }}
@@ -363,7 +453,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    paddingHorizontal: 26,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
     gap: 25,
@@ -376,13 +466,20 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONT,
-    fontSize: 43,
-    lineHeight: 49,
-    fontWeight: '700',
-    letterSpacing: -1.5,
+    fontSize: 50,
+    lineHeight: 56,
+    fontWeight: '600',
+    letterSpacing: -0.5,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 16, color: C.secondary, marginTop: -2 },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    letterSpacing: 0,
+    color: C.text,
+  },
   addButton: {
     width: 42,
     height: 42,
@@ -392,24 +489,64 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   balanceCard: {
-    padding: 14,
-    paddingBottom: 11,
-    minHeight: 123,
-    borderWidth: 1.5,
-    borderColor: '#777777',
-    borderRadius: 21,
-    backgroundColor: C.surface,
-    gap: 1,
+    height: BALANCE_CARD_HEIGHT,
+    position: 'relative',
+    padding: 16,
+    paddingBottom: 10,
+    marginTop: 23,
   },
-  balanceLabel: { fontFamily: FONT, fontSize: 19, fontWeight: '600', color: C.text },
-  balanceAmountRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: -1 },
-  balanceAmount: { fontFamily: FONT, fontSize: 30, lineHeight: 34, color: C.accent },
-  balanceBottom: {
-    flexDirection: 'row',
+  balanceLabel: {
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    letterSpacing: -0.3,
+    color: C.text,
+  },
+  balanceAmountRow: {
+    position: 'absolute',
+    top: 48,
+    right: 17,
+  },
+  balanceAmount: {
+    fontFamily: FONT,
+    fontSize: 36,
+    fontWeight: '300',
+    lineHeight: 44,
+    letterSpacing: -0.5,
+    includeFontPadding: false,
+    color: C.accent,
+  },
+  balanceMessage: {
+    position: 'absolute',
+    left: 16,
+    bottom: 8,
+    maxWidth: '52%',
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.text,
+  },
+  refundButton: {
+    position: 'absolute',
+    right: BALANCE_GAP,
+    bottom: BALANCE_GAP,
+    width: BALANCE_BUTTON_WIDTH,
+    height: BALANCE_BUTTON_HEIGHT,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginTop: -1,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: C.buttonBorder,
+    borderRadius: 20,
+    backgroundColor: C.accent,
+  },
+  refundButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 24,
+    color: C.onPrimary,
   },
   balanceMessageButton: { flex: 1 },
   balanceMessage: { fontFamily: FONT, fontSize: 11, color: C.secondary },
@@ -420,15 +557,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 17,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.buttonBorder,
     backgroundColor: C.accent,
   },
-  pillButtonText: { fontFamily: FONT, fontSize: 11, fontWeight: '600', color: '#202020' },
+  pillButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 24,
+    color: C.onPrimary,
+  },
   pressed: { opacity: 0.78 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 5,
+    marginTop: 40,
+  },
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    color: C.text,
   },
   sectionTitle: { fontFamily: FONT, fontSize: 21, fontWeight: '600', color: C.text },
   // El relleno lleva la zona táctil a 44 de alto y el margen negativo lo compensa, para no mover
@@ -440,38 +592,69 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginVertical: -14,
   },
-  seeMoreText: { fontFamily: FONT, fontSize: 11, color: C.text },
-  previewRow: { flexDirection: 'row', gap: 14, marginTop: -12 },
+  seeMoreText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  previewRow: { flexDirection: 'row', gap: 18, marginTop: -14 },
   movementCard: {
     flex: 1,
-    minHeight: 148,
+    minHeight: 164,
     justifyContent: 'space-between',
     padding: 11,
     borderWidth: 1.2,
-    borderRadius: 22,
+    borderRadius: 23,
   },
   movementTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   movementIcon: {
-    width: 37,
-    height: 37,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  movementDate: { fontFamily: FONT, fontSize: 10, color: C.secondary, textTransform: 'lowercase' },
+  movementDate: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.secondary,
+    textTransform: 'lowercase',
+  },
   movementBottom: { gap: 3 },
-  movementTitle: { fontFamily: FONT, fontSize: 14, color: C.text },
-  movementAmount: { fontFamily: FONT, fontSize: 27, lineHeight: 31, color: C.text },
+  movementTitle: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    lineHeight: 20,
+    color: C.text,
+  },
+  movementAmount: {
+    fontFamily: FONT,
+    fontSize: 36,
+    fontWeight: '300',
+    lineHeight: 40,
+    color: C.text,
+  },
   scannerSection: {
-    marginTop: 23,
+    marginTop: 43,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
   scannerCopy: { gap: 5 },
-  scannerCaption: { fontFamily: FONT, fontSize: 11, color: C.secondary },
-  scanButton: { minWidth: 130 },
+  scannerCaption: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  scanButton: { minWidth: 142 },
   muted: { fontFamily: FONT, fontSize: 14, color: C.muted, marginTop: -12 },
   error: { fontFamily: FONT, fontSize: 14, color: C.error },
   success: { fontFamily: FONT, fontSize: 13, color: C.accent },
@@ -488,7 +671,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
     borderRadius: 22,
-    backgroundColor: '#303030',
+    backgroundColor: C.surface,
   },
   confirmationTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
   confirmationMessage: { fontFamily: FONT, fontSize: 15, color: C.secondary },
@@ -511,5 +694,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#B3261E',
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 15, fontWeight: '700', color: C.text },
-  snackbar: { backgroundColor: '#303030' },
+  snackbar: { backgroundColor: C.surface },
 });

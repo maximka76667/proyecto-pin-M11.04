@@ -36,7 +36,7 @@ function slot(assignment: SwapAssignment) {
 }
 
 export default function SwapsInboxScreen() {
-  const { noticeText } = useLocalSearchParams<{ noticeText?: string }>();
+  const { noticeText, swapId } = useLocalSearchParams<{ noticeText?: string; swapId?: string }>();
   const [requests, setRequests] = useState<SwapRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,10 +84,16 @@ export default function SwapsInboxScreen() {
     }
   };
 
-  const received = requests.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID);
-  const sentPending = requests.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID);
-  const sentCompleted = requests.filter(
-    (r) => r.status === 'completed' && r.from_user_id === USER_ID,
+  const prioritizeTarget = (items: SwapRequest[]) =>
+    swapId ? [...items].sort((a, b) => Number(b.id === swapId) - Number(a.id === swapId)) : items;
+  const received = prioritizeTarget(
+    requests.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID),
+  );
+  const sentPending = prioritizeTarget(
+    requests.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID),
+  );
+  const sentCompleted = prioritizeTarget(
+    requests.filter((r) => r.status === 'completed' && r.from_user_id === USER_ID),
   );
 
   return (

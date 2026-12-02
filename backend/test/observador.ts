@@ -25,7 +25,7 @@ import { ExpensesService } from '../src/transactions/expenses.service';
 import { TransactionsController } from '../src/transactions/transactions.controller';
 import { TransactionsService } from '../src/transactions/transactions.service';
 import { UsersService } from '../src/users/users.service';
-import { crearPrismaEnMemoria, type Fila } from './prisma-en-memoria';
+import { crearPrismaEnMemoria, semanaLibre, type Fila } from './prisma-en-memoria';
 
 // Lo que comparten los specs del patrón Observer (src/notifications/notifications.observer-*.spec.ts).
 //
@@ -120,6 +120,7 @@ export function sembrar() {
       nuevoUsuario(LUIS, 'Luis Gómez'),
       nuevoUsuario(DANI, 'Dani Ruiz'),
     ],
+    AvailabilityFreeSlot: semanaLibre([ANA, JUAN, LUIS, DANI]),
     Apartment: [nuevoPiso(PISO, 'Calle Mayor'), nuevoPiso(OTRO_PISO, 'Calle Luna')],
     UserApartment: [
       { user_id: ANA, apartment_id: PISO },

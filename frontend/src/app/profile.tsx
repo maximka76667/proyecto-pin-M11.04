@@ -30,7 +30,7 @@ import { SkeletonRow } from '@/components/skeleton-row';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { ApiError, api, apiUpload, hasAuthToken } from '@/lib/api';
-import { CHORE_REMINDERS_KEY, fetchUnreadCount } from '@/lib/notifications';
+import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { logout } from '@/lib/session';
 
@@ -70,13 +70,6 @@ function formatJoinedDate(joinedAt?: string) {
   const d = new Date(joinedAt);
   if (isNaN(d.getTime())) return 'desde sep 2025';
   return `desde ${MESES[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-// Texto de la fila «Notificaciones»; null mientras no se sabe cuántos avisos hay sin leer
-function unreadSubtitle(unread: number | null) {
-  if (unread === null) return 'Avisos de tareas y gastos';
-  if (unread === 0) return 'Estás al día';
-  return unread === 1 ? 'Tienes 1 aviso sin leer' : `Tienes ${unread} avisos sin leer`;
 }
 
 export default function ProfileScreen() {
@@ -189,29 +182,6 @@ export default function ProfileScreen() {
     },
     onNotice: setSuccessNotice,
   });
-
-  // Avisos sin leer de las tareas (UT1019) y los gastos (UT1018) del hogar. Se piden al volver a
-  // esta pantalla y al cambiar el interruptor de recordatorios, que decide si los de
-  // vencimiento cuentan. Del mismo piso que la lista de avisos (APARTMENT_ID), para que el
-  // número coincida con lo que se ve al abrirla
-  const [unread, setUnread] = useState<number | null>(null);
-  const primaryApartmentId = profile?.apartments.length ? APARTMENT_ID : undefined;
-  useFocusEffect(
-    useCallback(() => {
-      if (!primaryApartmentId) return;
-      let active = true;
-      void fetchUnreadCount(primaryApartmentId, choreReminders)
-        .then((count) => {
-          if (active) setUnread(count);
-        })
-        .catch(() => {
-          // Sin el contador la fila sale igual: sigue llevando a la lista de avisos
-        });
-      return () => {
-        active = false;
-      };
-    }, [primaryApartmentId, choreReminders]),
-  );
 
   const dismissNotice = () => {
     setLastNotice(noticeText ?? '');
@@ -433,20 +403,6 @@ export default function ProfileScreen() {
             <MaterialCommunityIcons name="pencil-outline" size={20} color={Palette.textSecondary} />
           </Pressable>
         </View>
-
-        {/* Sección ACTIVIDAD: avisos de las tareas (UT1019) y los gastos (UT1018) del hogar */}
-        {primaryApartment ? (
-          <Section label="Actividad">
-            <Row
-              icon="inbox-outline"
-              tint={Palette.sun}
-              title="Notificaciones"
-              subtitle={unreadSubtitle(unread)}
-              badge={unread ?? 0}
-              onPress={() => router.push('/notifications' as Href)}
-            />
-          </Section>
-        ) : null}
 
         {/* Sección HOGAR */}
         <Section label="Hogar">

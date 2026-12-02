@@ -1,11 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, usePathname } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { APARTMENT_ID } from '@/constants/dev-session';
-import { Palette } from '@/constants/onboarding';
+import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
+import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { fetchUnreadCount } from '@/lib/notifications';
@@ -13,6 +13,35 @@ import { setTabRect, useTutorial } from '@/lib/tutorial';
 
 // Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698)
 const tabs = NAV_TABS;
+
+type Tab = {
+  label: string;
+  icon: NavigationIconName;
+  href: Extract<Href, string>;
+};
+
+// Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
+// La barra solo aparece en estas páginas, así que se mueve sola con el destino.
+const tabs: Tab[] = [
+  { label: 'Inicio', icon: 'inicio', href: '/' },
+  { label: 'Calendario', icon: 'calendario', href: '/chores' },
+  { label: 'Dinero', icon: 'gastos', href: '/transactions' },
+  { label: 'Tú', icon: 'usuario', href: '/profile' },
+];
+
+// Páginas que no son pestaña pero también enseñan la barra. La pinta la misma instancia de
+// _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
+const extraPages: string[] = [
+  '/notifications',
+  '/chores',
+  '/chores/create',
+  '/chores/edit',
+  '/chores/details',
+  '/chores/plan',
+  '/chores/swaps',
+  '/chores/swap',
+  '/task-preferences',
+];
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -59,18 +88,6 @@ export function BottomNav() {
       .then((user) => {
         if (!active) return;
         setHasHousehold(user.user_apartments.length > 0);
-
-        // Solo en las páginas que enseñan la barra. Va aparte de la cadena de arriba: si el
-        // contador falla, la barra sale igual, sin el punto
-        // Mismo piso que la lista de avisos: getCurrentUser acaba de fijar APARTMENT_ID
-        if (user.user_apartments.length === 0 || !onTabPage) {
-          return;
-        }
-        void fetchUnreadCount(APARTMENT_ID)
-          .then((count) => {
-            if (active) setUnread(count);
-          })
-          .catch(() => undefined);
       })
       .catch(() => {
         if (active) setHasHousehold(false);
@@ -87,9 +104,12 @@ export function BottomNav() {
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabs}>
-        {tabs.map((tab, index) => {
-          const active = isTabActive(tab.href, pathname);
-          const color = active ? '#202020' : '#F7F7F7';
+      {tabs.map((tab, index) => {
+          const active =
+            tab.href === pathname ||
+            (tab.href === '/chores' &&
+              (pathname.startsWith('/chores/') || pathname === '/task-preferences'));
+          const color = active ? C.onPrimary : C.text;
           const hasUnread = tab.href === '/profile' && unread > 0;
 
           return (
@@ -109,8 +129,7 @@ export function BottomNav() {
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={active ? styles.expenseActiveIcon : undefined}>
-                <MaterialCommunityIcons name={tab.icon} size={26} color={color} />
-                {hasUnread ? <View style={styles.unreadDot} /> : null}
+                <NavigationIcon name={tab.icon} color={color} />
               </View>
             </Pressable>
           );
@@ -124,39 +143,29 @@ const styles = StyleSheet.create({
   bar: {
     paddingTop: 0,
     borderTopWidth: 0,
-    backgroundColor: '#191919',
+    backgroundColor: C.background,
   },
   tabs: {
     flexDirection: 'row',
     width: '100%',
-    maxWidth: 220,
+    maxWidth: 210,
+    height: 39,
     alignSelf: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 0,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    gap: 2,
     borderRadius: 30,
-    backgroundColor: '#555555',
+    backgroundColor: C.navBackground,
   },
   // Zona táctil mínima de 48×48 (Material; iOS pide 44×44) (PA-1698.03)
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 0 },
   expenseActiveIcon: {
-    width: 42,
-    height: 34,
+    width: 50,
+    height: 35,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 20,
-    backgroundColor: '#F7F7F7',
-  },
-  // El borde del color de la barra separa el punto del icono
-  unreadDot: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#555555',
-    backgroundColor: Palette.error,
+    backgroundColor: C.text,
   },
   pressed: { opacity: 0.6 },
 });

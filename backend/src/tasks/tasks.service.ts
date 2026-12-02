@@ -27,6 +27,7 @@ import {
   TaskPreferenceType,
 } from './dto/set-task-preferences.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { busyIntervals } from '../availability/busy-time';
 import { TAREA_ASIGNADA, TareaAsignada } from './task.events';
 import { defaultTaskPoints } from './task-points';
 
@@ -707,7 +708,7 @@ export class TasksService {
       select: {
         id: true,
         full_name: true,
-        availability_blocks: {
+        availability_free_slots: {
           select: { day_of_week: true, start_minute: true, end_minute: true },
         },
         google_busy_blocks: {
@@ -720,15 +721,15 @@ export class TasksService {
     const dayOfWeek = this.dayOfWeek(dueDate);
     const busy: BusyMember[] = [];
     for (const user of users) {
-      const slots = [
-        ...user.availability_blocks
+      const slots = busyIntervals(
+        user.availability_free_slots
           .filter((block) => block.day_of_week === dayOfWeek)
           .map((block) => ({ start: block.start_minute, end: block.end_minute })),
-        ...user.google_busy_blocks.map((block) => ({
+        user.google_busy_blocks.map((block) => ({
           start: this.localDateTimeMinutes(block.start_at, dueDate),
           end: this.localDateTimeMinutes(block.end_at, dueDate),
         })),
-      ].sort((a, b) => a.start - b.start);
+      );
 
       const slot = slots.find((s) => this.touches(startMinute, endMinute, s.start, s.end));
       if (slot) {

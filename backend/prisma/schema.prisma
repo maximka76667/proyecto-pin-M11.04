@@ -27,7 +27,7 @@ model User {
   paidReceipts               Receipt[]                 @relation("PaidReceipts")
   taskAssignments            TaskAssignment[]
   assignments_to_verify      TaskAssignment[]           @relation("AssignmentVerifier")
-  availability_blocks        AvailabilityBlock[]
+  availability_free_slots    AvailabilityFreeSlot[]
   google_calendar_connection GoogleCalendarConnection?
   google_busy_blocks         GoogleBusyBlock[]
   sessions                   AuthSession[]
@@ -41,6 +41,7 @@ model User {
   documents_edited           ApartmentDocument[]       @relation("DocumentEditor")
   task_points                TaskPoints[]
   task_preferences           TaskPreference[]
+  notes_created              ApartmentNote[]
 }
 
 model AuthSession {
@@ -110,6 +111,7 @@ model Apartment {
   notifications   Notification[]
   task_points     TaskPoints[]
   documents       ApartmentDocument[]
+  notes           ApartmentNote[]
 
   @@unique([landlord_id, name])
   @@index([landlord_id])
@@ -414,7 +416,11 @@ enum DayOfWeek {
 }
 
 // Franja semanal en la que un usuario está ocupado. Los minutos cuentan desde las 00:00 (0-1440)
-model AvailabilityBlock {
+// Franjas LIBRES semanales y recurrentes (sin fecha concreta). Fuera de ellas la persona está
+// ocupada, y sin ninguna franja no está disponible nunca. Los eventos de Google Calendar
+// (GoogleBusyBlock) se restan de estas franjas. Sustituye a AvailabilityBlock, que guardaba
+// las franjas ocupadas
+model AvailabilityFreeSlot {
   id           String    @id @default(uuid()) @db.Uuid
   user_id      String    @db.Uuid
   day_of_week  DayOfWeek
@@ -455,6 +461,19 @@ model ApartmentDocument {
 
   @@index([apartment_id, created_at])
 }
+
+model ApartmentNote {
+  id           String    @id @default(uuid()) @db.Uuid
+  apartment_id String    @db.Uuid
+  created_by   String    @db.Uuid
+  content      String    @db.VarChar(280)
+  created_at   DateTime  @default(now())
+  apartment    Apartment @relation(fields: [apartment_id], references: [id], onDelete: Cascade)
+  creator      User      @relation(fields: [created_by], references: [id], onDelete: Cascade)
+
+  @@index([apartment_id, created_at])
+}
+
 enum TaskPreferenceType {
   prefer
   indifferent

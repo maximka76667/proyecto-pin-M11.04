@@ -62,7 +62,6 @@ Otros comandos útiles:
 | `npm run build`         | Compila a `dist/`                             |
 | `npm run start:prod`    | Ejecuta la versión compilada                  |
 | `npm test`              | Tests unitarios                               |
-| `npm run test:e2e`      | Tests end-to-end                              |
 | `npm run lint`          | Linter (oxlint)                               |
 | `npx prisma studio`     | Interfaz web para ver/editar la base de datos |
 | `npx prisma migrate dev`| Crea una nueva migración tras cambiar el schema |
@@ -106,16 +105,15 @@ Desde el menú de Expo pulsa `w` para abrir en el navegador, `a` para Android o 
 
 ### URL de la API
 
-La URL del backend está en `frontend/src/lib/api.ts`:
+La app calcula sola dónde está el backend (`frontend/src/lib/api.ts`), por este orden:
 
-```ts
-export const API_URL = 'http://localhost:3000';
-```
+1. La variable `EXPO_PUBLIC_BACKEND_URL`, si existe (por ejemplo en `frontend/.env.local`, que git ignora).
+2. En el móvil, el ordenador desde el que Expo sirve la app, en el puerto 3000: con el móvil y el
+   ordenador en la misma red Wi-Fi no hace falta configurar nada.
+3. `http://localhost:3000`, que sirve para la versión web y el simulador de iOS.
 
-`localhost` funciona en la versión web y en el simulador de iOS. Para otros casos cámbiala:
-
-- Emulador Android: `http://10.0.2.2:3000`
-- Móvil físico con Expo Go: `http://<IP-local-de-tu-PC>:3000` (ambos en la misma red Wi-Fi)
+Para el emulador de Android, si no lo coge solo, usa `http://10.0.2.2:3000`. Si cambias la variable,
+reinicia Expo con `npx expo start -c`.
 
 ## Orden de arranque
 

@@ -11,6 +11,8 @@ export const DAYS: { key: Day; short: string; long: string }[] = [
   { key: 'sunday', short: 'D', long: 'Domingo' },
 ];
 
+// Las franjas que se guardan son las LIBRES de cada semana: fuera de ellas la persona está
+// ocupada, y un día sin ninguna franja está ocupado todo el día
 export type MyBlock = { day_of_week: Day; start: string; end: string; label: string | null };
 export type HouseBlock = { day_of_week: Day; start: string; end: string };
 export type HouseMember = {
@@ -35,36 +37,87 @@ export function normalizeTime(text: string): string | null {
   return HORA.test(padded) ? padded : null;
 }
 
-// Devuelve el mensaje de error de la semana o null si todo es correcto.
-// `saved` son las franjas ya guardadas: como se guarda la semana entera de una vez, una franja
-// de hoy que ya existía y empieza antes de ahora no debe impedir guardar las demás
-export function validateBlocks(blocks: MyBlock[], saved: MyBlock[] = []): string | null {
-  const now = new Date();
-  const today = DAYS[(now.getDay() + 6) % 7].key;
-  const currentMinute = now.getHours() * 60 + now.getMinutes();
-  const alreadySaved = (b: MyBlock) =>
-    saved.some(
-      (s) =>
-        s.day_of_week === b.day_of_week &&
-        normalizeTime(s.start) === normalizeTime(b.start) &&
-        normalizeTime(s.end) === normalizeTime(b.end),
-    );
-  for (const b of blocks) {
-    if (!normalizeTime(b.start) || !normalizeTime(b.end))
-      return 'Usa el formato HH:mm (por ejemplo 09:30)';
-    if (toMinutes(b.end) <= toMinutes(b.start))
-      return 'La hora de fin debe ser posterior a la de inicio';
-    if (b.day_of_week === today && toMinutes(b.start) < currentMinute && !alreadySaved(b))
-      return 'No puedes guardar una franja que empieza en el pasado';
+// ---- Cuadrícula de horas del editor de disponibilidad -------------------------------------
+// Cada casilla es una hora entera: la de las 08:00 cubre 08:00-09:00 y la de las 00:00 cubre
+// 00:00-01:00 de ese mismo día. La cuadrícula no enseña de 01:00 a 07:00: esas horas no se
+// tocan al guardar, así que la semana libre por defecto (00:00-24:00) sale igual que entró y
+// nadie pierde sus horas de madrugada sin darse cuenta.
+// No se comprueba nada contra la hora actual: las franjas son semanales y recurrentes, no una
+// fecha concreta, así que una hora que ya pasó hoy sigue valiendo para los próximos días.
+
+export type Interval = { start: number; end: number };
+
+const DAY_END = 24 * 60;
+const HIDDEN: Interval = { start: 60, end: 7 * 60 };
+
+export type HourSection = { title: string; hours: number[] };
+export const HOUR_SECTIONS: HourSection[] = [
+  { title: 'Mañana', hours: [7, 8, 9, 10, 11, 12] },
+  { title: 'Tarde', hours: [13, 14, 15, 16, 17, 18] },
+  { title: 'Noche', hours: [19, 20, 21, 22, 23, 0] },
+];
+
+export function hourLabel(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+export function fromMinutes(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// Ordena y une las franjas que se solapan o se tocan
+export function mergeIntervals(intervals: Interval[]): Interval[] {
+  const sorted = intervals
+    .filter(({ start, end }) => end > start)
+    .map(({ start, end }) => ({ start, end }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: Interval[] = [];
+  for (const interval of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && interval.start <= last.end) last.end = Math.max(last.end, interval.end);
+    else merged.push(interval);
   }
-  for (const day of DAYS) {
-    const sorted = blocks
-      .filter((b) => b.day_of_week === day.key)
-      .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
-    for (let i = 1; i < sorted.length; i++) {
-      if (toMinutes(sorted[i].start) < toMinutes(sorted[i - 1].end))
-        return `Hay franjas solapadas el ${day.long.toLowerCase()}`;
+  return merged;
+}
+
+function toIntervals(blocks: { start: string; end: string }[]): Interval[] {
+  return mergeIntervals(blocks.map((b) => ({ start: toMinutes(b.start), end: toMinutes(b.end) })));
+}
+
+// Horas seleccionadas de un día: las casillas que una franja libre cubre entera. Una franja
+// que empieza a y media no marca ninguna casilla a medias
+export function blocksToHours(blocks: { start: string; end: string }[]): Set<number> {
+  const free = toIntervals(blocks);
+  const hours = new Set<number>();
+  for (const { hours: sectionHours } of HOUR_SECTIONS) {
+    for (const hour of sectionHours) {
+      const start = hour * 60;
+      if (free.some((f) => f.start <= start && start + 60 <= f.end)) hours.add(hour);
     }
   }
-  return null;
+  return hours;
+}
+
+// Franjas libres de un día a partir de las casillas marcadas. `previous` son las que había
+// guardadas: solo se conserva de ellas lo que cae en las horas que la cuadrícula no enseña
+export function hoursToBlocks(
+  day: Day,
+  hours: Set<number>,
+  previous: { start: string; end: string }[] = [],
+): MyBlock[] {
+  const hidden = toIntervals(previous)
+    .map(({ start, end }) => ({
+      start: Math.max(start, HIDDEN.start),
+      end: Math.min(end, HIDDEN.end),
+    }))
+    .filter(({ start, end }) => end > start);
+  const chosen = [...hours].map((hour) => ({ start: hour * 60, end: hour * 60 + 60 }));
+  return mergeIntervals([...hidden, ...chosen])
+    .filter(({ end }) => end <= DAY_END)
+    .map(({ start, end }) => ({
+      day_of_week: day,
+      start: fromMinutes(start),
+      end: fromMinutes(end),
+      label: null,
+    }));
 }
