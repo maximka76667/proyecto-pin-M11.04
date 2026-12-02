@@ -133,7 +133,7 @@ Con el medidor de cobertura integrado de Jest (Istanbul), sobre todo el código 
 cd backend && npm run test:cov
 ```
 
-Resultado de la última ejecución: **61 suites y 882 pruebas pasadas, 1 omitida** (una prueba pendiente del módulo de documentos, ajena a estos requisitos). El informe completo está en `docs/coverage-backend.txt`.
+Resultado de la última ejecución: **61 suites y 882 pruebas pasadas, 1 omitida** (una prueba pendiente del módulo de documentos, ajena a estos requisitos). El informe completo está en `docs/AVD Entrega 2/coverage-backend.txt`.
 
 ### 2.2 Resultados de los archivos de los requisitos
 

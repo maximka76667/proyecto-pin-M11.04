@@ -176,7 +176,7 @@ export function ReceiptEditor({
             onPress={() => toggleShared(item.id)}
             hitSlop={8}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: item.shared }}
+            aria-checked={item.shared}
             accessibilityLabel={`Compartir ${item.name}`}>
             <MaterialCommunityIcons
               name={item.shared ? 'checkbox-marked' : 'checkbox-blank-outline'}

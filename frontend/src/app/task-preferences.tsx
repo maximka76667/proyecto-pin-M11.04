@@ -260,7 +260,7 @@ export function TaskPreferencesView({
                         <Pressable
                           key={opt.value}
                           accessibilityRole="button"
-                          accessibilityState={{ selected: isSelected }}
+                          aria-pressed={isSelected}
                           onPress={() => handleSelectPreference(task.id, opt.value)}
                           style={[
                             styles.segmentButton,

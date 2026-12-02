@@ -296,7 +296,7 @@ export default function PlanScreen() {
                 <Pressable
                   onPress={() => setIgnoreCalendar(!ignoreCalendar)}
                   accessibilityRole="switch"
-                  accessibilityState={{ checked: ignoreCalendar }}
+                  aria-checked={ignoreCalendar}
                   accessibilityLabel="Ignorar el calendario"
                   style={styles.toggleRow}>
                   <View style={styles.rowText}>

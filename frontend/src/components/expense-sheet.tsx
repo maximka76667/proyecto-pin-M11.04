@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import {
   balanceText,
   categoryLabel,
@@ -84,7 +85,7 @@ function Action({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.item}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.item}>
       <View style={[styles.itemIcon, destructive && styles.itemIconDelete]}>
         <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
       </View>
@@ -98,9 +99,25 @@ function Action({
 // actions to edit or delete it. Only the person who paid gets the actions.
 export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props) {
   return (
-    <Modal visible={entry !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => undefined}>
+    // aria-label: el nombre del diálogo para el lector de pantalla; sin él solo anuncia «diálogo»
+    // (RNF-02, hallazgo 3)
+    <Modal
+      visible={entry !== null}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      aria-label="Detalle del movimiento">
+      {/* Tocar fuera la cierra. Eran dos Pressable, uno dentro del otro: en iOS un pulsable es un
+          único elemento para VoiceOver, que leía todo de un tirón y no llegaba a sus botones.
+          Ahora el fondo es un botón «Cerrar» detrás y la hoja, una vista normal (RNF-02, hallazgo 31) */}
+      <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View style={styles.sheet}>
           {entry ? (
             <SheetContent
               entry={entry}
@@ -110,8 +127,8 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
               onDelete={onDelete}
             />
           ) : null}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -231,7 +248,7 @@ function SheetContent({
           </>
         )
       ) : null}
-      <Pressable onPress={onClose} style={styles.close}>
+      <Pressable accessibilityRole="button" onPress={onClose} style={styles.close}>
         <Text style={styles.closeText}>Cerrar</Text>
       </Pressable>
     </>
@@ -243,7 +260,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.68)',
+    backgroundColor: Overlay.backdrop,
   },
   sheet: {
     width: '100%',
@@ -262,7 +279,7 @@ const styles = StyleSheet.create({
     height: 5,
     marginBottom: 20,
     borderRadius: 999,
-    backgroundColor: '#656565',
+    backgroundColor: ExpensePalette.handle,
   },
   header: {
     flexDirection: 'row',
@@ -351,9 +368,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
-  itemIconDelete: { backgroundColor: '#49342F' },
+  itemIconDelete: { backgroundColor: ExpensePalette.peach },
   itemText: {
     flex: 1,
     fontSize: 16,
@@ -374,7 +391,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 6,
     borderRadius: 15,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
 });

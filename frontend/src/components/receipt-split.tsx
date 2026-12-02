@@ -195,7 +195,8 @@ export function ReceiptSplit({
                       key={member.id}
                       onPress={() => toggleMember(item, member.id)}
                       accessibilityLabel={`${memberLabel(member)}: ${item.name}`}
-                      accessibilityState={{ checked: selected }}
+                      accessibilityRole="checkbox"
+                      aria-checked={selected}
                       style={[styles.chip, selected && styles.chipSelected]}>
                       {member.avatar_url ? (
                         <Image source={{ uri: member.avatar_url }} style={styles.memberAvatar} />
