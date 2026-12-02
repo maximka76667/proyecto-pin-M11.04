@@ -32,6 +32,9 @@ Status on 2026-12-02. **Deadline: January 2027** `[TO CONFIRM: exact date]`. Bra
 
 ## 4. Still to do
 
+- [ ] **Manual check on a phone, all swipes:** swipe my task right (marks done), a short swipe (nothing happens), swipe a task to verify right (confirms) and left (opens "Rechazar tarea"), drag "Reasignar" (opens the plan). Simulated gestures were flaky in jsdom: `gestos.web.test.tsx` is out of `npm run test:web` and CI and runs only with `npm run test:web:gestos`.
+
+
 ### 4.1 Colours, step 2
 
 - [ ] Replace the remaining colour literals in about 28 component files (about 90 literals) with names from `theme.ts`. Add a name to `BaseColors` / a group for each colour that is missing. No screen should change appearance. Do it in groups (dark screens, shared components, then light screens) and check after each. The light screens will be redone by the redesign, so their literals are the lowest priority.

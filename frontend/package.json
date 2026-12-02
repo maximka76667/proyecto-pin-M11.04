@@ -60,7 +60,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "test": "jest",
     "test:web": "jest --config jest.web.config.js",
-    "test:web:cov": "jest --config jest.web.config.js --coverage"
+    "test:web:cov": "jest --config jest.web.config.js --coverage",
+    "test:web:gestos": "jest --config jest.gestos.config.js"
   },
   "private": true
 }

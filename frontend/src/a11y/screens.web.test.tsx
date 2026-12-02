@@ -416,7 +416,8 @@ async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
 }
 
 // La navegación simulada, para comprobar a dónde lleva un botón
-const navegacion = () => jest.requireMock<{ router: { push: jest.Mock } }>('expo-router').router;
+const navegacion = () =>
+  jest.requireMock<{ router: { push: jest.Mock; replace: jest.Mock } }>('expo-router').router;
 
 // ─── Pantallas ──────────────────────────────────────────────────────────────────────────
 
@@ -946,6 +947,64 @@ const PANTALLAS: Pantalla[] = [
     Componente: Tutorial,
     ruta: '/tutorial',
     esperar: 'Organiza tu casa.',
+  },
+  // El tutorial guarda su estado en un módulo (lib/tutorial): cada entrada lo deja como estaba
+  {
+    nombre: 'Tutorial · siguiente paso',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    respuestas: { '/users/me/tutorial': {} },
+    despues: () => resetTutorial(),
+    esperar: 'Organiza tu casa.',
+    pasos: async () => {
+      await pulsar('Siguiente');
+      await screen.findByText('Cuentas claras.');
+      // WCAG 4.1.2: el punto del paso en el que se está se anuncia como elegido
+      expect(estadoDe(await screen.findByLabelText('Ir al paso 2 de 3'))).toBe('true');
+      expect(estadoDe(await screen.findByLabelText('Ir al paso 1 de 3'))).toBe('false');
+    },
+  },
+  {
+    nombre: 'Tutorial · ir a un paso con los puntos y volver atrás',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    respuestas: { '/users/me/tutorial': {} },
+    despues: () => resetTutorial(),
+    esperar: 'Organiza tu casa.',
+    pasos: async () => {
+      await pulsarEtiqueta('Ir al paso 3 de 3');
+      await screen.findByText('Tareas sin discusiones.');
+      await pulsarEtiqueta('Atrás');
+      await screen.findByText('Cuentas claras.');
+    },
+  },
+  {
+    nombre: 'Tutorial · empezar',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    respuestas: { '/users/me/tutorial': {} },
+    despues: () => resetTutorial(),
+    esperar: 'Organiza tu casa.',
+    pasos: async () => {
+      await pulsar('Siguiente');
+      await pulsar('Siguiente');
+      await pulsar('Empezar');
+      // Vuelve a Inicio, que decide el siguiente paso
+      expect(navegacion().replace).toHaveBeenCalledWith('/');
+    },
+  },
+  {
+    nombre: 'Tutorial · omitir',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    respuestas: { '/users/me/tutorial': {} },
+    despues: () => resetTutorial(),
+    esperar: 'Organiza tu casa.',
+    pasos: async () => {
+      await pulsar('Omitir');
+      expect(navegacion().replace).toHaveBeenCalledWith('/');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/users/me/tutorial');
+    },
   },
 ];
 

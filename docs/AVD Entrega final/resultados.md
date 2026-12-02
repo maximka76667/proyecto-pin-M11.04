@@ -87,7 +87,8 @@ Command: `npm run test:web:cov`. Scope: files in `src/app` and `src/components` 
 | 76 tests: + Dinero settle-up actions (notify a payment, confirm one, reject one), each with a WCAG 4.1.2 dialog check | **66.9 %** | **58.39 %** | **57.5 %** | **68.13 %** |
 | 82 tests: + Tareas (show completed with an `aria-expanded` check, another day with a selected-state check, next week), + the `accessibilityState` fix everywhere | **67.48 %** | **58.83 %** | **58.86 %** | **68.69 %** |
 | 88 tests: + WCAG 2.5.1 checks (verify, reassign and mark done without dragging) and the card fixes | **69.18 %** | **60.54 %** | **60.73 %** | **70.33 %** |
-| 93 tests in 2 files: + 5 real gestures (`gestos.web.test.tsx`: swipe to mark done, short swipe does nothing, swipe to confirm, swipe to reject, drag the reassign button) | **73.46 %** | **65.07 %** | **66.15 %** | **74.7 %** |
+| 93 tests in 2 files: + 5 real gestures (`gestos.web.test.tsx`: swipe to mark done, short swipe does nothing, swipe to confirm, swipe to reject, drag the reassign button; later found flaky in jsdom; the gesture file was taken out of `npm run test:web` and CI, so this row is not the final figure) | **73.46 %** | **65.07 %** | **66.15 %** | **74.7 %** |
+| **Final (stable suite, CI): 96 tests in `screens.web.test.tsx`** (88 + 4 tutorial entries + the rest; gestures out of the run) | **72.37 %** | **62.5 %** | **64.99 %** | **73.64 %** |
 
 Per file, scoped run with 20 tests (file names as Jest printed them; some are cut by Jest):
 
@@ -156,6 +157,8 @@ Observations from code reading, **not measured and not fixed** (only what a test
 | components/expense-sheet.tsx | 22.22 → 77.77 | 24 → 76 |
 | app/transactions/movements.tsx | 65.75 → 73.97 | 67.18 → 76.56 |
 | app/index.tsx (36-test run) | 42.85 → 52.15 | 46.01 → 54.49 |
+| app/tutorial.tsx (96-test run) | 62.96 → 100 | 65.38 → 100 |
+| components/tutorial-illustration.tsx (96-test run) | 59.61 → 100 | 60.78 → 100 |
 | components/swipe-row.tsx (93-test run) | 61.9 → 93.65 | 62.5 → 92.85 |
 | components/reject-modal.tsx (93-test run) | 70 → 90 | 70 → 90 |
 | components/slide-button.tsx (93-test run) | 66.19 → 77.46 | 66.66 → 78.78 |

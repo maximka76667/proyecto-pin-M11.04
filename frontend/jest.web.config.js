@@ -36,6 +36,10 @@ module.exports = {
   // Se suma a la preparación del preset: los iconos dan su fuente por cargada
   setupFiles: ['<rootDir>/jest/setup-web.js'],
   testMatch: ['<rootDir>/src/**/*.web.test.ts?(x)'],
+  // Los gestos simulados (src/a11y/gestos.web.test.tsx) fallan unas veces sí y otras no en jsdom:
+  // no van en la ejecución normal ni en CI. Se lanzan aparte con `npm run test:web:gestos`
+  // (jest.gestos.config.js)
+  testPathIgnorePatterns: ['/node_modules/', 'gestos\\.web\\.test\\.tsx$'],
   // Cobertura: cuánto del código de las pantallas rediseñadas se ha pintado mientras axe miraba.
   // Lo que no se pinta (algo que solo sale al pulsar, por ejemplo) axe no lo ha revisado
   collectCoverageFrom: [
