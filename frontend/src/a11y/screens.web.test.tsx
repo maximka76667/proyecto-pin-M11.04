@@ -1,0 +1,307 @@
+import { render, screen } from '@testing-library/react';
+import { configureAxe, toHaveNoViolations } from 'jest-axe';
+import type { ComponentType } from 'react';
+import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import AvailabilityScreen from '@/app/availability';
+import HouseAvailabilityScreen from '@/app/availability/house';
+import ChoresScreen from '@/app/chores';
+import ChoreListScreen from '@/app/chores/list';
+import Tutorial from '@/app/tutorial';
+import { USER_ID } from '@/constants/dev-session';
+import { api } from '@/lib/api';
+import { dateKey } from '@/lib/week';
+
+// RNF-02 · Método 1 (axe-core mediante jest-axe) sobre la versión web de las pantallas
+// rediseñadas. Criterio de RNF-02: cero violaciones de impacto crítico o grave.
+//
+// Cada pantalla es una entrada de PANTALLAS: el componente, lo que contesta el servidor y un texto
+// que sale cuando ya ha cargado. Una pantalla rediseñada nueva es una entrada más. Las pruebas no
+// dependen del diseño: cuando cambie, se revisa la pantalla tal como esté.
+//
+// Lo que este método NO comprueba: el contraste de colores. jest-axe lo desactiva porque «Color
+// contrast checks do not work in JSDOM». El contraste lo cubren la prueba de la paleta
+// (constants/theme.contrast.test.ts) y la de colores sueltos (constants/colors.guard.test.ts).
+//
+// Simulado: el servidor (api) y la navegación (expo-router). Las pantallas, sus componentes y
+// react-native-web son los de verdad.
+
+// La ruta y los parámetros de la pantalla que se está probando (los lee el expo-router simulado)
+const mockNavegacion = { ruta: '/', params: {} as Record<string, string> };
+
+jest.mock('@/lib/api', () => ({
+  api: jest.fn(),
+  errorMessage: (error: unknown) => String(error),
+}));
+
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  const router = {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    setParams: jest.fn(),
+    canGoBack: () => false,
+  };
+  return {
+    router,
+    useRouter: () => router,
+    usePathname: () => mockNavegacion.ruta,
+    useLocalSearchParams: () => mockNavegacion.params,
+    // En la app se lanza al entrar en la pantalla; aquí, al montarla
+    useFocusEffect: (efecto: () => void) => useEffect(efecto, [efecto]),
+  };
+});
+
+expect.extend(toHaveNoViolations);
+
+const axe = configureAxe({
+  impactLevels: ['critical', 'serious'],
+  rules: {
+    // Se revisa una pantalla suelta, sin la barra ni el resto del marco de la app
+    region: { enabled: false },
+  },
+});
+
+// ─── Datos de prueba ────────────────────────────────────────────────────────────────────
+
+const BETO = 'b2b2b2b2-2222-4222-8222-222222222222';
+const hoy = dateKey(new Date());
+
+const asignacion = (id: string, user_id: string, status: string, extra: object = {}) => ({
+  id,
+  user_id,
+  status,
+  due_date: hoy,
+  due_time: null,
+  verifier_id: null,
+  user: { full_name: user_id === USER_ID ? 'Tú' : 'Beto' },
+  ...extra,
+});
+
+// Hoy hay de todo: una tarea mía por hacer, una de Beto que me toca verificar, una de Beto por
+// hacer y una mía ya hecha. Así salen las filas deslizables, el botón de verificar y las hechas
+const TAREAS = [
+  { id: 't1', title: 'Fregar los platos', points: 10, assignments: [asignacion('a1', USER_ID, 'pending')] },
+  {
+    id: 't2',
+    title: 'Sacar la basura',
+    points: 5,
+    assignments: [asignacion('a2', BETO, 'waiting_verification', { verifier_id: USER_ID })],
+  },
+  { id: 't3', title: 'Limpiar el baño', points: 20, assignments: [asignacion('a3', BETO, 'pending')] },
+  { id: 't4', title: 'Barrer la cocina', points: 10, assignments: [asignacion('a4', USER_ID, 'completed')] },
+];
+
+// Disponibilidad de la casa: tres compañeros. Ana (yo) y Beto tienen huecos libres hoy, Beto
+// además un compromiso, y Carla no ha puesto nada
+const CARLA = 'c3c3c3c3-3333-4333-8333-333333333333';
+const diaDeHoy = (
+  ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
+)[new Date().getDay()];
+const MIEMBROS = [
+  {
+    id: USER_ID,
+    full_name: 'Ana López',
+    isCurrentUser: true,
+    blocks: [{ day_of_week: diaDeHoy, start: '09:00', end: '14:00' }],
+  },
+  {
+    id: BETO,
+    full_name: 'Beto García',
+    isCurrentUser: false,
+    blocks: [{ day_of_week: diaDeHoy, start: '16:00', end: '21:00' }],
+  },
+  { id: CARLA, full_name: 'Carla Ruiz', isCurrentUser: false, blocks: [] },
+];
+const EVENTOS = [
+  {
+    id: 'e1',
+    user_id: BETO,
+    person: 'Beto García',
+    title: 'Clase de inglés',
+    date: hoy,
+    start: '18:00',
+    end: '19:00',
+    kind: 'busy',
+  },
+  {
+    id: 'e2',
+    user_id: USER_ID,
+    person: 'Ana López',
+    title: 'Fregar los platos',
+    date: hoy,
+    start: '10:00',
+    end: '10:30',
+    kind: 'task',
+  },
+];
+
+// Mi disponibilidad: dos huecos libres hoy, uno con nombre. Google configurado pero sin conectar,
+// así que sale también el botón de conectarlo
+const MIS_HUECOS = [
+  { day_of_week: diaDeHoy, start: '09:00', end: '12:00', label: null },
+  { day_of_week: diaDeHoy, start: '18:00', end: '20:00', label: 'Gimnasio' },
+];
+
+// Plan de tareas: con todos los casos de la lista. Una mía, una de Beto, una sin asignar y una ya
+// hecha, de categorías y frecuencias distintas
+const tareaDelPlan = (
+  id: string,
+  title: string,
+  category: string,
+  frequency: string,
+  status: string,
+  asignaciones: { id: string; user_id: string; status: string }[],
+) => ({
+  id,
+  title,
+  description: `Descripción de ${title.toLowerCase()}`,
+  points: 10,
+  category,
+  frequency,
+  status,
+  assignments: asignaciones.map((a) => ({
+    ...a,
+    due_date: hoy,
+    due_time: '10:00',
+    user: { full_name: a.user_id === USER_ID ? 'Ana López' : 'Beto García' },
+  })),
+});
+const TAREAS_DEL_PLAN = [
+  tareaDelPlan('p1', 'Regar las plantas', 'other', 'weekly', 'assigned', [
+    { id: 'pa1', user_id: USER_ID, status: 'pending' },
+  ]),
+  tareaDelPlan('p2', 'Limpiar la nevera', 'cleaning', 'monthly', 'assigned', [
+    { id: 'pa2', user_id: BETO, status: 'pending' },
+  ]),
+  tareaDelPlan('p3', 'Cambiar la bombilla', 'maintenance', 'none', 'pending', []),
+  tareaDelPlan('p4', 'Comprar detergente', 'shopping', 'biweekly', 'completed', [
+    { id: 'pa4', user_id: USER_ID, status: 'completed' },
+  ]),
+];
+
+// ─── Pantallas ──────────────────────────────────────────────────────────────────────────
+
+type Pantalla = {
+  nombre: string;
+  Componente: ComponentType;
+  // Ruta de la app (la que devuelve usePathname)
+  ruta: string;
+  params?: Record<string, string>;
+  // Lo que contesta el servidor: por cada comienzo de ruta, los datos. Una ruta que no esté aquí
+  // hace fallar la petición, para que se note
+  respuestas?: Record<string, unknown>;
+  // Un texto que solo sale cuando la pantalla ya ha cargado sus datos
+  esperar: string;
+};
+
+const PANTALLAS: Pantalla[] = [
+  {
+    nombre: 'Tareas',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: { '/tasks/verifications': [], '/tasks': TAREAS },
+    esperar: 'Fregar los platos',
+  },
+  {
+    nombre: 'Disponibilidad',
+    Componente: AvailabilityScreen,
+    ruta: '/availability',
+    respuestas: {
+      '/availability/google/status': { connected: false, configured: true },
+      '/availability/me': { blocks: MIS_HUECOS },
+    },
+    // Las franjas del día solo salen cuando ya se han leído las horas guardadas
+    esperar: 'Mañana',
+  },
+  {
+    nombre: 'Disponibilidad de la casa',
+    Componente: HouseAvailabilityScreen,
+    ruta: '/availability/house',
+    respuestas: {
+      '/availability/google/sync': {},
+      '/availability/apartment/': { members: MIEMBROS },
+      '/availability/calendar': { events: EVENTOS },
+    },
+    esperar: 'Carla Ruiz',
+  },
+  {
+    nombre: 'Plan de tareas',
+    Componente: ChoreListScreen,
+    ruta: '/chores/list',
+    respuestas: {
+      '/tasks/swap-requests': [],
+      '/tasks': TAREAS_DEL_PLAN,
+      '/availability/google/sync': {},
+      '/availability/calendar': { events: EVENTOS },
+    },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Tutorial',
+    Componente: Tutorial,
+    ruta: '/tutorial',
+    esperar: 'Organiza tu casa.',
+  },
+];
+
+// ─── Pruebas ────────────────────────────────────────────────────────────────────────────
+
+const METRICAS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+function prepararServidor(respuestas: Record<string, unknown> = {}) {
+  // La ruta más larga primero: '/tasks/verifications' antes que '/tasks'
+  const prefijos = Object.keys(respuestas).sort((a, b) => b.length - a.length);
+  jest.mocked(api).mockImplementation(async (_metodo: string, ruta: string) => {
+    const prefijo = prefijos.find((p) => ruta.startsWith(p));
+    if (prefijo === undefined) throw new Error(`Ruta no prevista en la prueba: ${ruta}`);
+    return respuestas[prefijo];
+  });
+}
+
+function pintar({ Componente }: Pantalla) {
+  return render(
+    <SafeAreaProvider initialMetrics={METRICAS}>
+      <PaperProvider theme={MD3DarkTheme}>
+        <Componente />
+      </PaperProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+describe.each(PANTALLAS)('RNF-02 · Método 1 · $nombre en la versión web', (pantalla) => {
+  beforeEach(() => {
+    mockNavegacion.ruta = pantalla.ruta;
+    mockNavegacion.params = pantalla.params ?? {};
+    prepararServidor(pantalla.respuestas);
+  });
+
+  it('se pinta en el DOM con react-native-web y enseña sus datos', async () => {
+    const { container } = pintar(pantalla);
+
+    expect(await screen.findByText(pantalla.esperar)).toBeTruthy();
+    // Elementos HTML de verdad: es lo que axe necesita para revisar la pantalla
+    expect(container.querySelectorAll('div').length).toBeGreaterThan(0);
+  });
+
+  it('no tiene violaciones de accesibilidad críticas ni graves (axe)', async () => {
+    const { container } = pintar(pantalla);
+    await screen.findByText(pantalla.esperar);
+
+    const resultado = await axe(container);
+
+    // Todo lo que axe ha encontrado, para el informe, también lo que no bloquea
+    console.info(
+      `[RNF-02 · axe · ${pantalla.nombre}] violaciones: ${resultado.violations.length}\n` +
+        resultado.violations
+          .map((v) => `${v.id} (${v.impact}): ${v.nodes.length} elemento(s) · ${v.help}`)
+          .join('\n'),
+    );
+    expect(resultado).toHaveNoViolations();
+  });
+});
