@@ -548,8 +548,11 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: C.onPrimary,
   },
+  balanceMessageButton: { flex: 1 },
+  balanceMessage: { fontFamily: FONT, fontSize: 11, color: C.secondary },
+  // 44 de alto: zona táctil mínima (PA-1698.03)
   pillButton: {
-    minHeight: 34,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 17,
@@ -579,7 +582,16 @@ const styles = StyleSheet.create({
     lineHeight: 34,
     color: C.text,
   },
-  seeMore: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  sectionTitle: { fontFamily: FONT, fontSize: 21, fontWeight: '600', color: C.text },
+  // El relleno lleva la zona táctil a 44 de alto y el margen negativo lo compensa, para no mover
+  // nada de sitio (PA-1698.03)
+  seeMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 14,
+    marginVertical: -14,
+  },
   seeMoreText: {
     fontFamily: FONT,
     fontSize: 12,

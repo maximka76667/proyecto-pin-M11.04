@@ -16,6 +16,10 @@ import {
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Eyebrow } from '@/components/onboarding';
+import { Palette } from '@/constants/onboarding';
+import { getCurrentUser, hasAuthToken, type CurrentUser } from '@/lib/api';
+import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import {
@@ -82,6 +86,12 @@ export default function Welcome() {
       void getCurrentUser()
         .then((currentUser) => {
           if (!active) return;
+          // Tutorial de bienvenida (UT1148). Misma regla que el layout, antes que la del hogar,
+          // para que los dos no compitan por la redirección
+          if (shouldShowWelcome(currentUser)) {
+            router.replace('/tutorial' as Href);
+            return;
+          }
           if (currentUser.user_apartments.length === 0) {
             router.replace({
               pathname: '/household',
@@ -90,6 +100,8 @@ export default function Welcome() {
             return;
           }
           setUser(currentUser);
+          // Con hogar y sin terminar el tutorial: toca el recorrido por la barra
+          if (isTutorialPending(currentUser)) startTour();
         })
         .catch((error: unknown) => {
           if (active && error instanceof ApiError && error.status === 401) {

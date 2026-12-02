@@ -433,6 +433,22 @@ export default function ProfileScreen() {
                 subtitle="Contratos, facturas, normas…"
                 onPress={() => router.push('/documents' as Href)}
               />
+              {/* Balance del piso por código de invitación (PA-997.01): sin enlace desde la
+                  reorganización (UT1698) */}
+              {primaryApartment.invite_code ? (
+                <Row
+                  icon="scale-balance"
+                  tint={Palette.mint}
+                  title="Balance del piso"
+                  subtitle="Quién debe a quién en la casa"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/shared-balance',
+                      params: { inviteCode: primaryApartment.invite_code },
+                    })
+                  }
+                />
+              ) : null}
             </>
           ) : (
             <Row

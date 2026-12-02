@@ -4,16 +4,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { useEffect, useState } from 'react';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
+import { TabTour } from '@/components/tab-tour';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
+import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
+import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,6 +26,8 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
+  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx)
+  const { token: urlToken } = useGlobalSearchParams<{ token?: string }>();
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
@@ -34,21 +39,24 @@ export default function RootLayout() {
   useEffect(() => {
     if (!tokenLoaded) return;
     let active = true;
-    // Sin sesión solo se puede estar en el login o recuperando la contraseña
-    const signedOutPaths = ['/auth', '/forgot-password'];
-    // Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña también, para poder cerrar sesión
-    const publicPaths = [
-      '/auth',
-      '/',
-      '/household',
-      '/household-created',
-      '/profile',
-      '/change-password',
-    ];
+    // Las reglas de a dónde redirigir están en lib/navigation.ts (UT1698)
+
+    // Llega una sesión nueva por la URL: auth.tsx la guarda y decide a dónde ir. Si aquí se
+    // comprobara la sesión que ya había en el navegador (otra cuenta), se saltaría a Inicio con
+    // esa cuenta antes de leer el token, y la nueva no vería ni su hogar ni el tutorial (UT1148)
+    if (pathname === '/auth' && urlToken) {
+      void Promise.resolve().then(() => {
+        if (active) setRouteChecked(true);
+      });
+      return () => {
+        active = false;
+      };
+    }
 
     if (!hasAuthToken()) {
-      if (!signedOutPaths.includes(pathname)) {
-        router.replace('/auth' as Href);
+      const target = routeWithoutSession(pathname);
+      if (target) {
+        router.replace(target as Href);
       } else {
         // Diferido para no actualizar el estado dentro del propio efecto
         void Promise.resolve().then(() => {
@@ -63,22 +71,19 @@ export default function RootLayout() {
     void getCurrentUser()
       .then((user) => {
         if (!active) return;
-        // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
-        // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
-        if (pathname === '/auth' || pathname === '/forgot-password') {
-          router.replace('/' as Href);
-          return;
-        }
+        // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
+        // vuelve a Inicio sin registrar el push, como antes
+        const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
         // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
         // las notificaciones push. Solo lo intenta una vez por sesión
-        void registrarPush();
-        const hasHousehold = user.user_apartments.length > 0;
-        if (hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
-          router.replace('/' as Href);
-          return;
-        }
-        if (!hasHousehold && !publicPaths.includes(pathname)) {
-          router.replace('/' as Href);
+        if (!signedInOnAuth) void registrarPush();
+        const target = routeForUser(pathname, {
+          hasHousehold: user.user_apartments.length > 0,
+          showWelcome: shouldShowWelcome(user),
+          tutorialPending: isTutorialPending(user),
+        });
+        if (target) {
+          router.replace(target as Href);
           return;
         }
         setRouteChecked(true);
@@ -94,7 +99,7 @@ export default function RootLayout() {
     return () => {
       active = false;
     };
-  }, [pathname, tokenLoaded]);
+  }, [pathname, tokenLoaded, urlToken]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar
@@ -116,6 +121,8 @@ export default function RootLayout() {
             <RouteLoading />
           )}
           {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
+          {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
+          {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
         </View>
       </ThemeProvider>
     </PaperProvider>

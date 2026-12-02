@@ -411,11 +411,14 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 22,
   },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // 44×44: zona táctil mínima (PA-1698.03)
+    
   header: { gap: 6 },
   back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: C.surface,
