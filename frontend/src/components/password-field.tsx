@@ -164,6 +164,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
     backgroundColor: C.surface,
+    // El <input> es rectangular: recortado a la píldora, no tapa las esquinas del borde (sobre todo
+    // con el autorrelleno del navegador, lib/web-autofill.ts)
+    overflow: 'hidden',
   },
   boxFocused: { borderColor: C.accent },
   boxError: { borderColor: C.error },
@@ -174,6 +177,10 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 16,
     color: C.text,
+    // En web el navegador pinta su contorno rectangular al enfocar el <input>; el foco ya se ve en
+    // el borde lima de box. Con solo outlineWidth: 0 Chromium lo sigue pintando (igual que auth.tsx)
+    outlineStyle: 'solid',
+    outlineWidth: 0,
   },
   code: { letterSpacing: 6, fontSize: 20, fontWeight: '600', color: C.accent },
   eye: { paddingHorizontal: 14, alignSelf: 'stretch', justifyContent: 'center' },

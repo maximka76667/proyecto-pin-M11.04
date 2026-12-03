@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Glass } from '@/constants/theme';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
@@ -90,9 +91,11 @@ export function BottomNav() {
               onPress={() => {
                 if (tab.href !== pathname) router.replace(tab.href);
               }}
+              // 34 de alto visible + 8 arriba y abajo = 50: zona táctil mínima de 48 (PA-1698.03)
+              hitSlop={{ top: 8, bottom: 8 }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-              <View style={active ? styles.expenseActiveIcon : undefined}>
-                <NavigationIcon name={tab.icon} color={color} />
+              <View style={[styles.tabInner, active ? styles.expenseActiveIcon : null]}>
+                <NavigationIcon name={tab.icon} color={color} size={0.95} />
               </View>
             </Pressable>
           );
@@ -108,27 +111,39 @@ const styles = StyleSheet.create({
     borderTopWidth: 0,
     backgroundColor: C.background,
   },
+  // Píldora de cristal del diseño: gris con un brillo claro en los bordes (los mismos colores que la
+  // flecha de cristal de Tareas, Glass en theme.ts)
   tabs: {
     flexDirection: 'row',
     width: '100%',
     maxWidth: 210,
-    height: 39,
+    height: 42,
     alignSelf: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 2,
+    padding: 3,
     gap: 2,
-    borderRadius: 30,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: Glass.rim,
     backgroundColor: C.navBackground,
+    boxShadow: [
+      // Brillo por dentro, arriba
+      { offsetX: 0, offsetY: 1, blurRadius: 2, color: Glass.highlight, inset: true },
+      // Borde más oscuro por dentro, abajo, para dar volumen
+      { offsetX: 0, offsetY: -1, blurRadius: 2, color: Glass.shade, inset: true },
+      // Sombra suave por fuera
+      { offsetX: 0, offsetY: 4, blurRadius: 12, color: Glass.shadow },
+    ],
   },
-  // Zona táctil mínima de 48×48 (Material; iOS pide 44×44) (PA-1698.03)
-  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 0 },
-  expenseActiveIcon: {
-    width: 50,
-    height: 35,
+  // Llena el alto de la píldora sin salirse (42 − 2 × 3 de padding − 2 × 1 de borde = 34). La zona
+  // táctil de al menos 48 px (Material; iOS pide 44) la da el hitSlop del Pressable (PA-1698.03)
+  tab: { flex: 1 },
+  tabInner: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: C.text,
+    borderRadius: 17,
   },
+  // La pestaña activa: píldora blanca que ocupa todo su hueco, con el icono en negro
+  expenseActiveIcon: { backgroundColor: C.text },
   pressed: { opacity: 0.6 },
 });

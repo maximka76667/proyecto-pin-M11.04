@@ -17,6 +17,7 @@ import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api
 import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
+import { installAutofillStyle } from '@/lib/web-autofill';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -34,6 +35,11 @@ export default function RootLayout() {
   // En el móvil el token se lee de SecureStore, que es asíncrono: hasta entonces no se sabe si hay sesión
   useEffect(() => {
     void loadAuthToken().then(() => setTokenLoaded(true));
+  }, []);
+
+  // En la web, que el autorrelleno del navegador no pinte los campos de azul (lib/web-autofill.ts)
+  useEffect(() => {
+    installAutofillStyle();
   }, []);
 
   useEffect(() => {

@@ -710,6 +710,9 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     borderRadius: 22,
     backgroundColor: C.surface,
+    // El <input> es rectangular: recortado a la píldora, no tapa las esquinas del borde (sobre todo
+    // con el autorrelleno del navegador, lib/web-autofill.ts)
+    overflow: 'hidden',
   },
   inputBoxFocused: { borderColor: C.accent },
   inputBoxError: { borderColor: C.error },
