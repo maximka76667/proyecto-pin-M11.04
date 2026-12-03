@@ -320,7 +320,11 @@ export default function ProfileScreen() {
       if (e instanceof ApiError && e.status === 400) {
         setEditError(e.message);
       } else {
-        setEditError('No se han podido guardar los cambios');
+        // Con lo que ha fallado de verdad, para poder saber qué pasa
+        console.error('No se ha podido guardar el perfil', e);
+        setEditError(
+          `No se han podido guardar los cambios${e instanceof Error && e.message ? ` (${e.message})` : ''}`,
+        );
       }
     } finally {
       setSaving(false);
