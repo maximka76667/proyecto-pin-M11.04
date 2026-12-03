@@ -26,6 +26,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
 import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
@@ -34,10 +35,6 @@ import { logout } from '@/lib/session';
 
 const FONT = 'Aspekta';
 
-// Colores del diseño JOMIS que no están en ExpensePalette
-const ROUND_BUTTON = '#535358';
-const LIME_BORDER = '#C1D636';
-const SHEET = '#262626';
 
 // Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
 const JOM_CARD_HEIGHT = 116;
@@ -737,7 +734,7 @@ function GlassPill({ children }: { children: ReactNode }) {
       <GlassView
         glassEffectStyle="clear"
         colorScheme="dark"
-        tintColor="rgba(48, 50, 56, 0.6)"
+        tintColor={ProfileGlass.pillTint}
         style={[styles.rolePill, styles.rolePillNative]}>
         {children}
       </GlassView>
@@ -797,9 +794,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: ProfileGlass.backFill,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderColor: ProfileGlass.backRim,
   },
   pills: {
     position: 'absolute',
@@ -820,13 +817,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    borderRightColor: 'rgba(255, 255, 255, 0.8)',
-    borderBottomColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: ProfileGlass.pillRim,
+    borderRightColor: ProfileGlass.pillShineRight,
+    borderBottomColor: ProfileGlass.pillShineBottom,
   },
-  rolePillNative: { borderColor: 'rgba(255, 255, 255, 0.22)' },
+  rolePillNative: { borderColor: ProfileGlass.pillRimNative },
   rolePillFallback: {
-    backgroundColor: 'rgba(48, 50, 56, 0.64)',
+    backgroundColor: ProfileGlass.pillFallback,
     ...(Platform.OS === 'web'
       ? ({
           backdropFilter: 'blur(10px) saturate(140%)',
@@ -838,7 +835,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 14,
     fontWeight: '400',
-    color: 'rgba(255, 255, 255, 0.92)',
+    color: ProfileGlass.pillText,
   },
   namePill: {
     maxWidth: '100%',
@@ -911,7 +908,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.accent,
     borderWidth: 1,
-    borderColor: LIME_BORDER,
+    borderColor: Theme.limeBorder,
   },
   jomisButtonText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
 
@@ -943,10 +940,10 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ROUND_BUTTON,
+    backgroundColor: Theme.roundButton,
   },
 
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.6)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Overlay.backdrop },
   sheet: {
     width: '100%',
     maxWidth: 480,
@@ -956,7 +953,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    backgroundColor: SHEET,
+    backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: C.border,
@@ -975,7 +972,7 @@ const styles = StyleSheet.create({
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: Overlay.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -985,7 +982,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     padding: 20,
     borderRadius: 24,
-    backgroundColor: SHEET,
+    backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
     borderColor: C.border,
   },
@@ -1057,7 +1054,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.accent,
     borderWidth: 1,
-    borderColor: LIME_BORDER,
+    borderColor: Theme.limeBorder,
   },
   limeButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.onPrimary },
 

@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
 import { Apartment, api, errorMessage } from '@/lib/api';
+import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
 // abandonarla, al ser expulsado o desde el tutorial. Las piezas de components/onboarding.tsx
@@ -40,6 +42,7 @@ export default function Household() {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const changeMode = (newMode: Mode) => {
     setMode(newMode);
@@ -191,7 +194,29 @@ export default function Household() {
             </Text>
           )}
         </Pressable>
+
+        {/* Sin casa no hay barra de abajo ni perfil: la única salida de la cuenta está aquí */}
+        <Pressable
+          onPress={() => setConfirmLogout(true)}
+          disabled={loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
+          <Text style={styles.logoutText}>Cerrar sesión</Text>
+        </Pressable>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={confirmLogout}
+        icon="logout"
+        title="¿Cerrar sesión?"
+        message="Tendrás que volver a iniciar sesión para entrar."
+        confirmLabel="Cerrar sesión"
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -350,6 +375,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: Theme.onLime,
+  },
+  logout: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    marginTop: 12,
+    paddingHorizontal: 16,
+  },
+  logoutText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    color: Theme.textSecondary,
   },
   pressed: {
     opacity: 0.85,
