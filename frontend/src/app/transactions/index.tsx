@@ -11,10 +11,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
-import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
 import { SlideButton } from '@/components/slide-button';
 import { Snackbar } from 'react-native-paper';
@@ -302,6 +302,8 @@ export default function Transactions() {
               </>
             )}
           </NotchedCard>
+        ) : loading ? (
+          <BalanceSkeleton />
         ) : null}
 
         {settlementCardVisible ? (
@@ -313,7 +315,6 @@ export default function Transactions() {
           />
         ) : null}
 
-        {loading ? <LoadingIndicator color={C.accent} size="large" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {success ? <Text style={styles.success}>{success}</Text> : null}
 
@@ -369,9 +370,11 @@ export default function Transactions() {
               );
             })}
           </View>
-        ) : !loading ? (
+        ) : loading ? (
+          <MovementsSkeleton />
+        ) : (
           <Text style={styles.muted}>Todavía no hay movimientos.</Text>
-        ) : null}
+        )}
 
         <View style={styles.scannerSection}>
           <View style={styles.scannerCopy}>
@@ -457,6 +460,46 @@ export default function Transactions() {
   );
 }
 
+// ─── Esqueletos de carga ─────────────────────────────────────────────────────────────────
+
+// La tarjeta del balance mientras carga: su misma forma, con el título, el mensaje, la cantidad
+// y el botón en gris
+function BalanceSkeleton() {
+  return (
+    <Skeleton label="Cargando balance">
+      <NotchedCard
+        cornerRadius={BALANCE_CORNER}
+        buttonWidth={BALANCE_BUTTON_WIDTH}
+        buttonHeight={BALANCE_BUTTON_HEIGHT}
+        button={<SkeletonBlock style={styles.skeletonButton} />}>
+        <SkeletonBlock style={styles.skeletonBalanceLabel} />
+        <SkeletonBlock style={styles.skeletonBalanceMessage} />
+        <SkeletonBlock style={styles.skeletonBalanceAmount} />
+      </NotchedCard>
+    </Skeleton>
+  );
+}
+
+// Las dos tarjetas de movimientos mientras cargan: icono, fecha, concepto y cantidad
+function MovementsSkeleton() {
+  return (
+    <Skeleton label="Cargando movimientos" style={styles.previewRow}>
+      {[0, 1].map((i) => (
+        <View key={i} style={[styles.movementCard, styles.skeletonMovementCard]}>
+          <View style={styles.movementTop}>
+            <SkeletonBlock style={styles.skeletonIcon} />
+            <SkeletonBlock style={styles.skeletonDate} />
+          </View>
+          <View style={styles.movementBottom}>
+            <SkeletonBlock style={styles.skeletonTitle} />
+            <SkeletonBlock style={styles.skeletonAmount} />
+          </View>
+        </View>
+      ))}
+    </Skeleton>
+  );
+}
+
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: C.background },
   container: {
@@ -536,10 +579,11 @@ const styles = StyleSheet.create({
     borderColor: C.buttonBorder,
     backgroundColor: C.accent,
   },
+  // El mismo texto que el botón «Gestionar pagos» de la tarjeta
   pillButtonText: {
     fontFamily: FONT,
-    fontSize: 12,
-    fontWeight: '300',
+    fontSize: 14,
+    fontWeight: '500',
     lineHeight: 24,
     color: C.onPrimary,
   },
@@ -630,5 +674,27 @@ const styles = StyleSheet.create({
   muted: { fontFamily: FONT, fontSize: 14, color: C.muted },
   error: { fontFamily: FONT, fontSize: 14, color: C.error },
   success: { fontFamily: FONT, fontSize: 13, color: C.accent },
+  skeletonButton: { width: '100%', height: '100%', borderRadius: 18 },
+  skeletonBalanceLabel: {
+    width: 150,
+    height: 20,
+    borderRadius: 10,
+    marginTop: BALANCE_TOP + 7,
+    marginLeft: BALANCE_INSET,
+  },
+  skeletonBalanceMessage: { width: 120, marginTop: 12, marginLeft: BALANCE_INSET },
+  skeletonBalanceAmount: {
+    position: 'absolute',
+    top: BALANCE_TOP + 30,
+    right: BALANCE_INSET,
+    width: 110,
+    height: 30,
+    borderRadius: 10,
+  },
+  skeletonMovementCard: { borderColor: C.segment },
+  skeletonIcon: { width: 40, height: 40, borderRadius: 20 },
+  skeletonDate: { width: 40, marginTop: 6 },
+  skeletonTitle: { width: '70%', height: 12, borderRadius: 6 },
+  skeletonAmount: { width: '55%', height: 28, borderRadius: 10, marginTop: 6 },
   snackbar: { backgroundColor: C.surface },
 });

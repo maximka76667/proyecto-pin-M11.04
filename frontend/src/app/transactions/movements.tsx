@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
@@ -127,7 +127,24 @@ export default function Movements() {
           <Text style={styles.title}>MOVIMIENTOS</Text>
           <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
         </View>
-        {loading ? <LoadingIndicator color={C.accent} size="large" /> : null}
+        {loading && entries.length === 0 ? (
+          // Un día con tres filas, como la lista de verdad: concepto a la izquierda, cantidad y
+          // quién pagó a la derecha
+          <Skeleton label="Cargando movimientos" style={[styles.group, styles.firstGroup]}>
+            <SkeletonBlock style={styles.skeletonDate} />
+            <View style={styles.rows}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={[styles.row, styles.skeletonRow]}>
+                  <SkeletonBlock style={styles.skeletonName} />
+                  <View style={styles.rowMeta}>
+                    <SkeletonBlock style={styles.skeletonAmount} />
+                    <SkeletonBlock style={styles.skeletonPaidBy} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Skeleton>
+        ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {!loading && entries.length === 0 && !error ? (
           <Text style={styles.empty}>Aún no hay movimientos.</Text>
@@ -313,6 +330,11 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
+  skeletonDate: { width: 90, marginLeft: 1, marginTop: 7, marginBottom: 15 },
+  skeletonRow: { borderColor: C.segment },
+  skeletonName: { width: '45%', height: 12, borderRadius: 6 },
+  skeletonAmount: { width: 60, height: 14, borderRadius: 7 },
+  skeletonPaidBy: { width: 80, marginTop: 7 },
   pressed: { opacity: 0.78 },
   error: { fontFamily: FONT, fontSize: 13, color: C.error },
   modalBackdrop: {
