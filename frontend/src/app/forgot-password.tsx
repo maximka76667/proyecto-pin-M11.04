@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { CodeField, EmailField, PasswordField } from '@/components/password-field';
 import { PasswordScreen } from '@/components/password-screen';
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api } from '@/lib/api';
 import {
   describeApiError,
@@ -155,7 +155,9 @@ export default function ForgotPasswordScreen() {
           onPress={requestCode}
           disabled={loading || secondsLeft > 0}
           accessibilityRole="button"
-          hitSlop={8}>
+          accessibilityState={{ disabled: loading || secondsLeft > 0 }}
+          hitSlop={8}
+          style={styles.resendButton}>
           <Text style={[styles.resend, secondsLeft > 0 && styles.resendDisabled]}>
             {secondsLeft > 0 ? `Reenviar código en ${secondsLeft} s` : 'Reenviar código'}
           </Text>
@@ -197,6 +199,7 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  resend: { fontSize: 15, fontWeight: '700', textAlign: 'center', color: Palette.primary },
-  resendDisabled: { color: Palette.textSecondary },
+  resendButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  resend: { fontFamily: 'Aspekta', fontSize: 15, fontWeight: '600', color: C.accent },
+  resendDisabled: { color: C.secondary },
 });
