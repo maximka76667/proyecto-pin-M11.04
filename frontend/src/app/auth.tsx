@@ -709,6 +709,8 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     borderRadius: 22,
     backgroundColor: C.surface,
+    // Recorta el <input> (rectangular) a la forma de píldora si el navegador le pinta un fondo
+    overflow: 'hidden',
   },
   inputBoxFocused: { borderColor: C.accent },
   inputBoxError: { borderColor: C.error },

@@ -7,3 +7,15 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/*
+ * Autocompletar del navegador (solo web). Chrome, Edge y Safari pintan el <input> autocompletado
+ * con su propio fondo azul claro y texto negro, con !important, y eso no se puede pisar con
+ * estilos. Una transición sí gana a !important: con un retraso enorme el fondo y el color no
+ * llegan a cambiar, y el campo se ve igual que sin autocompletar.
+ */
+input:-webkit-autofill {
+  transition:
+    background-color 0s 600000s,
+    color 0s 600000s;
+}
