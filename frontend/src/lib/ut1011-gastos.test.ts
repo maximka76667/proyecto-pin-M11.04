@@ -66,7 +66,8 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
 
   it('la tarjeta tiene el botón «Gestionar Pagos»', () => {
     // La PA lo escribe con mayúscula; se acepta igual sin distinguir mayúsculas
-    expect(gastos).toMatch(/>Gestionar pagos</i);
+    // Es el texto del botón deslizable de la tarjeta (SlideButton, el mismo que el de Tareas)
+    expect(gastos).toMatch(/label="Gestionar pagos"/i);
   });
 
   it('sección «MOVIMIENTOS» con el enlace «ver más» a Movimientos', () => {
