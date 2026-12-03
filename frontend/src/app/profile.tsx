@@ -32,9 +32,9 @@ import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { logout } from '@/lib/session';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
-
 
 // Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
 const JOM_CARD_HEIGHT = 116;
@@ -503,6 +503,9 @@ export default function ProfileScreen() {
             ) : null}
           </View>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (paddingBottom 120) */}
+        <BottomNavSpacer overlap={120} />
       </ScrollView>
 
       {/* Menú ⋮: todo lo del perfil que no sale en el diseño */}

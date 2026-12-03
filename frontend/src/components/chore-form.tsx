@@ -13,6 +13,7 @@ import {
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { errorMessage } from '@/lib/api';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 export type ChoreCategory = 'cleaning' | 'maintenance' | 'shopping' | 'other';
 export type ChoreFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
@@ -246,6 +247,9 @@ export function ChoreForm({
             <Text style={styles.primaryButtonText}>{submitLabel}</Text>
           )}
         </Pressable>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 32) */}
+        <BottomNavSpacer overlap={48} />
       </ScrollView>
     </SafeAreaView>
   );

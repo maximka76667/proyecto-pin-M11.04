@@ -22,6 +22,7 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { APARTMENT_ID } from '@/constants/dev-session';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 // Aviso que se muestra después de crear, editar o borrar una tarea
 const notices: Record<string, string> = {
   created: 'Tarea creada correctamente.',
@@ -602,6 +603,9 @@ export default function ChoreListScreen() {
                 : 'No hay tareas asignadas para este día.'}
           </Text>
         ) : null}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 24) */}
+        <BottomNavSpacer overlap={40} />
       </ScrollView>
       <DeleteChoreDialog
         visible={deleteDialogVisible}

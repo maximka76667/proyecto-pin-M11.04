@@ -23,10 +23,25 @@ import { setTabRect, useTutorial } from '@/lib/tutorial';
 const tabs = NAV_TABS;
 
 // Medidas de la píldora: las usa el indicador que se desliza para saber dónde va cada pestaña
-const BAR_PADDING = 3;
+const BAR_HEIGHT = 64;
+const BAR_PADDING = 5;
 const BAR_BORDER = 1;
-const TAB_GAP = 2;
+const TAB_GAP = 4;
+// Separación entre la barra flotante y el borde de abajo (más el área segura del móvil)
+const BAR_BOTTOM_GAP = 12;
 const useNativeDriver = Platform.OS !== 'web';
+
+// La barra flota por encima de las pantallas, así que cada pantalla que la enseña deja este hueco
+// al final de su contenido desplazable para que lo último no quede tapado (más 16 de aire)
+export const BOTTOM_NAV_SPACE = BAR_HEIGHT + BAR_BOTTOM_GAP + 16;
+
+// Hueco al final del contenido de las pantallas con barra (ver BOTTOM_NAV_SPACE). `overlap` es lo
+// que la pantalla ya deja debajo de lo último (el gap de su contenedor más su paddingBottom): se
+// descuenta para que siempre queden los mismos 16 de aire entre lo último y la barra
+export function BottomNavSpacer({ overlap = 0 }: { overlap?: number }) {
+  const insets = useSafeAreaInsets();
+  return <View style={{ height: Math.max(0, BOTTOM_NAV_SPACE + insets.bottom - overlap) }} />;
+}
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -126,7 +141,9 @@ export function BottomNav() {
   return (
     <View
       accessibilityRole="tablist"
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      // Flota sobre la pantalla: fuera de la píldora se ve y se toca lo de debajo
+      pointerEvents="box-none"
+      style={[styles.bar, { bottom: insets.bottom + BAR_BOTTOM_GAP }]}>
       <View style={styles.tabs} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
         {measured ? (
           <Animated.View
@@ -168,16 +185,14 @@ export function BottomNav() {
                 slideTo(index);
                 router.replace(tab.href);
               }}
-              // 34 de alto visible + 8 arriba y abajo = 50: zona táctil mínima de 48 (PA-1698.03)
-              hitSlop={{ top: 8, bottom: 8 }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View
                 style={[styles.tabInner, !measured && (active ? styles.expenseActiveIcon : null)]}>
-                <NavigationIcon name={tab.icon} color={C.text} size={0.95} />
+                <NavigationIcon name={tab.icon} color={C.text} size={1.3} />
                 <Animated.View
                   pointerEvents="none"
                   style={[styles.iconLayer, { opacity: measured ? darkOpacity : active ? 1 : 0 }]}>
-                  <NavigationIcon name={tab.icon} color={C.onPrimary} size={0.95} />
+                  <NavigationIcon name={tab.icon} color={C.onPrimary} size={1.3} />
                 </Animated.View>
               </View>
             </Pressable>
@@ -189,22 +204,24 @@ export function BottomNav() {
 }
 
 const styles = StyleSheet.create({
+  // Sin fondo propio: solo flota la píldora, y el contenido pasa por debajo
   bar: {
-    paddingTop: 0,
-    borderTopWidth: 0,
-    backgroundColor: C.background,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
-  // Píldora de cristal del diseño: gris con un brillo claro en los bordes (los mismos colores que la
-  // flecha de cristal de Tareas, Glass en theme.ts)
+  // Píldora de cristal del diseño: gris translúcido con un brillo claro en los bordes (los mismos
+  // colores que la flecha de cristal de Tareas, Glass en theme.ts). En la web, además, desenfoca
+  // lo que pasa por debajo; en el móvil se queda translúcida
   tabs: {
     flexDirection: 'row',
-    width: '100%',
-    maxWidth: 210,
-    height: 42,
-    alignSelf: 'center',
+    width: '90%',
+    maxWidth: 360,
+    height: BAR_HEIGHT,
     padding: BAR_PADDING,
     gap: TAB_GAP,
-    borderRadius: 21,
+    borderRadius: BAR_HEIGHT / 2,
     borderWidth: BAR_BORDER,
     borderColor: Glass.rim,
     backgroundColor: C.navBackground,
@@ -216,15 +233,16 @@ const styles = StyleSheet.create({
       // Sombra suave por fuera
       { offsetX: 0, offsetY: 4, blurRadius: 12, color: Glass.shadow },
     ],
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px)' } as object) : null),
   },
-  // Llena el alto de la píldora sin salirse (42 − 2 × 3 de padding − 2 × 1 de borde = 34). La zona
-  // táctil de al menos 48 px (Material; iOS pide 44) la da el hitSlop del Pressable (PA-1698.03)
+  // Llena el alto de la píldora sin salirse (64 − 2 × 5 de padding − 2 × 1 de borde = 52): zona
+  // táctil de al menos 48 px (Material; iOS pide 44) (PA-1698.03)
   tab: { flex: 1 },
   tabInner: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
+    borderRadius: 26,
   },
   // La pestaña activa: píldora blanca que ocupa todo su hueco, con el icono en negro
   expenseActiveIcon: { backgroundColor: C.text },
@@ -234,7 +252,7 @@ const styles = StyleSheet.create({
     top: BAR_PADDING,
     bottom: BAR_PADDING,
     left: BAR_PADDING,
-    borderRadius: 17,
+    borderRadius: 26,
   },
   iconLayer: {
     ...StyleSheet.absoluteFill,
