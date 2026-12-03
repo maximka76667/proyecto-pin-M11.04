@@ -579,7 +579,13 @@ export default function ProfileScreen() {
                 />
               </View>
               {profile.has_password ? (
-                <PillRow label="Cambiar contraseña" onPress={() => goTo('/change-password')} />
+                <PillRow
+                  label="Cambiar contraseña"
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push('/change-password' as Href);
+                  }}
+                />
               ) : (
                 <View style={styles.pillRow}>
                   <Text style={styles.pillText} numberOfLines={1}>

@@ -133,7 +133,7 @@ export default function Household() {
                 key={option.value}
                 onPress={() => changeMode(option.value)}
                 accessibilityRole="tab"
-                accessibilityState={{ selected }}
+                aria-selected={selected}
                 style={[styles.segment, selected && styles.segmentSelected]}>
                 <Text style={styles.segmentText}>{option.label}</Text>
               </Pressable>
@@ -184,7 +184,8 @@ export default function Household() {
           onPress={mode === 'create' ? createHousehold : joinHousehold}
           disabled={loading}
           accessibilityRole="button"
-          accessibilityState={{ disabled: loading, busy: loading }}
+          accessibilityState={{ disabled: loading }}
+          aria-busy={loading}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           {loading ? (
             <LoadingIndicator size={32} />

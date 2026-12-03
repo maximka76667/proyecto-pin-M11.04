@@ -193,7 +193,7 @@ export default function MembersScreen() {
                   <View style={styles.cardHeader}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{ expanded: open }}
+                      aria-expanded={open}
                       accessibilityLabel={`${member.full_name}, ${role}`}
                       onPress={() => select(open ? null : member.id)}
                       style={styles.headerMain}>
