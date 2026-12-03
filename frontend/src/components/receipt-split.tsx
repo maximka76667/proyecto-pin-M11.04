@@ -266,7 +266,7 @@ export function ReceiptSplit({
 
       {loadingMembers ? (
         <View style={styles.loadingWrap}>
-          <LoadingIndicator color={Jomis.lime} />
+          <LoadingIndicator size="medium" color={Jomis.lime} />
         </View>
       ) : members.length < 2 ? (
         <Text style={styles.empty}>No hay más miembros en este piso para repartir el gasto.</Text>

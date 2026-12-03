@@ -1,11 +1,10 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HoverPressable } from '@/components/hover-pressable';
+import { BackButton } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { WeekPicker } from '@/components/week-picker';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -212,17 +211,7 @@ export default function HouseAvailabilityScreen() {
           />
         }>
         <View style={styles.header}>
-          <HoverPressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed, hovered }) => [
-              styles.back,
-              hovered && styles.backHover,
-              pressed && styles.pressed,
-            ]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </HoverPressable>
+          <BackButton onPress={goBack} />
           <Text style={styles.title}>LA CASA</Text>
           <Text style={styles.subtitle}>Cuándo está libre cada persona</Text>
         </View>
@@ -236,7 +225,7 @@ export default function HouseAvailabilityScreen() {
 
         {loading ? (
           <View style={styles.loading}>
-            <LoadingIndicator color={C.accent} />
+            <LoadingIndicator size="large" color={C.accent} />
           </View>
         ) : members.length === 0 ? (
           <Text style={styles.empty}>Aún no hay nadie más en esta casa.</Text>
@@ -294,16 +283,6 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { gap: 6 },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
-  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
-  pressed: { opacity: 0.7 },
   title: {
     fontFamily: FONT,
     fontSize: 40,

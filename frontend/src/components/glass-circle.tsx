@@ -10,12 +10,14 @@ import { Glass } from '@/constants/theme';
 // biselado nítido (brillante arriba a la izquierda y abajo a la derecha, casi invisible en los
 // otros dos lados) y una sombra suave por debajo
 
-export type GlassGlyph = 'chevron' | 'close' | 'plus';
+export type GlassGlyph = 'chevron' | 'back' | 'close' | 'plus';
 
 // Los símbolos se dibujan en una caja de 26 × 26 con su centro en el del círculo: así no dependen
 // de los espacios internos de una fuente de iconos, que según la plataforma la dejan descentrada
 const GLYPHS: Record<GlassGlyph, string> = {
   chevron: 'M10.2 8.5 L15.8 13 L10.2 17.5',
+  // La misma flecha, hacia la izquierda: el botón de volver (BackButton)
+  back: 'M15.8 8.5 L10.2 13 L15.8 17.5',
   close: 'M10.3 10.3 L15.7 15.7 M15.7 10.3 L10.3 15.7',
   plus: 'M13 8.6 V17.4 M8.6 13 H17.4',
 };
@@ -49,7 +51,14 @@ function Rim({ size }: { size: number }) {
           <Stop offset="1" stopColor={Glass.rimColor} stopOpacity={Glass.rimBrightOpacity} />
         </LinearGradient>
       </Defs>
-      <Circle cx={size / 2} cy={size / 2} r={size / 2 - 0.6} stroke={`url(#${id})`} strokeWidth={1.2} fill="none" />
+      <Circle
+        cx={size / 2}
+        cy={size / 2}
+        r={size / 2 - 0.6}
+        stroke={`url(#${id})`}
+        strokeWidth={1.2}
+        fill="none"
+      />
     </Svg>
   );
 }

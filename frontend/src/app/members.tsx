@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -14,6 +13,7 @@ import {
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -139,14 +139,7 @@ export default function MembersScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable
-          onPress={goBack}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="chevron-left" size={20} color={C.text} />
-        </Pressable>
+        <BackButton onPress={goBack} />
 
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
@@ -177,10 +170,9 @@ export default function MembersScreen() {
                 key={index}
                 style={[
                   styles.card,
-                  styles.cardClosed,
                   { zIndex: index },
                   index > 0 && styles.overlapped,
-                  index < 3 && styles.cardCovered,
+                  index < 3 && [styles.cardClosed, styles.cardCovered],
                 ]}>
                 <View style={styles.cardHeader}>
                   <SkeletonBlock style={styles.skeletonAvatar} />
@@ -215,7 +207,9 @@ export default function MembersScreen() {
                       (index === selectedIndex + 1 && selectedIndex >= 0
                         ? styles.afterOpen
                         : styles.overlapped),
-                    open ? styles.cardOpen : styles.cardClosed,
+                    // Cerrada, deja debajo el hueco que tapa la siguiente; la de delante, que no
+                    // tiene ninguna encima, no
+                    open ? styles.cardOpen : covered ? styles.cardClosed : null,
                     covered && styles.cardCovered,
                   ]}>
                   {/* Tocar la cabecera abre la tarjeta y volver a tocarla la cierra */}
@@ -333,14 +327,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   pressed: { opacity: 0.7 },
-  back: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Theme.roundButton,
-  },
   header: { marginTop: 14 },
   title: {
     fontFamily: FONT,

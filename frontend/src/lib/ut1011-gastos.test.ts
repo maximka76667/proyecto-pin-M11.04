@@ -129,7 +129,8 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
 
   it('la flecha de volver regresa a Gastos', () => {
     expect(movimientos).toMatch(/router\.replace\('\/transactions'\)/);
-    expect(movimientos).toMatch(/name="chevron-left"/);
+    // La flecha la pinta el botón de volver común (BackButton: el círculo de cristal con «‹»)
+    expect(movimientos).toMatch(/<BackButton\s+label="Volver a Gastos"/);
   });
 });
 

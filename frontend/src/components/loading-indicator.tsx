@@ -5,12 +5,14 @@ import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 import { ExpensePalette } from '@/constants/expense-palette';
 
 type Props = {
-  size?: 'small' | 'large' | number;
+  size?: 'small' | 'medium' | 'large' | number;
   color?: ColorValue;
   style?: StyleProp<ViewStyle>;
 };
 
-const dimensions = { small: 36, large: 64 } as const;
+// small: dentro de un botón; medium: dentro de una tarjeta o un diálogo; large: lo que carga
+// una pantalla entera
+const dimensions = { small: 36, medium: 88, large: 140 } as const;
 
 export function LoadingIndicator({ size = 'small', style }: Props) {
   const dimension = typeof size === 'number' ? size : dimensions[size];

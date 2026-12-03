@@ -10,6 +10,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
@@ -180,6 +181,15 @@ export default function ProfileScreen() {
   }, []);
 
   useFocusEffect(loadProfile);
+
+  // Deslizar hacia abajo vuelve a cargar el perfil, la casa, los miembros y los puntos, como en
+  // Gastos
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadProfile();
+    setTimeout(() => setRefreshing(false), 500);
+  };
 
   // Abandonar la casa (UT1017), lanzado desde el menú ⋮
   const householdActions = useHouseholdActions({
@@ -404,7 +414,18 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            // iOS usa tintColor; Android, colors y el fondo del círculo
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.column}>
           {/* Foto a sangre con el rol y el nombre al pie */}
           <View style={[styles.hero, { height: heroHeight }]}>

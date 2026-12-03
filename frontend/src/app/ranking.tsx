@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -63,12 +64,12 @@ export default function RankingScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
           <Text style={styles.title}>Ranking de la casa</Text>
-          <Pressable
+          <BackButton
+            glyph="close"
+            label="Cerrar"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/chores'))}
-            hitSlop={12}
-            accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+            style={BACK_IN_ROW}
+          />
         </View>
 
         <View style={styles.monthRow}>
@@ -89,7 +90,7 @@ export default function RankingScreen() {
           </Pressable>
         </View>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {!loading && !error && data ? (

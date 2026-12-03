@@ -228,6 +228,8 @@ export default function Transactions() {
             refreshing={refreshing}
             onRefresh={refreshTransactions}
             tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
           />
         }>
         <View style={styles.header}>

@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton } from '@/components/back-button';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -115,14 +116,7 @@ export default function Movements() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Volver a Gastos"
-          onPress={() => router.replace('/transactions')}
-          hitSlop={12}
-          style={styles.back}>
-          <MaterialCommunityIcons name="chevron-left" size={18} color={C.text} />
-        </Pressable>
+        <BackButton label="Volver a Gastos" onPress={() => router.replace('/transactions')} />
         <View style={styles.header}>
           <Text style={styles.title}>MOVIMIENTOS</Text>
           <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
@@ -259,14 +253,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 21,
     paddingBottom: 78,
-  },
-  back: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: C.backButtonBackground,
   },
   header: { marginTop: 8 },
   title: {

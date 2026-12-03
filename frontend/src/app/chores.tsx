@@ -368,7 +368,7 @@ export default function ChoresScreen() {
         />
 
         <View style={[styles.list, loading && styles.listLoading]}>
-          {loading ? <LoadingIndicator color={C.accent} /> : null}
+          {loading ? <LoadingIndicator size="large" color={C.accent} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {toDo.length > 0 ? (
             <TaskSection title="Te toca a ti" count={toDo.length}>

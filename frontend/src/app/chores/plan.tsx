@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
@@ -227,12 +228,12 @@ export default function PlanScreen() {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.topBar}>
           <Text style={styles.title}>Reparto de la semana</Text>
-          <Pressable
+          <BackButton
+            glyph="close"
+            label="Cerrar"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/chores'))}
-            hitSlop={12}
-            accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+            style={BACK_IN_ROW}
+          />
         </View>
 
         {plan ? (
