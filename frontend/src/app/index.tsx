@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassCircle } from '@/components/glass-circle';
+import { LIME_GLOW, PINK_GLOW } from '@/constants/glow';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -1283,7 +1284,9 @@ function notificationActionLabels(type: NotificationType): [string, string] {
 // El cuerpo de una notificación de detrás, ya pintado (precargado) aunque casi no se vea: así, al
 // pasar delante, el contenido ya está. Es una copia sin botones de verdad: las acciones solo se
 // pueden usar en la de delante, y el lector de pantalla no la lee
-function NotificationBodyPreview({ item }: { item: AppNotification }) {
+// `glow`: los botones brillan como los de delante. Solo mientras la tarjeta pasa delante: quieta
+// detrás, el brillo asomaría por los lados de la pila
+function NotificationBodyPreview({ item, glow }: { item: AppNotification; glow: boolean }) {
   const body = item.body && item.body !== item.title ? item.body : '';
   const [primary, secondary] = notificationActionLabels(item.type);
   return (
@@ -1292,10 +1295,10 @@ function NotificationBodyPreview({ item }: { item: AppNotification }) {
         {body || formatTimeAgo(item.created_at)}
       </Text>
       <View style={styles.swapActions}>
-        <View style={[styles.swapButton, styles.acceptButton]}>
+        <View style={[styles.swapButton, styles.acceptButton, glow && PINK_GLOW]}>
           <Text style={styles.acceptText}>{primary}</Text>
         </View>
-        <View style={[styles.swapButton, styles.rejectButton]}>
+        <View style={[styles.swapButton, styles.rejectButton, glow && LIME_GLOW]}>
           <Text style={styles.rejectText}>{secondary}</Text>
         </View>
       </View>
@@ -1518,6 +1521,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.acceptButton,
+              PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1535,6 +1539,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.rejectButton,
+              LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar cambio</Text>
@@ -1555,6 +1560,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.acceptButton,
+              PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1572,6 +1578,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.rejectButton,
+              LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar pago</Text>
@@ -1588,6 +1595,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.acceptButton,
+              PINK_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.acceptText}>Ver gastos</Text>
@@ -1597,6 +1605,7 @@ function NotificationsWalletStack({
             style={({ pressed }) => [
               styles.swapButton,
               styles.rejectButton,
+              LIME_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Saldar deudas</Text>
@@ -1620,6 +1629,7 @@ function NotificationsWalletStack({
           style={({ pressed }) => [
             styles.swapButton,
             styles.acceptButton,
+            PINK_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
@@ -1630,6 +1640,7 @@ function NotificationsWalletStack({
           style={({ pressed }) => [
             styles.swapButton,
             styles.rejectButton,
+            LIME_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.rejectText}>{secondaryLabel}</Text>
@@ -1722,7 +1733,11 @@ function NotificationsWalletStack({
                 </Pressable>
               </View>
             </Pressable>
-            <NotificationBodyPreview item={item} />
+            {/* Brilla la que pasa delante: la pulsada, o la siguiente mientras se quita la de delante */}
+            <NotificationBodyPreview
+              item={item}
+              glow={isBeingPromoted || (isDismissing && idx === backCards.length - 1)}
+            />
           </Animated.View>
         );
       })}
