@@ -8,6 +8,7 @@ import AvailabilityScreen from '@/app/availability';
 import Welcome from '@/app/index';
 import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import ChoreListScreen from '@/app/chores/list';
@@ -38,6 +39,7 @@ import {
   NOTAS_DE_SOBRA,
   NUEVA_NOTA,
   otroDia,
+  RANKING,
   SALDAR,
   TAREAS,
   TAREAS_DEL_PLAN,
@@ -693,6 +695,37 @@ const PANTALLAS: Pantalla[] = [
         pathname: '/chores/details',
         params: { taskId: 't1' },
       });
+    },
+  },
+  {
+    nombre: 'Tareas · ver ranking',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: TAREAS_RESPUESTAS,
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Ver ranking de la casa');
+      expect(navegacion().push).toHaveBeenCalledWith('/ranking');
+    },
+  },
+  {
+    nombre: 'Ranking',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
+  },
+  {
+    nombre: 'Ranking · mes anterior',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
+    pasos: async () => {
+      // No se muestran puntos acumulados de otros meses, solo los del mes elegido
+      expect(screen.queryByText(/98/)).toBeNull();
+      await pulsarEtiqueta('Mes anterior');
+      await waitFor(() => expect(jest.mocked(api)).toHaveBeenCalledTimes(2));
     },
   },
   {

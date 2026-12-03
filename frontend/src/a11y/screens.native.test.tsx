@@ -24,6 +24,7 @@ import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
 import Welcome from '@/app/index';
+import RankingScreen from '@/app/ranking';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
@@ -36,6 +37,7 @@ import {
   COMPAÑEROS,
   INICIO,
   NOTAS_DE_SOBRA,
+  RANKING,
   SALDAR,
   TAREAS_RESPUESTAS,
   DEUDAS,
@@ -206,6 +208,13 @@ const PANTALLAS: Pantalla[] = [
       '/availability/calendar': { events: EVENTOS },
     },
     esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Ranking',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
   },
   {
     nombre: 'Dinero',

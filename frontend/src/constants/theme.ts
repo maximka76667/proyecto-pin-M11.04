@@ -290,6 +290,15 @@ export const ChoreColors = {
   otherDeep: B.plum,
 } as const;
 
+// Ranking de la casa: colores de las tarjetas escalonadas, sobre los que va texto oscuro (onLime)
+export const RankingColors = [
+  Theme.lime,
+  PersonColors.pink,
+  PersonColors.orange,
+  Theme.textSecondary,
+  PersonColors.blue,
+] as const;
+
 // Perfil y Miembros (UT1701)
 export const ProfileColors = {
   // Hoja del menú ⋮ y diálogo de editar el perfil

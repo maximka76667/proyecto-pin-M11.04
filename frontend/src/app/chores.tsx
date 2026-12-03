@@ -443,6 +443,16 @@ export default function ChoresScreen() {
             onPress={() => router.push('/availability' as Href)}
           />
         </View>
+
+        <HoverPressable
+          accessibilityRole="link"
+          onPress={() => router.push('/ranking' as Href)}>
+          {({ hovered }) => (
+            <Text style={[styles.rankingLink, hovered && styles.rankingLinkHover]}>
+              Ver ranking de la casa
+            </Text>
+          )}
+        </HoverPressable>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
         {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 28) */}
         <BottomNavSpacer overlap={50} />
@@ -1119,5 +1129,14 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     color: C.text,
   },
+  rankingLink: {
+    alignSelf: 'center',
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: C.secondary,
+    textDecorationLine: 'underline',
+  },
+  rankingLinkHover: { color: C.text },
   pressed: { opacity: 0.7 },
 });

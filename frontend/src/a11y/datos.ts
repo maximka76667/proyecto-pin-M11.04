@@ -317,3 +317,13 @@ export const SALDAR = {
   '/transactions/aviso-de-pago-1/': {},
 };
 
+// Ranking de la casa: tres miembros con distintos puntos mensuales
+export const RANKING = {
+  month: '2026-12',
+  ranking: [
+    { user_id: USER_ID, full_name: 'Ana López', isCurrentUser: true, points: 45, total_points: 98, rank: 1 },
+    { user_id: BETO, full_name: 'Beto García', isCurrentUser: false, points: 20, total_points: 68, rank: 2 },
+    { user_id: CARLA, full_name: 'Carla Ruiz', isCurrentUser: false, points: 0, total_points: 10, rank: 3 },
+  ],
+};
+
