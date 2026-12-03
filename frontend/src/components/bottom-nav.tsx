@@ -1,28 +1,17 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
+import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
-import { isTabActive, showsBottomNav } from '@/lib/navigation';
+import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
-type Tab = {
-  label: string;
-  icon: NavigationIconName;
-  href: Extract<Href, string>;
-};
-
-// Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
-// La barra solo aparece en estas páginas, así que se mueve sola con el destino.
-const tabs: Tab[] = [
-  { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/chores' },
-  { label: 'Dinero', icon: 'gastos', href: '/transactions' },
-  { label: 'Tú', icon: 'usuario', href: '/profile' },
-];
+// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698). Una sola lista,
+// la misma que prueba lib/navigation.test.ts
+const tabs = NAV_TABS;
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -82,7 +71,8 @@ export function BottomNav() {
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabs}>
-      {tabs.map((tab, index) => {
+        {tabs.map((tab, index) => {
+          // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
           const active = isTabActive(tab.href, pathname);
           const color = active ? C.onPrimary : C.text;
           return (

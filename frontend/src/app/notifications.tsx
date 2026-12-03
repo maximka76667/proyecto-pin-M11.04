@@ -214,7 +214,7 @@ export default function NotificationsScreen() {
               <Pressable
                 key={value}
                 accessibilityRole="tab"
-                accessibilityState={{ selected }}
+                aria-selected={selected}
                 onPress={() => changeCategory(value)}
                 style={[styles.segment, selected && styles.segmentSelected]}>
                 <Text style={selected ? styles.segmentSelectedText : styles.segmentText}>

@@ -4,12 +4,13 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { Jomis } from '@/constants/jomis';
+import { Overlay } from '@/constants/theme';
 import { finishTutorial, nextTourStep, TOUR_STEPS, useTutorial } from '@/lib/tutorial';
 
 // Recorrido del tutorial de bienvenida por la barra inferior (UT1148). Oscurece la pantalla
 // menos la pestaña del paso, la rodea con un anillo y explica para qué sirve en una tarjeta.
 // No cambia de pantalla: el usuario se queda en Inicio todo el recorrido y al terminar
-const DIM = 'rgba(0, 0, 0, 0.62)';
+const DIM = Overlay.backdrop;
 const HOLE_PADDING = 6;
 const HOLE_RADIUS = 22;
 const CARD_MAX_WIDTH = 360;

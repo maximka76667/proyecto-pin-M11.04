@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glass } from '@/constants/theme';
 import { DAY_LABELS, addDays, dateKey, formatWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -29,9 +30,9 @@ function WeekArrow({ progress, direction }: { progress: Animated.Value; directio
           backgroundColor: progress.interpolate({
             inputRange: [0, 1, 2],
             outputRange: [
-              'rgba(255, 255, 255, 0)',
-              'rgba(255, 255, 255, 0.14)',
-              'rgba(255, 255, 255, 0.22)',
+              Glass.idle,
+              Glass.hover,
+              Glass.pressed,
             ],
             extrapolate: 'clamp',
           }),
@@ -69,6 +70,9 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
     <View style={styles.picker}>
       <View style={styles.weekNav}>
         <HoverPressable
+          // Sin rol, el lector de pantalla lee «Semana anterior» sin decir que es un botón (RNF-02,
+          // hallazgo 20)
+          accessibilityRole="button"
           accessibilityLabel="Semana anterior"
           hitSlop={10}
           onPress={() => onChangeWeek(-1)}>
@@ -76,6 +80,7 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
         </HoverPressable>
         <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
         <HoverPressable
+          accessibilityRole="button"
           accessibilityLabel="Semana siguiente"
           hitSlop={10}
           onPress={() => onChangeWeek(1)}>
@@ -96,7 +101,10 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
                 day: 'numeric',
                 month: 'long',
               })}
-              accessibilityState={{ selected: active }}
+              // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web ya
+              // no lee accessibilityState y el lector no sabría qué día se ve (RNF-02, hallazgo 13)
+              accessibilityRole="button"
+              aria-pressed={active}
               onPress={() => onSelectDay(key)}
               style={styles.dayColumn}>
               {({ progress }) => (

@@ -15,6 +15,9 @@ export type HouseholdInfo = {
   name: string;
   members_count: number;
   is_admin: boolean;
+  address?: string;
+  // Quién administra la casa (UT1701), para enseñar el rol de cada miembro
+  admin_id?: string | null;
 };
 
 // PA-1017.04. El backend responde 409 con los mismos textos si alguien se salta la app
@@ -202,7 +205,17 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
     </>
   );
 
-  return { open, element };
+  // leave() abre directamente «Abandonar la casa» con la casa indicada (menú ⋮ del Perfil)
+  const leaveFrom = (info: HouseholdInfo) => {
+    setHousehold(info);
+    if (info.is_admin) {
+      onNotice(info.members_count > 1 ? ANTES_DA_EL_ROL : UNICA_PERSONA);
+      return;
+    }
+    setConfirmLeave(true);
+  };
+
+  return { open, leave: leaveFrom, element };
 }
 
 // Hoja que sube desde abajo, como la de los gastos (expense-sheet.tsx)
