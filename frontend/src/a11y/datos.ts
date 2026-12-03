@@ -389,3 +389,29 @@ export const RANKING = {
   ],
 };
 
+// Preferencias de tareas: dos tareas con sus preferencias actuales
+export const PREFERENCIAS_TAREAS = [
+  {
+    id: 'p1',
+    apartment_id: APARTMENT_ID,
+    title: 'Regar las plantas',
+    description: 'Dos veces por semana',
+    duration_minutes: 15,
+    category: 'other',
+    priority: 'medium',
+    frequency: 'weekly',
+    preference: 'prefer',
+  },
+  {
+    id: 'p2',
+    apartment_id: APARTMENT_ID,
+    title: 'Limpiar el baño',
+    description: null,
+    duration_minutes: 30,
+    category: 'cleaning',
+    priority: 'high',
+    frequency: 'weekly',
+    preference: 'indifferent',
+  },
+];
+

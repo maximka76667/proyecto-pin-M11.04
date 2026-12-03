@@ -23,8 +23,10 @@ import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
+import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
 import RankingScreen from '@/app/ranking';
+import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
@@ -38,6 +40,7 @@ import {
   COMPAÑEROS,
   INICIO,
   NOTAS_DE_SOBRA,
+  PREFERENCIAS_TAREAS,
   RANKING,
   SALDAR,
   SOLICITUDES_INTERCAMBIO,
@@ -217,6 +220,23 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/ranking',
     respuestas: { '/points/ranking': RANKING },
     esperar: '45 puntos en total',
+  },
+  {
+    nombre: 'Tareas de la casa',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Preferencias',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
   },
   {
     nombre: 'Dinero',

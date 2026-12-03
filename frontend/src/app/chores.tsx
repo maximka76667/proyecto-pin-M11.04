@@ -534,7 +534,7 @@ export default function ChoresScreen() {
             number="01"
             title="Tareas"
             description={'Consulta y edita\nlas tareas del hogar'}
-            onPress={() => router.push('/chores/list' as Href)}
+            onPress={() => router.push('/chores/tasks' as Href)}
           />
           <ConfigCard
             number="02"

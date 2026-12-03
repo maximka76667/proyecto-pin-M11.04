@@ -12,6 +12,8 @@ import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import ChoreListScreen from '@/app/chores/list';
+import HouseChoresScreen from '@/app/chores/tasks';
+import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
@@ -40,6 +42,7 @@ import {
   NOTAS_DE_SOBRA,
   NUEVA_NOTA,
   otroDia,
+  PREFERENCIAS_TAREAS,
   RANKING,
   SALDAR,
   SOLICITUDES_INTERCAMBIO,
@@ -743,6 +746,63 @@ const PANTALLAS: Pantalla[] = [
       expect(screen.queryByText(/98/)).toBeNull();
       await pulsarEtiqueta('Mes anterior');
       await waitFor(() => expect(jest.mocked(api)).toHaveBeenCalledTimes(2));
+    },
+  },
+  {
+    nombre: 'Tareas de la casa',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Tareas de la casa · detalle',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Regar las plantas');
+      await esperarDialogo();
+      await screen.findByText('Editar tarea');
+    },
+  },
+  {
+    nombre: 'Tareas de la casa · confirmar borrado',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Regar las plantas');
+      await pulsar('Eliminar tarea');
+      await esperarDialogo();
+      await screen.findByText('Cancelar');
+    },
+  },
+  {
+    nombre: 'Preferencias',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Preferencias · guardar',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Prefiero evitar');
+      await pulsarEtiqueta('Guardar preferencias');
+      await screen.findByText('Preferencias guardadas correctamente');
     },
   },
   {
