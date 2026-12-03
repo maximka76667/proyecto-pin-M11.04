@@ -41,6 +41,7 @@ import {
   fetchApartmentNotes,
   type ApartmentNote,
 } from '@/lib/notes';
+import { BOTTOM_NAV_SPACE, BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
 const NOTE_COLORS = NoteColors;
@@ -376,6 +377,9 @@ function Home({ name, userId }: { name: string; userId: string }) {
             <MaterialCommunityIcons name="plus" size={22} color={C.text} />
           </Pressable>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 48 + 28) */}
+        <BottomNavSpacer overlap={76} />
       </ScrollView>
 
       <Modal
@@ -892,7 +896,8 @@ const styles = StyleSheet.create({
   selectedNoteContent: { fontFamily: FONT, fontSize: 16, lineHeight: 23, color: C.text },
   noticeBar: {
     position: 'absolute',
-    bottom: 12,
+    // Por encima de la barra de navegación, que flota sobre la pantalla
+    bottom: BOTTOM_NAV_SPACE,
     left: 20,
     right: 20,
     padding: 12,

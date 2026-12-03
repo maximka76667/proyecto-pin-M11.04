@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JOMIS - Demo en móvil</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: radial-gradient(circle at 50% 30%, #2a2a3a, #0c0c12); font-family: system-ui, sans-serif; color: #eee; overflow: auto; }
+  #escena { min-height: 100%; min-width: 100%; width: max-content; display: flex; padding: 16px; }
+  #hueco { margin: auto; position: relative; }
+  #movil { position: absolute; top: 0; left: 0; width: 414px; height: 868px; transform-origin: top left;
+           background: #050505; border: 2px solid #55555f; border-radius: 62px; padding: 10px;
+           box-shadow: 0 30px 70px rgba(0,0,0,.6); }
+  /* Toda la pantalla lleva el fondo de la app (#1A1A1A, Theme.background) y la app llega hasta
+     arriba del móvil, detrás de la isla, como en un iPhone. La app no pone nada debajo de la isla
+     porque el iframe le dice cuánto mide el notch (data-safe-top, ver frontend/src/lib/demo-frame.ts):
+     cada pantalla deja ese hueco sola y el Perfil pone ahí su foto */
+  #pantalla { width: 390px; height: 844px; border-radius: 50px; overflow: hidden; background: #1a1a1a; display: flex; flex-direction: column; position: relative; }
+  #isla { position: absolute; left: 50%; top: 10px; width: 112px; height: 30px; margin-left: -56px; background: #000; border-radius: 20px; z-index: 1; pointer-events: none; }
+  iframe { flex: 1; width: 390px; border: 0; background: #1a1a1a; }
+  #panel { position: fixed; left: 16px; bottom: 16px; width: 250px; background: rgba(20,20,28,.95); border: 1px solid #44444f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; z-index: 10; }
+  input, button { font: inherit; color: inherit; background: #2b2b37; border: 1px solid #55555f; border-radius: 8px; padding: 6px 8px; }
+  button { cursor: pointer; }
+  input[type=range] { padding: 0; }
+  .fila { display: flex; gap: 6px; }
+  .fila > * { flex: 1; }
+  #abrir { position: fixed; left: 16px; bottom: 16px; display: none; opacity: .4; z-index: 10; }
+  #abrir:hover { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="hueco">
+    <div id="movil">
+      <div id="pantalla">
+        <span id="isla"></span>
+        <iframe id="app" title="Aplicación" data-safe-top="47" allow="camera; clipboard-write; fullscreen"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="panel">
+  <label for="url">Dirección de la app</label>
+  <input id="url" type="text" spellcheck="false">
+  <button id="cargar">Cargar / reiniciar</button>
+  <label for="tam">Tamaño: <span id="pct"></span></label>
+  <input id="tam" type="range" min="30" max="250" step="1">
+  <div class="fila">
+    <button id="ajustar">Ajustar</button>
+    <button id="completa">Pantalla completa</button>
+  </div>
+  <button id="ocultar">Ocultar panel</button>
+</div>
+<button id="abrir">Ajustes</button>
+
+<script>
+const $ = id => document.getElementById(id);
+const W = 414, H = 868;
+const leer = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+let manual = false;
+
+function escalar(pct) {
+  const s = pct / 100;
+  $('movil').style.transform = `scale(${s})`;
+  $('hueco').style.width = W * s + 'px';
+  $('hueco').style.height = H * s + 'px';
+  $('tam').value = pct;
+  $('pct').textContent = Math.round(pct) + ' %';
+}
+function ajustar() {
+  manual = false;
+  const s = Math.min((innerHeight - 32) / H, (innerWidth - 32) / W);
+  escalar(Math.max(30, Math.min(250, Math.floor(s * 100))));
+}
+function cargar() {
+  let u;
+  try { u = new URL($('url').value.trim(), location.href); } catch { return; }
+  if (!['http:', 'https:', 'file:'].includes(u.protocol)) return;
+  guardar('demo-url', $('url').value.trim());
+  $('app').src = u.href;
+}
+function panel(ver) {
+  $('panel').style.display = ver ? 'flex' : 'none';
+  $('abrir').style.display = ver ? 'none' : 'block';
+}
+
+$('url').value = leer('demo-url') || (location.protocol.startsWith('http') ? '/' : 'http://localhost:8081');
+$('cargar').onclick = cargar;
+$('url').onkeydown = e => { if (e.key === 'Enter') cargar(); };
+$('tam').oninput = e => { manual = true; escalar(+e.target.value); };
+$('ajustar').onclick = ajustar;
+$('completa').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('ocultar').onclick = () => panel(false);
+$('abrir').onclick = () => panel(true);
+addEventListener('resize', () => { if (!manual) ajustar(); });
+addEventListener('keydown', e => {
+  if (e.target.id === 'url' || e.ctrlKey) return;
+  if (e.key === '+' || e.key === '-') { manual = true; escalar(Math.max(30, Math.min(250, +$('tam').value + (e.key === '+' ? 5 : -5)))); }
+  if (e.key === '0') ajustar();
+  if (e.key === 'h') panel($('panel').style.display === 'none');
+});
+
+// Arrastrar con el ratón dentro de la app como con el dedo en un móvil: cursor de mano y, al
+// arrastrar, se desplaza la lista o pantalla que hay debajo, con un poco de inercia al soltar.
+// Un clic sin arrastrar sigue pulsando. Solo funciona si la app es del mismo origen que la demo
+function arrastreTactil(win) {
+  let doc;
+  try { doc = win.document; } catch { return; }
+  if (!doc || !doc.head || doc.__arrastre) return;
+  doc.__arrastre = true;
+
+  const estilo = doc.createElement('style');
+  // Como en un móvil: sin barras de desplazamiento a la vista (se sigue desplazando con la rueda o
+  // arrastrando) y sin seleccionar texto ni arrastrar imágenes al pulsar, para que siempre se mueva
+  // la pantalla. En los campos de texto se puede escribir y seleccionar como siempre
+  estilo.textContent = `
+    html, body, body * {
+      cursor: grab !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      -webkit-user-drag: none !important;
+      scrollbar-width: none !important;
+    }
+    *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+    html.arrastrando, html.arrastrando * { cursor: grabbing !important; }
+    input, textarea, [contenteditable="true"] {
+      cursor: text !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
+    }
+  `;
+  doc.head.appendChild(estilo);
+
+  const UMBRAL = 6;
+  let inicio = null, eje = null, caja = null, ultimo = null, vel = 0, hubo = false, inercia = 0;
+
+  // El antepasado que se puede desplazar en ese eje (o la página entera, en vertical)
+  const desplazable = (el, x) => {
+    for (; el && el !== doc.documentElement; el = el.parentElement) {
+      const cs = win.getComputedStyle(el);
+      const ov = x ? cs.overflowX : cs.overflowY;
+      const sobra = x ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1;
+      if (sobra && (ov === 'auto' || ov === 'scroll')) return el;
+    }
+    const raiz = doc.scrollingElement;
+    return !x && raiz && raiz.scrollHeight > raiz.clientHeight + 1 ? raiz : null;
+  };
+  const mover = (d) => { if (eje === 'x') caja.scrollLeft -= d; else caja.scrollTop -= d; };
+
+  doc.addEventListener('mousedown', (e) => {
+    cancelAnimationFrame(inercia);
+    hubo = false;
+    if (e.button !== 0 || e.ctrlKey || e.shiftKey ||
+        e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    inicio = { x: e.clientX, y: e.clientY, el: e.target };
+    eje = null; caja = null; vel = 0;
+  }, true);
+
+  doc.addEventListener('mousemove', (e) => {
+    if (!inicio) return;
+    if (!eje) {
+      const dx = e.clientX - inicio.x, dy = e.clientY - inicio.y;
+      if (Math.hypot(dx, dy) < UMBRAL) return;
+      eje = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      caja = desplazable(inicio.el, eje === 'x');
+      if (!caja) { inicio = null; return; }
+      hubo = true;
+      doc.documentElement.classList.add('arrastrando');
+      ultimo = { p: eje === 'x' ? inicio.x : inicio.y, t: performance.now() };
+    }
+    const p = eje === 'x' ? e.clientX : e.clientY, t = performance.now();
+    mover(p - ultimo.p);
+    vel = 0.8 * ((p - ultimo.p) / Math.max(t - ultimo.t, 1)) + 0.2 * vel;
+    ultimo = { p, t };
+    e.preventDefault();
+  }, true);
+
+  const soltar = () => {
+    if (!inicio) return;
+    inicio = null;
+    doc.documentElement.classList.remove('arrastrando');
+    if (!hubo || !caja) return;
+    // Inercia: sigue con la velocidad del final del gesto y va frenando
+    let v = vel * 16;
+    const c = caja, x = eje === 'x';
+    const paso = () => {
+      if (Math.abs(v) < 0.5) return;
+      if (x) c.scrollLeft -= v; else c.scrollTop -= v;
+      v *= 0.94;
+      inercia = requestAnimationFrame(paso);
+    };
+    inercia = requestAnimationFrame(paso);
+  };
+  doc.addEventListener('mouseup', soltar, true);
+  // Por si queda algo que el navegador quiera arrastrar (imágenes, enlaces)
+  doc.addEventListener('dragstart', (e) => e.preventDefault(), true);
+  win.addEventListener('blur', soltar);
+
+  // Si ha habido arrastre, el clic que llega al soltar no pulsa lo que haya debajo
+  doc.addEventListener('click', (e) => {
+    if (hubo) { e.stopImmediatePropagation(); e.preventDefault(); hubo = false; }
+  }, true);
+}
+$('app').addEventListener('load', () => arrastreTactil($('app').contentWindow));
+
+ajustar();
+cargar();
+</script>
+</body>
+</html>

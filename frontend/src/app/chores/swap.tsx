@@ -6,6 +6,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 type Candidate = {
   id: string;
@@ -142,6 +143,9 @@ export default function RequestSwapScreen() {
             </Pressable>
           ))}
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 32) */}
+        <BottomNavSpacer overlap={48} />
       </ScrollView>
     </SafeAreaView>
   );

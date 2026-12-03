@@ -17,6 +17,7 @@ import { APARTMENT_ID } from '@/constants/dev-session';
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 // GET /tasks/plan/preview: propuesta de reparto de la semana siguiente
 type PlannedItem = {
@@ -410,6 +411,9 @@ export default function PlanScreen() {
             </Pressable>
           </View>
         ) : null}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 32) */}
+        <BottomNavSpacer overlap={48} />
       </ScrollView>
     </SafeAreaView>
   );

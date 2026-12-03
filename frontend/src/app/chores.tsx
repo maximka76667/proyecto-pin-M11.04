@@ -30,6 +30,7 @@ import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, Glass, TextOnColor } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
 const REASSIGN_WIDTH = 145;
@@ -419,6 +420,9 @@ export default function ChoresScreen() {
             onPress={() => router.push('/availability' as Href)}
           />
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 28) */}
+        <BottomNavSpacer overlap={50} />
       </ScrollView>
       <RejectModal
         // Una por tarea, para que el motivo empiece vacío cada vez
@@ -772,7 +776,10 @@ function TaskPill({
                     pressed && styles.pressed,
                   ]}>
                   <Text
-                    style={[styles.detailButtonText, action.secondary && styles.detailButtonTextSecondary]}>
+                    style={[
+                      styles.detailButtonText,
+                      action.secondary && styles.detailButtonTextSecondary,
+                    ]}>
                     {action.label}
                   </Text>
                 </Pressable>

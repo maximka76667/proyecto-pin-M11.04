@@ -3,17 +3,19 @@ import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
+import { demoSafeAreaTop } from '@/lib/demo-frame';
 import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
@@ -120,18 +122,34 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <AnimatedSplashOverlay />
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
-        <View style={styles.app}>
-          {routeChecked && (fontsLoaded || fontError) ? (
-            <Stack screenOptions={{ headerShown: false }} />
-          ) : (
-            <RouteLoading />
-          )}
-          {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
-          {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
-          {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
-        </View>
+        <DemoSafeArea>
+          <View style={styles.app}>
+            {routeChecked && (fontsLoaded || fontError) ? (
+              <Stack screenOptions={{ headerShown: false }} />
+            ) : (
+              <RouteLoading />
+            )}
+            {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
+            {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
+            {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
+          </View>
+        </DemoSafeArea>
       </ThemeProvider>
     </PaperProvider>
+  );
+}
+
+// Dentro de la demo de la exposición (public/demo.html) la app llega hasta arriba del móvil, detrás
+// de la isla: el área segura de arriba pasa a medir lo que dice la demo, y cada pantalla deja su
+// hueco sola (lib/demo-frame.ts). Fuera de la demo demoSafeAreaTop() es 0 y no cambia nada
+function DemoSafeArea({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const demoTop = demoSafeAreaTop();
+  if (demoTop <= insets.top) return children;
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, top: demoTop }}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
   );
 }
 

@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 type PreferenceType = 'prefer' | 'indifferent' | 'avoid';
 
@@ -314,6 +315,9 @@ export function TaskPreferencesView({
             <Text style={styles.footerHint}>Puedes cambiarlas cuando quieras desde tu perfil.</Text>
           </View>
         ) : null}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (paddingBottom 40) */}
+        <BottomNavSpacer overlap={40} />
       </ScrollView>
 
       {/* Aviso de confirmación */}
