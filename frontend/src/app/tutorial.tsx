@@ -10,7 +10,7 @@ import {
   HomeIllustration,
   type IllustrationProps,
 } from '@/components/tutorial-illustration';
-import { Jomis } from '@/constants/jomis';
+import { Theme } from '@/constants/theme';
 import { finishTutorial, markSlidesSeen } from '@/lib/tutorial';
 
 // Pantallas de bienvenida del tutorial (UT1148). Solo salen la primera vez que entra el usuario
@@ -77,7 +77,7 @@ export default function Tutorial() {
             accessibilityState={{ disabled: isFirst }}
             hitSlop={8}
             style={({ pressed }) => [styles.back, pressed && !isFirst && styles.pressed]}>
-            <MaterialCommunityIcons name="chevron-left" size={30} color={Jomis.text} />
+            <MaterialCommunityIcons name="chevron-left" size={30} color={Theme.text} />
           </Pressable>
           <Pressable
             onPress={skip}
@@ -120,7 +120,7 @@ export default function Tutorial() {
           accessibilityRole="button"
           style={({ pressed }) => [styles.nextButton, pressed && styles.pressed]}>
           <Text style={styles.nextText}>{isLast ? 'Empezar' : 'Siguiente'}</Text>
-          <MaterialCommunityIcons name="arrow-right" size={24} color={Jomis.onLime} />
+          <MaterialCommunityIcons name="arrow-right" size={24} color={Theme.onLime} />
         </Pressable>
       </View>
     </SafeAreaView>
@@ -130,7 +130,7 @@ export default function Tutorial() {
 const FONT = 'Aspekta';
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Jomis.background },
+  safeArea: { flex: 1, backgroundColor: Theme.background },
   container: {
     flex: 1,
     width: '100%',
@@ -151,9 +151,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Jomis.roundButton,
+    backgroundColor: Theme.roundButton,
   },
-  skip: { fontFamily: FONT, fontSize: 20, color: Jomis.textSecondary },
+  skip: { fontFamily: FONT, fontSize: 20, color: Theme.textSecondary },
   illustration: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
   texts: { gap: 12, paddingHorizontal: 8 },
   title: {
@@ -162,14 +162,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.5,
     textAlign: 'center',
-    color: Jomis.text,
+    color: Theme.text,
   },
   subtitle: {
     fontFamily: FONT,
     fontSize: 17,
     lineHeight: 25,
     textAlign: 'center',
-    color: Jomis.textSecondary,
+    color: Theme.textSecondary,
   },
   dots: {
     flexDirection: 'row',
@@ -180,9 +180,9 @@ const styles = StyleSheet.create({
   },
   // Zona que se puede pulsar alrededor de cada punto, más grande que el punto
   dotTarget: { minWidth: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Jomis.roundButton },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Theme.roundButton },
   // El de la pantalla actual, en lima y alargado
-  dotActive: { width: 22, backgroundColor: Jomis.lime },
+  dotActive: { width: 22, backgroundColor: Theme.lime },
   nextButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -191,9 +191,9 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     borderWidth: 1.5,
-    borderColor: Jomis.limeBorder,
-    backgroundColor: Jomis.lime,
+    borderColor: Theme.limeBorder,
+    backgroundColor: Theme.lime,
   },
-  nextText: { fontFamily: FONT, fontSize: 20, fontWeight: '500', color: Jomis.onLime },
+  nextText: { fontFamily: FONT, fontSize: 20, fontWeight: '500', color: Theme.onLime },
   pressed: { opacity: 0.6 },
 });

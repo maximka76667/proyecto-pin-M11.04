@@ -351,14 +351,14 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
   });
 
   describe('paso 5: pulsar «Confirmar mi email»', () => {
-    it('abre una página «Email confirmado. Ya puedes volver a Room8»', async () => {
+    it('abre una página «Email confirmado. Ya puedes volver a JOMIS»', async () => {
       await registrar().expect(201);
 
       const pagina = await abrir(enlaceRecibido());
 
       expect(pagina.status).toBe(200);
       expect(pagina.headers['content-type']).toMatch(/text\/html/);
-      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a Room8');
+      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a JOMIS');
     });
   });
 
@@ -416,7 +416,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       jest.setSystemTime(new Date('2026-11-11T08:59:00.000Z'));
       const pagina = await abrir(enlace);
 
-      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a Room8');
+      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a JOMIS');
     });
   });
 
@@ -465,7 +465,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
 });
 
 // Paso 4 y observaciones: el contenido del correo, con el MailService real
-describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
+describe('PA-1014.06 · correo «Confirma tu email en JOMIS»', () => {
   const ENLACE = 'http://localhost:3000/auth/verify-email?token=0123456789abcdef0123456789abcdef';
   type ConEnvio = { sendEmailVerification?: (to: string, link: string) => Promise<boolean> };
 
@@ -475,7 +475,7 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
   const crearServicio = (gmail: boolean) =>
     new MailService({
       get: (clave: string) =>
-        gmail ? { GMAIL_USER: 'room8.app@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' }[clave] : undefined,
+        gmail ? { GMAIL_USER: 'jomis.hogar@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' }[clave] : undefined,
     } as unknown as ConfigService);
 
   // Todo lo que el servidor escribe en la consola mientras dura la prueba: la salida estándar
@@ -512,7 +512,7 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
     expect(typeof enviarCon(crearServicio(true))).toBe('function');
   });
 
-  it('asunto «Confirma tu email en Room8», botón «Confirmar mi email» con el enlace, caducidad de 24 horas y aviso', async () => {
+  it('asunto «Confirma tu email en JOMIS», botón «Confirmar mi email» con el enlace, caducidad de 24 horas y aviso', async () => {
     const servicio = crearServicio(true);
     const enviar = enviarCon(servicio);
     expect(enviar).toBeDefined();
@@ -524,14 +524,14 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
       to: string; subject: string; html: string; text: string;
     };
     expect(correo.to).toBe('alex@ejemplo.com');
-    expect(correo.subject).toBe('Confirma tu email en Room8');
+    expect(correo.subject).toBe('Confirma tu email en JOMIS');
     // El botón es un enlace al backend con el texto «Confirmar mi email»
     const boton = correo.html.indexOf(`href="${ENLACE}"`);
     expect(boton).toBeGreaterThan(-1);
     expect(correo.html.indexOf('Confirmar mi email', boton)).toBeGreaterThan(boton);
     for (const cuerpo of [correo.html, correo.text]) {
       expect(cuerpo).toContain('24 horas');
-      expect(cuerpo).toContain('Si no has creado una cuenta en Room8, ignora este email');
+      expect(cuerpo).toContain('Si no has creado una cuenta en JOMIS, ignora este email');
     }
     expect(correo.text).toContain(ENLACE);
   });

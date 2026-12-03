@@ -19,17 +19,12 @@ import type { HouseholdInfo } from '@/components/household-actions';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { ProfileColors, Theme } from '@/constants/theme';
 import { api, errorMessage, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 
 const FONT = 'Aspekta';
 
-// Colores del diseño JOMIS que no están en ExpensePalette
-const ROUND_BUTTON = '#535358';
-const CARD_BORDER = '#9A9A9A';
-const LIME_BORDER = '#C1D636';
-const ADMIN_BLUE = '#A1CAF4';
-const ADMIN_BLUE_BORDER = '#6F9CCB';
 
 // Mazo de tarjetas: cada una monta OVERLAP px sobre la anterior, así que de las cerradas solo
 // se ve la cabecera
@@ -194,12 +189,11 @@ export default function MembersScreen() {
                         : styles.overlapped),
                     open ? styles.cardOpen : styles.cardClosed,
                   ]}>
-                  {/* La cabecera y la × van juntas pero no anidadas: un botón dentro de otro no
-                      es válido en la web */}
+                  {/* Tocar la cabecera abre la tarjeta y volver a tocarla la cierra */}
                   <View style={styles.cardHeader}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{ expanded: open }}
+                      aria-expanded={open}
                       accessibilityLabel={`${member.full_name}, ${role}`}
                       onPress={() => select(open ? null : member.id)}
                       style={styles.headerMain}>
@@ -214,19 +208,6 @@ export default function MembersScreen() {
                           {member.isCurrentUser ? `${role} · Tú` : role}
                         </Text>
                       </View>
-                    </Pressable>
-                    {/* La × cierra la tarjeta abierta; en una cerrada, tocarla la abre como el
-                        resto de la cabecera (y el lector de pantalla no la anuncia) */}
-                    <Pressable
-                      accessibilityRole={open ? 'button' : undefined}
-                      accessibilityLabel={open ? `Cerrar ${member.full_name}` : undefined}
-                      accessibilityElementsHidden={!open}
-                      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-                      focusable={open}
-                      onPress={() => select(open ? null : member.id)}
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-                      <MaterialCommunityIcons name="close" size={14} color={C.text} />
                     </Pressable>
                   </View>
 
@@ -329,7 +310,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ROUND_BUTTON,
+    backgroundColor: Theme.roundButton,
   },
   header: { marginTop: 14 },
   title: {
@@ -355,7 +336,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: CARD_RADIUS,
     borderWidth: 1,
-    borderColor: CARD_BORDER,
+    borderColor: ProfileColors.memberCardBorder,
     backgroundColor: C.surface,
     overflow: 'hidden',
   },
@@ -383,17 +364,7 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.onPrimary },
   nameBlock: { flex: 1, gap: 1 },
   name: { fontFamily: FONT, fontSize: 18, lineHeight: 22, fontWeight: '500', color: C.text },
-  role: { fontFamily: FONT, fontSize: 12, lineHeight: 15, fontWeight: '400', color: '#9C9C9C' },
-  close: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ROUND_BUTTON,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
+  role: { fontFamily: FONT, fontSize: 12, lineHeight: 15, fontWeight: '400', color: ProfileColors.memberRole },
   body: { alignItems: 'center', gap: 28, paddingTop: 4 },
   photo: {
     width: PHOTO_SIZE,
@@ -404,7 +375,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoImage: { width: '100%', height: '100%' },
-  photoInitial: { fontFamily: FONT, fontSize: 80, fontWeight: '700', color: 'rgba(0,0,0,0.35)' },
+  photoInitial: { fontFamily: FONT, fontSize: 80, fontWeight: '700', color: ProfileColors.photoInitial },
   actions: {
     alignSelf: 'stretch',
     flexDirection: 'row',
@@ -421,8 +392,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  blue: { backgroundColor: ADMIN_BLUE, borderColor: ADMIN_BLUE_BORDER },
-  lime: { backgroundColor: C.accent, borderColor: LIME_BORDER },
+  blue: { backgroundColor: ProfileColors.adminButton, borderColor: ProfileColors.adminButtonBorder },
+  lime: { backgroundColor: C.accent, borderColor: Theme.limeBorder },
   actionText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
   snackbar: { backgroundColor: C.accent },
   snackbarText: { fontFamily: FONT, color: C.onPrimary },

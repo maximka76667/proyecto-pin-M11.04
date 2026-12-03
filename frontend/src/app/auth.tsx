@@ -479,7 +479,7 @@ function Toggle<T extends string>({
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             style={[styles.toggleOption, selected && styles.toggleOptionSelected]}>
             <Text style={styles.toggleText}>{option.label}</Text>
           </Pressable>
@@ -574,7 +574,8 @@ function PillButton({
       onPress={onPress}
       disabled={loading || disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled: loading || disabled, busy: loading }}
+      accessibilityState={{ disabled: loading || disabled }}
+      aria-busy={loading}
       style={({ pressed }) => [
         styles.pill,
         primary ? styles.pillPrimary : styles.pillSecondary,
@@ -709,7 +710,8 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     borderRadius: 22,
     backgroundColor: C.surface,
-    // Recorta el <input> (rectangular) a la forma de píldora si el navegador le pinta un fondo
+    // El <input> es rectangular: recortado a la píldora, no tapa las esquinas del borde (sobre todo
+    // con el autorrelleno del navegador, lib/web-autofill.ts)
     overflow: 'hidden',
   },
   inputBoxFocused: { borderColor: C.accent },

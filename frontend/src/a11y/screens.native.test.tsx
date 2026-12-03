@@ -489,7 +489,9 @@ describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa',
     prepararServidor(pantalla.respuestas);
   });
 
-  it('cada elemento interactivo tiene rol y nombre para el lector de pantalla', async () => {
+  // Pinta la pantalla, espera a que cargue, da los pasos y devuelve lo interactivo que el lector
+  // de pantalla puede alcanzar
+  async function abrir() {
     const { Componente } = pantalla;
     await render(
       <SafeAreaProvider
@@ -514,11 +516,34 @@ describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa',
 
     // Que se haya encontrado algo: si no, la prueba pasaría sin revisar nada
     expect(interactivos.length).toBeGreaterThan(0);
+    return interactivos;
+  }
+
+  it('cada elemento interactivo tiene rol y nombre para el lector de pantalla', async () => {
+    const interactivos = await abrir();
 
     const fallos = interactivos
       .map((elemento) => ({ elemento, problemas: problemasDe(elemento) }))
       .filter(({ problemas }) => problemas.length > 0)
       .map(({ elemento, problemas }) => `${describir(elemento)}: ${problemas.join(', ')}`);
+    expect(fallos).toEqual([]);
+  });
+
+  // Un pulsable dentro de otro (un fondo de diálogo pulsable que envuelve la tarjeta, una fila
+  // pulsable con botones dentro): en iOS el de fuera se vuelve un solo elemento para VoiceOver y
+  // los de dentro no se pueden alcanzar uno a uno. El fondo que cierra va AL LADO de la tarjeta,
+  // no alrededor (ver SKILL.md, «pulsables anidados»)
+  it('ningún pulsable está dentro de otro pulsable', async () => {
+    const interactivos = await abrir();
+
+    const fallos = interactivos.filter(esPulsable).flatMap((elemento) => {
+      for (let padre = elemento.parent; padre; padre = padre.parent) {
+        if (esPulsable(padre) && !isHiddenFromAccessibility(padre)) {
+          return [`${describir(elemento)} está dentro de ${describir(padre)}`];
+        }
+      }
+      return [];
+    });
     expect(fallos).toEqual([]);
   });
 });

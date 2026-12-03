@@ -34,7 +34,6 @@ import {
   ApartmentMembershipService,
   CON_DEUDAS,
   SOLO_ADMIN_DA_EL_ROL,
-  UNICA_PERSONA,
 } from './apartment-membership.service';
 import { ApartmentsController } from './apartments.controller';
 import {
@@ -548,12 +547,12 @@ describe('UT 1017 · Administrar / salir apartamento (pruebas de aceptación)', 
       expect(administrador()).toBe(ANA);
     });
 
-    it('si es la única persona de la casa tampoco puede abandonarla', async () => {
+    it('si es la única persona de la casa, la casa se elimina y sale', async () => {
       const respuesta = await como(EVA).post(`/apartments/${MALASANA}/leave`);
 
-      expect(respuesta.status).toBe(409);
-      expect(respuesta.body.message).toBe(UNICA_PERSONA);
-      expect(esMiembro(EVA, MALASANA)).toBe(true);
+      expect(respuesta.status).toBe(200);
+      expect(esMiembro(EVA, MALASANA)).toBe(false);
+      expect(db.filasDe('Apartment').some((f) => f.id === MALASANA)).toBe(false);
     });
 
     it('su casa muestra si la administra o no', async () => {

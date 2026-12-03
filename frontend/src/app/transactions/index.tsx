@@ -21,6 +21,7 @@ import {
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
@@ -378,6 +379,9 @@ export default function Transactions() {
             <Text style={styles.pillButtonText}>Escanear ticket</Text>
           </Pressable>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 25 + 28) */}
+        <BottomNavSpacer overlap={53} />
       </ScrollView>
 
       <ExpenseSheet

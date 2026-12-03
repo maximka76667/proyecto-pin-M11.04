@@ -4,7 +4,7 @@ const { join, relative } = require('node:path');
 // Pantallas y componentes con el diseño nuevo: los que importan su paleta. Es la misma regla que
 // el resto de pruebas de RNF-02, así que una pantalla que se rediseñe entra sola en la cobertura.
 // _layout.tsx no: es el marco de la app y las pruebas pintan las pantallas sin él
-const PALETA_NUEVA = /from '@\/constants\/(theme|expense-palette|jomis|glow)'/;
+const PALETA_NUEVA = /from '@\/constants\/(theme|expense-palette|glow)'/;
 
 function rediseñados(dir) {
   return readdirSync(dir).flatMap((nombre) => {

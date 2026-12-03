@@ -17,6 +17,7 @@ import {
   type NotificationCategory,
   type NotificationType,
 } from '@/lib/notifications';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 // Notificaciones de tareas (UT1019): asignaciones nuevas, solicitudes de intercambio y sus
 // respuestas, y tareas que vencen pronto. Y de gastos (UT1018): avisos de cobro, gastos
@@ -262,6 +263,9 @@ export default function NotificationsScreen() {
             onMarkRead={(id) => void markAsRead(id)}
           />
         ))}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 12 + 32) */}
+        <BottomNavSpacer overlap={44} />
       </ScrollView>
 
       <Snackbar

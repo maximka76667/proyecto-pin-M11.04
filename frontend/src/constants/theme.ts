@@ -9,8 +9,8 @@
  * El diseño por defecto es Theme: oscuro con acento lima (el diseño nuevo, JOMIS). Palette
  * (claro, UT996) y ExpensePalette (versión anterior del diseño oscuro) son de diseños anteriores
  * que aún usan algunas pantallas; lo que comparten con Theme sale de Theme.
- * Los archivos de constants/ que antes tenían paletas (expense-palette.ts, jomis.ts,
- * onboarding.ts, glow.ts) solo las reexportan.
+ * Los archivos de constants/ que antes tenían paletas (expense-palette.ts, onboarding.ts,
+ * glow.ts) solo las reexportan. jomis.ts ya no existe: el diseño JOMIS es Theme.
  */
 
 import '@/global.css';
@@ -33,6 +33,12 @@ export const BaseColors = {
   ash: '#B5B3B3',
   silver: '#C5C5C5',
   iron: '#656565',
+  // Perfil y Miembros (UT1701)
+  jet: '#262626',
+  steel: '#9A9A9A',
+  pewter: '#9C9C9C',
+  gunmetal: '#303238',
+  denim: '#6F9CCB',
 
   // Acento lima
   lime: '#E7FE54',
@@ -101,14 +107,13 @@ export const Theme = {
   border: B.gray,
   text: B.white,
   textSecondary: B.silver,
+  // Mensajes de error (p. ej. al crear o unirse a una casa)
+  textError: B.coral,
   lime: B.lime,
   limeBorder: B.limeDark,
   onLime: B.black,
   roundButton: B.smoke,
 } as const;
-
-// El mismo diseño con su nombre de antes (antes en jomis.ts), para los imports que ya lo usan
-export const Jomis = Theme;
 
 // Lo que devuelve useTheme(). La app solo tiene el diseño oscuro con lima, así que el modo claro
 // y el oscuro del sistema dan lo mismo
@@ -175,7 +180,7 @@ export const ExpensePalette = {
   peach: B.cocoa,
   sun: B.mustard,
   mint: B.navy,
-  error: B.coral,
+  error: Theme.textError,
   tones: {
     supplies: tone('blue'),
     utilities: tone('yellow'),
@@ -260,6 +265,35 @@ export const NoteColors = [
 // de otras personas
 export const ChoreColors = {
   otherDeep: B.plum,
+} as const;
+
+// Perfil y Miembros (UT1701)
+export const ProfileColors = {
+  // Hoja del menú ⋮ y diálogo de editar el perfil
+  sheet: B.jet,
+  // Borde de las tarjetas de Miembros y texto del rol debajo del nombre
+  memberCardBorder: B.steel,
+  memberRole: B.pewter,
+  // Botón «Hacer admin» de Miembros
+  adminButton: PersonColors.blue,
+  adminButtonBorder: B.denim,
+  // Inicial grande cuando un miembro no tiene foto
+  photoInitial: withAlpha(B.black, 0.35),
+} as const;
+
+// Cristal sobre la foto del Perfil: la flecha de volver y la píldora del rol (Liquid Glass en
+// iOS y un desenfoque en el resto)
+export const ProfileGlass = {
+  backFill: withAlpha(B.white, 0.28),
+  backRim: withAlpha(B.white, 0.35),
+  pillRim: withAlpha(B.white, 0.28),
+  pillRimNative: withAlpha(B.white, 0.22),
+  // El canto de abajo a la derecha brilla
+  pillShineRight: withAlpha(B.white, 0.8),
+  pillShineBottom: withAlpha(B.white, 0.9),
+  pillTint: withAlpha(B.gunmetal, 0.6),
+  pillFallback: withAlpha(B.gunmetal, 0.64),
+  pillText: withAlpha(B.white, 0.92),
 } as const;
 
 // Estelas de deslizar: degradado de lejos (far) a cerca (near), rayas de velocidad (streak) y,
