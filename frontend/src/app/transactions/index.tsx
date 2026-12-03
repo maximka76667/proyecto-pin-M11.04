@@ -1,9 +1,22 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { GlassCircle } from '@/components/glass-circle';
+import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { NotchedCard } from '@/components/notched-card';
+import { SlideButton } from '@/components/slide-button';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,7 +25,7 @@ import { EditExpenseCard, NewExpenseCard } from '@/components/expense-form-cards
 import { SettleUpCard } from '@/components/settle-up';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
-import { Overlay } from '@/constants/theme';
+import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
@@ -25,11 +38,18 @@ import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
-const BALANCE_CARD_HEIGHT = 138;
-const BALANCE_CARD_RADIUS = 28;
-const BALANCE_BUTTON_WIDTH = 145;
+// La tarjeta del balance es la misma que «ESTADO JOM» de Tareas (NotchedCard), con el botón
+// deslizable en la muesca
+const BALANCE_BUTTON_WIDTH = 175;
 const BALANCE_BUTTON_HEIGHT = 35;
-const BALANCE_GAP = 4;
+// Lo que pueden cubrir de la tarjeta el botón y su estela al deslizarlo, como en Tareas
+const BALANCE_BUTTON_COVER = 0.7;
+// Medidas de la tarjeta «ESTADO JOM» de Tareas, para que las dos se vean igual
+const BALANCE_INSET = 20;
+const BALANCE_CORNER = 20;
+const BALANCE_TOP = 14;
+// Lo que se reserva a la derecha para la cantidad
+const BALANCE_AMOUNT_WIDTH = 150;
 
 const notices: Record<string, string> = {
   receipt: 'Gasto del ticket guardado. Tu balance se ha actualizado.',
@@ -70,35 +90,6 @@ function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
   );
 }
 
-function balanceCardPath(width: number) {
-  const inset = 0.75;
-  const left = inset;
-  const right = width - inset;
-  const top = inset;
-  const bottom = BALANCE_CARD_HEIGHT - inset;
-  const notchLeft = width - BALANCE_BUTTON_WIDTH - BALANCE_GAP * 2;
-  const notchTop = BALANCE_CARD_HEIGHT - BALANCE_BUTTON_HEIGHT - BALANCE_GAP * 2;
-  const notchRadius = (bottom - notchTop) / 2;
-  const radius = BALANCE_CARD_RADIUS;
-
-  return [
-    `M ${left + radius} ${top}`,
-    `H ${right - radius}`,
-    `A ${radius} ${radius} 0 0 1 ${right} ${top + radius}`,
-    `V ${notchTop - notchRadius}`,
-    `A ${notchRadius} ${notchRadius} 0 0 1 ${right - notchRadius} ${notchTop}`,
-    `H ${notchLeft + notchRadius}`,
-    `A ${notchRadius} ${notchRadius} 0 0 0 ${notchLeft} ${notchTop + notchRadius}`,
-    `V ${bottom - notchRadius}`,
-    `A ${notchRadius} ${notchRadius} 0 0 1 ${notchLeft - notchRadius} ${bottom}`,
-    `H ${left + radius}`,
-    `A ${radius} ${radius} 0 0 1 ${left} ${bottom - radius}`,
-    `V ${top + radius}`,
-    `A ${radius} ${radius} 0 0 1 ${left + radius} ${top}`,
-    'Z',
-  ].join(' ');
-}
-
 function shortDate(date: string) {
   return new Date(date)
     .toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
@@ -129,7 +120,6 @@ export default function Transactions() {
   const newExpenseVisible = newExpense === '1';
   const editingExpenseId = editExpense ?? null;
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
-  const [balanceCardWidth, setBalanceCardWidth] = useState(0);
   const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -140,6 +130,16 @@ export default function Transactions() {
   const selected = transactions.find(({ id }) => id === selectedId) ?? null;
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
   const noticeText = notice ? notices[notice] : undefined;
+  // El «+» de añadir gasto, el mismo círculo de cristal que el de Inicio: con el ratón encima o al
+  // pulsarlo pasa a lima
+  const [addActive] = useState(() => new Animated.Value(0));
+  const animateAdd = (value: number) =>
+    Animated.timing(addActive, {
+      toValue: value,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
   const [lastNoticeText, setLastNoticeText] = useState('');
 
   const clearActionParams = () => {
@@ -235,63 +235,73 @@ export default function Transactions() {
             <Text style={styles.title}>GASTOS</Text>
             <Text style={styles.subtitle}>Consulta los movimientos</Text>
           </View>
-          <Pressable
+          <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Añadir gasto"
             onPress={() =>
               router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
             }
+            onHoverIn={() => animateAdd(1)}
+            onHoverOut={() => animateAdd(0)}
+            onPressIn={() => animateAdd(1)}
+            onPressOut={() => animateAdd(0)}
             style={styles.addButton}>
-            <MaterialCommunityIcons name="plus" size={24} color={C.onPrimary} />
-          </Pressable>
+            {({ hovered }) => (
+              <GlassCircle
+                glyph="plus"
+                size={42}
+                active={addActive}
+                style={hovered ? LIME_GLOW_HOVER : undefined}
+              />
+            )}
+          </HoverPressable>
         </View>
 
         {summary ? (
-          <View
-            onLayout={({ nativeEvent }) => setBalanceCardWidth(nativeEvent.layout.width)}
-            style={styles.balanceCard}>
-            {balanceCardWidth > 0 ? (
-              <Svg
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-                width="100%"
-                height="100%"
-                viewBox={`0 0 ${balanceCardWidth} ${BALANCE_CARD_HEIGHT}`}
-                preserveAspectRatio="none">
-                <Path
-                  d={balanceCardPath(balanceCardWidth)}
-                  fill={C.surface}
-                  stroke={C.border}
-                  strokeWidth={1.5}
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            ) : null}
-            <Text style={styles.balanceLabel}>BALANCE JOM</Text>
-            <View style={styles.balanceAmountRow}>
-              <Text style={styles.balanceAmount}>
-                {formatBalance(
-                  summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
-                )}
-              </Text>
-            </View>
-            <Text numberOfLines={1} style={styles.balanceMessage}>
-              {summary.mensaje}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                router.setParams({
-                  newExpense: undefined,
-                  editExpense: undefined,
-                  settleUp: settlementCardVisible ? undefined : '1',
-                  paymentId: undefined,
-                })
-              }
-              style={({ pressed }) => [styles.refundButton, pressed && styles.pressed]}>
-              <Text style={styles.refundButtonText}>Gestionar pagos</Text>
-            </Pressable>
-          </View>
+          <NotchedCard
+            cornerRadius={BALANCE_CORNER}
+            buttonWidth={BALANCE_BUTTON_WIDTH}
+            buttonHeight={BALANCE_BUTTON_HEIGHT}
+            button={(cardWidth, offset) => (
+              <SlideButton
+                label="Gestionar pagos"
+                // Interruptor: con «saldar cuentas» abierto se queda a la izquierda
+                on={settlementCardVisible}
+                width={BALANCE_BUTTON_WIDTH}
+                height={BALANCE_BUTTON_HEIGHT}
+                offset={offset}
+                travel={Math.max(0, cardWidth * BALANCE_BUTTON_COVER - BALANCE_BUTTON_WIDTH)}
+                onConfirm={() =>
+                  router.setParams({
+                    newExpense: undefined,
+                    editExpense: undefined,
+                    settleUp: settlementCardVisible ? undefined : '1',
+                    paymentId: undefined,
+                  })
+                }
+              />
+            )}>
+            {({ width }) => (
+              <>
+                <Text style={styles.balanceLabel}>BALANCE JOM</Text>
+                {/* El mensaje, justo debajo del título, en la mitad izquierda (a la derecha va la
+                    cantidad) */}
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.balanceMessage,
+                    { maxWidth: Math.max(0, width - BALANCE_INSET - BALANCE_AMOUNT_WIDTH) },
+                  ]}>
+                  {summary.mensaje}
+                </Text>
+                <Text style={styles.balanceAmount}>
+                  {formatBalance(
+                    summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
+                  )}
+                </Text>
+              </>
+            )}
+          </NotchedCard>
         ) : null}
 
         {settlementCardVisible ? (
@@ -368,16 +378,17 @@ export default function Transactions() {
             <Text style={styles.sectionTitle}>ESCÁNER</Text>
             <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
           </View>
-          <Pressable
+          <HoverPressable
             accessibilityRole="button"
             onPress={() => router.push('/escanearticket')}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.pillButton,
               styles.scanButton,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.pillButtonText}>Escanear ticket</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
         {/* contenedor ya deja debajo (gap + paddingBottom: 25 + 28) */}
@@ -426,36 +437,15 @@ export default function Transactions() {
           setRefreshKey((key) => key + 1);
         }}
       />
-      <Modal
+      <ConfirmDialog
         visible={transactionToDelete !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setTransactionToDelete(null)}
-        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
-        // hallazgo 10)
-        aria-label="Cancelar gasto">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.confirmation}>
-            <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
-            <Text style={styles.confirmationTitle}>Cancelar gasto</Text>
-            <Text style={styles.confirmationMessage}>¿Quieres eliminar este gasto?</Text>
-            <View style={styles.confirmationActions}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setTransactionToDelete(null)}
-                style={styles.cancelButton}>
-                <Text style={styles.cancelButtonText}>No</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void deleteTransaction()}
-                style={styles.deleteButton}>
-                <Text style={styles.deleteButtonText}>Sí, eliminar</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        title="Cancelar gasto"
+        message="¿Quieres eliminar este gasto?"
+        confirmLabel="Sí, eliminar"
+        icon="trash-can-outline"
+        onCancel={() => setTransactionToDelete(null)}
+        onConfirm={() => void deleteTransaction()}
+      />
       <Snackbar
         visible={Boolean(noticeText)}
         onDismiss={dismissNotice}
@@ -472,12 +462,12 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 25,
+    gap: 22,
   },
   header: {
     minHeight: 85,
@@ -502,21 +492,12 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   addButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: C.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  balanceCard: {
-    height: BALANCE_CARD_HEIGHT,
-    position: 'relative',
-    padding: 16,
-    paddingBottom: 10,
-    marginTop: 23,
+    // Zona táctil de 44 alrededor del círculo de 42
+    padding: 1,
   },
   balanceLabel: {
+    marginTop: BALANCE_TOP,
+    marginLeft: BALANCE_INSET,
     fontFamily: FONT,
     fontSize: 24,
     fontWeight: '500',
@@ -524,12 +505,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     color: C.text,
   },
-  balanceAmountRow: {
-    position: 'absolute',
-    top: 48,
-    right: 17,
-  },
   balanceAmount: {
+    position: 'absolute',
+    top: 36,
+    right: BALANCE_INSET,
     fontFamily: FONT,
     fontSize: 36,
     fontWeight: '300',
@@ -539,35 +518,12 @@ const styles = StyleSheet.create({
     color: C.accent,
   },
   balanceMessage: {
-    position: 'absolute',
-    left: 16,
-    bottom: 8,
-    maxWidth: '52%',
+    marginLeft: BALANCE_INSET,
     fontFamily: FONT,
     fontSize: 12,
     fontWeight: '300',
-    lineHeight: 20,
-    color: C.text,
-  },
-  refundButton: {
-    position: 'absolute',
-    right: BALANCE_GAP,
-    bottom: BALANCE_GAP,
-    width: BALANCE_BUTTON_WIDTH,
-    height: BALANCE_BUTTON_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: C.buttonBorder,
-    borderRadius: 20,
-    backgroundColor: C.accent,
-  },
-  refundButtonText: {
-    fontFamily: FONT,
-    fontSize: 12,
-    fontWeight: '300',
-    lineHeight: 24,
-    color: C.onPrimary,
+    lineHeight: 18,
+    color: C.secondary,
   },
   // 44 de alto: zona táctil mínima (PA-1698.03)
   pillButton: {
@@ -592,13 +548,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 40,
   },
   sectionTitle: {
     fontFamily: FONT,
     fontSize: 24,
-    fontWeight: '500',
-    lineHeight: 34,
+    fontWeight: '400',
+    letterSpacing: -0.3,
     color: C.text,
   },
   // El relleno lleva la zona táctil a 44 de alto y el margen negativo lo compensa, para no mover
@@ -617,7 +572,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: C.text,
   },
-  previewRow: { flexDirection: 'row', gap: 18, marginTop: -14 },
+  previewRow: { flexDirection: 'row', gap: 12 },
   movementCard: {
     flex: 1,
     minHeight: 164,
@@ -658,7 +613,6 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   scannerSection: {
-    marginTop: 43,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -673,44 +627,8 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   scanButton: { minWidth: 142 },
-  muted: { fontFamily: FONT, fontSize: 14, color: C.muted, marginTop: -12 },
+  muted: { fontFamily: FONT, fontSize: 14, color: C.muted },
   error: { fontFamily: FONT, fontSize: 14, color: C.error },
   success: { fontFamily: FONT, fontSize: 13, color: C.accent },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: Overlay.backdrop,
-  },
-  confirmation: {
-    width: '100%',
-    maxWidth: 380,
-    alignSelf: 'center',
-    gap: 12,
-    padding: 24,
-    borderRadius: 22,
-    backgroundColor: C.surface,
-  },
-  confirmationTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
-  confirmationMessage: { fontFamily: FONT, fontSize: 15, color: C.secondary },
-  confirmationActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  cancelButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: ExpensePalette.segment,
-  },
-  cancelButtonText: { fontFamily: FONT, fontSize: 15, color: C.text },
-  deleteButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: ExpensePalette.danger,
-  },
-  deleteButtonText: { fontFamily: FONT, fontSize: 15, fontWeight: '700', color: C.text },
   snackbar: { backgroundColor: C.surface },
 });
