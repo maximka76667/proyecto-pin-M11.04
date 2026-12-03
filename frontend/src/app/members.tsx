@@ -194,8 +194,7 @@ export default function MembersScreen() {
                         : styles.overlapped),
                     open ? styles.cardOpen : styles.cardClosed,
                   ]}>
-                  {/* La cabecera y la × van juntas pero no anidadas: un botón dentro de otro no
-                      es válido en la web */}
+                  {/* Tocar la cabecera abre la tarjeta y volver a tocarla la cierra */}
                   <View style={styles.cardHeader}>
                     <Pressable
                       accessibilityRole="button"
@@ -214,19 +213,6 @@ export default function MembersScreen() {
                           {member.isCurrentUser ? `${role} · Tú` : role}
                         </Text>
                       </View>
-                    </Pressable>
-                    {/* La × cierra la tarjeta abierta; en una cerrada, tocarla la abre como el
-                        resto de la cabecera (y el lector de pantalla no la anuncia) */}
-                    <Pressable
-                      accessibilityRole={open ? 'button' : undefined}
-                      accessibilityLabel={open ? `Cerrar ${member.full_name}` : undefined}
-                      accessibilityElementsHidden={!open}
-                      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-                      focusable={open}
-                      onPress={() => select(open ? null : member.id)}
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-                      <MaterialCommunityIcons name="close" size={14} color={C.text} />
                     </Pressable>
                   </View>
 
@@ -384,16 +370,6 @@ const styles = StyleSheet.create({
   nameBlock: { flex: 1, gap: 1 },
   name: { fontFamily: FONT, fontSize: 18, lineHeight: 22, fontWeight: '500', color: C.text },
   role: { fontFamily: FONT, fontSize: 12, lineHeight: 15, fontWeight: '400', color: '#9C9C9C' },
-  close: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ROUND_BUTTON,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
   body: { alignItems: 'center', gap: 28, paddingTop: 4 },
   photo: {
     width: PHOTO_SIZE,
