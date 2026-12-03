@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { Palette, Radius } from '@/constants/onboarding';
@@ -102,12 +103,15 @@ export default function SwapsInboxScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
           <Text style={styles.title}>Intercambios de tareas</Text>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+          <BackButton
+            glyph="close"
+            label="Cerrar"
+            onPress={() => router.back()}
+            style={BACK_IN_ROW}
+          />
         </View>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Text style={styles.sectionLabel}>PETICIONES RECIBIDAS</Text>

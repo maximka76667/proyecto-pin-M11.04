@@ -12,6 +12,7 @@ import {
   receiptTotals,
   toReceiptItems,
 } from '@/components/receipt-editor';
+import { BackButton } from '@/components/back-button';
 import { receiptErrorMessage, ReceiptSplit } from '@/components/receipt-split';
 import { TicketScanner } from '@/components/ticket-scanner';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -295,19 +296,6 @@ export default function ScanReceiptScreen() {
   );
 }
 
-function BackButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Volver"
-      onPress={onPress}
-      hitSlop={12}
-      style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-      <MaterialCommunityIcons name="chevron-left" size={20} color={C.text} />
-    </Pressable>
-  );
-}
-
 function parseItems(encodedItems?: string): ReceiptItem[] {
   if (!encodedItems) return [];
   try {
@@ -328,16 +316,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: 20,
     gap: 16,
-  },
-  back: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.backButtonBackground,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   header: { marginTop: 4 },
   title: {

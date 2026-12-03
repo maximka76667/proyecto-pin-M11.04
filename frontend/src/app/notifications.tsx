@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -199,13 +200,7 @@ export default function NotificationsScreen() {
           <Text style={styles.title} accessibilityRole="header">
             Notificaciones
           </Text>
-          <Pressable
-            onPress={close}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+          <BackButton glyph="close" label="Cerrar" onPress={close} style={BACK_IN_ROW} />
         </View>
 
         <View style={styles.segmented} accessibilityRole="tablist">
@@ -226,7 +221,7 @@ export default function NotificationsScreen() {
           })}
         </View>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
 
         {error ? (
           <View style={styles.errorBox}>

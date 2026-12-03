@@ -66,7 +66,8 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
 
   it('la tarjeta tiene el botón «Gestionar Pagos»', () => {
     // La PA lo escribe con mayúscula; se acepta igual sin distinguir mayúsculas
-    expect(gastos).toMatch(/>Gestionar pagos</i);
+    // Es el texto del botón deslizable de la tarjeta (SlideButton, el mismo que el de Tareas)
+    expect(gastos).toMatch(/label="Gestionar pagos"/i);
   });
 
   it('sección «MOVIMIENTOS» con el enlace «ver más» a Movimientos', () => {
@@ -128,7 +129,8 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
 
   it('la flecha de volver regresa a Gastos', () => {
     expect(movimientos).toMatch(/router\.replace\('\/transactions'\)/);
-    expect(movimientos).toMatch(/name="chevron-left"/);
+    // La flecha la pinta el botón de volver común (BackButton: el círculo de cristal con «‹»)
+    expect(movimientos).toMatch(/<BackButton\s+label="Volver a Gastos"/);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { Palette, Radius } from '@/constants/onboarding';
 import { errorMessage } from '@/lib/api';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -133,9 +134,7 @@ export function ChoreForm({
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.topBar}>
-          <Pressable onPress={closeChoreForm} hitSlop={12} accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
-          </Pressable>
+          <BackButton glyph="close" label="Cerrar" onPress={closeChoreForm} style={BACK_IN_ROW} />
           <Pressable onPress={() => void save()} disabled={saving} hitSlop={12}>
             <Text style={styles.save}>Guardar</Text>
           </Pressable>

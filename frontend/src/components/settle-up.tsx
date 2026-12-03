@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Button, Portal, Snackbar } from 'react-native-paper';
 
@@ -237,7 +238,23 @@ export function SettleUpCard({
         <MaterialCommunityIcons name="scale-balance" size={20} color={Palette.textSecondary} />
       </View>
 
-      {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+      {loading ? (
+        // Dos filas como las de verdad: los dos círculos, la flecha, el texto y la cantidad
+        <Skeleton label="Cargando deudas" style={styles.list}>
+          {[0, 1].map((i) => (
+            <View key={i} style={[styles.row, styles.skeletonRow]}>
+              <SkeletonBlock style={styles.skeletonAvatar} />
+              <SkeletonBlock style={styles.skeletonArrow} />
+              <SkeletonBlock style={styles.skeletonAvatar} />
+              <View style={styles.rowInfo}>
+                <SkeletonBlock style={styles.skeletonText} />
+                <SkeletonBlock style={styles.skeletonStatus} />
+              </View>
+              <SkeletonBlock style={styles.skeletonAmount} />
+            </View>
+          ))}
+        </Skeleton>
+      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {!loading && deudas === null ? (
@@ -414,6 +431,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: Palette.mint,
   },
+  skeletonRow: { backgroundColor: 'transparent', borderColor: Palette.segment },
+  skeletonAvatar: { width: 36, height: 36, borderRadius: 18 },
+  skeletonArrow: { width: 14, height: 4, borderRadius: 2 },
+  skeletonText: { width: '80%', height: 11, borderRadius: 6 },
+  skeletonStatus: { width: '50%', marginTop: 6 },
+  skeletonAmount: { width: 52, height: 14, borderRadius: 7 },
   rowSelected: {
     borderColor: Palette.primary,
   },

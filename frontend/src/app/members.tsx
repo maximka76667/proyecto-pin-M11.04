@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
@@ -18,9 +17,10 @@ import {
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { ProfileColors, Theme } from '@/constants/theme';
@@ -202,14 +202,7 @@ export default function MembersScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable
-          onPress={goBack}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="chevron-left" size={20} color={C.text} />
-        </Pressable>
+        <BackButton onPress={goBack} />
 
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
@@ -233,7 +226,27 @@ export default function MembersScreen() {
             </Pressable>
           </View>
         ) : members === null ? (
-          <LoadingIndicator color={C.accent} size="large" style={styles.loading} />
+          // El mazo mientras carga: cuatro cabeceras con el círculo, el nombre y el rol
+          <Skeleton label="Cargando JOMIS" style={styles.stack}>
+            {[0, 1, 2, 3].map((index) => (
+              <View
+                key={index}
+                style={[
+                  styles.card,
+                  { zIndex: index },
+                  index > 0 && styles.overlapped,
+                  index < 3 && [styles.cardClosed, styles.cardCovered],
+                ]}>
+                <View style={styles.cardHeader}>
+                  <SkeletonBlock style={styles.skeletonAvatar} />
+                  <View style={styles.nameBlock}>
+                    <SkeletonBlock style={styles.skeletonName} />
+                    <SkeletonBlock style={styles.skeletonRole} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Skeleton>
         ) : (
           <View style={styles.stack}>
             {ordered.map((member, index) => {
@@ -243,6 +256,10 @@ export default function MembersScreen() {
               const role = memberRole(member, household?.admin_id);
               // Solo el administrador ve los botones, y nunca en su propia tarjeta
               const showActions = open && isAdmin && !member.isCurrentUser;
+              // La siguiente monta sobre esta (solo la que va después de la abierta no lo hace):
+              // sus esquinas de abajo quedan debajo y no se redondean, para que no asomen por los
+              // lados de la de encima
+              const covered = !open && index < ordered.length - 1;
               return (
                 <Animated.View
                   key={member.id}
@@ -267,7 +284,10 @@ export default function MembersScreen() {
                       (index === selectedIndex + 1 && selectedIndex >= 0
                         ? styles.afterOpen
                         : styles.overlapped),
-                    open ? styles.cardOpen : styles.cardClosed,
+                    // Cerrada, deja debajo el hueco que tapa la siguiente; la de delante, que no
+                    // tiene ninguna encima, no
+                    open ? styles.cardOpen : covered ? styles.cardClosed : null,
+                    covered && styles.cardCovered,
                   ]}>
                   {/* Tocar la cabecera abre la tarjeta y volver a tocarla la cierra */}
                   <View style={styles.cardHeader}>
@@ -421,14 +441,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   pressed: { opacity: 0.7 },
-  back: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Theme.roundButton,
-  },
   header: { marginTop: 14 },
   title: {
     fontFamily: FONT,
@@ -445,7 +457,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: C.text,
   },
-  loading: { marginTop: 60 },
   errorContainer: { marginTop: 48, alignItems: 'center', gap: 14 },
   error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
 
@@ -461,6 +472,8 @@ const styles = StyleSheet.create({
   cardClosed: { paddingBottom: OVERLAP },
   cardOpen: { paddingBottom: 22 },
   overlapped: { marginTop: -OVERLAP },
+  // Con otra tarjeta encima: las esquinas de abajo, rectas
+  cardCovered: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   // La tarjeta de después de la abierta no monta sobre ella, para que no tape su nombre
   afterOpen: { marginTop: 10 },
   cardHeader: {
@@ -526,6 +539,9 @@ const styles = StyleSheet.create({
   },
   lime: { backgroundColor: C.accent, borderColor: Theme.limeBorder },
   actionText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+  skeletonAvatar: { width: 30, height: 30, borderRadius: 15 },
+  skeletonName: { width: '45%', height: 14, borderRadius: 7 },
+  skeletonRole: { width: '25%', marginTop: 6 },
   snackbar: { backgroundColor: C.accent },
   snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });

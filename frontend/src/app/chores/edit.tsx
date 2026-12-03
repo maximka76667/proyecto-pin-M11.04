@@ -60,7 +60,7 @@ export default function EditChoreScreen() {
           <Pressable onPress={closeChoreForm} hitSlop={12} accessibilityLabel="Cerrar">
             <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
           </Pressable>
-          {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+          {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
       </SafeAreaView>

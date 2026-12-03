@@ -139,7 +139,7 @@ function EditExpenseCardContent({
     <>
       {loading ? (
         <View style={styles.message}>
-          <LoadingIndicator color={C.accent} />
+          <LoadingIndicator size="medium" color={C.accent} />
           <Text style={styles.messageText}>Cargando gasto…</Text>
         </View>
       ) : error ? (

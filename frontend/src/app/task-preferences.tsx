@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -159,14 +160,7 @@ export function TaskPreferencesView({
       {/* Barra superior de navegación */}
       {showBackButton ? (
         <View style={styles.topBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="arrow-left" size={22} color={Palette.text} />
-            <Text style={styles.backBtnText}>Volver</Text>
-          </Pressable>
+          <BackButton onPress={goBack} style={BACK_IN_ROW} />
           <Text style={styles.brandTitle}>Room8</Text>
         </View>
       ) : null}
@@ -352,18 +346,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingRight: 10,
-  },
-  backBtnText: {
-    marginLeft: 4,
-    fontSize: 16,
-    fontWeight: '600',
-    color: Palette.text,
   },
   brandTitle: {
     fontSize: 22,

@@ -489,7 +489,7 @@ export default function ChoreListScreen() {
           </>
         ) : null}
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.choreList}>
           {visibleTasks.map(({ task, assignment }) => {
