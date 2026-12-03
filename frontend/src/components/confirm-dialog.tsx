@@ -2,7 +2,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
+
+const FONT = 'Aspekta';
 
 type ConfirmDialogProps = {
   visible: boolean;
@@ -12,13 +15,14 @@ type ConfirmDialogProps = {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   onCancel: () => void;
   onConfirm: () => void;
-  // 'danger' (rojo, por defecto) para lo que no se deshace; 'primary' (verde) para el resto
+  // 'danger' (granate, por defecto) para lo que no se deshace; 'primary' (lima) para el resto
   tone?: 'danger' | 'primary';
   // Mientras se envía: rueda en el botón y los dos botones desactivados
   loading?: boolean;
 };
 
-// Confirmación genérica con el mismo aspecto que DeleteChoreDialog (p. ej. cerrar sesión)
+// Confirmación genérica (cerrar sesión, abandonar la casa…) con el diseño oscuro de la app: la
+// misma tarjeta de abajo que los diálogos de Inicio
 export function ConfirmDialog({
   visible,
   title,
@@ -31,16 +35,19 @@ export function ConfirmDialog({
   loading = false,
 }: ConfirmDialogProps) {
   const primary = tone === 'primary';
+  const onConfirmColor = primary ? C.onPrimary : C.text;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    // aria-label: el nombre del diálogo para el lector de pantalla (RNF-02)
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      aria-label={title}>
       <View style={styles.backdrop}>
-        <View style={styles.dialog} accessibilityRole="alert">
+        <View style={styles.card} accessibilityRole="alert" accessibilityViewIsModal>
           <View style={[styles.icon, primary && styles.iconPrimary]}>
-            <MaterialCommunityIcons
-              name={icon}
-              size={24}
-              color={primary ? Palette.primary : Palette.error}
-            />
+            <MaterialCommunityIcons name={icon} size={24} color={onConfirmColor} />
           </View>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
@@ -50,19 +57,26 @@ export function ConfirmDialog({
               disabled={loading}
               accessibilityRole="button"
               accessibilityState={{ disabled: loading }}
-              style={styles.cancelButton}>
+              style={({ pressed }) => [styles.button, styles.cancel, pressed && styles.pressed]}>
               <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
             <Pressable
               onPress={onConfirm}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityState={{ disabled: loading, busy: loading }}
-              style={[styles.confirmButton, primary && styles.confirmPrimary]}>
+              accessibilityState={{ disabled: loading }}
+              aria-busy={loading}
+              style={({ pressed }) => [
+                styles.button,
+                primary ? styles.confirmPrimary : styles.confirmDanger,
+                pressed && styles.pressed,
+              ]}>
               {loading ? (
-                <LoadingIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={onConfirmColor} />
               ) : (
-                <Text style={styles.confirmText}>{confirmLabel}</Text>
+                <Text style={[styles.confirmText, { color: onConfirmColor }]}>
+                  {confirmLabel}
+                </Text>
               )}
             </Pressable>
           </View>
@@ -75,18 +89,20 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: 'rgba(31,42,36,0.45)',
+    justifyContent: 'flex-end',
+    padding: 16,
+    backgroundColor: Overlay.backdrop,
   },
-  dialog: {
+  card: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 480,
+    alignSelf: 'center',
     gap: 12,
-    padding: 24,
-    borderRadius: 22,
-    backgroundColor: Palette.background,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 24,
+    backgroundColor: C.surface,
   },
   icon: {
     width: 48,
@@ -94,29 +110,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: '#FBE9E7',
+    backgroundColor: C.dangerMuted,
   },
-  iconPrimary: { backgroundColor: Palette.mint },
-  title: { fontSize: 22, fontWeight: '800', color: Palette.text },
-  message: { fontSize: 15, lineHeight: 22, color: Palette.textSecondary },
+  iconPrimary: { backgroundColor: C.accent },
+  title: { fontFamily: FONT, fontSize: 20, fontWeight: '600', color: C.text },
+  message: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.secondary },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  cancelButton: {
+  button: {
     flex: 1,
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: Palette.segment,
+    borderRadius: 23,
   },
-  cancelText: { fontSize: 15, fontWeight: '800', color: Palette.text },
-  confirmButton: {
-    flex: 1,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: Palette.error,
-  },
-  confirmPrimary: { backgroundColor: Palette.primary },
-  confirmText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
+  cancel: { backgroundColor: C.segment },
+  cancelText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  confirmDanger: { backgroundColor: C.dangerMuted },
+  confirmPrimary: { backgroundColor: C.accent },
+  confirmText: { fontFamily: FONT, fontSize: 15, fontWeight: '600' },
+  pressed: { opacity: 0.75 },
 });

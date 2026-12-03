@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { GoogleCalendarService } from './google-calendar.service';
+import { AVISO_GOOGLE, GoogleCalendarService } from './google-calendar.service';
 
 describe('GoogleCalendarService', () => {
   const encryptionKey = 'test-calendar-encryption-key';
@@ -104,13 +104,15 @@ describe('GoogleCalendarService', () => {
     expect(prisma.googleBusyBlock.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
   });
 
+  // PA-1703.05: los demás errores de Google se avisan con un mensaje comprensible (503), no con
+  // el error crudo de Google, y sin tocar la conexión
   it('still reports other Google token errors', async () => {
     prisma.googleCalendarConnection.findUnique.mockResolvedValue({ refresh_token: encryptToken('refresh-token') });
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 }),
     );
 
-    await expect(service.sync('user-1', '2026-11-02', '2026-11-09')).rejects.toThrow('invalid_client');
+    await expect(service.sync('user-1', '2026-11-02', '2026-11-09')).rejects.toThrow(AVISO_GOOGLE);
     expect(prisma.googleCalendarConnection.deleteMany).not.toHaveBeenCalled();
   });
 

@@ -153,7 +153,7 @@ Out of scope for this delivery, and say so in the memoria: the public balance en
 ### Task D: coverage (last, after A to C)
 1. On Node 24: `cd backend && npm ci && npm run build && npm run test:cov`
 2. Record statements, branches, functions and lines for `balance-calculator.ts`, `expense-split.ts`, `expenses.service.ts` and `transactions.service.ts`.
-3. Save the full summary to `docs/coverage-backend.txt`.
+3. Save the full summary to `docs/AVD Entrega 2/coverage-backend.txt`.
 ### Task E: report for the memoria
 Report these, in this order:
 1. Test counts for RF-01, RF-02 and RNF-01: passing, failing, and test names.

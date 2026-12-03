@@ -19,6 +19,7 @@ import { Palette, Radius } from '@/constants/onboarding';
 import { USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 type TaskDetails = {
   apartment_id: string;
@@ -711,6 +712,9 @@ export default function ChoreDetailsScreen() {
             </Pressable>
           </>
         ) : null}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 32) */}
+        <BottomNavSpacer overlap={48} />
       </ScrollView>
       <DeleteChoreDialog
         visible={deleteDialogVisible}
@@ -821,7 +825,8 @@ export default function ChoreDetailsScreen() {
                       key={member.id}
                       onPress={() => toggleAssignee(member)}
                       accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected, disabled: unavailable && !selected }}
+                      aria-checked={selected}
+                      accessibilityState={{ disabled: unavailable && !selected }}
                       style={[
                         styles.memberOption,
                         selected && styles.memberOptionSelected,

@@ -20,6 +20,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { NoteColors, PersonColors } from '@/constants/theme';
+import { BOTTOM_NAV_SPACE, BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ApiError,
   api,
@@ -65,25 +67,25 @@ const NOTE_THEMES: NoteColorTheme[] = [
   {
     key: 'lavender',
     label: 'Lila',
-    background: '#403542',
-    border: '#DF9EE6',
-    icon: '#E8B3ED',
+    background: NoteColors[0].background,
+    border: NoteColors[0].border,
+    icon: NoteColors[0].icon,
     defaultIcon: 'egg-fried',
   },
   {
     key: 'blue',
     label: 'Azul',
-    background: '#35404A',
-    border: '#A1CAF4',
-    icon: '#C4E0FF',
+    background: NoteColors[1].background,
+    border: NoteColors[1].border,
+    icon: NoteColors[1].icon,
     defaultIcon: 'bed-outline',
   },
   {
     key: 'terracotta',
     label: 'Coral',
-    background: '#49342F',
-    border: '#E99070',
-    icon: '#F3B198',
+    background: NoteColors[2].background,
+    border: NoteColors[2].border,
+    icon: NoteColors[2].icon,
     defaultIcon: 'heart-broken-outline',
   },
   {
@@ -578,6 +580,8 @@ function Home({
     }
   };
 
+  const cancelRemoveNote = () => setNoteToDelete(null);
+
   const confirmDeleteNote = async () => {
     if (!noteToDelete || deletingNote) return;
     setDeletingNote(true);
@@ -699,6 +703,9 @@ function Home({
             <MaterialCommunityIcons name="plus" size={22} color={C.text} />
           </Pressable>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 48 + 28) */}
+        <BottomNavSpacer overlap={76} />
       </ScrollView>
 
       {/* Toast flotante discreto */}
@@ -729,12 +736,16 @@ function Home({
         visible={composerVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setComposerVisible(false)}>
+        onRequestClose={() => setComposerVisible(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Nueva nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nueva nota</Text>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
                 onPress={() => setComposerVisible(false)}
                 hitSlop={10}
                 style={styles.dismissButton}>
@@ -826,6 +837,7 @@ function Home({
             </View>
 
             <Pressable
+              accessibilityRole="button"
               disabled={!noteContent.trim() || savingNote}
               onPress={() => void saveNote()}
               style={[
@@ -847,7 +859,9 @@ function Home({
         visible={previewNote !== null}
         transparent
         animationType="none"
-        onRequestClose={() => closeNotePreview()}>
+        onRequestClose={() => closeNotePreview()}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label={`Nota de ${previewNote?.creator.full_name ?? ''}`}>
         {previewNote
           ? (() => {
               const { theme, icon } = resolveNoteVisual(previewNote, visualPrefs);
@@ -959,12 +973,16 @@ function Home({
         visible={showAllNotes}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowAllNotes(false)}>
+        onRequestClose={() => setShowAllNotes(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Todas las notas">
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, styles.allNotesModalCard]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Todas las notas</Text>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
                 onPress={() => setShowAllNotes(false)}
                 hitSlop={10}
                 style={styles.dismissButton}>
@@ -1062,19 +1080,23 @@ function Home({
         visible={noteToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setNoteToDelete(null)}>
+        onRequestClose={cancelRemoveNote}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label="Borrar nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
             <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
             <View style={styles.confirmActions}>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
-                onPress={() => setNoteToDelete(null)}
+                onPress={cancelRemoveNote}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
                 onPress={() => void confirmDeleteNote()}
                 style={[styles.saveButton, styles.deleteConfirmButton]}>
@@ -2117,7 +2139,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 10,
   },
-  acceptButton: { backgroundColor: '#DF9EE6' },
+  acceptButton: { backgroundColor: PersonColors.pink },
   rejectButton: { backgroundColor: C.accent },
   acceptText: {
     fontFamily: FONT,
@@ -2206,7 +2228,8 @@ const styles = StyleSheet.create({
   },
   toastBar: {
     position: 'absolute',
-    bottom: 18,
+    // Por encima de la barra de navegación, que flota sobre la pantalla
+    bottom: BOTTOM_NAV_SPACE,
     left: 24,
     right: 24,
     maxWidth: 460,

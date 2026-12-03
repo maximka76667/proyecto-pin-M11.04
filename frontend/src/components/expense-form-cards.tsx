@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 
@@ -12,21 +13,41 @@ import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-function CardModal({ visible, onClose, children }: Props & { children: ReactNode }) {
+// `label` es el nombre del diálogo para el lector de pantalla: sin él solo anuncia «diálogo»,
+// sin decir para qué es (RNF-02)
+function CardModal({
+  visible,
+  onClose,
+  label,
+  children,
+}: Props & { label: string; children: ReactNode }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.card} onPress={() => undefined}>
-          {children}
-        </Pressable>
-      </Pressable>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      aria-label={label}>
+      {/* Tocar fuera de la tarjeta la cierra. El fondo y la tarjeta eran dos Pressable, uno dentro
+          del otro: en iOS un pulsable es un único elemento para VoiceOver, que leía todo el
+          formulario de un tirón y no llegaba a sus campos. Ahora el fondo es un botón «Cerrar»
+          detrás de la tarjeta y la tarjeta, una vista normal (RNF-02, hallazgo 27) */}
+      <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View style={styles.card}>{children}</View>
+      </View>
     </Modal>
   );
 }
 
 export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
   return (
-    <CardModal visible={visible} onClose={onClose} onSaved={onSaved}>
+    <CardModal visible={visible} onClose={onClose} onSaved={onSaved} label="Nuevo gasto">
       {visible ? (
         <TransactionForm
           presentation="card"
@@ -53,14 +74,13 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
 
 export function EditExpenseCard({ id, ...props }: Props & { id: string | null }) {
   return (
-    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+    <CardModal
+      visible={props.visible}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+      label="Editar gasto">
       {props.visible && id ? (
-        <EditExpenseCardContent
-          key={id}
-          id={id}
-          onClose={props.onClose}
-          onSaved={props.onSaved}
-        />
+        <EditExpenseCardContent key={id} id={id} onClose={props.onClose} onSaved={props.onSaved} />
       ) : null}
     </CardModal>
   );
@@ -160,7 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: Overlay.backdrop,
   },
   card: {
     width: '100%',

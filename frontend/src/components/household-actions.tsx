@@ -15,12 +15,14 @@ export type HouseholdInfo = {
   name: string;
   members_count: number;
   is_admin: boolean;
+  address?: string;
+  // Quién administra la casa (UT1701), para enseñar el rol de cada miembro
+  admin_id?: string | null;
 };
 
-// PA-1017.04. El backend responde 409 con los mismos textos si alguien se salta la app
+// PA-1017.04. El backend responde 409 con el mismo texto si alguien se salta la app. Si es la
+// única persona de la casa sí puede salir: la casa se elimina
 const ANTES_DA_EL_ROL = 'Antes de salir, da el rol de administrador a otro miembro';
-const UNICA_PERSONA =
-  'Eres la única persona de la casa: no puedes abandonarla, tendrías que eliminarla';
 
 export function personasText(count: number) {
   return count === 1 ? '1 persona' : `${count} personas`;
@@ -59,8 +61,8 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
     if (!household) return;
     setMenuOpen(false);
     // PA-1017.04: el administrador no sale sin dar antes su rol a otro miembro
-    if (household.is_admin) {
-      onNotice(household.members_count > 1 ? ANTES_DA_EL_ROL : UNICA_PERSONA);
+    if (household.is_admin && household.members_count > 1) {
+      onNotice(ANTES_DA_EL_ROL);
       return;
     }
     setConfirmLeave(true);
@@ -180,7 +182,11 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
       <ConfirmDialog
         visible={confirmLeave}
         title={`Abandonar ${household?.name ?? 'la casa'}`}
-        message="¿Seguro que quieres abandonar esta casa?"
+        message={
+          household?.members_count === 1
+            ? 'Eres la única persona de la casa: se eliminará con todas sus tareas, gastos e historial. ¿Seguro que quieres abandonarla?'
+            : '¿Seguro que quieres abandonar esta casa?'
+        }
         confirmLabel="Abandonar"
         icon="logout"
         loading={leaving}
@@ -202,7 +208,17 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
     </>
   );
 
-  return { open, element };
+  // leave() abre directamente «Abandonar la casa» con la casa indicada (menú ⋮ del Perfil)
+  const leaveFrom = (info: HouseholdInfo) => {
+    setHousehold(info);
+    if (info.is_admin && info.members_count > 1) {
+      onNotice(ANTES_DA_EL_ROL);
+      return;
+    }
+    setConfirmLeave(true);
+  };
+
+  return { open, leave: leaveFrom, element };
 }
 
 // Hoja que sube desde abajo, como la de los gastos (expense-sheet.tsx)

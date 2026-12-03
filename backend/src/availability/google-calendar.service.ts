@@ -1,17 +1,33 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { localEnd } from './availability.service';
+
+// PA-1703.05: lo que lee el usuario cuando Google falla al sincronizar (token caducado o
+// retirado, Google caído, tiempo agotado o sin red)
+export const AVISO_GOOGLE =
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario';
+
+// Una respuesta de error de Google: su código HTTP y el error que da (sin tokens)
+class GoogleRequestError extends Error {
+  constructor(readonly status: number, readonly detail: string) {
+    super(`Google respondió ${status}: ${detail}`);
+  }
+}
 
 type GoogleEvent = { id?: string; calendarId?: string; summary?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string } };
 type OAuthState = { userId: string; expires: number; callbackUri: string };
 
 @Injectable()
 export class GoogleCalendarService {
+  private readonly logger = new Logger(GoogleCalendarService.name);
+
   constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}
 
   isConfigured() {
@@ -85,19 +101,39 @@ export class GoogleCalendarService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) throw new BadRequestException('Invalid calendar date range');
     const connection = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId } });
     if (!connection) return { blocks: [] };
-    let accessToken: string;
     try {
-      accessToken = await this.accessToken(this.decrypt(connection.refresh_token));
+      return await this.syncFromGoogle(userId, this.decrypt(connection.refresh_token), from, to);
     } catch (error) {
       // Google rejected the refresh token (revoked, or expired: tokens of an OAuth
       // app in "Testing" mode only last 7 days). Retrying can never succeed, so
       // drop the connection and let the client show Google as disconnected.
-      if (error instanceof BadRequestException && error.message === 'invalid_grant') {
+      if (error instanceof GoogleRequestError && error.detail === 'invalid_grant') {
+        this.logger.warn('Google Calendar sync: refresh token revoked or expired (invalid_grant); connection removed');
         await this.forgetConnection(userId);
         return { blocks: [], connected: false };
       }
-      throw error;
+      // Cualquier otro fallo de Google o de la red: se registra el motivo (sin tokens) y el
+      // usuario recibe un aviso comprensible. Lo ya guardado no se toca (PA-1703.05)
+      this.logger.warn(`Google Calendar sync failed: ${this.failureReason(error)}`);
+      throw new ServiceUnavailableException(AVISO_GOOGLE);
     }
+  }
+
+  // El motivo de un fallo para el registro: el código y el error de Google, o el tipo de fallo
+  // de red. Nunca el token: no va ni en la URL ni en el mensaje de ninguno de estos errores
+  private failureReason(error: unknown) {
+    if (error instanceof GoogleRequestError) return error.message;
+    // Con nombre y mensaje, aunque no herede de Error: el tiempo agotado de AbortSignal.timeout
+    // llega como DOMException (TimeoutError)
+    if (error && typeof error === 'object' && 'message' in error) {
+      const { name, message } = error as { name?: unknown; message?: unknown };
+      return `${typeof name === 'string' ? name : 'Error'}: ${String(message)}`;
+    }
+    return 'unknown error';
+  }
+
+  private async syncFromGoogle(userId: string, refreshToken: string, from: string, to: string) {
+    const accessToken = await this.accessToken(refreshToken);
     const rangeStart = new Date(`${from}T00:00:00.000Z`);
     const rangeEnd = new Date(`${to}T00:00:00.000Z`);
     const apiStart = new Date(rangeStart);
@@ -115,7 +151,7 @@ export class GoogleCalendarService {
         if (pageToken) params.set('pageToken', pageToken);
         const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) });
         const data = await response.json() as { items?: GoogleEvent[]; nextPageToken?: string; error?: { message?: string } };
-        if (!response.ok) throw new BadRequestException(data.error?.message ?? 'Could not read Google Calendar');
+        if (!response.ok) throw new GoogleRequestError(response.status, data.error?.message ?? 'Could not read Google Calendar');
         events.push(...(data.items ?? []).map((event) => ({ ...event, calendarId })));
         pageToken = data.nextPageToken;
       } while (pageToken);
@@ -186,7 +222,7 @@ export class GoogleCalendarService {
       id: block.id,
       date: block.event_date.toISOString().slice(0, 10),
       start: block.end_at.getTime() - block.start_at.getTime() >= 24 * 60 * 60_000 ? '00:00' : this.localTime(block.start_at),
-      end: block.end_at.getTime() - block.start_at.getTime() >= 24 * 60 * 60_000 ? '24:00' : this.localTime(block.end_at),
+      end: block.end_at.getTime() - block.start_at.getTime() >= 24 * 60 * 60_000 ? '24:00' : localEnd(this.localTime(block.end_at)),
       title: block.title || 'Ocupado',
     })) };
   }
@@ -195,7 +231,7 @@ export class GoogleCalendarService {
     const body = new URLSearchParams({ client_id: this.config.getOrThrow('GOOGLE_CLIENT_ID'), client_secret: this.config.getOrThrow('GOOGLE_CLIENT_SECRET'), refresh_token: refreshToken, grant_type: 'refresh_token' });
     const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15_000) });
     const result = await response.json() as { access_token?: string; error?: string };
-    if (!response.ok || !result.access_token) throw new BadRequestException(result.error ?? 'Google authorization expired; reconnect your calendar');
+    if (!response.ok || !result.access_token) throw new GoogleRequestError(response.status, result.error ?? 'Google authorization expired; reconnect your calendar');
     return result.access_token;
   }
 
@@ -246,11 +282,11 @@ export class GoogleCalendarService {
         signal: AbortSignal.timeout(15_000),
       });
       const data = await response.json() as { items?: { id?: string }[]; nextPageToken?: string; error?: { message?: string } };
-      if (!response.ok) throw new BadRequestException(data.error?.message ?? 'Could not list Google calendars');
+      if (!response.ok) throw new GoogleRequestError(response.status, data.error?.message ?? 'Could not list Google calendars');
       calendarIds.push(...(data.items ?? []).flatMap((calendar) => calendar.id ? [calendar.id] : []));
       pageToken = data.nextPageToken;
     } while (pageToken);
-    if (calendarIds.length === 0) throw new BadRequestException('Google did not return any accessible calendars');
+    if (calendarIds.length === 0) throw new GoogleRequestError(200, 'Google did not return any accessible calendars');
     return [...new Set(calendarIds)];
   }
 

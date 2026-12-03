@@ -12,6 +12,7 @@ import { EditExpenseCard, NewExpenseCard } from '@/components/expense-form-cards
 import { SettleUpCard } from '@/components/settle-up';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
@@ -20,6 +21,7 @@ import {
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
@@ -234,6 +236,7 @@ export default function Transactions() {
             <Text style={styles.subtitle}>Consulta los movimientos</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Añadir gasto"
             onPress={() =>
               router.setParams({ settleUp: undefined, editExpense: undefined, newExpense: '1' })
@@ -276,6 +279,7 @@ export default function Transactions() {
               {summary.mensaje}
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={() =>
                 router.setParams({
                   newExpense: undefined,
@@ -305,7 +309,10 @@ export default function Transactions() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>MOVIMIENTOS</Text>
-          <Pressable onPress={() => router.push('/transactions/movements')} style={styles.seeMore}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/transactions/movements')}
+            style={styles.seeMore}>
             <Text style={styles.seeMoreText}>ver más</Text>
             <MaterialCommunityIcons name="chevron-right" size={16} color={C.secondary} />
           </Pressable>
@@ -319,6 +326,7 @@ export default function Transactions() {
               const tone = expenseTone(category);
               return (
                 <Pressable
+                  accessibilityRole="button"
                   key={entry.id}
                   onPress={() => setSelectedId(entry.id)}
                   style={({ pressed }) => [
@@ -361,6 +369,7 @@ export default function Transactions() {
             <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             onPress={() => router.push('/escanearticket')}
             style={({ pressed }) => [
               styles.pillButton,
@@ -370,6 +379,9 @@ export default function Transactions() {
             <Text style={styles.pillButtonText}>Escanear ticket</Text>
           </Pressable>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 25 + 28) */}
+        <BottomNavSpacer overlap={53} />
       </ScrollView>
 
       <ExpenseSheet
@@ -418,17 +430,26 @@ export default function Transactions() {
         visible={transactionToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setTransactionToDelete(null)}>
+        onRequestClose={() => setTransactionToDelete(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
+        // hallazgo 10)
+        aria-label="Cancelar gasto">
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
             <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
             <Text style={styles.confirmationTitle}>Cancelar gasto</Text>
             <Text style={styles.confirmationMessage}>¿Quieres eliminar este gasto?</Text>
             <View style={styles.confirmationActions}>
-              <Pressable onPress={() => setTransactionToDelete(null)} style={styles.cancelButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTransactionToDelete(null)}
+                style={styles.cancelButton}>
                 <Text style={styles.cancelButtonText}>No</Text>
               </Pressable>
-              <Pressable onPress={() => void deleteTransaction()} style={styles.deleteButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteTransaction()}
+                style={styles.deleteButton}>
                 <Text style={styles.deleteButtonText}>Sí, eliminar</Text>
               </Pressable>
             </View>
@@ -548,7 +569,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: C.onPrimary,
   },
-  balanceMessageButton: { flex: 1 },
   // 44 de alto: zona táctil mínima (PA-1698.03)
   pillButton: {
     minHeight: 44,
@@ -660,7 +680,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   confirmation: {
     width: '100%',
@@ -680,7 +700,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   cancelButtonText: { fontFamily: FONT, fontSize: 15, color: C.text },
   deleteButton: {
@@ -689,7 +709,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#B3261E',
+    backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 15, fontWeight: '700', color: C.text },
   snackbar: { backgroundColor: C.surface },
