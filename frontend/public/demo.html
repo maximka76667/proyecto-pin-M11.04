@@ -17,7 +17,11 @@
      arriba del móvil, detrás de la isla, como en un iPhone. La app no pone nada debajo de la isla
      porque el iframe le dice cuánto mide el notch (data-safe-top, ver frontend/src/lib/demo-frame.ts):
      cada pantalla deja ese hueco sola y el Perfil pone ahí su foto */
-  #pantalla { width: 390px; height: 844px; border-radius: 50px; overflow: hidden; background: #1a1a1a; display: flex; flex-direction: column; position: relative; }
+  /* Las esquinas redondeadas se recortan con clip-path y no con border-radius + overflow: hidden.
+     Con border-radius, Chrome recorta y suaviza la curva en cada capa de la app por separado (la barra y
+     lo que pasa por debajo), y en el borde asomaba lo de debajo de la barra, por ejemplo el bloque lima
+     de las tarjetas de Calendario con el ratón encima. clip-path recorta la pantalla ya compuesta */
+  #pantalla { width: 390px; height: 844px; overflow: hidden; clip-path: inset(0 round 50px); background: #1a1a1a; display: flex; flex-direction: column; position: relative; }
   #isla { position: absolute; left: 50%; top: 10px; width: 112px; height: 30px; margin-left: -56px; background: #000; border-radius: 20px; z-index: 1; pointer-events: none; }
   iframe { flex: 1; width: 390px; border: 0; background: #1a1a1a; }
   #panel { position: fixed; left: 16px; bottom: 16px; width: 250px; background: rgba(20,20,28,.95); border: 1px solid #44444f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; z-index: 10; }
