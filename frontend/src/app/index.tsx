@@ -29,6 +29,7 @@ import { BOTTOM_NAV_SPACE, BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ApiError,
   api,
+  CURRENT_USER_KEY,
   errorMessage,
   getCurrentUser,
   hasAuthToken,
@@ -41,12 +42,14 @@ import {
   type ApartmentNote,
 } from '@/lib/notes';
 import {
+  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
   type AppNotification,
   type NotificationType,
 } from '@/lib/notifications';
+import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 
 const FONT = 'Aspekta';
@@ -251,14 +254,43 @@ function formatTimeAgo(dateString?: string): string {
   }
 }
 
+// Último usuario conocido, solo si con él se queda en Inicio (tiene casa y no le toca la bienvenida)
+function knownHomeUser(): CurrentUser | null {
+  if (!hasAuthToken()) return null;
+  const known = getCached<CurrentUser>(CURRENT_USER_KEY);
+  return known && known.user_apartments.length > 0 && !shouldShowWelcome(known) ? known : null;
+}
+
+// Cuando Inicio ya se ve, se adelantan el código y los datos de las otras pestañas para que al
+// pulsarlas ya estén. import() mantiene cada pantalla en su propio trozo (asyncRoutes en la web)
+function prefetchTabs() {
+  void import('@/app/chores')
+    .then((screen) => prefetch(screen.tasksKey(), screen.loadTasks))
+    .catch(() => undefined);
+  void import('@/app/transactions')
+    .then((screen) => prefetch(screen.expensesKey(), screen.loadExpenses))
+    .catch(() => undefined);
+  void import('@/app/profile')
+    .then((screen) => prefetch(screen.profileKey(), screen.loadProfileData))
+    .catch(() => undefined);
+}
+
+// Avisos sin leer y notas de la casa, guardados en la caché (lib/query-cache.ts) para que Inicio
+// los enseñe al momento la próxima vez, mientras se vuelven a pedir
+const notificationsKey = (apartmentId: string) =>
+  `notifications:${apartmentId}:${choreRemindersEnabled()}`;
+const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
+
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
   }>();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [checked, setChecked] = useState(false);
+  // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
+  // detrás; si no, se espera a /auth/me como siempre
+  const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
+  const [checked, setChecked] = useState(() => knownHomeUser() !== null);
 
   useFocusEffect(
     useCallback(() => {
@@ -335,14 +367,19 @@ function Home({
   apartmentId: string;
 }) {
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
+  const [cachedNotifications] = useState(() =>
+    getCached<AppNotification[]>(notificationsKey(apartmentId)),
+  );
+  const [notifications, setNotifications] = useState<AppNotification[]>(cachedNotifications ?? []);
+  const [notificationsLoading, setNotificationsLoading] = useState(!cachedNotifications);
   const [notificationsError, setNotificationsError] = useState('');
   const [actingNotifId, setActingNotifId] = useState<string | null>(null);
 
   // Notas reales desde PostgreSQL (siempre ordenadas de más reciente a más antigua)
-  const [notes, setNotes] = useState<ApartmentNote[]>([]);
-  const [notesLoading, setNotesLoading] = useState(true);
+  const [cachedNotes] = useState(() => getCached<ApartmentNote[]>(notesKey(apartmentId)));
+  const [notes, setNotes] = useState<ApartmentNote[]>(cachedNotes ?? []);
+  const [notesLoading, setNotesLoading] = useState(!cachedNotes);
   const [notesError, setNotesError] = useState('');
   const [notesDeckOffset, setNotesDeckOffset] = useState(0);
   const [isHorizontalSwiping, setIsHorizontalSwiping] = useState(false);
@@ -441,6 +478,22 @@ function Home({
       void loadNotes();
     }, [loadNotes, loadNotifications]),
   );
+
+  // Lo que se ve (lo cargado y los cambios hechos aquí) queda guardado para la próxima vez. Con un
+  // error no se guarda: la próxima vez se volvería a ver la lista vacía como si fuera buena
+  useEffect(() => {
+    if (!notificationsLoading && !notificationsError) {
+      setCached(notificationsKey(apartmentId), () => notifications);
+    }
+  }, [apartmentId, notifications, notificationsError, notificationsLoading]);
+  useEffect(() => {
+    if (!notesLoading && !notesError) setCached(notesKey(apartmentId), () => notes);
+  }, [apartmentId, notes, notesError, notesLoading]);
+
+  // Con las notas ya en pantalla se precargan las otras pestañas (una vez por visita)
+  useEffect(() => {
+    if (!notesLoading) prefetchTabs();
+  }, [notesLoading]);
 
   // Deslizar hacia abajo para recargar: notificaciones y notas a la vez. Lo que ya se ve se queda
   // mientras tanto; el indicador de arriba es el que dice que está cargando
@@ -627,15 +680,19 @@ function Home({
 
   const confirmDeleteNote = async () => {
     if (!noteToDelete || deletingNote) return;
+    // Desaparece al momento; si el servidor falla, vuelve a su sitio con el aviso del error
+    const target = noteToDelete;
+    const before = notes;
     setDeletingNote(true);
+    setNotes((current) => current.filter((item) => item.id !== target.id));
+    setNotesDeckOffset(0);
+    setNoteToDelete(null);
+    setPreviewNote(null);
     try {
-      await deleteApartmentNote(noteToDelete.id);
-      setNotes((current) => current.filter((item) => item.id !== noteToDelete.id));
-      setNotesDeckOffset(0);
-      setNoteToDelete(null);
-      setPreviewNote(null);
+      await deleteApartmentNote(target.id);
       showToast('Nota eliminada');
     } catch (error) {
+      setNotes(before);
       showToast(errorMessage(error));
     } finally {
       setDeletingNote(false);

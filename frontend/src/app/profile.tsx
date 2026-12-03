@@ -31,6 +31,7 @@ import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
+import { useCachedQuery } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 
@@ -87,17 +88,59 @@ function readReminders() {
   return true;
 }
 
+// Datos del perfil en la caché (lib/query-cache.ts): Inicio los precarga para que al pulsar la
+// pestaña ya estén
+export type ProfileData = {
+  profile: Profile;
+  household: HouseholdInfo | null;
+  members: Member[];
+  myPoints: MyPoints | null;
+};
+export const profileKey = () => `profile:${APARTMENT_ID}`;
+
+// Todo a la vez: antes se esperaba a /users/me y /apartments para pedir después miembros y puntos.
+// Se piden ya los de la casa de la sesión (APARTMENT_ID). Miembros (para su color) y puntos van
+// aparte: si fallan, el perfil se muestra igual
+export async function loadProfileData(): Promise<ProfileData> {
+  const membersOf = (id: string) =>
+    (api('GET', `/apartments/${encodeURIComponent(id)}/members`) as Promise<Member[]>).catch(
+      () => [] as Member[],
+    );
+  const pointsOf = (id: string) =>
+    (api('GET', `/points/me?apartment_id=${encodeURIComponent(id)}`) as Promise<MyPoints>).catch(
+      () => null,
+    );
+  const [profile, households, sessionMembers, sessionPoints] = await Promise.all([
+    api('GET', '/users/me') as Promise<Profile>,
+    (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => [] as HouseholdInfo[]),
+    membersOf(APARTMENT_ID),
+    pointsOf(APARTMENT_ID),
+  ]);
+  // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
+  const household = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
+  if (!household) return { profile, household: null, members: [], myPoints: null };
+  if (household.id === APARTMENT_ID) {
+    return { profile, household, members: sessionMembers, myPoints: sessionPoints };
+  }
+  // La sesión apuntaba a otra casa (poco habitual): se piden los de la suya
+  const [members, myPoints] = await Promise.all([membersOf(household.id), pointsOf(household.id)]);
+  return { profile, household, members, myPoints };
+}
+
 export default function ProfileScreen() {
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
+  // Al instante si ya se cargó antes; se vuelve a pedir por detrás cada vez que se abre
+  const profileQuery = useCachedQuery(profileKey(), loadProfileData);
+  const profile = profileQuery.data?.profile ?? null;
   // Su casa con su rol y quién la administra, de GET /apartments (UT1017 y UT1701)
-  const [household, setHousehold] = useState<HouseholdInfo | null>(null);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [myPoints, setMyPoints] = useState<MyPoints | null>(null);
-  const [error, setError] = useState('');
+  const household = profileQuery.data?.household ?? null;
+  const members = profileQuery.data?.members ?? [];
+  const myPoints = profileQuery.data?.myPoints ?? null;
+  const error = profileQuery.error ? 'No se ha podido conectar. Inténtalo de nuevo' : '';
+  const loadProfile = profileQuery.reload;
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
@@ -116,64 +159,17 @@ export default function ProfileScreen() {
 
   const noticeText = notice ? notices[notice] : undefined;
 
-  const loadProfile = useCallback(() => {
-    // Sin sesión no se pide nada a la API: directo al login
-    if (!hasAuthToken()) {
-      router.replace('/auth' as Href);
-      return;
-    }
-    let active = true;
-    setError('');
-    void Promise.all([
-      api('GET', '/users/me') as Promise<Profile>,
-      (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => []),
-    ])
-      .then(([me, households]) => {
-        if (!active) return;
-        setProfile(me);
-        setNewName(me.full_name);
-        setError('');
-
-        // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
-        const home = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
-        setHousehold(home);
-        if (!home) {
-          setMembers([]);
-          setMyPoints(null);
-          return;
-        }
-
-        // Miembros (para su color) y puntos van aparte: si fallan, el perfil se muestra igual
-        const id = encodeURIComponent(home.id);
-        void (api('GET', `/apartments/${id}/members`) as Promise<Member[]>)
-          .then((list) => {
-            if (active) setMembers(list);
-          })
-          .catch(() => {
-            if (active) setMembers([]);
-          });
-        void (api('GET', `/points/me?apartment_id=${id}`) as Promise<MyPoints>)
-          .then((result) => {
-            if (active) setMyPoints(result);
-          })
-          .catch(() => {
-            if (active) setMyPoints(null);
-          });
-      })
-      .catch(() => {
-        if (active) setError('No se ha podido conectar. Inténtalo de nuevo');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useFocusEffect(loadProfile);
+  // Sin sesión no se pide nada a la API: directo al login
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasAuthToken()) router.replace('/auth' as Href);
+    }, []),
+  );
 
   // Abandonar la casa (UT1017), lanzado desde el menú ⋮
   const householdActions = useHouseholdActions({
     onChanged: () => {
-      loadProfile();
+      void loadProfile();
     },
     onNotice: setSuccessNotice,
   });
@@ -296,12 +292,19 @@ export default function ProfileScreen() {
       }
 
       if (updatedProfile) {
-        setProfile(updatedProfile);
+        const saved = updatedProfile;
+        profileQuery.setData((current) => ({
+          household: null,
+          members: [],
+          myPoints: null,
+          ...current,
+          profile: saved,
+        }));
       }
       closeEditor();
       setSuccessNotice('Perfil actualizado correctamente');
       // La foto y el nombre también salen en la lista de miembros
-      loadProfile();
+      void loadProfile();
     } catch (e) {
       // Un 400 es el backend rechazando lo enviado (nombre o imagen no válidos): se muestra
       // su mensaje. Cualquier otro fallo (sin conexión, servidor caído) es «no se han podido
@@ -355,7 +358,7 @@ export default function ProfileScreen() {
             <Text style={styles.error}>{error}</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={loadProfile}
+              onPress={() => void loadProfile()}
               style={({ pressed }) => [styles.limeButton, styles.retry, pressed && styles.pressed]}>
               <Text style={styles.limeButtonText}>Reintentar</Text>
             </Pressable>

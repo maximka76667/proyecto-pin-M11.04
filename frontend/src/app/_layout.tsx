@@ -14,10 +14,18 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
+import {
+  ApiError,
+  CURRENT_USER_KEY,
+  type CurrentUser,
+  getCurrentUser,
+  hasAuthToken,
+  loadAuthToken,
+} from '@/lib/api';
 import { demoSafeAreaTop } from '@/lib/demo-frame';
 import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
+import { getCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 import { installAutofillStyle } from '@/lib/web-autofill';
 
@@ -87,26 +95,35 @@ export default function RootLayout() {
       };
     }
 
+    const decide = (user: CurrentUser, fresh: boolean) => {
+      if (!active) return;
+      // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
+      // vuelve a Inicio sin registrar el push, como antes
+      const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
+      // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
+      // las notificaciones push. Solo lo intenta una vez por sesión
+      if (fresh && !signedInOnAuth) void registrarPush();
+      const target = routeForUser(pathname, {
+        hasHousehold: user.user_apartments.length > 0,
+        showWelcome: shouldShowWelcome(user),
+        tutorialPending: isTutorialPending(user),
+      });
+      if (target) {
+        router.replace(target as Href);
+        return;
+      }
+      setRouteChecked(true);
+    };
+
+    // Al abrir la app con la sesión guardada no se espera al servidor: se decide con el último
+    // usuario conocido (lib/query-cache.ts) y se vuelve a decidir cuando responde /auth/me
+    const known = getCached<CurrentUser>(CURRENT_USER_KEY);
+    if (known && !routeChecked) {
+      void Promise.resolve().then(() => decide(known, false));
+    }
+
     void getCurrentUser()
-      .then((user) => {
-        if (!active) return;
-        // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
-        // vuelve a Inicio sin registrar el push, como antes
-        const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
-        // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
-        // las notificaciones push. Solo lo intenta una vez por sesión
-        if (!signedInOnAuth) void registrarPush();
-        const target = routeForUser(pathname, {
-          hasHousehold: user.user_apartments.length > 0,
-          showWelcome: shouldShowWelcome(user),
-          tutorialPending: isTutorialPending(user),
-        });
-        if (target) {
-          router.replace(target as Href);
-          return;
-        }
-        setRouteChecked(true);
-      })
+      .then((user) => decide(user, true))
       .catch((error: unknown) => {
         if (!active) return;
         // Un 401 ya lo gestiona api(): borra la sesión y lleva al login con el aviso de caducada.
@@ -118,6 +135,8 @@ export default function RootLayout() {
     return () => {
       active = false;
     };
+    // routeChecked solo sirve para no decidir dos veces con el usuario guardado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, tokenLoaded, urlToken]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque

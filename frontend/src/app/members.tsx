@@ -1,15 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   Image,
-  LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,21 +29,46 @@ import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 
 const FONT = 'Aspekta';
 
-
 // Mazo de tarjetas: cada una monta OVERLAP px sobre la anterior, así que de las cerradas solo
 // se ve la cabecera
 const HEADER_HEIGHT = 64;
 const OVERLAP = 22;
 const CARD_RADIUS = 26;
+const CARD_BORDER = 1;
+// Distancia entre la cabecera de una tarjeta y la de la siguiente. Las de arriba siempre están
+// cerradas (la abierta siempre es la última), así que todas quedan a esta distancia
+const STEP = HEADER_HEIGHT + 2 * CARD_BORDER;
 const PHOTO_SIZE = 200;
+// Lo que tarda la tarjeta tocada en bajar al fondo del mazo, como las notificaciones de Inicio
+const SLIDE_MS = 280;
+const useNativeDriver = Platform.OS !== 'web';
 
-// UT1701 · JOMIS: con quién compartes casa. Al tocar una tarjeta se abre en su sitio, por encima
-// de las demás, con la foto y, si administras la casa, los botones para darle el rol o eliminarla
+// UT1701 · JOMIS: con quién compartes casa. Al tocar una tarjeta baja hasta el fondo del mazo,
+// mientras las de debajo suben un hueco, y allí se abre con la foto y, si administras la casa, los
+// botones para darle el rol o eliminarla. Volver a tocar la abierta la cierra sin moverla
 export default function MembersScreen() {
   const [household, setHousehold] = useState<HouseholdInfo | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Tarjetas que se han ido tocando, en orden: cada una pasa al fondo del mazo
+  const [moved, setMoved] = useState<string[]>([]);
+  // Lo que se desplaza cada tarjeta mientras la tocada baja (en px, al final de la animación)
+  const [slide, setSlide] = useState<{ id: string; shifts: Record<string, number> } | null>(null);
+  const [progress] = useState(() => new Animated.Value(0));
+  // Quien tiene activado «reducir movimiento» ve el cambio de golpe (RNF-02)
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (active) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
   const [toAdmin, setToAdmin] = useState<Member | null>(null);
   const [toRemove, setToRemove] = useState<Member | null>(null);
   const [sending, setSending] = useState(false);
@@ -78,17 +107,7 @@ export default function MembersScreen() {
 
   useFocusEffect(load);
 
-  const animate = () => {
-    // En la web LayoutAnimation no hace nada; en el móvil suaviza abrir y cerrar
-    if (Platform.OS !== 'web') {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    }
-  };
-
-  const select = (id: string | null) => {
-    animate();
-    setSelectedId(id);
-  };
+  const select = (id: string | null) => setSelectedId(id);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/profile' as Href));
 
@@ -133,8 +152,51 @@ export default function MembersScreen() {
       });
   };
 
-  const ordered = members ? sortMembers(members, household?.admin_id) : [];
+  // Orden de la casa (admin primero) con las tarjetas tocadas al fondo, la última tocada abajo
+  const sorted = members ? sortMembers(members, household?.admin_id) : [];
+  const ordered = [
+    ...sorted.filter(({ id }) => !moved.includes(id)),
+    ...moved.flatMap((id) => sorted.filter((member) => member.id === id)),
+  ];
   const selectedIndex = ordered.findIndex(({ id }) => id === selectedId);
+
+  // Deja la tarjeta abajo del todo y abierta, ya sin desplazamientos
+  const settle = (id: string) => {
+    setMoved((current) => [...current.filter((item) => item !== id), id]);
+    setSlide(null);
+    select(id);
+  };
+
+  // Tocar una tarjeta: si es la abierta, se cierra; si no, baja al fondo (las de debajo suben un
+  // hueco) y allí se abre. La tocada baja un STEP por cada tarjeta que tenía debajo, y cada una de
+  // esas sube un STEP. No se usa onLayout: en la web solo avisa cuando cambia el tamaño, no el
+  // sitio, y las tarjetas que suben se quedaban con su posición vieja (la siguiente bajaba a
+  // medias y saltaba al final)
+  const tap = (id: string) => {
+    if (slide) return;
+    if (id === selectedId) {
+      select(null);
+      return;
+    }
+    const index = ordered.findIndex((member) => member.id === id);
+    const last = ordered.length - 1;
+    if (index < 0 || index === last || reduceMotion) {
+      settle(id);
+      return;
+    }
+    const shifts: Record<string, number> = { [id]: (last - index) * STEP };
+    for (let next = index + 1; next <= last; next += 1) {
+      shifts[ordered[next].id] = -STEP;
+    }
+    setSlide({ id, shifts });
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: SLIDE_MS,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver,
+    }).start(() => settle(id));
+  };
   const isAdmin = household?.is_admin ?? false;
 
   return (
@@ -162,7 +224,11 @@ export default function MembersScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={load}
-              style={({ pressed }) => [styles.actionButton, styles.lime, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.lime,
+                pressed && styles.pressed,
+              ]}>
               <Text style={styles.actionText}>Reintentar</Text>
             </Pressable>
           </View>
@@ -172,17 +238,31 @@ export default function MembersScreen() {
           <View style={styles.stack}>
             {ordered.map((member, index) => {
               const open = member.id === selectedId;
-              const color = memberColor(index);
+              // El color va con la persona (su puesto en la casa, como en el Perfil), no con su sitio en el mazo
+              const color = memberColor(sorted.indexOf(member));
               const role = memberRole(member, household?.admin_id);
               // Solo el administrador ve los botones, y nunca en su propia tarjeta
               const showActions = open && isAdmin && !member.isCurrentUser;
               return (
-                <View
+                <Animated.View
                   key={member.id}
                   style={[
                     styles.card,
-                    // Cuanto más abajo, más arriba se pinta; la abierta, por encima de todas
-                    { zIndex: open ? 100 : index },
+                    // Cuanto más abajo, más arriba se pinta; la abierta, por encima de todas, y la
+                    // que está bajando, por encima incluso de la abierta
+                    { zIndex: slide?.id === member.id ? 200 : open ? 100 : index },
+                    slide?.shifts[member.id]
+                      ? {
+                          transform: [
+                            {
+                              translateY: progress.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0, slide.shifts[member.id]],
+                              }),
+                            },
+                          ],
+                        }
+                      : null,
                     index > 0 &&
                       (index === selectedIndex + 1 && selectedIndex >= 0
                         ? styles.afterOpen
@@ -195,7 +275,7 @@ export default function MembersScreen() {
                       accessibilityRole="button"
                       aria-expanded={open}
                       accessibilityLabel={`${member.full_name}, ${role}`}
-                      onPress={() => select(open ? null : member.id)}
+                      onPress={() => tap(member.id)}
                       style={styles.headerMain}>
                       <View style={[styles.avatar, { backgroundColor: color }]}>
                         <Text style={styles.avatarText}>{initialOf(member.full_name)}</Text>
@@ -212,7 +292,7 @@ export default function MembersScreen() {
                   </View>
 
                   {open ? (
-                    <View style={styles.body}>
+                    <FadeIn still={reduceMotion} style={styles.body}>
                       <View style={[styles.photo, { backgroundColor: color }]}>
                         {member.avatar_url ? (
                           <Image
@@ -249,9 +329,9 @@ export default function MembersScreen() {
                           </Pressable>
                         </View>
                       ) : null}
-                    </View>
+                    </FadeIn>
                   ) : null}
-                </View>
+                </Animated.View>
               );
             })}
           </View>
@@ -289,6 +369,43 @@ export default function MembersScreen() {
         <Text style={styles.snackbarText}>{notice}</Text>
       </Snackbar>
     </SafeAreaView>
+  );
+}
+
+// La foto y los botones de la tarjeta que se abre aparecen con un fundido corto. Cada tarjeta
+// abierta lleva su propio valor animado: si lo compartieran, al cerrarse la anterior React Native
+// pararía la animación de la nueva y se quedaría invisible
+function FadeIn({
+  still,
+  style,
+  children,
+}: {
+  still: boolean;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const [shown] = useState(() => new Animated.Value(still ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(shown, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver,
+    }).start();
+  }, [shown]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: shown,
+          transform: [
+            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
+          ],
+        },
+      ]}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -335,7 +452,7 @@ const styles = StyleSheet.create({
   stack: { marginTop: 48 },
   card: {
     borderRadius: CARD_RADIUS,
-    borderWidth: 1,
+    borderWidth: CARD_BORDER,
     borderColor: ProfileColors.memberCardBorder,
     backgroundColor: C.surface,
     overflow: 'hidden',
@@ -364,7 +481,13 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.onPrimary },
   nameBlock: { flex: 1, gap: 1 },
   name: { fontFamily: FONT, fontSize: 18, lineHeight: 22, fontWeight: '500', color: C.text },
-  role: { fontFamily: FONT, fontSize: 12, lineHeight: 15, fontWeight: '400', color: ProfileColors.memberRole },
+  role: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '400',
+    color: ProfileColors.memberRole,
+  },
   body: { alignItems: 'center', gap: 28, paddingTop: 4 },
   photo: {
     width: PHOTO_SIZE,
@@ -375,7 +498,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoImage: { width: '100%', height: '100%' },
-  photoInitial: { fontFamily: FONT, fontSize: 80, fontWeight: '700', color: ProfileColors.photoInitial },
+  photoInitial: {
+    fontFamily: FONT,
+    fontSize: 80,
+    fontWeight: '700',
+    color: ProfileColors.photoInitial,
+  },
   actions: {
     alignSelf: 'stretch',
     flexDirection: 'row',
@@ -392,7 +520,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  blue: { backgroundColor: ProfileColors.adminButton, borderColor: ProfileColors.adminButtonBorder },
+  blue: {
+    backgroundColor: ProfileColors.adminButton,
+    borderColor: ProfileColors.adminButtonBorder,
+  },
   lime: { backgroundColor: C.accent, borderColor: Theme.limeBorder },
   actionText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
   snackbar: { backgroundColor: C.accent },

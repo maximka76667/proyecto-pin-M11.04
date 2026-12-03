@@ -2,13 +2,20 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { File as ExpoFile } from 'expo-file-system';
 import { router, type Href } from 'expo-router';
-import { clearCurrentSessionIds, setCurrentSessionIds } from '@/constants/dev-session';
+import { clearCurrentSessionIds, setCurrentSessionIds, USER_ID } from '@/constants/dev-session';
 import {
   clearStoredToken,
   loadStoredToken,
   readStoredTokenSync,
   saveStoredToken,
 } from '@/lib/auth-storage';
+import {
+  clearCache,
+  fetchQuery,
+  markAllStale,
+  setCached,
+  setSessionCheck,
+} from '@/lib/query-cache';
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_BACKEND_URL?.trim();
 
@@ -111,6 +118,9 @@ export function loadAuthToken() {
 }
 
 export function setAuthToken(token: string | null) {
+  // Otra sesión (cerrar sesión, caducar o entrar con otra cuenta): fuera los datos guardados de la
+  // anterior (lib/query-cache.ts)
+  if (token !== authToken) clearCache();
   authToken = token;
   if (token) sessionExpiring = false;
   void (token ? saveStoredToken(token) : clearStoredToken());
@@ -119,10 +129,27 @@ export function setAuthToken(token: string | null) {
 export function hasAuthToken() {
   return Boolean(authToken);
 }
+setSessionCheck(hasAuthToken);
 
-export async function getCurrentUser(): Promise<CurrentUser> {
-  const user = (await api('GET', '/auth/me')) as CurrentUser;
+// Clave de /auth/me en la caché (lib/query-cache.ts)
+export const CURRENT_USER_KEY = 'auth/me';
+
+// El layout, la barra y las pantallas piden a la vez quién es el usuario al navegar: comparten una
+// sola petición y reutilizan la respuesta durante 30 s, salvo que un cambio (crear o dejar una casa,
+// acabar el tutorial…) la haya dejado por actualizar. Con fresh se pide siempre
+export async function getCurrentUser({
+  fresh = false,
+}: { fresh?: boolean } = {}): Promise<CurrentUser> {
+  const user = await fetchQuery(
+    CURRENT_USER_KEY,
+    () => api('GET', '/auth/me') as Promise<CurrentUser>,
+    { maxAgeMs: fresh ? 0 : 30_000 },
+  );
+  const previousUserId = USER_ID;
   setCurrentSessionIds(user.id, user.user_apartments[0]?.apartment_id);
+  // Recién iniciada la sesión se guardó con el id anterior: se vuelve a guardar con el suyo para
+  // encontrarlo al recargar la página
+  if (previousUserId !== user.id) setCached(CURRENT_USER_KEY, () => user);
   return user;
 }
 
@@ -197,7 +224,7 @@ export async function api(method: string, path: string, body?: object) {
   const sentToken = authToken;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
-  return sendWithTimeout(
+  const result = await sendWithTimeout(
     `${API_URL}${path}`,
     { method, headers, body: body ? JSON.stringify(body) : undefined },
     REQUEST_TIMEOUT_MS,
@@ -214,6 +241,9 @@ export async function api(method: string, path: string, body?: object) {
       }
     },
   );
+  // Tras un cambio, los datos guardados se vuelven a pedir al usarlos (lib/query-cache.ts)
+  if (method !== 'GET') markAllStale();
+  return result;
 }
 
 // Uploads a file as multipart/form-data in the given field.
@@ -229,7 +259,13 @@ export async function apiUpload(
   form.append(field, part, upload.name);
   const headers: Record<string, string> = {};
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
-  return sendWithTimeout(`${API_URL}${path}`, { method: 'POST', headers, body: form }, timeoutMs);
+  const result = await sendWithTimeout(
+    `${API_URL}${path}`,
+    { method: 'POST', headers, body: form },
+    timeoutMs,
+  );
+  markAllStale();
+  return result;
 }
 
 // Formulario multipart con campos de texto y, si hay, un archivo (documentos de la casa).
@@ -251,7 +287,13 @@ export async function apiMultipart(
   }
   const headers: Record<string, string> = {};
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
-  return sendWithTimeout(`${API_URL}${path}`, { method, headers, body: form }, timeoutMs);
+  const result = await sendWithTimeout(
+    `${API_URL}${path}`,
+    { method, headers, body: form },
+    timeoutMs,
+  );
+  markAllStale();
+  return result;
 }
 
 async function getUploadBlob(upload: UploadFile): Promise<Blob> {
