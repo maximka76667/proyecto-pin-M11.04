@@ -34,11 +34,13 @@ import { api } from '@/lib/api';
 
 import {
   AVISOS,
+  CANDIDATOS_INTERCAMBIO,
   COMPAÑEROS,
   INICIO,
   NOTAS_DE_SOBRA,
   RANKING,
   SALDAR,
+  SOLICITUDES_INTERCAMBIO,
   TAREAS_RESPUESTAS,
   DEUDAS,
   EVENTOS,
@@ -330,7 +332,36 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       await pulsar('Sacar la basura');
-      await screen.findByText('Ver todos los detalles');
+      await screen.findByRole('button', { name: 'Confirmar' });
+    },
+  },
+  {
+    nombre: 'Tareas · solicitar cambio',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
+    },
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Fregar los platos');
+      await pulsar('Solicitar cambio');
+      await screen.findByText('Limpiar el baño');
+    },
+  },
+  {
+    nombre: 'Tareas · solicitudes pendientes',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
+    },
+    esperar: 'Solicitudes recibidas · 1',
+    pasos: async () => {
+      await pulsar('Limpiar el baño ⇄ Fregar los platos');
+      await screen.findByText('Aceptar cambio');
     },
   },
   {

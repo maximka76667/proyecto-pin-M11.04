@@ -108,7 +108,69 @@ export const nombreDelOtroDia = otroDiaDeLaSemana.toLocaleDateString('es-ES', {
   day: 'numeric',
   month: 'long',
 });
-export const TAREAS_RESPUESTAS = { '/tasks/verifications': [], '/tasks': TAREAS };
+export const TAREAS_RESPUESTAS = {
+  '/tasks/verifications': [],
+  '/tasks/swap-requests': [],
+  '/tasks': TAREAS,
+};
+
+export const CANDIDATOS_INTERCAMBIO = [
+  {
+    id: 'a3',
+    user_id: BETO,
+    due_date: hoy,
+    due_time: '18:00',
+    user: { id: BETO, full_name: 'Beto García' },
+    task: { id: 't3', title: 'Limpiar el baño' },
+  },
+];
+
+export const SOLICITUDES_INTERCAMBIO = [
+  {
+    id: 'sw-rec',
+    status: 'pending',
+    from_user_id: BETO,
+    to_user_id: USER_ID,
+    from_user: { id: BETO, full_name: 'Beto García' },
+    to_user: { id: USER_ID, full_name: 'Ana López' },
+    from_assignment: {
+      id: 'a3',
+      due_date: hoy,
+      due_time: '18:00',
+      user: { id: BETO, full_name: 'Beto García' },
+      task: { id: 't3', title: 'Limpiar el baño' },
+    },
+    to_assignment: {
+      id: 'a1',
+      due_date: hoy,
+      due_time: null,
+      user: { id: USER_ID, full_name: 'Ana López' },
+      task: { id: 't1', title: 'Fregar los platos' },
+    },
+  },
+  {
+    id: 'sw-env',
+    status: 'pending',
+    from_user_id: USER_ID,
+    to_user_id: CARLA,
+    from_user: { id: USER_ID, full_name: 'Ana López' },
+    to_user: { id: CARLA, full_name: 'Carla Ruiz' },
+    from_assignment: {
+      id: 'a1',
+      due_date: hoy,
+      due_time: null,
+      user: { id: USER_ID, full_name: 'Ana López' },
+      task: { id: 't1', title: 'Fregar los platos' },
+    },
+    to_assignment: {
+      id: 'a5',
+      due_date: hoy,
+      due_time: '20:00',
+      user: { id: CARLA, full_name: 'Carla Ruiz' },
+      task: { id: 't5', title: 'Poner la lavadora' },
+    },
+  },
+];
 
 // Plan de tareas: con todos los casos de la lista. Una mía, una de Beto, una sin asignar y una ya
 // hecha, de categorías y frecuencias distintas

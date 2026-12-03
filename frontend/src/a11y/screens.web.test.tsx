@@ -22,6 +22,7 @@ import {
   aviso,
   AVISOS,
   BETO,
+  CANDIDATOS_INTERCAMBIO,
   COMPAÑEROS,
   DEUDAS,
   diaDeHoy,
@@ -41,6 +42,7 @@ import {
   otroDia,
   RANKING,
   SALDAR,
+  SOLICITUDES_INTERCAMBIO,
   TAREAS,
   TAREAS_DEL_PLAN,
   TAREAS_RESPUESTAS,
@@ -653,9 +655,11 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       // La tarea de Beto que me toca verificar: en la lista se confirma o se rechaza deslizándola.
-      // Se despliega y se busca otra forma de hacerlo
+      // Se despliega y se busca otra forma de hacerlo; tampoco enseña «Solicitar cambio» (solo
+      // sale en mis tareas)
       await pulsar('Sacar la basura');
-      await screen.findByText('Ver todos los detalles');
+      await screen.findByRole('button', { name: /^confirmar/i });
+      expect(screen.queryByText('Solicitar cambio')).toBeNull();
       // Un control propio que empiece por la acción: la tarjeta desplegada también es un botón y su
       // nombre incluye la pista «Desliza … para confirmarla, o … para rechazarla», que no cuenta
       expect(screen.queryAllByRole('button', { name: /^(confirmar|verificar)/i })).not.toHaveLength(
@@ -680,21 +684,34 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
-    nombre: 'Tareas · marcar hecha sin deslizar (WCAG 2.5.1)',
+    nombre: 'Tareas · solicitar cambio',
     Componente: ChoresScreen,
     ruta: '/chores',
-    respuestas: TAREAS_RESPUESTAS,
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
+    },
     esperar: 'Fregar los platos',
     pasos: async () => {
-      // Mi tarea: en la lista se marca deslizándola. Desplegada, lleva a la pantalla de la tarea,
-      // que tiene el botón «Marcar como hecha» (eso se ve leyendo el código: esa pantalla aún no
-      // está rediseñada y no entra en estas pruebas)
       await pulsar('Fregar los platos');
-      await pulsar('Ver todos los detalles');
-      expect(navegacion().push).toHaveBeenCalledWith({
-        pathname: '/chores/details',
-        params: { taskId: 't1' },
-      });
+      await pulsar('Solicitar cambio');
+      await esperarDialogo();
+      await screen.findByText('Beto García · 18:00');
+    },
+  },
+  {
+    nombre: 'Tareas · solicitudes pendientes',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
+    },
+    esperar: 'Solicitudes recibidas · 1',
+    pasos: async () => {
+      await screen.findByText('Solicitudes enviadas · 1');
+      await pulsar('Limpiar el baño ⇄ Fregar los platos');
+      await screen.findByText('Aceptar cambio');
     },
   },
   {
