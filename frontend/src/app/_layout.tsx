@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, useColorScheme, View } from 'react-native';
@@ -30,6 +30,17 @@ import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 import { installAutofillStyle } from '@/lib/web-autofill';
 
 SplashScreen.preventAutoHideAsync();
+
+// Todas las pantallas son oscuras: el tema de navegación también, con el fondo de la app. Si
+// siguiera al móvil (tema claro), al cambiar de página se vería un fondo blanco detrás
+const NAV_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: ExpensePalette.background,
+    card: ExpensePalette.background,
+  },
+};
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -137,14 +148,19 @@ export default function RootLayout() {
 
   return (
     <PaperProvider theme={colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={NAV_THEME}>
         <StatusBar style="light" />
         <AnimatedSplashOverlay />
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
         <DemoSafeArea>
           <View style={styles.app}>
             {routeChecked && (fontsLoaded || fontError) ? (
-              <Stack screenOptions={{ headerShown: false }} />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: ExpensePalette.background },
+                }}
+              />
             ) : (
               <RouteLoading />
             )}
@@ -181,7 +197,7 @@ function RouteLoading() {
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1 },
+  app: { flex: 1, backgroundColor: ExpensePalette.background },
   loading: {
     flex: 1,
     alignItems: 'center',

@@ -1,19 +1,11 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Platform,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HoverPressable } from '@/components/hover-pressable';
 import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { Glass } from '@/constants/theme';
 import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
 import { getCached } from '@/lib/query-cache';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
@@ -23,18 +15,20 @@ import { setTabRect, useTutorial } from '@/lib/tutorial';
 // la misma que prueba lib/navigation.test.ts
 const tabs = NAV_TABS;
 
-// Medidas de la píldora: las usa el indicador que se desliza para saber dónde va cada pestaña
-const BAR_HEIGHT = 64;
-const BAR_PADDING = 5;
-const BAR_BORDER = 1;
-const TAB_GAP = 4;
-// Separación entre la barra flotante y el borde de abajo (más el área segura del móvil)
-const BAR_BOTTOM_GAP = 12;
-const useNativeDriver = Platform.OS !== 'web';
+// Barra a todo el ancho, pegada abajo, como la de Instagram: opaca, con una línea fina arriba, y
+// por debajo cubre también el área segura del móvil (la barra de gestos)
+const BAR_HEIGHT = 56;
 
-// La barra flota por encima de las pantallas, así que cada pantalla que la enseña deja este hueco
-// al final de su contenido desplazable para que lo último no quede tapado (más 16 de aire)
-export const BOTTOM_NAV_SPACE = BAR_HEIGHT + BAR_BOTTOM_GAP + 16;
+// La barra queda por encima del final de las pantallas, así que cada pantalla que la enseña deja
+// este hueco al final de su contenido desplazable para que lo último no quede tapado (más 16 de
+// aire). El área segura se suma aparte (BottomNavSpacer)
+export const BOTTOM_NAV_SPACE = BAR_HEIGHT + 16;
+
+// En el ordenador (web con la ventana ancha) la barra pasa a ser una columna a la izquierda, con
+// el nombre de la app arriba e icono y nombre en cada pestaña. Las pantallas tienen como mucho
+// 560 de ancho y van centradas, así que desde este ancho la columna cabe en el margen sin tapar nada
+const DESKTOP_MIN_WIDTH = 1000;
+const RAIL_WIDTH = 200;
 
 // Hueco al final del contenido de las pantallas con barra (ver BOTTOM_NAV_SPACE). `overlap` es lo
 // que la pantalla ya deja debajo de lo último (el gap de su contenedor más su paddingBottom): se
@@ -100,170 +94,153 @@ export function BottomNav() {
     };
   }, [pathname, onTabPage]);
 
-  // Indicador blanco que se desliza de la pestaña en la que estás a la que pulsas. `position` va en
-  // unidades de pestaña (0 = Inicio, 3 = Perfil); con él también cambia el color de los iconos
-  const activeIndex = tabs.findIndex((tab) => isTabActive(tab.href, pathname));
-  const [position] = useState(() => new Animated.Value(Math.max(activeIndex, 0)));
-  const [barWidth, setBarWidth] = useState(0);
-  // Quien tiene activado «reducir movimiento» ve el cambio de golpe, sin deslizamiento (RNF-02)
-  const reduceMotion = useRef(false);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (active) reduceMotion.current = reduce;
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-  const slideTo = (index: number) => {
-    if (index < 0) return;
-    position.stopAnimation();
-    if (reduceMotion.current) {
-      position.setValue(index);
-      return;
-    }
-    Animated.spring(position, {
-      toValue: index,
-      speed: 16,
-      bounciness: 5,
-      useNativeDriver,
-    }).start();
-  };
-  // También al cambiar de página sin tocar la barra (volver atrás, una notificación…)
-  useEffect(() => {
-    slideTo(activeIndex);
-    // slideTo solo usa refs y el valor animado, que no cambian
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex]);
-
   if (!hasHousehold || !onTabPage) return null;
 
-  // Hasta medir la barra (el primer fotograma) la pestaña activa lleva su píldora fija
-  const measured = barWidth > 0;
-  const inner = barWidth - 2 * (BAR_PADDING + BAR_BORDER);
-  const tabWidth = (inner - TAB_GAP * (tabs.length - 1)) / tabs.length;
-
-  return (
-    <View
-      accessibilityRole="tablist"
-      // Flota sobre la pantalla: fuera de la píldora se ve y se toca lo de debajo
-      pointerEvents="box-none"
-      style={[styles.bar, { bottom: insets.bottom + BAR_BOTTOM_GAP }]}>
-      <View style={styles.tabs} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
-        {measured ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.indicator,
-              styles.expenseActiveIcon,
-              {
-                width: tabWidth,
-                opacity: activeIndex < 0 ? 0 : 1,
-                transform: [{ translateX: Animated.multiply(position, tabWidth + TAB_GAP) }],
-              },
-            ]}
-          />
-        ) : null}
+  if (Platform.OS === 'web' && windowWidth >= DESKTOP_MIN_WIDTH) {
+    return (
+      <View accessibilityRole="tablist" style={styles.rail}>
+        <Text style={styles.railBrand}>JOM</Text>
         {tabs.map((tab, index) => {
-          // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
           const active = isTabActive(tab.href, pathname);
-          // El icono negro aparece cuando el indicador pasa por debajo y el blanco queda tapado
-          const darkOpacity = position.interpolate({
-            inputRange: [index - 1, index, index + 1],
-            outputRange: [0, 1, 0],
-            extrapolate: 'clamp',
-          });
           return (
-            <Pressable
+            <HoverPressable
               key={tab.label}
               ref={(node) => {
                 tabRefs.current[index] = node;
               }}
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
-              // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
               accessibilityLabel={tab.label}
               aria-selected={active}
-              // cambiar de pestaña no apila historial
               onPress={() => {
                 if (tab.href === pathname) return;
-                slideTo(index);
                 router.replace(tab.href);
               }}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-              <View
-                style={[styles.tabInner, !measured && (active ? styles.expenseActiveIcon : null)]}>
-                <NavigationIcon name={tab.icon} color={C.text} size={1.3} />
-                <Animated.View
-                  pointerEvents="none"
-                  style={[styles.iconLayer, { opacity: measured ? darkOpacity : active ? 1 : 0 }]}>
-                  <NavigationIcon name={tab.icon} color={C.onPrimary} size={1.3} />
-                </Animated.View>
-              </View>
-            </Pressable>
+              style={({ pressed, hovered }) => [
+                styles.railTab,
+                hovered && !active && styles.railTabHovered,
+                pressed && styles.pressed,
+              ]}>
+              {({ hovered }) => (
+                <>
+                  {/* Marca lima a la izquierda de la pestaña en la que estás */}
+                  <View style={[styles.railMarker, active && styles.railMarkerActive]} />
+                  <View
+                    style={[
+                      styles.railTabContent,
+                      styles.tabIcon,
+                      hovered && styles.railContentHovered,
+                      active ? styles.expenseActiveIcon : null,
+                    ]}>
+                    <NavigationIcon name={tab.icon} color={C.text} size={1.1} />
+                    <Text style={styles.railLabel}>{tab.label}</Text>
+                  </View>
+                </>
+              )}
+            </HoverPressable>
           );
         })}
       </View>
+    );
+  }
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }]}>
+      {tabs.map((tab, index) => {
+        // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
+        const active = isTabActive(tab.href, pathname);
+        return (
+          <Pressable
+            key={tab.label}
+            ref={(node) => {
+              tabRefs.current[index] = node;
+            }}
+            onLayout={() => measureTab(index)}
+            accessibilityRole="tab"
+            // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
+            accessibilityLabel={tab.label}
+            aria-selected={active}
+            // cambiar de pestaña no apila historial
+            onPress={() => {
+              if (tab.href === pathname) return;
+              router.replace(tab.href);
+            }}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+            {/* La pestaña en la que estás, en blanco del todo; las demás, muy apagadas, para que se
+                vea de un vistazo dónde estás */}
+            <View style={[styles.tabIcon, active ? styles.expenseActiveIcon : null]}>
+              <NavigationIcon name={tab.icon} color={C.text} size={1.2} />
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Sin fondo propio: solo flota la píldora, y el contenido pasa por debajo
   bar: {
     position: 'absolute',
     left: 0,
     right: 0,
-    alignItems: 'center',
-  },
-  // Píldora de cristal del diseño: gris translúcido con un brillo claro en los bordes (los mismos
-  // colores que la flecha de cristal de Tareas, Glass en theme.ts). En la web, además, desenfoca
-  // lo que pasa por debajo; en el móvil se queda translúcida
-  tabs: {
+    bottom: 0,
     flexDirection: 'row',
-    width: '90%',
-    maxWidth: 360,
-    height: BAR_HEIGHT,
-    padding: BAR_PADDING,
-    gap: TAB_GAP,
-    borderRadius: BAR_HEIGHT / 2,
-    borderWidth: BAR_BORDER,
-    borderColor: Glass.rim,
-    backgroundColor: C.navBackground,
-    boxShadow: [
-      // Brillo por dentro, arriba
-      { offsetX: 0, offsetY: 1, blurRadius: 2, color: Glass.highlight, inset: true },
-      // Borde más oscuro por dentro, abajo, para dar volumen
-      { offsetX: 0, offsetY: -1, blurRadius: 2, color: Glass.shade, inset: true },
-      // Sombra suave por fuera
-      { offsetX: 0, offsetY: 4, blurRadius: 12, color: Glass.shadow },
-    ],
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px)' } as object) : null),
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
+    backgroundColor: C.background,
   },
-  // Llena el alto de la píldora sin salirse (64 − 2 × 5 de padding − 2 × 1 de borde = 52): zona
-  // táctil de al menos 48 px (Material; iOS pide 44) (PA-1698.03)
-  tab: { flex: 1 },
-  tabInner: {
+  // Cada pestaña ocupa su parte del ancho y todo el alto de la barra (56): zona táctil de al
+  // menos 48 px (Material; iOS pide 44) (PA-1698.03)
+  tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 26,
   },
-  // La pestaña activa: píldora blanca que ocupa todo su hueco, con el icono en negro
-  expenseActiveIcon: { backgroundColor: C.text },
-  // La misma píldora, suelta, para deslizarla por debajo de los iconos
-  indicator: {
-    position: 'absolute',
-    top: BAR_PADDING,
-    bottom: BAR_PADDING,
-    left: BAR_PADDING,
-    borderRadius: 26,
-  },
-  iconLayer: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Las pestañas que no son la actual, apagadas
+  tabIcon: { opacity: 0.3 },
+  // La pestaña activa, del todo visible
+  expenseActiveIcon: { opacity: 1 },
   pressed: { opacity: 0.6 },
+  // ─── Ordenador: columna a la izquierda ───
+  rail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_WIDTH,
+    paddingTop: 32,
+    paddingHorizontal: 14,
+    gap: 6,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: C.border,
+    backgroundColor: C.background,
+  },
+  railBrand: {
+    marginBottom: 28,
+    paddingHorizontal: 14,
+    fontFamily: 'Aspekta',
+    fontSize: 30,
+    fontWeight: '600',
+    color: C.text,
+  },
+  railTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    borderRadius: 14,
+  },
+  railTabHovered: { backgroundColor: C.surface },
+  railMarker: { width: 3, height: 22, borderRadius: 2 },
+  railMarkerActive: { backgroundColor: C.accent },
+  railTabContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 11,
+  },
+  // Con el ratón encima, una pestaña apagada se aclara un poco
+  railContentHovered: { opacity: 0.7 },
+  railLabel: { fontFamily: 'Aspekta', fontSize: 16, color: C.text },
 });
