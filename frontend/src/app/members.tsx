@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -34,6 +34,10 @@ const FONT = 'Aspekta';
 const HEADER_HEIGHT = 64;
 const OVERLAP = 22;
 const CARD_RADIUS = 26;
+const CARD_BORDER = 1;
+// Distancia entre la cabecera de una tarjeta y la de la siguiente. Las de arriba siempre están
+// cerradas (la abierta siempre es la última), así que todas quedan a esta distancia
+const STEP = HEADER_HEIGHT + 2 * CARD_BORDER;
 const PHOTO_SIZE = 200;
 // Lo que tarda la tarjeta tocada en bajar al fondo del mazo, como las notificaciones de Inicio
 const SLIDE_MS = 280;
@@ -52,8 +56,6 @@ export default function MembersScreen() {
   // Lo que se desplaza cada tarjeta mientras la tocada baja (en px, al final de la animación)
   const [slide, setSlide] = useState<{ id: string; shifts: Record<string, number> } | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
-  // Dónde está cada tarjeta dentro del mazo (onLayout), para saber cuánto tiene que moverse
-  const positions = useRef(new Map<string, number>());
   // Quien tiene activado «reducir movimiento» ve el cambio de golpe (RNF-02)
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -166,8 +168,10 @@ export default function MembersScreen() {
   };
 
   // Tocar una tarjeta: si es la abierta, se cierra; si no, baja al fondo (las de debajo suben un
-  // hueco) y allí se abre. Las posiciones salen de onLayout: la tocada va a donde está la última,
-  // y cada una de las de debajo, a donde está la de encima
+  // hueco) y allí se abre. La tocada baja un STEP por cada tarjeta que tenía debajo, y cada una de
+  // esas sube un STEP. No se usa onLayout: en la web solo avisa cuando cambia el tamaño, no el
+  // sitio, y las tarjetas que suben se quedaban con su posición vieja (la siguiente bajaba a
+  // medias y saltaba al final)
   const tap = (id: string) => {
     if (slide) return;
     if (id === selectedId) {
@@ -176,15 +180,13 @@ export default function MembersScreen() {
     }
     const index = ordered.findIndex((member) => member.id === id);
     const last = ordered.length - 1;
-    const ys = ordered.map((member) => positions.current.get(member.id));
-    if (index === last || reduceMotion || ys.some((y) => y === undefined)) {
+    if (index < 0 || index === last || reduceMotion) {
       settle(id);
       return;
     }
-    const y = ys as number[];
-    const shifts: Record<string, number> = { [id]: y[last] - y[index] };
+    const shifts: Record<string, number> = { [id]: (last - index) * STEP };
     for (let next = index + 1; next <= last; next += 1) {
-      shifts[ordered[next].id] = y[next - 1] - y[next];
+      shifts[ordered[next].id] = -STEP;
     }
     setSlide({ id, shifts });
     progress.setValue(0);
@@ -244,7 +246,6 @@ export default function MembersScreen() {
               return (
                 <Animated.View
                   key={member.id}
-                  onLayout={(event) => positions.current.set(member.id, event.nativeEvent.layout.y)}
                   style={[
                     styles.card,
                     // Cuanto más abajo, más arriba se pinta; la abierta, por encima de todas, y la
@@ -451,7 +452,7 @@ const styles = StyleSheet.create({
   stack: { marginTop: 48 },
   card: {
     borderRadius: CARD_RADIUS,
-    borderWidth: 1,
+    borderWidth: CARD_BORDER,
     borderColor: ProfileColors.memberCardBorder,
     backgroundColor: C.surface,
     overflow: 'hidden',
