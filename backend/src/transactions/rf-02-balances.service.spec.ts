@@ -172,8 +172,8 @@ async function crearServicio(transacciones: TransaccionFalsa[]) {
   return module.get<TransactionsService>(TransactionsService);
 }
 
-describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', () => {
-  describe('PA-1002.01: cálculo y optimización exitosa de balances', () => {
+describe('RF-02 · Servicio de transacciones: cálculo de balances del hogar (UT1002)', () => {
+  describe('cálculo y optimización de balances', () => {
     // Ana adelanta una compra de 90€ repartida entre los tres (30€ cada uno) y Bruno paga
     // internet, 60€ entre los tres (20€ cada uno).
     // Balances netos: Ana +40, Bruno +10, Carla -50.
@@ -184,7 +184,7 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
       gasto(BRUNO, CARLA, 20),
     ];
 
-    it('calcula los pagos mínimos exactos entre los convivientes', async () => {
+    it('RF-02/PA-01: calcula los pagos mínimos exactos entre los convivientes', async () => {
       const service = await crearServicio([...GASTOS_DEL_PISO]);
 
       await expect(service.getPagoMinimo(PISO_A)).resolves.toEqual([
@@ -241,7 +241,7 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
       ]);
     });
 
-    it('anula un ciclo cerrado de deudas sin generar ningún pago', async () => {
+    it('RF-02/PA-03: anula un ciclo cerrado de deudas sin generar pagos', async () => {
       const service = await crearServicio([
         gasto(ANA, BRUNO, 30),
         gasto(BRUNO, CARLA, 30),
@@ -362,11 +362,10 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
         const resumen = await service.getPersonalSummary(PISO_VACIO, ANA);
         expect(resumen.miResumen.monto).toBe(0);
       });
-    });
   });
 
-  describe('PA-1002.02: cálculo con historial vacío o cuentas saldadas', () => {
-    it('un piso recién creado, sin ningún gasto, no devuelve pagos pendientes', async () => {
+  describe('cálculo con historial vacío o cuentas saldadas', () => {
+    it('RF-02/PA-02: un piso recién creado no devuelve pagos pendientes', async () => {
       const service = await crearServicio([]);
 
       await expect(service.getPagoMinimo(PISO_A)).resolves.toEqual([]);
@@ -431,6 +430,7 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
 
       transacciones.splice(0, 1);
       await expect(service.getPagoMinimo(PISO_A)).resolves.toEqual([]);
+      });
     });
   });
 });

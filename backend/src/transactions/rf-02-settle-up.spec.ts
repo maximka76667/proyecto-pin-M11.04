@@ -17,7 +17,7 @@ import { UsersService } from '../users/users.service';
 import { TransactionsController } from './transactions.controller';
 import { TransactionsService } from './transactions.service';
 
-// RF-02 · Pantalla de saldar deudas (GET /transactions/:apartmentId/settle-up) para quien vive en
+// RF-02 · Suite de saldar deudas (GET /transactions/:apartmentId/settle-up) para quien vive en
 // el piso: qué debe cada uno, a quién, y qué puede hacer cada persona con cada deuda (marcar
 // pagado, confirmar o rechazar). Quien no es del piso recibe un 403: eso está en
 // transactions.aislamiento.spec.ts.

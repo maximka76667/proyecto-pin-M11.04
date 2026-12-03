@@ -8,7 +8,7 @@ import { ExpensesService } from './expenses.service';
 
 // Peticiones HTTP reales con la misma validación que la app: lo que no llega bien formado se
 // rechaza antes de tocar el servicio.
-describe('Expenses controller', () => {
+describe('RF-01 · Expenses controller', () => {
   let app: INestApplication<App>;
 
   const expensesService = {

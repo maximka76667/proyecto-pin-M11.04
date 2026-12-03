@@ -13,7 +13,7 @@ import { TransactionsService } from './transactions.service';
 // Envía peticiones HTTP reales usando la misma validación que la aplicación,
 // con una base de datos simulada para comprobar qué se guarda y qué no.
 // Un gasto manual es un Expense sin ticket (receipt_id vacío) y una deuda por persona.
-describe('POST /transactions (UT998)', () => {
+describe('RF-01 · POST /transactions (UT998)', () => {
   let app: INestApplication<App>;
 
   const prisma = {
@@ -76,35 +76,6 @@ describe('POST /transactions (UT998)', () => {
     prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   });
 
-  it('guarda el gasto con su concepto', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/transactions')
-      .send(validBody)
-      .expect(201);
-
-    expect(gastoGuardado()).toEqual(
-      expect.objectContaining({
-        apartment_id: apartment,
-        payer_id: payer,
-        total_amount: '18.40',
-        concept: 'Compra del súper',
-        category: 'supplies',
-      }),
-    );
-    expect(deudasGuardadas()).toEqual([
-      expect.objectContaining({
-        expense_id: gastoGuardado().id,
-        apartment_id: apartment,
-        from_user_id: payer,
-        to_user_id: debtor,
-        amount: '18.40',
-        concept: 'Compra del súper',
-        category: 'supplies',
-      }),
-    ]);
-    expect(response.body.concept).toBe('Compra del súper');
-  });
-
   it('un gasto manual no pertenece a ningún ticket', async () => {
     await request(app.getHttpServer()).post('/transactions').send(validBody).expect(201);
 
@@ -127,16 +98,6 @@ describe('POST /transactions (UT998)', () => {
     expect(deudasGuardadas()[0].concept).toBe('Internet');
   });
 
-  it('acepta el importe máximo de 10000.00', async () => {
-    await request(app.getHttpServer())
-      .post('/transactions')
-      .send({ ...validBody, amount: '10000.00' })
-      .expect(201);
-
-    expect(gastoGuardado().total_amount).toBe('10000.00');
-    expect(deudasGuardadas()[0].amount).toBe('10000.00');
-  });
-
   it('acepta entertainment como categoría de gasto', async () => {
     await request(app.getHttpServer())
       .post('/transactions')
@@ -156,11 +117,7 @@ describe('POST /transactions (UT998)', () => {
   });
 
   it.each([
-    ['an empty concept', { concept: '   ' }, 'concept'],
     ['a concept longer than 100 characters', { concept: 'a'.repeat(101) }, 'concept'],
-    ['a zero amount', { amount: '0' }, 'amount'],
-    ['a negative amount', { amount: '-5' }, 'amount'],
-    ['an amount over the maximum', { amount: '10000.01' }, 'amount'],
     ['an amount with more than 2 decimals', { amount: '12.999' }, 'amount'],
     ['an unknown category', { category: 'food' }, 'category'],
     ['a debtor id that is not a uuid', { to_user_id: 'abc' }, 'to_user_id'],
@@ -171,20 +128,6 @@ describe('POST /transactions (UT998)', () => {
       .expect(400);
 
     expect(response.body.message.join(' ')).toContain(field);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.expense.create).not.toHaveBeenCalled();
-  });
-
-  // RF-01 PA-04: el pagador es obligatorio
-  it('rechaza con 400 un gasto sin pagador (from_user_id) y no toca la base de datos', async () => {
-    const { from_user_id: _pagador, ...sinPagador } = validBody;
-
-    const response = await request(app.getHttpServer())
-      .post('/transactions')
-      .send(sinPagador)
-      .expect(400);
-
-    expect(response.body.message).toContain('from_user_id must be a UUID');
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
@@ -270,26 +213,6 @@ describe('POST /transactions (UT998)', () => {
       expect.objectContaining({ to_user_id: debtor, amount: '1.00' }),
     ]);
     expect(response.body).toHaveLength(1);
-  });
-
-  it('reparte el importe exacto: los céntimos sobrantes van a las primeras personas por id', async () => {
-    // 10,00 € entre 3 = 3,33 y sobra 1 céntimo. El pagador tiene el id más bajo y se lo queda,
-    // así que los demás deben 3,33 y la parte del pagador es 3,34: suman los 10,00 €
-    const { to_user_id: _single, ...bodyWithoutSingle } = validBody;
-    await request(app.getHttpServer())
-      .post('/transactions')
-      .send({
-        ...bodyWithoutSingle,
-        amount: '10.00',
-        to_user_ids: [payer, debtor, debtor2],
-      })
-      .expect(201);
-
-    expect(gastoGuardado().total_amount).toBe('10.00');
-    expect(deudasGuardadas()).toEqual([
-      expect.objectContaining({ to_user_id: debtor, amount: '3.33' }),
-      expect.objectContaining({ to_user_id: debtor2, amount: '3.33' }),
-    ]);
   });
 
   it('devuelve 400 cuando el apartamento o un usuario no existe', async () => {

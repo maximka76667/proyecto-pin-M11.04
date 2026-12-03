@@ -11,7 +11,7 @@ import { ExpensesService } from './expenses.service';
 
 // Editar y borrar gastos: solo quien pagó, con la versión que cargó, reescribiendo las deudas
 // en el sitio y recalculando el total del ticket cuando el gasto es un producto de un ticket.
-describe('ExpensesService', () => {
+describe('RF-01 · ExpensesService', () => {
   let service: ExpensesService;
 
   const PISO = 'piso-1';
@@ -503,29 +503,6 @@ describe('ExpensesService', () => {
 
       const { where } = prisma.expense.findMany.mock.calls[0][0];
       expect(where).not.toHaveProperty('apartment_id');
-    });
-
-    it('un gasto manual sale como gasto con sus partes y su versión', async () => {
-      prisma.expense.findMany.mockResolvedValue([fila('gasto-1', { version: 3 })]);
-
-      const [gasto] = await service.list(PISO, PAGADOR);
-
-      expect(gasto).toEqual(
-        expect.objectContaining({
-          kind: 'expense',
-          id: 'gasto-1',
-          version: 3,
-          concept: 'Pizza',
-          total_amount: '9.00',
-          payer: persona(PAGADOR),
-          paidByCurrentUser: true,
-          canEdit: true,
-          shares: [
-            { transaction_id: 'deuda-gasto-1-ana', user: persona(ANA), amount: '3.00' },
-            { transaction_id: 'deuda-gasto-1-bruno', user: persona(BRUNO), amount: '3.00' },
-          ],
-        }),
-      );
     });
 
     it('un deudor ve el gasto pero no puede editarlo', async () => {

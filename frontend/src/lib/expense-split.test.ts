@@ -1,6 +1,7 @@
 import { splitExpense } from './expense-split';
 
-// Same cases as backend/src/transactions/expense-split.spec.ts. By id: ANA < BRUNO < PAGADOR
+// Core reparto cases also run in backend/src/transactions/rf-01-expense-split.spec.ts.
+// By id: ANA < BRUNO < PAGADOR
 const PAGADOR = 'user-pagador';
 const ANA = 'user-ana';
 const BRUNO = 'user-bruno';
