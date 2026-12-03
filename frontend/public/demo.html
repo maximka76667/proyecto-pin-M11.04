@@ -28,9 +28,52 @@
   .fila > * { flex: 1; }
   #abrir { position: fixed; left: 16px; bottom: 16px; display: none; opacity: .4; z-index: 10; }
   #abrir:hover { opacity: 1; }
+
+  /* Marca de JOMIS a la izquierda del móvil: el logo de la casa (el mismo del login, HouseLogo en
+     frontend/src/app/auth.tsx), el nombre en Aspekta y el lima de la app (#E7FE54, Theme.lime).
+     Se oculta sola si no cabe al lado del móvil */
+  @font-face { font-family: 'Aspekta'; src: url('/demo-assets/AspektaVF.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+  #marca { position: fixed; left: max(28px, 5.5vw); top: max(28px, 8vh); z-index: 5; pointer-events: none;
+           font-family: 'Aspekta', system-ui, sans-serif; color: #fff; transition: opacity .4s ease; }
+  #marca.oculta { opacity: 0; }
+  #marca .halo { position: absolute; left: -30%; top: -40%; width: 170%; height: 190%; z-index: -1;
+                 background: radial-gradient(closest-side, rgba(231,254,84,.16), rgba(231,254,84,0));
+                 filter: blur(10px); animation: flotar 9s ease-in-out infinite alternate; }
+  /* Icono de app: cuadrado redondeado oscuro con borde fino claro y la casa en el centro */
+  #marca .icono { width: clamp(72px, 6.6vw, 128px); aspect-ratio: 1; border-radius: 24%;
+                  display: grid; place-items: center; background: #1a1a1a;
+                  border: 1px solid rgba(255,255,255,.38); }
+  #marca .logo { width: 56%; display: block; color: #fff; }
+  #marca .logo path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dibujar 1.6s .2s cubic-bezier(.65,0,.35,1) forwards; }
+  #marca .lema-corto { margin-top: clamp(18px, 2.2vw, 32px); font-size: clamp(11px, .85vw, 15px); font-weight: 500;
+                       letter-spacing: .32em; text-transform: uppercase; color: #9a9a9a; }
+  #marca h1 { margin-top: .12em; font-size: clamp(64px, 8.4vw, 168px); line-height: .86; font-weight: 650;
+              letter-spacing: -.045em;
+              background: linear-gradient(180deg, #ffffff 30%, #d8d8d8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #marca h1 span { color: #E7FE54; -webkit-text-fill-color: #E7FE54; text-shadow: 0 0 28px rgba(231,254,84,.45); }
+  #marca .lema { margin-top: clamp(14px, 1.6vw, 24px); max-width: 21em; font-size: clamp(14px, 1.15vw, 21px); line-height: 1.4; color: #cfcfcf; }
+  @keyframes dibujar { to { stroke-dashoffset: 0; } }
+  @keyframes flotar { from { transform: translate(-3%, -2%) scale(1); } to { transform: translate(4%, 3%) scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) {
+    #marca .halo { animation: none; }
+    #marca .logo path { animation: none; stroke-dashoffset: 0; }
+  }
 </style>
 </head>
 <body>
+<div id="marca">
+  <div class="halo"></div>
+  <div class="icono">
+    <svg class="logo" viewBox="-10 -10 175 158" role="img" aria-label="Logo de JOMIS">
+      <!-- La misma casa que HouseLogo (auth.tsx), pero empezando en mitad de la base: así la animación
+           de dibujado no deja sin unir la esquina por la que empieza el trazo -->
+      <path d="M77.5 138 H0 V73 L94 0 L155 48 V138 Z" pathLength="1" fill="none" stroke="currentColor" stroke-width="18" stroke-linejoin="miter"/>
+    </svg>
+  </div>
+  <p class="lema-corto">Tu hogar, en buenas manos</p>
+  <h1>JOMIS<span>.</span></h1>
+  <p class="lema">Tareas, gastos y notas de tu piso,<br>en una sola app.</p>
+</div>
 <div id="escena">
   <div id="hueco">
     <div id="movil">
@@ -71,6 +114,12 @@ function escalar(pct) {
   $('hueco').style.height = H * s + 'px';
   $('tam').value = pct;
   $('pct').textContent = Math.round(pct) + ' %';
+  requestAnimationFrame(colocarMarca);
+}
+// La marca solo se ve si cabe a la izquierda del móvil sin tocarlo
+function colocarMarca() {
+  const marca = $('marca').getBoundingClientRect(), movil = $('hueco').getBoundingClientRect();
+  $('marca').classList.toggle('oculta', marca.right + 24 > movil.left);
 }
 function ajustar() {
   manual = false;
@@ -97,7 +146,8 @@ $('ajustar').onclick = ajustar;
 $('completa').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 $('ocultar').onclick = () => panel(false);
 $('abrir').onclick = () => panel(true);
-addEventListener('resize', () => { if (!manual) ajustar(); });
+addEventListener('resize', () => { if (!manual) ajustar(); else colocarMarca(); });
+document.fonts.ready.then(colocarMarca);
 addEventListener('keydown', e => {
   if (e.target.id === 'url' || e.ctrlKey) return;
   if (e.key === '+' || e.key === '-') { manual = true; escalar(Math.max(30, Math.min(250, +$('tam').value + (e.key === '+' ? 5 : -5)))); }
