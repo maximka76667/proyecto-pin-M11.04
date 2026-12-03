@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -8,6 +8,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GlassCircle } from '@/components/glass-circle';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -49,6 +51,14 @@ const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
 const MAX_VISIBLE_NOTIFICATIONS = 3;
 const WALLET_HEADER_STEP = 54;
+const NOTIF_CARD_RADIUS = 22;
+// Todas las notificaciones de la pila miden lo mismo que la de delante y ya tienen su contenido
+// pintado: de las de detrás solo asoma la cabecera, y junto a las esquinas redondeadas de la de
+// delante se ven sus lados rectos, como en el diseño. Al pasar una delante solo se mueve, sin
+// cambiar de tamaño ni esperar a su contenido. Este es su alto hasta que se mide la de delante
+const NOTIF_CARD_ESTIMATED_HEIGHT = 170;
+// La «×» de las notificaciones, en el círculo de cristal de Tareas
+const NOTIF_CLOSE_SIZE = 32;
 const NOTE_STYLES_STORAGE_KEY = 'jomis_note_visual_prefs_v1';
 
 type NoteIconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -378,9 +388,12 @@ function Home({
     [toastAnim],
   );
 
-  const loadNotifications = useCallback(async () => {
+  // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
+  // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
+  // para que no parpadee (PA-1700.05 y PA-1700.07)
+  const loadNotifications = useCallback(async (showSpinner = false) => {
     setNotificationsError('');
-    setNotificationsLoading(true);
+    if (showSpinner) setNotificationsLoading(true);
     try {
       const items = await fetchNotifications(apartmentId);
       setNotifications((items ?? []).filter((item) => !item.is_read));
@@ -391,9 +404,9 @@ function Home({
     }
   }, [apartmentId]);
 
-  const loadNotes = useCallback(async () => {
+  const loadNotes = useCallback(async (showSpinner = false) => {
     setNotesError('');
-    setNotesLoading(true);
+    if (showSpinner) setNotesLoading(true);
     try {
       const items = await fetchApartmentNotes(apartmentId);
       setNotes(sortNotesByDateDesc(items ?? []));
@@ -410,6 +423,18 @@ function Home({
       void loadNotes();
     }, [loadNotes, loadNotifications]),
   );
+
+  // Deslizar hacia abajo para recargar: notificaciones y notas a la vez. Lo que ya se ve se queda
+  // mientras tanto; el indicador de arriba es el que dice que está cargando
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadNotifications(), loadNotes()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadNotes, loadNotifications]);
 
   // ─── Acciones de NOTIFICACIONES (pila Apple Wallet) ──────────────────────────────────
 
@@ -608,7 +633,16 @@ function Home({
       <ScrollView
         scrollEnabled={!isHorizontalSwiping}
         contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.header}>
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
@@ -623,19 +657,17 @@ function Home({
             onMore={() => router.push('/notifications')}
             moreLabel={
               notifications.length > MAX_VISIBLE_NOTIFICATIONS
-                ? `ver todas (${notifications.length}) >`
-                : 'ver todas >'
+                ? `ver más (${notifications.length}) >`
+                : 'ver más >'
             }
           />
 
           {notificationsLoading ? (
-            <View style={styles.statusPanel}>
-              <LoadingIndicator color={C.accent} size="small" />
-            </View>
+            <NotificationsLoadingSkeleton />
           ) : notificationsError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notificationsError}</Text>
-              <Pressable onPress={() => void loadNotifications()} hitSlop={8}>
+              <Pressable onPress={() => void loadNotifications(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -667,13 +699,11 @@ function Home({
           />
 
           {notesLoading ? (
-            <View style={styles.statusPanel}>
-              <LoadingIndicator color={C.accent} size="small" />
-            </View>
+            <NotesLoadingSkeleton />
           ) : notesError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable onPress={() => void loadNotes()} hitSlop={8}>
+              <Pressable onPress={() => void loadNotes(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -1114,7 +1144,164 @@ function Home({
   );
 }
 
+// ─── Esqueletos de carga ─────────────────────────────────────────────────────────────────
+// Mientras llegan los datos se ve la forma de lo que va a aparecer (la pila de notificaciones y
+// las tres notas), con un pulso suave, en vez de un indicador girando en una caja vacía
+
+// Pulso de los esqueletos: la opacidad sube y baja sin parar mientras se ven
+function useSkeletonPulse() {
+  const [pulse] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.45,
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return pulse;
+}
+
+// Dos cabeceras de detrás y la notificación de delante entera: icono, título, «×», tres líneas
+// y los dos botones, con las mismas medidas que la pila de verdad
+function NotificationsLoadingSkeleton() {
+  const pulse = useSkeletonPulse();
+  const header = (
+    <View style={styles.notificationHeader}>
+      <View style={styles.notificationTitleButton}>
+        <View style={styles.skeletonIcon} />
+        <View style={[styles.skeletonBar, styles.skeletonTitle]} />
+      </View>
+      <View style={styles.skeletonClose} />
+    </View>
+  );
+  return (
+    <Animated.View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando notificaciones"
+      aria-busy
+      style={{ opacity: pulse }}>
+      {[0, 1].map((i) => (
+        <View
+          key={i}
+          style={[
+            styles.notifCard,
+            styles.notifCardBack,
+            i > 0 && { marginTop: -(NOTIF_CARD_ESTIMATED_HEIGHT - WALLET_HEADER_STEP) },
+            { height: NOTIF_CARD_ESTIMATED_HEIGHT },
+          ]}>
+          {header}
+        </View>
+      ))}
+      <View
+        style={[
+          styles.notifCard,
+          styles.notifCardBack,
+          { marginTop: -(NOTIF_CARD_ESTIMATED_HEIGHT - WALLET_HEADER_STEP) },
+        ]}>
+        {header}
+        <View style={styles.notifExpandedBody}>
+          <View style={styles.skeletonLines}>
+            <View style={styles.skeletonBar} />
+            <View style={styles.skeletonBar} />
+            <View style={[styles.skeletonBar, styles.skeletonBarShort]} />
+          </View>
+          <View style={styles.swapActions}>
+            <View style={[styles.swapButton, styles.skeletonFill]} />
+            <View style={[styles.swapButton, styles.skeletonFill]} />
+          </View>
+        </View>
+      </View>
+    </Animated.View>
+  );
+}
+
+// Tres notas solapadas como en la pila de verdad: texto, círculo del autor y su nombre
+function NotesLoadingSkeleton() {
+  const pulse = useSkeletonPulse();
+  return (
+    <Animated.View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando notas"
+      aria-busy
+      style={[styles.notesFanStage, { opacity: pulse }]}>
+      {[2, 1, 0].map((i) => (
+        <View
+          key={i}
+          style={[styles.fanCardSlot, styles.skeletonNoteSlot, { left: `${i * 23}%`, zIndex: 3 - i }]}>
+          <View style={[styles.noteCard, styles.skeletonNoteCard]}>
+            <View style={styles.skeletonLines}>
+              <View style={styles.skeletonBar} />
+              <View style={styles.skeletonBar} />
+              <View style={[styles.skeletonBar, styles.skeletonBarShort]} />
+            </View>
+            <View style={styles.noteFooter}>
+              <View style={[styles.authorAvatar, styles.skeletonFill]} />
+              <View style={[styles.skeletonBar, styles.skeletonName]} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 // ─── 1. Pila vertical de NOTIFICACIONES (Apple Wallet + Swipe + Diseño Aspekta) ──────────
+
+// Textos de los dos botones de cada notificación (los mismos que pinta la de delante)
+function notificationActionLabels(type: NotificationType): [string, string] {
+  switch (type) {
+    case 'swap_requested':
+      return ['Aceptar cambio', 'Rechazar cambio'];
+    case 'payment_marked':
+      return ['Confirmar pago', 'Rechazar pago'];
+    case 'expense_added':
+    case 'expense_updated':
+      return ['Ver gastos', 'Saldar deudas'];
+    case 'verification_approved':
+    case 'payment_confirmed':
+    case 'swap_accepted':
+    case 'expense_deleted':
+      return [primaryLinkLabel(type), 'Entendido'];
+    default:
+      return [primaryLinkLabel(type), 'Marcar leída'];
+  }
+}
+
+// El cuerpo de una notificación de detrás, ya pintado (precargado) aunque casi no se vea: así, al
+// pasar delante, el contenido ya está. Es una copia sin botones de verdad: las acciones solo se
+// pueden usar en la de delante, y el lector de pantalla no la lee
+function NotificationBodyPreview({ item }: { item: AppNotification }) {
+  const body = item.body && item.body !== item.title ? item.body : '';
+  const [primary, secondary] = notificationActionLabels(item.type);
+  return (
+    <View pointerEvents="none" aria-hidden style={styles.notifExpandedBody}>
+      <Text numberOfLines={3} style={styles.notificationBody}>
+        {body || formatTimeAgo(item.created_at)}
+      </Text>
+      <View style={styles.swapActions}>
+        <View style={[styles.swapButton, styles.acceptButton]}>
+          <Text style={styles.acceptText}>{primary}</Text>
+        </View>
+        <View style={[styles.swapButton, styles.rejectButton]}>
+          <Text style={styles.rejectText}>{secondary}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 function NotificationsWalletStack({
   notifications,
@@ -1143,12 +1330,28 @@ function NotificationsWalletStack({
   const [backDismissX] = useState(() => new Animated.Value(0));
   const [backDismissOpacity] = useState(() => new Animated.Value(1));
   const [isDismissing, setIsDismissing] = useState(false);
+  // Alto de la notificación de delante, que es el de todas (ver NOTIF_CARD_ESTIMATED_HEIGHT)
+  const [cardHeight, setCardHeight] = useState(NOTIF_CARD_ESTIMATED_HEIGHT);
+  // Cada tarjeta se mete bajo la anterior todo menos su cabecera
+  const stackedStyle = { marginTop: -(cardHeight - WALLET_HEADER_STEP) };
 
   const isStackBusy = isDismissing || rotatingBackIdx !== null || dismissingBackId !== null;
 
   const visible = useMemo(() => notifications.slice(0, MAX_VISIBLE_NOTIFICATIONS), [notifications]);
   const backCards = useMemo(() => visible.slice(1).reverse(), [visible]);
   const activeCard = visible[0];
+
+  // Al quitar una notificación, lo animado (desplazamiento y opacidad) vuelve a su sitio justo
+  // después de que React pinte el nuevo orden, no antes: en el móvil esas animaciones van en el
+  // hilo nativo y un cambio de valor llega a la pantalla un fotograma antes que el nuevo orden,
+  // así que la tarjeta quitada reaparecía un instante. Igual que la pila de notas con deckKey
+  const visibleKey = visible.map((item) => item.id).join(',');
+  useLayoutEffect(() => {
+    swipeX.setValue(0);
+    activeOpacity.setValue(1);
+    backDismissX.setValue(0);
+    backDismissOpacity.setValue(1);
+  }, [visibleKey, swipeX, activeOpacity, backDismissX, backDismissOpacity]);
 
   const triggerFrontSlideIn = useCallback(() => {
     activeSlideY.setValue(-26);
@@ -1171,8 +1374,11 @@ function NotificationsWalletStack({
         easing: Easing.out(Easing.cubic),
         useNativeDriver: Platform.OS !== 'web',
       }).start(() => {
+        // Sin volver rotateAnim a 0 aquí: en el móvil la animación va en el hilo nativo y el 0 se
+        // aplicaba un fotograma antes que el nuevo orden, así que las tarjetas volvían un instante
+        // a su sitio de antes (la de delante parpadeaba encima). Al acabar, nada lee ya este
+        // valor, y la siguiente rotación lo pone a 0 al empezar
         onRotateToFront(item.id);
-        rotateAnim.setValue(0);
         setRotatingBackIdx(null);
       });
     },
@@ -1198,9 +1404,8 @@ function NotificationsWalletStack({
           useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start(() => {
+        // Los valores se vuelven a poner en su sitio tras el nuevo orden (ver el efecto de abajo)
         void onRemove(item);
-        backDismissX.setValue(0);
-        backDismissOpacity.setValue(1);
         setDismissingBackId(null);
       });
     },
@@ -1224,9 +1429,8 @@ function NotificationsWalletStack({
           useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start(() => {
+        // Los valores se vuelven a poner en su sitio tras el nuevo orden (ver el efecto de abajo)
         void onRemove(item);
-        swipeX.setValue(0);
-        activeOpacity.setValue(1);
         setIsDismissing(false);
         triggerFrontSlideIn();
       });
@@ -1442,15 +1646,6 @@ function NotificationsWalletStack({
         })
       : activeSlideY;
 
-  const activeBodyFade =
-    rotatingBackIdx !== null
-      ? rotateAnim.interpolate({
-          inputRange: [0, 0.55],
-          outputRange: [1, 0],
-          extrapolate: 'clamp',
-        })
-      : 1;
-
   return (
     <View
       style={styles.walletStackWrap}
@@ -1487,7 +1682,7 @@ function NotificationsWalletStack({
             style={[
               styles.notifCard,
               styles.notifCardBack,
-              idx > 0 && styles.notifCardStacked,
+              idx > 0 && stackedStyle,
               {
                 zIndex: cardZIndex,
                 elevation: cardZIndex,
@@ -1506,7 +1701,7 @@ function NotificationsWalletStack({
                 <View style={styles.notificationTitleButton}>
                   <MaterialCommunityIcons
                     name={notificationIcons[item.type]}
-                    size={18}
+                    size={20}
                     color={C.text}
                   />
                   <Text numberOfLines={1} style={styles.notificationTitle}>
@@ -1520,22 +1715,28 @@ function NotificationsWalletStack({
                     dismissBackWithAnimation(item);
                   }}
                   hitSlop={8}
+                  accessibilityRole="button"
                   accessibilityLabel="Descartar notificación"
-                  style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
-                  <MaterialCommunityIcons name="close" size={14} color={C.text} />
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <GlassCircle glyph="close" size={NOTIF_CLOSE_SIZE} />
                 </Pressable>
               </View>
             </Pressable>
+            <NotificationBodyPreview item={item} />
           </Animated.View>
         );
       })}
 
       <Animated.View
         {...panResponder.panHandlers}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          if (h > 0 && Math.abs(h - cardHeight) > 1) setCardHeight(h);
+        }}
         style={[
           styles.notifCard,
           styles.notifCardActive,
-          backCards.length > 0 && styles.notifCardStacked,
+          backCards.length > 0 && stackedStyle,
           {
             zIndex: rotatingBackIdx !== null ? 1 : backCards.length + 5,
             elevation: rotatingBackIdx !== null ? 1 : backCards.length + 5,
@@ -1549,7 +1750,7 @@ function NotificationsWalletStack({
             style={styles.notificationTitleButton}>
             <MaterialCommunityIcons
               name={notificationIcons[activeCard.type]}
-              size={18}
+              size={20}
               color={C.text}
             />
             <Text numberOfLines={1} style={styles.notificationTitle}>
@@ -1560,18 +1761,19 @@ function NotificationsWalletStack({
             disabled={isBusy}
             onPress={() => dismissActiveWithAnimation(activeCard, 1)}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Descartar notificación"
-            style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="close" size={14} color={C.text} />
+            style={({ pressed }) => pressed && styles.pressed}>
+            <GlassCircle glyph="close" size={NOTIF_CLOSE_SIZE} />
           </Pressable>
         </View>
 
-        <Animated.View style={[styles.notifExpandedBody, { opacity: activeBodyFade }]}>
+        <View style={styles.notifExpandedBody}>
           <Text numberOfLines={3} style={styles.notificationBody}>
             {activeBody || formatTimeAgo(activeCard.created_at)}
           </Text>
           {renderActions()}
-        </Animated.View>
+        </View>
       </Animated.View>
     </View>
   );
@@ -2029,6 +2231,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: C.text,
   },
+  // Esqueletos de carga: barras redondeadas del color de los controles apagados
+  skeletonBar: { height: 9, borderRadius: 5, backgroundColor: C.segment },
+  skeletonBarShort: { width: '55%' },
+  skeletonTitle: { flex: 0, width: '45%', height: 12, borderRadius: 6 },
+  skeletonName: { flex: 1, maxWidth: 80 },
+  skeletonFill: { backgroundColor: C.segment },
+  skeletonIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: C.segment },
+  skeletonClose: {
+    width: NOTIF_CLOSE_SIZE,
+    height: NOTIF_CLOSE_SIZE,
+    borderRadius: NOTIF_CLOSE_SIZE / 2,
+    backgroundColor: C.segment,
+  },
+  // Las tres líneas ocupan lo mismo que las tres de texto (17 cada una)
+  skeletonLines: { height: 17 * 3, justifyContent: 'space-around', gap: 0 },
+  skeletonNoteSlot: { width: '54%' },
+  skeletonNoteCard: { borderColor: C.border, backgroundColor: C.background },
   statusPanel: {
     minHeight: 68,
     borderWidth: 1,
@@ -2063,18 +2282,16 @@ const styles = StyleSheet.create({
   walletStackWrap: { width: '100%' },
   notifCard: {
     width: '100%',
-    borderRadius: 22,
+    borderRadius: NOTIF_CARD_RADIUS,
     borderWidth: 1,
     borderColor: C.border,
     paddingHorizontal: 14,
   },
-  notifCardStacked: {
-    marginTop: -22,
-  },
+  // Las de detrás, igual que la de delante (fondo y rellenos): al pasar delante no cambia nada
   notifCardBack: {
-    backgroundColor: '#242424',
-    height: 76,
-    paddingTop: 13,
+    backgroundColor: C.background,
+    paddingTop: 14,
+    paddingBottom: 15,
   },
   notifBackHitArea: {
     width: '100%',
@@ -2110,11 +2327,11 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   dismissButton: {
-    width: 26,
-    height: 26,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
+    borderRadius: 16,
     backgroundColor: C.segment,
   },
   notifExpandedBody: {
@@ -2122,6 +2339,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   notificationBody: {
+    // Siempre el alto de tres líneas: así la tarjeta no cambia de tamaño de una notificación a otra
+    minHeight: 17 * 3,
     fontFamily: FONT,
     fontSize: 12,
     lineHeight: 17,

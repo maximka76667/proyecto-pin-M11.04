@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
@@ -27,7 +26,8 @@ import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { ChoreColors, Glass, TextOnColor } from '@/constants/theme';
+import { ChoreColors, TextOnColor } from '@/constants/theme';
+import { GlassCircle } from '@/components/glass-circle';
 import { api, errorMessage } from '@/lib/api';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -43,8 +43,6 @@ const CARD_SHIFT = 6;
 const CARD_HOVER_MS = 160;
 // Efecto cristal del círculo de la flecha: un relleno blanco muy transparente y un borde fino y
 // claro (más un brillo por arriba y una sombra suave, en el estilo del círculo)
-const GLASS_FILL = Glass.fill;
-const GLASS_RIM = Glass.rim;
 // Grosor de la barra de progreso de la tarjeta de estado
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
@@ -792,24 +790,6 @@ function TaskPill({
   );
 }
 
-// La flecha del círculo, dibujada en las coordenadas del propio círculo (26 x 26 por dentro del
-// borde), con su caja justo en el centro: así no depende de los espacios internos de una fuente
-// de iconos, que según la plataforma la dejan un poco descentrada. Mide lo mismo que el icono
-function ArrowChevron({ color }: { color: string }) {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 26 26">
-      <Path
-        d="M10.2 8.5 L15.8 13 L10.2 17.5"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}
-
 // Enlace a otra pantalla. Al pasar el ratón por encima (o al pulsarlo, en el móvil) la tarjeta se
 // desplaza un poco hacia arriba y a la izquierda y deja ver detrás un bloque verde, como una sombra
 // dura. Lo que detecta el ratón es el contenedor, que no se mueve: si fuera la tarjeta, se
@@ -854,33 +834,8 @@ function ConfigCard({
         <View style={styles.cardTop}>
           <Text style={styles.cardNumber}>{number}</Text>
           {/* El botón de la flecha, con efecto cristal. También cambia con el ratón: el círculo pasa a
-              lima y la flecha de blanca a oscura (se funden dos flechas, porque el color de un icono
-              no se anima) */}
-          <Animated.View
-            style={[
-              styles.cardArrow,
-              {
-                backgroundColor: active.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [GLASS_FILL, C.accent],
-                }),
-                borderColor: active.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [GLASS_RIM, C.accent],
-                }),
-              },
-            ]}>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                { opacity: active.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
-              ]}>
-              <ArrowChevron color={C.text} />
-            </Animated.View>
-            <Animated.View style={[StyleSheet.absoluteFill, { opacity: active }]}>
-              <ArrowChevron color={C.onPrimary} />
-            </Animated.View>
-          </Animated.View>
+              lima y la flecha de blanca a oscura */}
+          <GlassCircle glyph="chevron" active={active} />
         </View>
         {/* «Disponibilidad» (14 letras) tiene que caber en una línea en la mitad de la pantalla */}
         <Text
@@ -1130,24 +1085,6 @@ const styles = StyleSheet.create({
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardNumber: { fontFamily: FONT, fontSize: 40, fontWeight: '300', color: C.text },
-  // El círculo de la flecha, con efecto cristal: relleno y borde translúcidos, un brillo fino por
-  // dentro en el borde de arriba y una sombra suave por debajo
-  cardArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: [
-      // Brillo por dentro, arriba
-      { offsetX: 0, offsetY: 2, blurRadius: 3, color: Glass.highlight, inset: true },
-      // Borde más oscuro por dentro, abajo, para dar volumen
-      { offsetX: 0, offsetY: -2, blurRadius: 3, color: Glass.shade, inset: true },
-      // Sombra suave por fuera
-      { offsetX: 0, offsetY: 3, blurRadius: 8, color: Glass.shadow },
-    ],
-  },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
   cardDescription: {
     marginTop: 'auto',

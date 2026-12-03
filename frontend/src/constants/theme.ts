@@ -227,6 +227,13 @@ export const Glass = {
   highlight: withAlpha(B.white, 0.45),
   shade: withAlpha(B.black, 0.2),
   shadow: withAlpha(B.black, 0.4),
+  // Borde biselado de los círculos de cristal (GlassCircle): brillante arriba a la izquierda y
+  // abajo a la derecha, casi invisible en los otros dos lados, como en el diseño de Inicio. Color
+  // y opacidad van por separado: en el móvil, el degradado de SVG ignora la transparencia de un
+  // color rgba y el borde salía blanco del todo
+  rimColor: B.white,
+  rimBrightOpacity: 0.62,
+  rimFaintOpacity: 0.06,
   // Fondo de una flecha en reposo, con el ratón encima y pulsada
   idle: withAlpha(B.white, 0),
   hover: withAlpha(B.white, 0.14),
