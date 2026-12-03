@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HoverPressable } from '@/components/hover-pressable';
 import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { getCurrentUser, hasAuthToken } from '@/lib/api';
@@ -96,7 +97,7 @@ export function BottomNav() {
         {tabs.map((tab, index) => {
           const active = isTabActive(tab.href, pathname);
           return (
-            <Pressable
+            <HoverPressable
               key={tab.label}
               ref={(node) => {
                 tabRefs.current[index] = node;
@@ -130,7 +131,7 @@ export function BottomNav() {
                   </View>
                 </>
               )}
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </View>

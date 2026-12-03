@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -15,6 +15,8 @@ export type HoverState = { pressed: boolean; hovered: boolean; progress: Animate
 type Props = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle> | ((state: HoverState) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: HoverState) => ReactNode);
+  // Para medir dónde está (p. ej. las pestañas de la barra, que señala el tutorial)
+  ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
 // Un Pressable que, además de `pressed`, avisa de si el ratón está encima (`hovered`) y da el
@@ -28,6 +30,7 @@ export function HoverPressable({
   onHoverOut,
   onPressIn,
   onPressOut,
+  ref,
   ...rest
 }: Props) {
   const [hovered, setHovered] = useState(false);
@@ -46,6 +49,7 @@ export function HoverPressable({
   return (
     <Pressable
       {...rest}
+      ref={ref}
       onHoverIn={(event) => {
         setHovered(true);
         onHoverIn?.(event);

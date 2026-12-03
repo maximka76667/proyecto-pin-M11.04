@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HoverPressable } from '@/components/hover-pressable';
 import { GlassCircle } from '@/components/glass-circle';
 import { LIME_GLOW, LIME_GLOW_HOVER, PINK_GLOW, PINK_GLOW_HOVER } from '@/constants/glow';
 import { LoadingIndicator } from '@/components/loading-indicator';
@@ -744,7 +745,7 @@ function Home({
 
           {/* El «+» en el mismo círculo de cristal que la «×» de las notificaciones; con el ratón
               encima o al pulsarlo pasa a lima, como las flechas de Tareas */}
-          <Pressable
+          <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Añadir nota"
             onPress={openComposer}
@@ -761,7 +762,7 @@ function Home({
                 style={hovered ? LIME_GLOW_HOVER : undefined}
               />
             )}
-          </Pressable>
+          </HoverPressable>
         </View>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
         {/* contenedor ya deja debajo (gap + paddingBottom: 48 + 28) */}
@@ -1545,7 +1546,7 @@ function NotificationsWalletStack({
     if (activeCard.type === 'swap_requested') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'accept');
@@ -1562,8 +1563,8 @@ function NotificationsWalletStack({
             ) : (
               <Text style={styles.acceptText}>Aceptar cambio</Text>
             )}
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'reject');
@@ -1576,7 +1577,7 @@ function NotificationsWalletStack({
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar cambio</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1584,7 +1585,7 @@ function NotificationsWalletStack({
     if (activeCard.type === 'payment_marked') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'confirm');
@@ -1601,8 +1602,8 @@ function NotificationsWalletStack({
             ) : (
               <Text style={styles.acceptText}>Confirmar pago</Text>
             )}
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'reject');
@@ -1615,7 +1616,7 @@ function NotificationsWalletStack({
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar pago</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1623,7 +1624,7 @@ function NotificationsWalletStack({
     if (activeCard.type === 'expense_added' || activeCard.type === 'expense_updated') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             onPress={() => router.push(targetRoute)}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1632,8 +1633,8 @@ function NotificationsWalletStack({
               pressed && styles.pressed,
             ]}>
             <Text style={styles.acceptText}>Ver gastos</Text>
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1642,7 +1643,7 @@ function NotificationsWalletStack({
               pressed && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Saldar deudas</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1657,7 +1658,7 @@ function NotificationsWalletStack({
 
     return (
       <View style={styles.swapActions}>
-        <Pressable
+        <HoverPressable
           onPress={() => router.push(targetRoute)}
           style={({ pressed, hovered }) => [
             styles.swapButton,
@@ -1666,8 +1667,8 @@ function NotificationsWalletStack({
             pressed && styles.pressed,
           ]}>
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
-        </Pressable>
-        <Pressable
+        </HoverPressable>
+        <HoverPressable
           disabled={isBusy}
           onPress={() => dismissActiveWithAnimation(activeCard, 1)}
           style={({ pressed, hovered }) => [
@@ -1677,7 +1678,7 @@ function NotificationsWalletStack({
             pressed && styles.pressed,
           ]}>
           <Text style={styles.rejectText}>{secondaryLabel}</Text>
-        </Pressable>
+        </HoverPressable>
       </View>
     );
   };
