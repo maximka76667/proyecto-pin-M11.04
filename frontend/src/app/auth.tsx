@@ -479,7 +479,7 @@ function Toggle<T extends string>({
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             style={[styles.toggleOption, selected && styles.toggleOptionSelected]}>
             <Text style={styles.toggleText}>{option.label}</Text>
           </Pressable>
@@ -574,7 +574,8 @@ function PillButton({
       onPress={onPress}
       disabled={loading || disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled: loading || disabled, busy: loading }}
+      accessibilityState={{ disabled: loading || disabled }}
+      aria-busy={loading}
       style={({ pressed }) => [
         styles.pill,
         primary ? styles.pillPrimary : styles.pillSecondary,

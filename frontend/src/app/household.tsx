@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Jomis } from '@/constants/jomis';
+import { Theme } from '@/constants/theme';
 import { Apartment, api, errorMessage } from '@/lib/api';
+import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
 // abandonarla, al ser expulsado o desde el tutorial. Las piezas de components/onboarding.tsx
@@ -40,6 +42,7 @@ export default function Household() {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const changeMode = (newMode: Mode) => {
     setMode(newMode);
@@ -130,7 +133,7 @@ export default function Household() {
                 key={option.value}
                 onPress={() => changeMode(option.value)}
                 accessibilityRole="tab"
-                accessibilityState={{ selected }}
+                aria-selected={selected}
                 style={[styles.segment, selected && styles.segmentSelected]}>
                 <Text style={styles.segmentText}>{option.label}</Text>
               </Pressable>
@@ -181,7 +184,8 @@ export default function Household() {
           onPress={mode === 'create' ? createHousehold : joinHousehold}
           disabled={loading}
           accessibilityRole="button"
-          accessibilityState={{ disabled: loading, busy: loading }}
+          accessibilityState={{ disabled: loading }}
+          aria-busy={loading}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           {loading ? (
             <LoadingIndicator size={32} />
@@ -191,7 +195,29 @@ export default function Household() {
             </Text>
           )}
         </Pressable>
+
+        {/* Sin casa no hay barra de abajo ni perfil: la única salida de la cuenta está aquí */}
+        <Pressable
+          onPress={() => setConfirmLogout(true)}
+          disabled={loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
+          <Text style={styles.logoutText}>Cerrar sesión</Text>
+        </Pressable>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={confirmLogout}
+        icon="logout"
+        title="¿Cerrar sesión?"
+        message="Tendrás que volver a iniciar sesión para entrar."
+        confirmLabel="Cerrar sesión"
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -202,7 +228,7 @@ function DarkField({ label, ...inputProps }: { label: string } & TextInputProps)
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={Jomis.textSecondary}
+        placeholderTextColor={Theme.textSecondary}
         style={styles.input}
         {...inputProps}
       />
@@ -224,7 +250,7 @@ function extractInviteCode(value: string) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Jomis.background,
+    backgroundColor: Theme.background,
   },
   container: {
     flexGrow: 1,
@@ -240,12 +266,12 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Jomis.lime,
-    backgroundColor: Jomis.surface,
+    borderColor: Theme.lime,
+    backgroundColor: Theme.surface,
   },
   noticeText: {
     fontFamily: FONT,
-    color: Jomis.text,
+    color: Theme.text,
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
@@ -259,7 +285,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    color: Jomis.lime,
+    color: Theme.lime,
   },
   title: {
     fontFamily: FONT,
@@ -268,19 +294,19 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -1,
     textTransform: 'uppercase',
-    color: Jomis.text,
+    color: Theme.text,
   },
   subtitle: {
     fontFamily: FONT,
     fontSize: 16,
     lineHeight: 22,
-    color: Jomis.text,
+    color: Theme.text,
   },
   segmented: {
     flexDirection: 'row',
     marginHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: Jomis.border,
+    backgroundColor: Theme.border,
   },
   segment: {
     flex: 1,
@@ -293,14 +319,14 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   segmentSelected: {
-    backgroundColor: Jomis.lime,
-    borderColor: Jomis.limeBorder,
+    backgroundColor: Theme.lime,
+    borderColor: Theme.limeBorder,
   },
   segmentText: {
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '500',
-    color: Jomis.onLime,
+    color: Theme.onLime,
   },
   form: {
     gap: 24,
@@ -312,23 +338,23 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 15,
     fontWeight: '700',
-    color: Jomis.text,
+    color: Theme.text,
   },
   input: {
     height: 48,
     paddingHorizontal: 18,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: Jomis.border,
-    backgroundColor: Jomis.surface,
+    borderColor: Theme.border,
+    backgroundColor: Theme.surface,
     fontFamily: FONT,
     fontSize: 15,
-    color: Jomis.text,
+    color: Theme.text,
   },
   error: {
     fontFamily: FONT,
     fontSize: 14,
-    color: Jomis.error,
+    color: Theme.textError,
   },
   spacer: {
     flex: 1,
@@ -342,14 +368,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: Jomis.limeBorder,
-    backgroundColor: Jomis.lime,
+    borderColor: Theme.limeBorder,
+    backgroundColor: Theme.lime,
   },
   buttonText: {
     fontFamily: FONT,
     fontSize: 14,
     fontWeight: '600',
-    color: Jomis.onLime,
+    color: Theme.onLime,
+  },
+  logout: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    marginTop: 12,
+    paddingHorizontal: 16,
+  },
+  logoutText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    color: Theme.textSecondary,
   },
   pressed: {
     opacity: 0.85,

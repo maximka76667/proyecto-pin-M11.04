@@ -4,10 +4,10 @@ import { createTransport } from 'nodemailer';
 
 // Envío de emails con una cuenta de Gmail por SMTP. Llega a cualquier dirección, sin dominio propio.
 // Variables de entorno:
-//   GMAIL_USER          la cuenta de Gmail que envía (p. ej. room8.app@gmail.com)
+//   GMAIL_USER          la cuenta de Gmail que envía (p. ej. jomis.hogar@gmail.com)
 //   GMAIL_APP_PASSWORD  contraseña de aplicación de esa cuenta (necesita la verificación en dos pasos);
 //                       no es la contraseña normal de Gmail, que Google rechaza por SMTP
-//   MAIL_FROM           opcional; por defecto "Room8 <GMAIL_USER>"
+//   MAIL_FROM           opcional; por defecto "JOMIS <GMAIL_USER>"
 // Sin GMAIL_USER o GMAIL_APP_PASSWORD, el código se escribe en la consola SOLO en desarrollo.
 //
 // Nunca lanza: devuelve false si no se pudo enviar. Quien lo llama lo hace sin esperar la
@@ -40,7 +40,7 @@ export class MailService implements OnModuleInit {
       socketTimeout: 15_000,
     });
     // Gmail sustituye el remitente por la cuenta que envía si no coinciden
-    this.from = config.get<string>('MAIL_FROM')?.trim() || `Room8 <${user}>`;
+    this.from = config.get<string>('MAIL_FROM')?.trim() || `JOMIS <${user}>`;
   }
 
   // Al arrancar se comprueba la cuenta, para que un usuario o contraseña mal puestos se vean
@@ -75,7 +75,7 @@ export class MailService implements OnModuleInit {
 
     return this.send(
       to,
-      'Tu código para restablecer la contraseña de Room8',
+      'Tu código para restablecer la contraseña de JOMIS',
       resetText(code, expiresInMinutes),
       resetHtml(code, expiresInMinutes),
       'el código',
@@ -94,7 +94,7 @@ export class MailService implements OnModuleInit {
 
     return this.send(
       to,
-      'Confirma tu email en Room8',
+      'Confirma tu email en JOMIS',
       verificationText(link),
       verificationHtml(link),
       'el enlace de verificación',
@@ -111,7 +111,7 @@ export class MailService implements OnModuleInit {
 
     return this.send(
       to,
-      'Se ha cambiado la contraseña de tu cuenta de Room8',
+      'Se ha cambiado la contraseña de tu cuenta de JOMIS',
       changedText(reason),
       changedHtml(reason),
       'el aviso de cambio de contraseña',
@@ -142,10 +142,58 @@ function describeError(error: unknown) {
   return message ?? 'error desconocido';
 }
 
+// Colores del diseño de la app (frontend/src/constants/theme.ts). Van copiados porque el backend
+// no puede importar el frontend; si cambian allí, hay que cambiarlos aquí
+const COLOR = {
+  background: '#1A1A1A',
+  surface: '#363636',
+  surfaceBehind: '#2B2B2B',
+  border: '#888888',
+  text: '#FFFFFF',
+  textSecondary: '#C5C5C5',
+  textError: '#FF8A80',
+  lime: '#E7FE54',
+  limeBorder: '#C1D636',
+  onLime: '#000000',
+};
+const FONT = 'Aspekta,Arial,Helvetica,sans-serif';
+
+// Plantilla común de los correos: fondo oscuro, la marca JOMIS en lima y una tarjeta. Con tablas y
+// estilos en línea, que es lo único que respetan todos los clientes de correo (Gmail, Outlook…)
+function layout(title: string, body: string) {
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:${COLOR.background}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLOR.background}">
+  <tr><td align="center" style="padding:32px 16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;font-family:${FONT}">
+      <tr><td style="padding:0 4px 20px;font-size:26px;font-weight:700;letter-spacing:4px;color:${COLOR.lime}">JOMIS</td></tr>
+      <tr><td style="padding:28px 24px;background:${COLOR.surface};border:1px solid ${COLOR.border};border-radius:24px;color:${COLOR.text}">
+        <h1 style="margin:0 0 16px;font-size:22px;line-height:28px;font-weight:600;color:${COLOR.text}">${title}</h1>
+        ${body}
+      </td></tr>
+      <tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:${COLOR.textSecondary}">
+        JOMIS · tu casa compartida, en orden<br>Este correo se ha enviado automáticamente; no respondas a él.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+}
+
+function paragraph(text: string, style = '') {
+  return `<p style="margin:0 0 12px;font-size:15px;line-height:22px;color:${COLOR.text};${style}">${text}</p>`;
+}
+
+function note(text: string) {
+  return `<p style="margin:16px 0 0;font-size:13px;line-height:19px;color:${COLOR.textSecondary}">${text}</p>`;
+}
+
 // El único dato variable es el código, que son 8 dígitos generados por el servidor
 function resetText(code: string, minutes: number) {
   return [
-    `Tu código para restablecer la contraseña de Room8 es: ${code}`,
+    `Tu código para restablecer la contraseña de JOMIS es: ${code}`,
     '',
     `Caduca en ${minutes} minutos y solo se puede usar una vez.`,
     'Si no has pedido cambiar la contraseña, ignora este email: tu cuenta sigue igual.',
@@ -153,54 +201,61 @@ function resetText(code: string, minutes: number) {
 }
 
 function resetHtml(code: string, minutes: number) {
-  return `<div style="font-family:Arial,sans-serif;color:#1F2A24;max-width:480px">
-  <h2 style="margin:0 0 12px">Restablecer tu contraseña</h2>
-  <p>Introduce este código en la app de Room8:</p>
-  <p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:16px 0;color:#2F6B55">${code}</p>
-  <p>Caduca en ${minutes} minutos y solo se puede usar una vez.</p>
-  <p style="color:#6B7280;font-size:13px">Si no has pedido cambiar la contraseña, ignora este email: tu cuenta sigue igual.</p>
-</div>`;
+  return layout(
+    'Restablecer tu contraseña',
+    `${paragraph('Introduce este código en la app de JOMIS:')}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
+          <tr><td style="padding:14px 24px;background:${COLOR.surfaceBehind};border:1px solid ${COLOR.limeBorder};border-radius:999px;font-family:${FONT};font-size:32px;font-weight:700;letter-spacing:8px;color:${COLOR.lime}">${code}</td></tr>
+        </table>
+        ${paragraph(`Caduca en ${minutes} minutos y solo se puede usar una vez.`)}
+        ${note('Si no has pedido cambiar la contraseña, ignora este email: tu cuenta sigue igual.')}`,
+  );
 }
 
 function verificationText(link: string) {
   return [
-    'Confirma tu email en Room8',
+    'Confirma tu email en JOMIS',
     '',
     `Pulsa este enlace para confirmar tu email: ${link}`,
     '',
     'El enlace caduca en 24 horas.',
-    'Si no has creado una cuenta en Room8, ignora este email.',
+    'Si no has creado una cuenta en JOMIS, ignora este email.',
   ].join('\n');
 }
 
 function verificationHtml(link: string) {
-  return `<div style="font-family:Arial,sans-serif;color:#1F2A24;max-width:480px">
-  <h2 style="margin:0 0 12px">Confirma tu email en Room8</h2>
-  <p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#2F6B55;color:#fff;text-decoration:none;border-radius:6px">Confirmar mi email</a></p>
-  <p>El enlace caduca en 24 horas.</p>
-  <p style="color:#6B7280;font-size:13px">Si no has creado una cuenta en Room8, ignora este email.</p>
-</div>`;
+  return layout(
+    'Confirma tu email en JOMIS',
+    `${paragraph('Pulsa el botón para confirmar tu email y empezar a organizar tu casa.')}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
+          <tr><td style="background:${COLOR.lime};border:1px solid ${COLOR.limeBorder};border-radius:999px">
+            <a href="${link}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:600;color:${COLOR.onLime};text-decoration:none;border-radius:999px">Confirmar mi email</a>
+          </td></tr>
+        </table>
+        ${paragraph('El enlace caduca en 24 horas.')}
+        ${note('Si no has creado una cuenta en JOMIS, ignora este email.')}`,
+  );
 }
 
 // Aviso tras el cambio. Sin enlaces a propósito: así nadie puede imitarlo para robar datos
 function changedText(reason: 'cambio' | 'recuperación') {
   const how = reason === 'cambio' ? 'desde «Mi cuenta»' : 'con un código de recuperación';
   return [
-    `La contraseña de tu cuenta de Room8 se ha cambiado ${how}.`,
+    `La contraseña de tu cuenta de JOMIS se ha cambiado ${how}.`,
     '',
     'Si has sido tú, no tienes que hacer nada.',
-    'Si no has sido tú, entra en Room8, pulsa «¿Has olvidado tu contraseña?» y recupera tu cuenta cuanto antes.',
+    'Si no has sido tú, entra en JOMIS, pulsa «¿Has olvidado tu contraseña?» y recupera tu cuenta cuanto antes.',
     'Por seguridad, se ha cerrado la sesión en todos los dispositivos.',
   ].join('\n');
 }
 
 function changedHtml(reason: 'cambio' | 'recuperación') {
   const how = reason === 'cambio' ? 'desde «Mi cuenta»' : 'con un código de recuperación';
-  return `<div style="font-family:Arial,sans-serif;color:#1F2A24;max-width:480px">
-  <h2 style="margin:0 0 12px">Se ha cambiado tu contraseña</h2>
-  <p>La contraseña de tu cuenta de Room8 se ha cambiado ${how}.</p>
-  <p>Si has sido tú, no tienes que hacer nada.</p>
-  <p style="font-weight:700;color:#B3261E">Si no has sido tú, entra en Room8, pulsa «¿Has olvidado tu contraseña?» y recupera tu cuenta cuanto antes.</p>
-  <p style="color:#6B7280;font-size:13px">Por seguridad, se ha cerrado la sesión en todos los dispositivos.</p>
-</div>`;
+  return layout(
+    'Se ha cambiado tu contraseña',
+    `${paragraph(`La contraseña de tu cuenta de JOMIS se ha cambiado ${how}.`)}
+        ${paragraph('Si has sido tú, no tienes que hacer nada.')}
+        ${paragraph('Si no has sido tú, entra en JOMIS, pulsa «¿Has olvidado tu contraseña?» y recupera tu cuenta cuanto antes.', `font-weight:700;color:${COLOR.textError}`)}
+        ${note('Por seguridad, se ha cerrado la sesión en todos los dispositivos.')}`,
+  );
 }
