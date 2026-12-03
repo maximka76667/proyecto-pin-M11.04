@@ -1,5 +1,13 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +21,12 @@ import { setTabRect, useTutorial } from '@/lib/tutorial';
 // Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698). Una sola lista,
 // la misma que prueba lib/navigation.test.ts
 const tabs = NAV_TABS;
+
+// Medidas de la píldora: las usa el indicador que se desliza para saber dónde va cada pestaña
+const BAR_PADDING = 3;
+const BAR_BORDER = 1;
+const TAB_GAP = 2;
+const useNativeDriver = Platform.OS !== 'web';
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -65,17 +79,78 @@ export function BottomNav() {
     };
   }, [pathname, onTabPage]);
 
+  // Indicador blanco que se desliza de la pestaña en la que estás a la que pulsas. `position` va en
+  // unidades de pestaña (0 = Inicio, 3 = Perfil); con él también cambia el color de los iconos
+  const activeIndex = tabs.findIndex((tab) => isTabActive(tab.href, pathname));
+  const [position] = useState(() => new Animated.Value(Math.max(activeIndex, 0)));
+  const [barWidth, setBarWidth] = useState(0);
+  // Quien tiene activado «reducir movimiento» ve el cambio de golpe, sin deslizamiento (RNF-02)
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (active) reduceMotion.current = reduce;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const slideTo = (index: number) => {
+    if (index < 0) return;
+    position.stopAnimation();
+    if (reduceMotion.current) {
+      position.setValue(index);
+      return;
+    }
+    Animated.spring(position, {
+      toValue: index,
+      speed: 16,
+      bounciness: 5,
+      useNativeDriver,
+    }).start();
+  };
+  // También al cambiar de página sin tocar la barra (volver atrás, una notificación…)
+  useEffect(() => {
+    slideTo(activeIndex);
+    // slideTo solo usa refs y el valor animado, que no cambian
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
+
   if (!hasHousehold || !onTabPage) return null;
+
+  // Hasta medir la barra (el primer fotograma) la pestaña activa lleva su píldora fija
+  const measured = barWidth > 0;
+  const inner = barWidth - 2 * (BAR_PADDING + BAR_BORDER);
+  const tabWidth = (inner - TAB_GAP * (tabs.length - 1)) / tabs.length;
 
   return (
     <View
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.tabs}>
+      <View style={styles.tabs} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
+        {measured ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.indicator,
+              styles.expenseActiveIcon,
+              {
+                width: tabWidth,
+                opacity: activeIndex < 0 ? 0 : 1,
+                transform: [{ translateX: Animated.multiply(position, tabWidth + TAB_GAP) }],
+              },
+            ]}
+          />
+        ) : null}
         {tabs.map((tab, index) => {
           // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
           const active = isTabActive(tab.href, pathname);
-          const color = active ? C.onPrimary : C.text;
+          // El icono negro aparece cuando el indicador pasa por debajo y el blanco queda tapado
+          const darkOpacity = position.interpolate({
+            inputRange: [index - 1, index, index + 1],
+            outputRange: [0, 1, 0],
+            extrapolate: 'clamp',
+          });
           return (
             <Pressable
               key={tab.label}
@@ -89,13 +164,21 @@ export function BottomNav() {
               aria-selected={active}
               // cambiar de pestaña no apila historial
               onPress={() => {
-                if (tab.href !== pathname) router.replace(tab.href);
+                if (tab.href === pathname) return;
+                slideTo(index);
+                router.replace(tab.href);
               }}
               // 34 de alto visible + 8 arriba y abajo = 50: zona táctil mínima de 48 (PA-1698.03)
               hitSlop={{ top: 8, bottom: 8 }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-              <View style={[styles.tabInner, active ? styles.expenseActiveIcon : null]}>
-                <NavigationIcon name={tab.icon} color={color} size={0.95} />
+              <View
+                style={[styles.tabInner, !measured && (active ? styles.expenseActiveIcon : null)]}>
+                <NavigationIcon name={tab.icon} color={C.text} size={0.95} />
+                <Animated.View
+                  pointerEvents="none"
+                  style={[styles.iconLayer, { opacity: measured ? darkOpacity : active ? 1 : 0 }]}>
+                  <NavigationIcon name={tab.icon} color={C.onPrimary} size={0.95} />
+                </Animated.View>
               </View>
             </Pressable>
           );
@@ -119,10 +202,10 @@ const styles = StyleSheet.create({
     maxWidth: 210,
     height: 42,
     alignSelf: 'center',
-    padding: 3,
-    gap: 2,
+    padding: BAR_PADDING,
+    gap: TAB_GAP,
     borderRadius: 21,
-    borderWidth: 1,
+    borderWidth: BAR_BORDER,
     borderColor: Glass.rim,
     backgroundColor: C.navBackground,
     boxShadow: [
@@ -145,5 +228,18 @@ const styles = StyleSheet.create({
   },
   // La pestaña activa: píldora blanca que ocupa todo su hueco, con el icono en negro
   expenseActiveIcon: { backgroundColor: C.text },
+  // La misma píldora, suelta, para deslizarla por debajo de los iconos
+  indicator: {
+    position: 'absolute',
+    top: BAR_PADDING,
+    bottom: BAR_PADDING,
+    left: BAR_PADDING,
+    borderRadius: 17,
+  },
+  iconLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.6 },
 });
