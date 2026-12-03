@@ -17,13 +17,18 @@
      arriba del móvil, detrás de la isla, como en un iPhone. La app no pone nada debajo de la isla
      porque el iframe le dice cuánto mide el notch (data-safe-top, ver frontend/src/lib/demo-frame.ts):
      cada pantalla deja ese hueco sola y el Perfil pone ahí su foto */
-  /* Las esquinas redondeadas se recortan con clip-path y no con border-radius + overflow: hidden.
-     Con border-radius, Chrome recorta y suaviza la curva en cada capa de la app por separado (la barra y
-     lo que pasa por debajo), y en el borde asomaba lo de debajo de la barra, por ejemplo el bloque lima
-     de las tarjetas de Calendario con el ratón encima. clip-path recorta la pantalla ya compuesta */
-  #pantalla { width: 390px; height: 844px; overflow: hidden; clip-path: inset(0 round 50px); background: #1a1a1a; display: flex; flex-direction: column; position: relative; }
+  /* Las esquinas redondeadas se recortan con una máscara (un rectángulo redondeado en SVG), no con
+     border-radius ni con clip-path: inset(round). Con esos dos, Chrome recorta y suaviza la curva en cada
+     capa de la app por separado (la barra y lo que pasa por debajo), y en el borde asomaba lo de debajo
+     de la barra, por ejemplo el bloque lima de las tarjetas de Calendario con el ratón encima. La
+     máscara obliga a componer la pantalla entera y recortarla después */
+  #pantalla { width: 390px; height: 844px; overflow: hidden; background: #1a1a1a; display: flex; flex-direction: column; position: relative;
+              -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27390%27 height=%27844%27%3E%3Crect width=%27390%27 height=%27844%27 rx=%2750%27/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27390%27 height=%27844%27%3E%3Crect width=%27390%27 height=%27844%27 rx=%2750%27/%3E%3C/svg%3E"); }
   #isla { position: absolute; left: 50%; top: 10px; width: 112px; height: 30px; margin-left: -56px; background: #000; border-radius: 20px; z-index: 1; pointer-events: none; }
-  iframe { flex: 1; width: 390px; border: 0; background: #1a1a1a; }
+  /* El iframe mide 2 px más que la pantalla y su borde de abajo queda fuera, recortado. Al escalar el
+     móvil ese borde cae a medio píxel y, como Chrome lo recorta en cada capa de la app por separado,
+     asomaba una línea de lo que pasa por debajo de la barra (el lima de las tarjetas de Calendario) */
+  iframe { flex: none; width: 390px; height: 846px; border: 0; background: #1a1a1a; }
   #panel { position: fixed; left: 16px; bottom: 16px; width: 250px; background: rgba(20,20,28,.95); border: 1px solid #44444f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; z-index: 10; }
   input, button { font: inherit; color: inherit; background: #2b2b37; border: 1px solid #55555f; border-radius: 8px; padding: 6px 8px; }
   button { cursor: pointer; }
