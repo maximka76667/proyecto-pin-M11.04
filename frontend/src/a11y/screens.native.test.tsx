@@ -53,7 +53,7 @@ import {
 
 // RNF-02 · Método 3: en la versión nativa (iOS, la de jest-expo), cada elemento con el que se
 // puede interactuar (botones, enlaces, campos de texto, interruptores) tiene un rol y un nombre
-// que el lector de pantalla puede anunciar. No mira colores (eso es el Método 2).
+// que el lector de pantalla puede anunciar. No mira colores.
 //
 // Qué cuenta como interactivo: lo que React Native hace pulsable (Pressable, Touchable…: llevan
 // onClick), los campos de texto y los interruptores. Lo que está oculto al lector de pantalla

@@ -21,9 +21,8 @@ The full working notes, findings and measured results are in `docs/AVD Entrega f
 1. **Colours live only in `frontend/src/constants/theme.ts`.** Each colour value is written once
    (`BaseColors`) and screens use the named tokens (`Theme`, `ExpensePalette`, `Overlay`…). The
    dark lime design (`Theme`) is the default. Never write a `#hex`, `rgb()` or `rgba()` in a
-   screen or component; add a token to `theme.ts` instead. `colors.guard.test.ts` enforces it (it
-   is red on purpose while old pages still have literals; do not make it pass by narrowing it).
-2. **Name tokens by role, so the contrast test pairs them automatically:** text colours start with
+   screen or component; add a token to `theme.ts` instead.
+2. **Name tokens by role:** text colours start with
    `text` or `on` (`textMuted`, `onPrimary`), backgrounds with `background` or `surface`, borders
    end in `border`/`Border`.
 3. **Control state uses `aria-*` props, not `accessibilityState`.** react-native-web drops
@@ -41,16 +40,13 @@ The full working notes, findings and measured results are in `docs/AVD Entrega f
 
 | Check | File | Command |
 |---|---|---|
-| Method 2, contrast of the palette | `frontend/src/constants/theme.contrast.test.ts` | `npm test` |
-| Colour guard / `accessibilityState` guard | `frontend/src/constants/colors.guard.test.ts`, `frontend/src/a11y/accessibility-state.guard.test.ts` | `npm test` |
+| `accessibilityState` guard | `frontend/src/a11y/accessibility-state.guard.test.ts` | `npm test` |
 | Method 1, axe on the web build | `frontend/src/a11y/screens.web.test.tsx` | `npm run test:web` (coverage: `npm run test:web:cov`) |
 | Method 3, labels and roles on the native build | `frontend/src/a11y/screens.native.test.tsx` | `npm test` |
 | Simulated gestures (exploratory, flaky in jsdom, not in CI) | `frontend/src/a11y/gestos.web.test.tsx` | `npm run test:web:gestos` |
 
 Run all commands from `frontend/`. CI runs `npm test` and `npm run test:web`.
 
-Method 2 needs no work for a new screen: it reads `theme.ts`. A new token named as in rule 2 is
-checked automatically (4.5:1 for text, 3:1 for borders).
 
 ## Adding a screen to Method 1 (axe)
 

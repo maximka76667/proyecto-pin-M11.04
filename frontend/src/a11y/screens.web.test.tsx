@@ -57,8 +57,7 @@ const AVISO_GOOGLE =
 // dependen del diseño: cuando cambie, se revisa la pantalla tal como esté.
 //
 // Lo que este método NO comprueba: el contraste de colores. jest-axe lo desactiva porque «Color
-// contrast checks do not work in JSDOM». El contraste lo cubren la prueba de la paleta
-// (constants/theme.contrast.test.ts) y la de colores sueltos (constants/colors.guard.test.ts).
+// contrast checks do not work in JSDOM».
 //
 // Simulado: el servidor (api) y la navegación (expo-router). Las pantallas, sus componentes y
 // react-native-web son los de verdad.
