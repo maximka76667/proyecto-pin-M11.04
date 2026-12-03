@@ -227,6 +227,13 @@ export const Glass = {
   highlight: withAlpha(B.white, 0.45),
   shade: withAlpha(B.black, 0.2),
   shadow: withAlpha(B.black, 0.4),
+  // Borde biselado de los círculos de cristal (GlassCircle): brillante arriba a la izquierda y
+  // abajo a la derecha, casi invisible en los otros dos lados, como en el diseño de Inicio. Color
+  // y opacidad van por separado: en el móvil, el degradado de SVG ignora la transparencia de un
+  // color rgba y el borde salía blanco del todo
+  rimColor: B.white,
+  rimBrightOpacity: 0.62,
+  rimFaintOpacity: 0.06,
   // Fondo de una flecha en reposo, con el ratón encima y pulsada
   idle: withAlpha(B.white, 0),
   hover: withAlpha(B.white, 0.14),
@@ -245,11 +252,27 @@ export const Glow = {
   lime: withAlpha(B.lime, 0.32),
   // Más fuerte, con el ratón encima del botón deslizable
   limeStrong: withAlpha(B.lime, 0.6),
+  // El mismo brillo en rosa, para los botones rosas de Inicio
+  pink: withAlpha(B.pink, 0.32),
+  pinkStrong: withAlpha(B.pink, 0.6),
 } as const;
 
 // Brillo lima suave: el mismo para el botón deslizable y para el día seleccionado (antes en glow.ts)
 export const LIME_GLOW: ViewStyle = {
   boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: Glow.lime }],
+};
+
+// El mismo brillo que LIME_GLOW, en rosa (los botones rosas de las notificaciones de Inicio)
+export const PINK_GLOW: ViewStyle = {
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: Glow.pink }],
+};
+
+// Los mismos brillos, más fuertes, con el ratón encima del botón (Inicio)
+export const LIME_GLOW_HOVER: ViewStyle = {
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.limeStrong }],
+};
+export const PINK_GLOW_HOVER: ViewStyle = {
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.pinkStrong }],
 };
 
 // ─── Colores de piezas concretas del diseño ─────────────────────────────────────────────
