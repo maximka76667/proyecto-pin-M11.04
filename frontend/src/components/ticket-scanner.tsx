@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScanProgress, ScanStep } from '@/components/scan-progress';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -82,6 +82,17 @@ export function TicketScanner({
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
+          // Si ya se denegó, el móvil no vuelve a preguntar: solo se puede activar en sus ajustes
+          if (!permission.canAskAgain && Platform.OS !== 'web') {
+            Alert.alert(
+              'Permiso de cámara',
+              'Para hacer la foto del ticket, activa el permiso de la cámara en los ajustes.',
+              [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Abrir ajustes', onPress: () => void Linking.openSettings() },
+              ],
+            );
+          }
           onError(new Error('Necesitamos permiso para usar la cámara.'));
           return;
         }

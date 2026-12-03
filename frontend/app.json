@@ -37,7 +37,15 @@
       "expo-image",
       "expo-web-browser",
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "La app usa la cámara para hacer una foto del ticket y leer sus productos.",
+          "photosPermission": "La app accede a tus fotos para elegir la foto de un ticket y leer sus productos.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
