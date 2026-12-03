@@ -6,7 +6,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { LIMIT_MESSAGE, ReceiptItem, receiptTotals } from '@/components/receipt-editor';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { Jomis, PersonColors, tone, type PersonColor } from '@/constants/jomis';
+import { Theme as Jomis, PersonColors, tone, type PersonColor } from '@/constants/theme';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
 import { splitExpense } from '@/lib/expense-split';
 
@@ -284,7 +284,7 @@ export function ReceiptSplit({
               <Pressable
                 key={member.id}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: active }}
+                aria-checked={active}
                 accessibilityLabel={`${member.full_name}${active ? `, -${formatEuro(shareCents)}` : ''}`}
                 onPress={() => toggleParticipantAcrossTicket(member.id)}
                 style={({ pressed }) => [
@@ -344,7 +344,7 @@ export function ReceiptSplit({
         {members.length >= 2 && pricedItems.length > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: showPerProduct }}
+            aria-expanded={showPerProduct}
             onPress={() => setShowPerProduct((prev) => !prev)}
             style={({ pressed }) => [
               styles.toolChip,
@@ -387,7 +387,8 @@ export function ReceiptSplit({
                         key={member.id}
                         onPress={() => toggleMemberForItem(item, member.id)}
                         accessibilityLabel={`${memberFirstName(member)}: ${item.name}`}
-                        accessibilityState={{ checked: selected }}
+                        accessibilityRole="checkbox"
+                        aria-checked={selected}
                         style={[
                           styles.chip,
                           selected && {

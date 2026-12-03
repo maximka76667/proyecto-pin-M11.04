@@ -7,6 +7,7 @@ import { Snackbar } from 'react-native-paper';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
 type SwapAssignment = {
   id: string;
@@ -189,6 +190,9 @@ export default function SwapsInboxScreen() {
             </Text>
           </View>
         ))}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 12 + 32) */}
+        <BottomNavSpacer overlap={44} />
       </ScrollView>
       <Snackbar
         visible={Boolean(message) || Boolean(noticeText)}

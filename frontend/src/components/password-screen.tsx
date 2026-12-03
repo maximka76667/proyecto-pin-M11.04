@@ -12,9 +12,10 @@ import {
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Palette, Radius } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Theme } from '@/constants/theme';
 
-const CARD = '#FFFFFF';
+const FONT = 'Aspekta';
 
 type PasswordScreenProps = {
   backLabel: string;
@@ -29,11 +30,13 @@ type PasswordScreenProps = {
   onSubmit: () => void;
   loading: boolean;
   onCancel: () => void;
-  // Enlaces extra bajo la tarjeta (p. ej. "Reenviar código")
+  // Enlaces extra bajo los campos (p. ej. "Reenviar código")
   extra?: ReactNode;
 };
 
-// Armazón común de "Cambiar contraseña" desde Mi cuenta y de la recuperación desde el login
+// Armazón común de "Cambiar contraseña" desde Mi cuenta y de la recuperación desde el login, con
+// el diseño oscuro de JOMIS: la vuelta como en Miembros y los campos, el aviso y el botón lima
+// como en el login (auth.tsx)
 export function PasswordScreen({
   backLabel,
   onBack,
@@ -62,7 +65,7 @@ export function PasswordScreen({
               accessibilityRole="button"
               accessibilityLabel={`Volver a ${backLabel}`}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-              <MaterialCommunityIcons name="arrow-left" size={22} color={Palette.text} />
+              <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
             </Pressable>
             <Text style={styles.backLabel}>{backLabel}</Text>
           </View>
@@ -74,15 +77,11 @@ export function PasswordScreen({
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
 
-          <View style={styles.card}>{children}</View>
+          <View style={styles.form}>{children}</View>
 
           {tip ? (
             <View style={styles.tip}>
-              <MaterialCommunityIcons
-                name="shield-check-outline"
-                size={20}
-                color={Palette.primary}
-              />
+              <MaterialCommunityIcons name="shield-check-outline" size={20} color={C.accent} />
               <Text style={styles.tipText}>{tip}</Text>
             </View>
           ) : null}
@@ -99,19 +98,22 @@ export function PasswordScreen({
               onPress={onSubmit}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityState={{ disabled: loading, busy: loading }}
-              style={({ pressed }) => [
-                styles.submit,
-                (pressed || loading) && styles.submitPressed,
-              ]}>
+              accessibilityState={{ disabled: loading }}
+              aria-busy={loading}
+              style={({ pressed }) => [styles.submit, (pressed || loading) && styles.pressed]}>
               {loading ? (
-                <LoadingIndicator color={Palette.onPrimary} />
+                <LoadingIndicator color={C.onPrimary} />
               ) : (
                 <Text style={styles.submitText}>{submitLabel}</Text>
               )}
             </Pressable>
-            <Pressable onPress={onCancel} disabled={loading} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.cancel}>Cancelar</Text>
+            <Pressable
+              onPress={onCancel}
+              disabled={loading}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+              <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -121,17 +123,17 @@ export function PasswordScreen({
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   flex: { flex: 1 },
   container: {
     flexGrow: 1,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    gap: 20,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 32,
+    gap: 24,
   },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   backButton: {
@@ -140,42 +142,53 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: Palette.border,
+    backgroundColor: Theme.roundButton,
   },
-  backLabel: { fontSize: 15, fontWeight: '600', color: Palette.text },
-  header: { gap: 8 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: '800', color: Palette.text },
-  subtitle: { fontSize: 16, lineHeight: 23, color: Palette.textSecondary },
-  card: {
-    gap: 20,
-    padding: 18,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: CARD,
+  backLabel: { fontFamily: FONT, fontSize: 15, color: C.secondary },
+  header: { gap: 10 },
+  // Los mismos valores que los títulos de Miembros y Perfil
+  title: {
+    fontFamily: FONT,
+    fontSize: 38,
+    lineHeight: 44,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
   },
+  subtitle: { fontFamily: FONT, fontSize: 16, lineHeight: 22, color: C.secondary },
+  form: { gap: 22 },
+  // Mismo aspecto que los avisos del login (Notice en auth.tsx)
   tip: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
-    padding: 16,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.mint,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: C.accent,
+    borderRadius: 20,
+    backgroundColor: C.surface,
   },
-  tipText: { flex: 1, fontSize: 14, lineHeight: 20, color: Palette.primary },
-  footer: { marginTop: 'auto', gap: 14, paddingTop: 8 },
-  error: { fontSize: 14, lineHeight: 20, color: Palette.error, textAlign: 'center' },
+  tipText: { flex: 1, fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.text },
+  footer: { marginTop: 'auto', gap: 8, paddingTop: 8 },
+  error: {
+    fontFamily: FONT,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: C.error,
+    marginBottom: 6,
+  },
   submit: {
-    height: 56,
-    borderRadius: Radius.pill,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.primary,
+    borderWidth: 1,
+    borderColor: Theme.limeBorder,
+    backgroundColor: C.accent,
   },
-  submitPressed: { opacity: 0.85 },
-  submitText: { fontSize: 16, fontWeight: '700', color: Palette.onPrimary },
-  cancel: { fontSize: 15, fontWeight: '600', textAlign: 'center', color: Palette.textSecondary },
-  pressed: { opacity: 0.7 },
+  submitText: { fontFamily: FONT, fontSize: 16, fontWeight: '600', color: C.onPrimary },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontFamily: FONT, fontSize: 15, color: C.secondary },
+  pressed: { opacity: 0.8 },
 });

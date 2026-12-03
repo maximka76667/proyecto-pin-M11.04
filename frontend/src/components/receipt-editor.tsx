@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { Jomis } from '@/constants/jomis';
+import { Theme as Jomis } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 
@@ -201,7 +201,7 @@ export function ReceiptEditor({
             onPress={() => toggleShared(item.id)}
             hitSlop={8}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: item.shared }}
+            aria-checked={item.shared}
             accessibilityLabel={`Compartir ${item.name}`}>
             <MaterialCommunityIcons
               name={item.shared ? 'checkbox-marked' : 'checkbox-blank-outline'}

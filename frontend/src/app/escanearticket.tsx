@@ -17,7 +17,7 @@ import { TicketScanner } from '@/components/ticket-scanner';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { Jomis } from '@/constants/jomis';
+import { Theme as Jomis } from '@/constants/theme';
 import { errorMessage, ScannedTicket } from '@/lib/api';
 
 const FONT = 'Aspekta';

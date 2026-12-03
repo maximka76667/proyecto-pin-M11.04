@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { Jomis } from '@/constants/jomis';
+import { Theme as Jomis } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 

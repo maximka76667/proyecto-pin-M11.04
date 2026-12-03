@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { ReactNode, useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   Image,
   Modal,
@@ -14,27 +15,40 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import {
-  personasText,
-  roleText,
-  useHouseholdActions,
-  type HouseholdInfo,
-} from '@/components/household-actions';
-import { SkeletonRow } from '@/components/skeleton-row';
+import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { NotchedCard } from '@/components/notched-card';
 import { APARTMENT_ID } from '@/constants/dev-session';
-import { Palette, Radius } from '@/constants/onboarding';
-import { ApiError, api, apiUpload, hasAuthToken } from '@/lib/api';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
+import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
+import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { logout } from '@/lib/session';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 
-const CARD = '#FFFFFF';
+const FONT = 'Aspekta';
+
+// Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
+const JOM_CARD_HEIGHT = 116;
+const JOM_BUTTON_WIDTH = 124;
+const JOM_BUTTON_HEIGHT = 30;
+const JOM_CORNER = 24;
+const JOM_INSET = 16;
+
+// Esquinas de la foto del perfil
+const HERO_RADIUS = 28;
+
+// Píldora del rol, medida sobre el mockup: monta ROLE_OVERLAP px sobre la del nombre
+const ROLE_HEIGHT = 36;
+const ROLE_OVERLAP = 9;
 
 // Respuesta de GET /users/me
 type Profile = {
@@ -52,8 +66,6 @@ type Profile = {
   }[];
 };
 
-type GoogleStatus = { configured: boolean; connected: boolean };
-
 // Respuesta de GET /points/me
 type MyPoints = { month: string; points: number; total_points: number; rank: number | null };
 
@@ -63,48 +75,36 @@ const notices: Record<string, string> = {
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-function formatJoinedDate(joinedAt?: string) {
-  if (!joinedAt) return 'desde sep 2025';
-  const d = new Date(joinedAt);
-  if (isNaN(d.getTime())) return 'desde sep 2025';
-  return `desde ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+function readReminders() {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
+      if (saved !== null) return saved === 'true';
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return true;
 }
 
 export default function ProfileScreen() {
   const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [google, setGoogle] = useState<GoogleStatus | null>(null);
+  // Su casa con su rol y quién la administra, de GET /apartments (UT1017 y UT1701)
+  const [household, setHousehold] = useState<HouseholdInfo | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
   const [myPoints, setMyPoints] = useState<MyPoints | null>(null);
-  const [pointsLoading, setPointsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
+  const [successNotice, setSuccessNotice] = useState('');
 
-  // Preferencia local de recordatorios (preparada para UT1020 con persistencia local)
-  const [choreReminders, setChoreReminders] = useState(() => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-        if (saved !== null) return saved === 'true';
-      } catch {
-        // ignore storage errors
-      }
-    }
-    return true;
-  });
-
-  const handleToggleReminders = (val: boolean) => {
-    setChoreReminders(val);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(val));
-      } catch {
-        // ignore storage errors
-      }
-    }
-  };
+  // Preferencia local de recordatorios (UT1020, persistencia local)
+  const [choreReminders, setChoreReminders] = useState(readReminders);
 
   // Modal para editar nombre y foto (UT1016)
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -113,9 +113,6 @@ export default function ProfileScreen() {
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
-  const [successNotice, setSuccessNotice] = useState('');
-  // Su casa con su rol, de GET /apartments (UT1017)
-  const [household, setHousehold] = useState<HouseholdInfo | null>(null);
 
   const noticeText = notice ? notices[notice] : undefined;
 
@@ -129,40 +126,38 @@ export default function ProfileScreen() {
     setError('');
     void Promise.all([
       api('GET', '/users/me') as Promise<Profile>,
-      (api('GET', '/availability/google/status') as Promise<GoogleStatus>).catch(() => null),
-      // Su casa con su rol (UT1017). Si falla, la fila de la casa sale igual, sin el menú
       (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => []),
     ])
-      .then(([me, googleStatus, households]) => {
+      .then(([me, households]) => {
         if (!active) return;
         setProfile(me);
-        setHousehold(households[0] ?? null);
         setNewName(me.full_name);
-        setGoogle(googleStatus);
         setError('');
 
-        // Los puntos se piden aparte: si fallan, el resto del perfil se muestra igual
-        const apartmentId = me.apartments[0]?.id;
-        if (!apartmentId) {
+        // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
+        const home = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
+        setHousehold(home);
+        if (!home) {
+          setMembers([]);
           setMyPoints(null);
-          setPointsLoading(false);
           return;
         }
-        setPointsLoading(true);
-        void (
-          api(
-            'GET',
-            `/points/me?apartment_id=${encodeURIComponent(apartmentId)}`,
-          ) as Promise<MyPoints>
-        )
+
+        // Miembros (para su color) y puntos van aparte: si fallan, el perfil se muestra igual
+        const id = encodeURIComponent(home.id);
+        void (api('GET', `/apartments/${id}/members`) as Promise<Member[]>)
+          .then((list) => {
+            if (active) setMembers(list);
+          })
+          .catch(() => {
+            if (active) setMembers([]);
+          });
+        void (api('GET', `/points/me?apartment_id=${id}`) as Promise<MyPoints>)
           .then((result) => {
             if (active) setMyPoints(result);
           })
           .catch(() => {
             if (active) setMyPoints(null);
-          })
-          .finally(() => {
-            if (active) setPointsLoading(false);
           });
       })
       .catch(() => {
@@ -175,7 +170,7 @@ export default function ProfileScreen() {
 
   useFocusEffect(loadProfile);
 
-  // Menú ⋮ de la casa: dar el rol de administrador y abandonarla (UT1017)
+  // Abandonar la casa (UT1017), lanzado desde el menú ⋮
   const householdActions = useHouseholdActions({
     onChanged: () => {
       loadProfile();
@@ -187,6 +182,17 @@ export default function ProfileScreen() {
     setLastNotice(noticeText ?? '');
     setSuccessNotice('');
     router.setParams({ notice: undefined });
+  };
+
+  const handleToggleReminders = (val: boolean) => {
+    setChoreReminders(val);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(val));
+      } catch {
+        // ignore storage errors
+      }
+    }
   };
 
   const handlePickPhoto = async () => {
@@ -240,6 +246,12 @@ export default function ProfileScreen() {
     setEditError('');
   };
 
+  const closeEditor = () => {
+    setSelectedPhoto(null);
+    setRemovePhoto(false);
+    setEditModalVisible(false);
+  };
+
   const handleSaveProfile = async () => {
     if (!profile) return;
     const trimmed = newName.trim();
@@ -286,10 +298,10 @@ export default function ProfileScreen() {
       if (updatedProfile) {
         setProfile(updatedProfile);
       }
-      setSelectedPhoto(null);
-      setRemovePhoto(false);
-      setEditModalVisible(false);
+      closeEditor();
       setSuccessNotice('Perfil actualizado correctamente');
+      // La foto y el nombre también salen en la lista de miembros
+      loadProfile();
     } catch (e) {
       // Un 400 es el backend rechazando lo enviado (nombre o imagen no válidos): se muestra
       // su mensaje. Cualquier otro fallo (sin conexión, servidor caído) es «no se han podido
@@ -337,257 +349,296 @@ export default function ProfileScreen() {
 
   if (!profile) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.center}>
-          {error ? (
-            <View style={styles.errorContainer}>
-              <Text style={styles.error}>{error}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={loadProfile}
-                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
-                <Text style={styles.retryButtonText}>Reintentar</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <LoadingIndicator size="large" color={Palette.primary} />
-          )}
-        </View>
-      </SafeAreaView>
+      <View style={[styles.screen, styles.center]}>
+        {error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.error}>{error}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={loadProfile}
+              style={({ pressed }) => [styles.limeButton, styles.retry, pressed && styles.pressed]}>
+              <Text style={styles.limeButtonText}>Reintentar</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <LoadingIndicator size="large" color={C.accent} />
+        )}
+      </View>
     );
   }
 
-  const initial = profile.full_name.trim().charAt(0).toUpperCase() || '?';
-  // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), el mismo que usan los avisos y
-  // el resto de la app. Ya no se puede cambiar de casa, así que no se listan los demás
-  const primaryApartment =
-    profile.apartments.find((apartment) => apartment.id === APARTMENT_ID) ?? profile.apartments[0];
+  const initial = initialOf(profile.full_name);
+  const ordered = sortMembers(members, household?.admin_id);
+  const myIndex = ordered.findIndex(({ id }) => id === profile.id);
+  const myColor = memberColor(Math.max(0, myIndex));
+  const role = household ? memberRole(profile, household.admin_id) : null;
+  const inviteCode = profile.apartments.find(({ id }) => id === household?.id)?.invite_code;
+  // Proporción del mockup (1,23 de alto por ancho), sin pasar de media pantalla: en un móvil
+  // bajo (iPhone SE) la foto no se come la pantalla
+  const heroHeight = Math.min(Math.min(windowWidth, 480) * 1.23, windowHeight * 0.52);
+
+  const goTo = (href: string) => {
+    setMenuOpen(false);
+    router.push(href as Href);
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title} accessibilityRole="header">
-          Mi cuenta
-        </Text>
-
-        {/* Tarjeta de usuario con botón de editar nombre y foto */}
-        <View style={[styles.card, styles.userCard]}>
-          <View style={styles.avatar}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.column}>
+          {/* Foto a sangre con el rol y el nombre al pie */}
+          <View style={[styles.hero, { height: heroHeight }]}>
             {profile.avatar_url ? (
-              <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+              <Image
+                source={{ uri: profile.avatar_url }}
+                style={styles.heroImage}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
             ) : (
-              <Text style={styles.avatarText}>{initial}</Text>
+              <View style={[styles.heroImage, styles.heroFallback]}>
+                <Text style={[styles.heroInitial, { color: myColor }]}>{initial}</Text>
+              </View>
             )}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Más opciones"
+              onPress={() => setMenuOpen(true)}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.menuButton,
+                { top: insets.top + 14 },
+                pressed && styles.pressed,
+              ]}>
+              <MaterialCommunityIcons name="dots-vertical" size={20} color={C.text} />
+            </Pressable>
+
+            <View style={styles.pills}>
+              <View
+                style={[
+                  styles.namePill,
+                  { backgroundColor: myColor },
+                  role ? { marginTop: ROLE_HEIGHT - ROLE_OVERLAP } : null,
+                ]}>
+                <Text style={styles.namePillText} numberOfLines={1}>
+                  {profile.full_name.toUpperCase()}
+                </Text>
+              </View>
+              {/* Va después de la del nombre para pintarse siempre por encima, también en el
+                  móvil, montando ROLE_OVERLAP px sobre su borde de arriba */}
+              {role ? (
+                <View pointerEvents="none" style={styles.roleLayer}>
+                  <GlassPill>
+                    <Text style={styles.rolePillText}>{role}</Text>
+                  </GlassPill>
+                </View>
+              ) : null}
+            </View>
           </View>
-          <View style={styles.userText}>
-            <Text style={styles.userName} numberOfLines={1}>
+
+          <View style={styles.content}>
+            <View>
+              <Text style={styles.title} accessibilityRole="header">
+                PERFIL
+              </Text>
+              <Text style={styles.subtitle}>Incluye información relevante</Text>
+            </View>
+
+            {household ? (
+              <NotchedCard
+                height={JOM_CARD_HEIGHT}
+                buttonWidth={JOM_BUTTON_WIDTH}
+                buttonHeight={JOM_BUTTON_HEIGHT}
+                cornerRadius={JOM_CORNER}
+                style={styles.jomCard}
+                button={
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/members' as Href)}
+                    style={({ pressed }) => [styles.jomisButton, pressed && styles.pressed]}>
+                    <Text style={styles.jomisButtonText}>Ver JOMIS</Text>
+                  </Pressable>
+                }>
+                {({ lowerWidth }) => (
+                  <>
+                    <Text style={styles.jomLabel}>TU JOM</Text>
+                    <Text
+                      style={styles.jomName}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.5}>
+                      {household.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.jomAddress,
+                        { width: Math.max(0, lowerWidth - JOM_INSET * 2) },
+                      ]}
+                      numberOfLines={1}>
+                      {household.address ?? ''}
+                    </Text>
+                  </>
+                )}
+              </NotchedCard>
+            ) : (
+              <PillRow
+                label="Todavía no tienes hogar"
+                onPress={() => router.push('/household' as Href)}
+              />
+            )}
+
+            {household ? (
+              <View style={styles.documents}>
+                <Text style={styles.sectionTitle}>DOCUMENTOS</Text>
+                <PillRow
+                  label="Contrato de alquiler"
+                  onPress={() => router.push('/documents' as Href)}
+                />
+                <PillRow
+                  label="Documentos legales"
+                  onPress={() => router.push('/documents' as Href)}
+                />
+              </View>
+            ) : null}
+          </View>
+        </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (paddingBottom 120) */}
+        <BottomNavSpacer overlap={120} />
+      </ScrollView>
+
+      {/* Menú ⋮: todo lo del perfil que no sale en el diseño */}
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setMenuOpen(false)}>
+          <Pressable
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+            onPress={() => undefined}>
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle} numberOfLines={1}>
               {profile.full_name}
             </Text>
-            <Text style={styles.userSubtitle} numberOfLines={1}>
-              {primaryApartment
-                ? `${primaryApartment.name} · ${formatJoinedDate(primaryApartment.joined_at)}`
-                : 'Sin hogar'}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Editar perfil"
-            onPress={() => {
-              setNewName(profile.full_name);
-              setSelectedPhoto(null);
-              setRemovePhoto(false);
-              setEditError('');
-              setEditModalVisible(true);
-            }}
-            style={({ pressed }) => [styles.editIconBtn, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="pencil-outline" size={20} color={Palette.textSecondary} />
-          </Pressable>
-        </View>
-
-        {/* Sección HOGAR */}
-        <Section label="Hogar">
-          {primaryApartment ? (
-            <>
-              {/* members_count cuenta también al usuario: son personas, no compañeros. El ⋮
-                  abre el menú de la casa (UT1017) */}
-              <Row
-                icon="home-outline"
-                tint={Palette.mint}
-                title={primaryApartment.name}
-                subtitle={
-                  household?.id === primaryApartment.id
-                    ? `${personasText(household.members_count)} · ${roleText(household)}`
-                    : personasText(primaryApartment.members_count)
-                }
-                trailing="dots-vertical"
-                onPress={
-                  household?.id === primaryApartment.id
-                    ? () => householdActions.open(household)
-                    : undefined
-                }
+            {profile.email ? (
+              <Text style={styles.sheetSubtitle} numberOfLines={1}>
+                {profile.email}
+              </Text>
+            ) : null}
+            <ScrollView contentContainerStyle={styles.sheetList}>
+              <PillRow
+                label="Editar perfil"
+                onPress={() => {
+                  setMenuOpen(false);
+                  setNewName(profile.full_name);
+                  setSelectedPhoto(null);
+                  setRemovePhoto(false);
+                  setEditError('');
+                  setEditModalVisible(true);
+                }}
               />
-              <Row
-                icon="folder-outline"
-                tint={Palette.sun}
-                title="Documentos de la casa"
-                subtitle="Contratos, facturas, normas…"
-                onPress={() => router.push('/documents' as Href)}
-              />
-              {/* Balance del piso por código de invitación (PA-997.01): sin enlace desde la
-                  reorganización (UT1698) */}
-              {primaryApartment.invite_code ? (
-                <Row
-                  icon="scale-balance"
-                  tint={Palette.mint}
-                  title="Balance del piso"
-                  subtitle="Quién debe a quién en la casa"
+              {household && inviteCode ? (
+                <PillRow
+                  label={`Invitar a alguien a ${household.name}`}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    void handleInvite(household.name, inviteCode);
+                  }}
+                />
+              ) : null}
+              {myPoints ? (
+                <PillRow
+                  label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
+                    myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
+                  }`}
+                  onPress={() => goTo('/ranking')}
+                />
+              ) : null}
+              {household && inviteCode ? (
+                <PillRow
+                  label="Balance del piso"
                   onPress={() =>
                     router.push({
                       pathname: '/shared-balance',
-                      params: { inviteCode: primaryApartment.invite_code },
+                      params: { inviteCode },
                     })
                   }
                 />
               ) : null}
-            </>
-          ) : (
-            <Row
-              icon="home-plus-outline"
-              tint={Palette.mint}
-              title="Todavía no tienes hogar"
-              subtitle="Crea uno o únete con un código"
-              onPress={() => router.push('/household' as Href)}
-            />
-          )}
-        </Section>
-
-        {/* Sección REPUTACIÓN: puntos del mes y posición en la casa */}
-        {myPoints ? (
-          <Section label="Reputación">
-            <Row
-              icon="trophy-outline"
-              tint={Palette.sun}
-              title={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes`}
-              subtitle={`${myPoints.total_points} en total${
-                myPoints.rank ? ` · puesto ${myPoints.rank} en la casa` : ''
-              }`}
-              onPress={() => router.push('/ranking' as Href)}
-            />
-          </Section>
-        ) : pointsLoading ? (
-          <Section label="Reputación">
-            <SkeletonRow label="Cargando tus puntos" />
-          </Section>
-        ) : null}
-
-        {/* Botón de invitar a conviviente (UT1016) */}
-        {primaryApartment?.invite_code ? (
-          <Pressable
-            style={({ pressed }) => [styles.inviteButton, pressed && styles.pressed]}
-            onPress={() => handleInvite(primaryApartment.name, primaryApartment.invite_code)}>
-            <MaterialCommunityIcons name="account-plus-outline" size={20} color={Palette.primary} />
-            <Text style={styles.inviteButtonText}>Invitar a alguien a {primaryApartment.name}</Text>
+              <View style={styles.pillRow}>
+                <Text style={styles.pillText} numberOfLines={1}>
+                  Recordatorios de tareas
+                </Text>
+                <Switch
+                  value={choreReminders}
+                  onValueChange={handleToggleReminders}
+                  accessibilityLabel="Recordatorios de tareas"
+                  trackColor={{ false: C.segment, true: C.accent }}
+                  thumbColor={choreReminders ? C.onPrimary : C.text}
+                  // En la web el círculo encendido usa activeThumbColor y no thumbColor
+                  {...({ activeThumbColor: C.onPrimary } as object)}
+                />
+              </View>
+              {profile.has_password ? (
+                <PillRow
+                  label="Cambiar contraseña"
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push('/change-password' as Href);
+                  }}
+                />
+              ) : (
+                <View style={styles.pillRow}>
+                  <Text style={styles.pillText} numberOfLines={1}>
+                    Inicias sesión con Google
+                  </Text>
+                  <MaterialCommunityIcons name="google" size={18} color={C.textSecondary} />
+                </View>
+              )}
+              {household ? (
+                <PillRow
+                  label="Abandonar la casa"
+                  danger
+                  onPress={() => {
+                    setMenuOpen(false);
+                    householdActions.leave(household);
+                  }}
+                />
+              ) : null}
+              <PillRow
+                label="Cerrar sesión"
+                danger
+                onPress={() => {
+                  setMenuOpen(false);
+                  setConfirmLogout(true);
+                }}
+              />
+            </ScrollView>
           </Pressable>
-        ) : null}
-
-        {/* Sección TU RUTINA (Google Calendar + Chore reminders - UT1020) */}
-        <Section label="Tu rutina">
-          {google?.configured ? (
-            <Row
-              icon="calendar-month-outline"
-              tint={Palette.lavender}
-              title="Google Calendar"
-              subtitle={google.connected ? 'Conectado · solo libre/ocupado' : 'Sin conectar'}
-              trailing={google.connected ? 'check-circle-outline' : 'chevron-right'}
-              onPress={() => router.push('/availability' as Href)}
-            />
-          ) : (
-            <Row
-              icon="calendar-month-outline"
-              tint={Palette.lavender}
-              title="Google Calendar"
-              subtitle="Toca para gestionar disponibilidad"
-              trailing="chevron-right"
-              onPress={() => router.push('/availability' as Href)}
-            />
-          )}
-
-          <View style={styles.divider} />
-
-          {/* Recordatorios de tareas (UT1020) */}
-          <View style={styles.row}>
-            <View style={[styles.iconTile, { backgroundColor: '#FDF1DB' }]}>
-              <MaterialCommunityIcons name="bell-outline" size={20} color="#D97706" />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Recordatorios de tareas</Text>
-              <Text style={styles.rowSubtitle}>{'Avisos antes de que venza una tarea'}</Text>
-            </View>
-            <Switch
-              value={choreReminders}
-              onValueChange={handleToggleReminders}
-              trackColor={{ false: '#D1D5DB', true: Palette.primary }}
-              thumbColor={Palette.surface}
-            />
-          </View>
-
-          <View style={styles.divider} />
-        </Section>
-
-        {/* Sección CUENTA (Cambio de contraseña + Logout - UT1015) */}
-        <Section label="Cuenta">
-          {profile.has_password ? (
-            <Row
-              icon="lock-outline"
-              tint={Palette.peach}
-              title="Cambiar contraseña"
-              subtitle="Actualiza la contraseña con la que entras"
-              onPress={() => router.push('/change-password' as Href)}
-            />
-          ) : (
-            <Row
-              icon="google"
-              tint={Palette.segment}
-              title="Inicias sesión con Google"
-              subtitle="Tu cuenta no tiene contraseña en Room8"
-            />
-          )}
-          <View style={styles.divider} />
-          <Row
-            icon="logout"
-            tint="#FBE9E7"
-            iconColor={Palette.error}
-            title="Cerrar sesión"
-            titleColor={Palette.error}
-            trailing={null}
-            onPress={() => setConfirmLogout(true)}
-          />
-        </Section>
-      </ScrollView>
+        </Pressable>
+      </Modal>
 
       {/* Modal para editar perfil (UT1016: Foto y Nombre) */}
       <Modal
         visible={editModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          setSelectedPhoto(null);
-          setRemovePhoto(false);
-          setEditModalVisible(false);
-        }}>
+        onRequestClose={closeEditor}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Editar perfil</Text>
 
             {/* Vista previa de foto / inicial */}
             <View style={styles.modalAvatarContainer}>
-              <View style={[styles.avatar, styles.modalAvatar]}>
+              <View style={[styles.modalAvatar, { backgroundColor: myColor }]}>
                 {selectedPhoto ? (
-                  <Image source={{ uri: selectedPhoto.uri }} style={styles.avatarImage} />
+                  <Image source={{ uri: selectedPhoto.uri }} style={styles.modalAvatarImage} />
                 ) : !removePhoto && profile.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                  <Image source={{ uri: profile.avatar_url }} style={styles.modalAvatarImage} />
                 ) : (
-                  <Text style={styles.avatarText}>{initial}</Text>
+                  <Text style={styles.modalAvatarText}>{initial}</Text>
                 )}
               </View>
 
@@ -596,9 +647,9 @@ export default function ProfileScreen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={handlePickPhoto}
-                  style={({ pressed }) => [styles.photoPickerBtn, pressed && styles.pressed]}>
-                  <MaterialCommunityIcons name="camera-outline" size={18} color={Palette.primary} />
-                  <Text style={styles.photoPickerText}>
+                  style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}>
+                  <MaterialCommunityIcons name="camera-outline" size={16} color={C.text} />
+                  <Text style={styles.outlineButtonText}>
                     {selectedPhoto || (!removePhoto && profile.avatar_url)
                       ? 'Cambiar foto'
                       : 'Añadir una foto'}
@@ -610,9 +661,9 @@ export default function ProfileScreen() {
                   <Pressable
                     accessibilityRole="button"
                     onPress={handleRemovePhoto}
-                    style={({ pressed }) => [styles.photoDeleteBtn, pressed && styles.pressed]}>
-                    <MaterialCommunityIcons name="trash-can-outline" size={18} color="#DC2626" />
-                    <Text style={styles.photoDeleteText}>Eliminar</Text>
+                    style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}>
+                    <MaterialCommunityIcons name="trash-can-outline" size={16} color={C.error} />
+                    <Text style={[styles.outlineButtonText, { color: C.error }]}>Eliminar</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -625,7 +676,7 @@ export default function ProfileScreen() {
               value={newName}
               onChangeText={setNewName}
               placeholder="Introduce tu nombre"
-              placeholderTextColor={Palette.textSecondary}
+              placeholderTextColor={C.border}
               maxLength={60}
               autoFocus
             />
@@ -634,22 +685,20 @@ export default function ProfileScreen() {
 
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => {
-                  setSelectedPhoto(null);
-                  setRemovePhoto(false);
-                  setEditModalVisible(false);
-                }}
-                style={[styles.modalButton, styles.cancelButton]}>
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
+                accessibilityRole="button"
+                onPress={closeEditor}
+                style={({ pressed }) => [styles.modalCancel, pressed && styles.pressed]}>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 onPress={handleSaveProfile}
                 disabled={saving}
-                style={[styles.modalButton, styles.saveButton]}>
+                style={({ pressed }) => [styles.limeButton, pressed && styles.pressed]}>
                 {saving ? (
-                  <LoadingIndicator size="small" color={Palette.onPrimary} />
+                  <LoadingIndicator size="small" color={C.onPrimary} />
                 ) : (
-                  <Text style={styles.saveButtonText}>Guardar</Text>
+                  <Text style={styles.limeButtonText}>Guardar</Text>
                 )}
               </Pressable>
             </View>
@@ -660,8 +709,8 @@ export default function ProfileScreen() {
       <ConfirmDialog
         visible={confirmLogout}
         icon="logout"
-        title="Cerrar sesión"
-        message="¿Estás seguro de que quieres cerrar sesión?"
+        title="¿Cerrar sesión?"
+        message="Tendrás que volver a iniciar sesión para entrar."
         confirmLabel="Cerrar sesión"
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
@@ -677,293 +726,350 @@ export default function ProfileScreen() {
         onDismiss={dismissNotice}
         duration={3000}
         style={styles.snackbar}>
-        {/* Con el color fijado, como en notifications.tsx: el del tema apenas se lee sobre el verde */}
         <Text style={styles.snackbarText}>{successNotice || noticeText || lastNotice}</Text>
       </Snackbar>
-    </SafeAreaView>
-  );
-}
-
-function Section({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionLabel}>{label}</Text>
-      <View style={styles.card}>{children}</View>
     </View>
   );
 }
 
-function Row({
-  icon,
-  tint,
-  iconColor = Palette.text,
-  title,
-  titleColor = Palette.text,
-  subtitle,
-  trailing = 'chevron-right',
-  badge,
-  onPress,
-}: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  tint: string;
-  iconColor?: string;
-  title: string;
-  titleColor?: string;
-  subtitle?: string;
-  trailing?: keyof typeof MaterialCommunityIcons.glyphMap | null;
-  // Contador que se enseña a la derecha; con 0 no sale
-  badge?: number;
-  onPress?: () => void;
-}) {
-  const content = (
-    <>
-      <View style={[styles.iconTile, { backgroundColor: tint }]}>
-        <MaterialCommunityIcons name={icon} size={20} color={iconColor} />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, { color: titleColor }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.rowSubtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {badge ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
-        </View>
-      ) : null}
-      {onPress && trailing ? (
-        <MaterialCommunityIcons name={trailing} size={22} color={Palette.textSecondary} />
-      ) : null}
-    </>
-  );
+// Píldora del rol con efecto cristal: deja ver la foto de detrás, como en el mockup. En iOS 26 o
+// superior es el Liquid Glass del sistema; en el resto, un fondo translúcido (en la web, además,
+// desenfocado con backdropFilter)
+const LIQUID_GLASS = isLiquidGlassAvailable();
 
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+function GlassPill({ children }: { children: ReactNode }) {
+  if (LIQUID_GLASS) {
+    return (
+      <GlassView
+        glassEffectStyle="clear"
+        colorScheme="dark"
+        tintColor={ProfileGlass.pillTint}
+        style={[styles.rolePill, styles.rolePillNative]}>
+        {children}
+      </GlassView>
+    );
+  }
+  return <View style={[styles.rolePill, styles.rolePillFallback]}>{children}</View>;
+}
+
+// Fila en píldora del diseño (Documentos y menú ⋮), con el círculo › a la derecha
+function PillRow({
+  label,
+  onPress,
+  danger,
+}: {
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
   return (
     <Pressable
-      onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      {content}
+      onPress={onPress}
+      style={({ pressed }) => [styles.pillRow, pressed && styles.pressed]}>
+      <Text style={[styles.pillText, danger && { color: C.error }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <View style={styles.pillChevron}>
+        <MaterialCommunityIcons name="chevron-right" size={18} color={C.text} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  container: {
+  screen: { flex: 1, backgroundColor: C.background },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
+  scroll: { flexGrow: 1, paddingBottom: 120 },
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
+  pressed: { opacity: 0.7 },
+
+  hero: {
+    width: '100%',
+    overflow: 'hidden',
+    backgroundColor: C.surface,
+    // Solo las esquinas de abajo: arriba la foto llega al borde de la pantalla
+    borderBottomLeftRadius: HERO_RADIUS,
+    borderBottomRightRadius: HERO_RADIUS,
+  },
+  heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  heroFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
+  heroInitial: { fontFamily: FONT, fontSize: 160, lineHeight: 180, fontWeight: '700' },
+  menuButton: {
+    position: 'absolute',
+    left: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ProfileGlass.backFill,
+    borderWidth: 1,
+    borderColor: ProfileGlass.backRim,
+  },
+  pills: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    bottom: 24,
+    alignItems: 'center',
+  },
+  roleLayer: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
+  // Medidas del mockup llevadas a 375 px de ancho: rol de 146×36 que monta 9 px sobre un
+  // nombre de 214×79. El cristal deja pasar un poco lo de detrás (la foto y el rosa) y brilla
+  // en el canto de abajo a la derecha
+  rolePill: {
+    paddingHorizontal: 23,
+    height: ROLE_HEIGHT,
+    borderRadius: ROLE_HEIGHT / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: ProfileGlass.pillRim,
+    borderRightColor: ProfileGlass.pillShineRight,
+    borderBottomColor: ProfileGlass.pillShineBottom,
+  },
+  rolePillNative: { borderColor: ProfileGlass.pillRimNative },
+  rolePillFallback: {
+    backgroundColor: ProfileGlass.pillFallback,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(10px) saturate(140%)',
+          WebkitBackdropFilter: 'blur(10px) saturate(140%)',
+        } as object)
+      : null),
+  },
+  rolePillText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '400',
+    color: ProfileGlass.pillText,
+  },
+  namePill: {
+    maxWidth: '100%',
+    minHeight: 79,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  namePillText: {
+    fontFamily: FONT,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '500',
+    color: C.onPrimary,
+  },
+
+  content: { paddingHorizontal: 18, paddingTop: 20, gap: 26 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 44,
+    lineHeight: 50,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '400',
+    color: C.text,
+  },
+
+  jomCard: { marginTop: 6 },
+  jomLabel: {
+    position: 'absolute',
+    top: 14,
+    left: JOM_INSET,
+    fontFamily: FONT,
+    fontSize: 19,
+    fontWeight: '600',
+    color: C.text,
+  },
+  jomName: {
+    position: 'absolute',
+    top: 33,
+    right: JOM_INSET,
+    left: '35%',
+    textAlign: 'right',
+    fontFamily: FONT,
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '300',
+    color: C.text,
+  },
+  jomAddress: {
+    position: 'absolute',
+    left: JOM_INSET,
+    bottom: 12,
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: '400',
+    color: C.text,
+  },
+  jomisButton: {
+    flex: 1,
+    borderRadius: JOM_BUTTON_HEIGHT / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.accent,
+    borderWidth: 1,
+    borderColor: Theme.limeBorder,
+  },
+  jomisButtonText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+
+  documents: { gap: 14, marginTop: 10 },
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    color: C.text,
+    marginBottom: 2,
+  },
+  pillRow: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 20,
+    paddingRight: 8,
+    borderRadius: 23,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  pillText: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  pillChevron: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.roundButton,
+  },
+
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Overlay.backdrop },
+  sheet: {
     width: '100%',
     maxWidth: 480,
+    maxHeight: '85%',
     alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 32,
-    gap: 20,
-  },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '800', color: Palette.text },
-  card: {
-    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: CARD,
-    overflow: 'hidden',
+    borderBottomWidth: 0,
+    borderColor: C.border,
   },
-  userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: Radius.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.peach,
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: Radius.input,
-  },
-  avatarText: { fontSize: 22, fontWeight: '700', color: Palette.text },
-  userText: { flex: 1, gap: 2 },
-  userName: { fontSize: 18, fontWeight: '800', color: Palette.text },
-  userSubtitle: { fontSize: 13, color: Palette.textSecondary },
-  editIconBtn: { padding: 8 },
-  section: { gap: 8 },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    color: Palette.textSecondary,
-    paddingHorizontal: 4,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  iconTile: {
+  handle: {
     width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+    backgroundColor: C.border,
   },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 15, fontWeight: '700' },
-  rowSubtitle: { fontSize: 13, color: Palette.textSecondary },
-  badge: {
-    minWidth: 22,
-    height: 22,
-    paddingHorizontal: 6,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.primary,
-  },
-  badgeText: { fontSize: 12, fontWeight: '800', color: Palette.onPrimary },
-  divider: { height: 1, marginLeft: 70, backgroundColor: Palette.border },
-  pressed: { opacity: 0.6 },
-  error: { fontSize: 15, color: Palette.error, textAlign: 'center' },
-  errorContainer: { alignItems: 'center', gap: 12 },
-  retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: Palette.primary,
-    borderRadius: Radius.button,
-  },
-  retryButtonText: { color: Palette.onPrimary, fontWeight: '700', fontSize: 14 },
-  snackbar: { backgroundColor: Palette.primary },
-  snackbarText: { color: Palette.onPrimary },
-  inviteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    marginTop: -8,
-    marginBottom: 4,
-  },
-  inviteButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Palette.primary,
-  },
+  sheetTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
+  sheetSubtitle: { fontFamily: FONT, fontSize: 13, color: C.textSecondary, marginTop: 2 },
+  sheetList: { gap: 10, paddingTop: 16 },
+
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: Overlay.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
   modalContent: {
-    backgroundColor: Palette.surface,
-    borderRadius: 20,
-    padding: 20,
     width: '100%',
     maxWidth: 400,
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
-    borderColor: Palette.border,
+    borderColor: C.border,
   },
   modalTitle: {
-    fontSize: 18,
+    fontFamily: FONT,
+    fontSize: 22,
     fontWeight: '700',
-    color: Palette.text,
+    color: C.text,
     marginBottom: 14,
   },
-  modalAvatarContainer: {
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 8,
-  },
+  modalAvatarContainer: { alignItems: 'center', marginBottom: 16, gap: 10 },
   modalAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 84,
+    height: 84,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  photoPickerBtn: {
+  modalAvatarImage: { width: '100%', height: '100%' },
+  modalAvatarText: { fontFamily: FONT, fontSize: 32, fontWeight: '700', color: C.onPrimary },
+  photoActionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  outlineButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    backgroundColor: Palette.mint,
+    paddingHorizontal: 14,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
-  photoPickerText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.primary,
-  },
-  photoActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  photoDeleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    backgroundColor: '#FEE2E2',
-  },
-  photoDeleteText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#DC2626',
-  },
+  outlineButtonText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.text },
   inputLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.textSecondary,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: C.text,
     marginBottom: 6,
   },
   modalInput: {
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    fontFamily: FONT,
     fontSize: 15,
-    color: Palette.text,
-    backgroundColor: Palette.background,
+    color: C.text,
   },
-  modalError: {
-    color: Palette.error,
-    fontSize: 12,
-    marginTop: 6,
-  },
+  modalError: { fontFamily: FONT, color: C.error, fontSize: 13, marginTop: 8 },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 10,
+    alignItems: 'center',
+    gap: 12,
     marginTop: 18,
   },
-  modalButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+  modalCancel: { paddingHorizontal: 12, height: 36, justifyContent: 'center' },
+  modalCancelText: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.textSecondary },
+  limeButton: {
+    minWidth: 110,
+    height: 36,
+    paddingHorizontal: 18,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.accent,
+    borderWidth: 1,
+    borderColor: Theme.limeBorder,
   },
-  cancelButton: {
-    backgroundColor: 'transparent',
-  },
-  cancelButtonText: {
-    color: Palette.textSecondary,
-    fontWeight: '600',
-  },
-  saveButton: {
-    backgroundColor: Palette.primary,
-  },
-  saveButtonText: {
-    color: Palette.onPrimary,
-    fontWeight: '700',
-  },
+  limeButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.onPrimary },
+
+  errorContainer: { alignItems: 'center', gap: 14 },
+  error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
+  retry: { alignSelf: 'center' },
+  snackbar: { backgroundColor: C.accent },
+  snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });

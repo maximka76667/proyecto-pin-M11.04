@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScanProgress, ScanStep } from '@/components/scan-progress';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
-import { Jomis } from '@/constants/jomis';
+import { Theme as Jomis } from '@/constants/theme';
 import { ApiError, apiUpload, ConnectionError, ScannedTicket } from '@/lib/api';
 
 const FONT = 'Aspekta';

@@ -14,6 +14,7 @@ import {
 import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glow } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho
@@ -200,6 +201,11 @@ export const SlideButton = memo(function SlideButton({
         accessibilityLabel={`${label}. Desliza hacia la izquierda`}
         accessibilityActions={[{ name: 'activate', label }]}
         onAccessibilityAction={() => run.finish(TAP_FINISH_MS)}
+        // Activarlo sin arrastrar (RNF-02, hallazgo 16; WCAG 2.5.1 y 2.1.1): Intro o Espacio sobre
+        // el botón, y las ayudas técnicas, mandan un `click` que no pasa por el gesto. Hace lo mismo
+        // que un toque. Con el ratón llegan los dos (el toque y el click): el segundo recorrido
+        // sustituye al primero y solo el que termina confirma, así que se activa una sola vez
+        onClick={() => run.finish(TAP_FINISH_MS)}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
         style={[
@@ -245,7 +251,7 @@ const styles = StyleSheet.create({
   },
   // Con el ratón encima, un brillo más fuerte
   buttonHover: {
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: 'rgba(231, 254, 84, 0.6)' }],
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.limeStrong }],
   },
   text: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
 });

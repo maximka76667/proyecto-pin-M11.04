@@ -9,6 +9,7 @@ import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
 import { EditExpenseCard } from '@/components/expense-form-cards';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   ExpenseListEntry,
@@ -114,7 +115,12 @@ export default function Movements() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable onPress={() => router.replace('/transactions')} hitSlop={12} style={styles.back}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver a Gastos"
+          onPress={() => router.replace('/transactions')}
+          hitSlop={12}
+          style={styles.back}>
           <MaterialCommunityIcons name="chevron-left" size={18} color={C.text} />
         </Pressable>
         <View style={styles.header}>
@@ -135,6 +141,7 @@ export default function Movements() {
                 const tone = expenseTone(expenseCategory(entry));
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={entry.id}
                     onPress={() => setSelectedId(entry.id)}
                     style={({ pressed }) => [
@@ -194,7 +201,10 @@ export default function Movements() {
         visible={deleteTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}>
+        onRequestClose={() => setDeleteTarget(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
+        // hallazgo 4)
+        aria-label="Eliminar movimiento">
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
             <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
@@ -202,10 +212,16 @@ export default function Movements() {
             <Text style={styles.paidBy}>¿Quieres eliminar este gasto?</Text>
             {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
             <View style={styles.actions}>
-              <Pressable onPress={() => setDeleteTarget(null)} style={styles.cancelButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDeleteTarget(null)}
+                style={styles.cancelButton}>
                 <Text style={styles.name}>Cancelar</Text>
               </Pressable>
-              <Pressable onPress={() => void deleteMovement()} style={styles.deleteButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteMovement()}
+                style={styles.deleteButton}>
                 <Text style={styles.deleteButtonText}>Eliminar</Text>
               </Pressable>
             </View>
@@ -303,7 +319,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   confirmation: {
     width: '100%',
@@ -321,7 +337,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   deleteButton: {
     flex: 1,
@@ -329,7 +345,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#B3261E',
+    backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
 });

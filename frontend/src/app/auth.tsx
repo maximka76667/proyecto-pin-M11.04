@@ -1,13 +1,23 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 
-import { Eyebrow, Field, PrimaryButton, SegmentedControl } from '@/components/onboarding';
-import { Palette, Radius } from '@/constants/onboarding';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, setAuthToken } from '@/lib/api';
 import {
   PASSWORD_HINT,
@@ -15,6 +25,10 @@ import {
   validateEmail,
   validateNewPassword,
 } from '@/lib/password-policy';
+
+// Mismos colores, fuente y tamaños que la vista de Gastos (diseño de JOMIS)
+const C = ExpensePalette;
+const FONT = 'Aspekta';
 
 type Mode = 'login' | 'register';
 type HouseMode = 'create' | 'join';
@@ -90,6 +104,13 @@ export default function Auth() {
   const edit = (field: AuthField, setter: (value: string) => void) => (value: string) => {
     setter(value);
     if (fieldErrors[field]) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+  };
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError('');
+    setFieldErrors({});
+    setVerificationPending(false);
   };
 
   useEffect(() => {
@@ -209,265 +230,538 @@ export default function Auth() {
     }
   };
 
+  const isLogin = mode === 'login';
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.brand}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>8</Text>
-          </View>
-          <Text style={styles.brandText}>room8</Text>
-        </View>
-        <View style={styles.header}>
-          <Eyebrow>Tu hogar, en buenas manos</Eyebrow>
-          <Text style={styles.title}>
-            {mode === 'login' ? 'Bienvenido de nuevo.' : 'Crea tu cuenta.'}
-          </Text>
-          <Text style={styles.subtitle}>
-            Organiza tu casa de forma sencilla, justa y compartida.
-          </Text>
-        </View>
-        {verificationPending ? (
-          <View style={[styles.notice, styles.noticeSuccess]} accessibilityLiveRegion="polite">
-            <MaterialCommunityIcons name="email-check-outline" size={20} color={Palette.primary} />
-            <Text style={[styles.noticeText, { color: Palette.primary }]}>
-              Confirma tu email. Te hemos enviado un enlace a {email}. Al verificarlo,{' '}
-              {houseMode === 'create' ? 'se creará tu hogar' : 'te unirás al hogar con ese código'}.
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        {isLogin ? (
+          <>
+            <View style={styles.brand}>
+              <HouseLogo />
+              <Text style={styles.brandText}>JOMIS</Text>
+            </View>
+            <Text style={styles.eyebrow}>Tu hogar, en buenas manos</Text>
+            <Text style={styles.title} accessibilityRole="header">
+              HOLA DE NUEVO
             </Text>
-          </View>
-        ) : null}
-        {/* PA-1015.02: llega aquí cuando el backend rechaza el token (p. ej. contraseña cambiada en otro dispositivo) */}
-        {params.expired ? (
-          <View style={[styles.notice, styles.noticeWarning]} accessibilityLiveRegion="polite">
-            <MaterialCommunityIcons name="clock-alert-outline" size={20} color={Palette.error} />
-            <Text style={[styles.noticeText, { color: Palette.error }]}>
-              Tu sesión ha caducado. Vuelve a iniciar sesión
+            <Text style={styles.subtitle}>Inicia sesión para volver a tu JOM</Text>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.title, styles.registerTitle]} accessibilityRole="header">
+              REGISTRO
             </Text>
+            <Text style={styles.subtitle}>Empieza a compartir tu JOM</Text>
+          </>
+        )}
+
+        {verificationPending || params.expired || params.reset || params.verified ? (
+          <View style={styles.notices}>
+            {verificationPending ? (
+              <Notice tone="success" icon="email-check-outline">
+                Confirma tu email. Te hemos enviado un enlace a {email}. Al verificarlo,{' '}
+                {houseMode === 'create' ? 'se creará tu JOM' : 'te unirás a la JOM con ese código'}.
+              </Notice>
+            ) : null}
+            {/* PA-1015.02: llega aquí cuando el backend rechaza el token (p. ej. contraseña cambiada en otro dispositivo) */}
+            {params.expired ? (
+              <Notice tone="error" icon="clock-alert-outline">
+                Tu sesión ha caducado. Vuelve a iniciar sesión
+              </Notice>
+            ) : null}
+            {params.reset ? (
+              <Notice tone="success" icon="shield-check-outline">
+                Contraseña restablecida. Inicia sesión con tu nueva contraseña.
+              </Notice>
+            ) : null}
+            {params.verified ? (
+              <Notice tone="success" icon="email-check-outline">
+                Email verificado correctamente. Ya puedes entrar en tu JOM.
+              </Notice>
+            ) : null}
           </View>
         ) : null}
-        {params.reset ? (
-          <View style={[styles.notice, styles.noticeSuccess]} accessibilityLiveRegion="polite">
-            <MaterialCommunityIcons name="shield-check-outline" size={20} color={Palette.primary} />
-            <Text style={[styles.noticeText, { color: Palette.primary }]}>
-              Contraseña restablecida. Inicia sesión con tu nueva contraseña.
-            </Text>
-          </View>
-        ) : null}
-        {params.verified ? (
-          <View style={[styles.notice, styles.noticeSuccess]} accessibilityLiveRegion="polite">
-            <MaterialCommunityIcons name="email-check-outline" size={20} color={Palette.primary} />
-            <Text style={[styles.noticeText, { color: Palette.primary }]}>
-              Email verificado correctamente. Ya puedes entrar en Room8.
-            </Text>
-          </View>
-        ) : null}
-        {!verificationPending ? (
-          <SegmentedControl
-            options={[
-              { value: 'login', label: 'Iniciar sesión' },
-              { value: 'register', label: 'Registrarme' },
-            ]}
-            value={mode}
-            onChange={(value) => {
-              setMode(value);
-              setError('');
-              setFieldErrors({});
-            }}
-          />
-        ) : null}
+
         {!verificationPending ? (
           <>
-            {mode === 'register' ? (
-              <View style={styles.householdSetup}>
-                <Text style={styles.householdLabel}>¿Cómo quieres empezar?</Text>
-                <SegmentedControl
-                  options={[
-                    { value: 'create', label: 'Crear una casa' },
-                    { value: 'join', label: 'Unirme a una casa' },
-                  ]}
-                  value={houseMode}
-                  onChange={(value) => {
-                    setHouseMode(value);
-                    setError('');
-                    setFieldErrors({});
-                  }}
-                />
-              </View>
-            ) : null}
+            {isLogin ? (
+              <Toggle
+                options={[
+                  { value: 'login', label: 'Iniciar sesión' },
+                  { value: 'register', label: 'Registrarme' },
+                ]}
+                value={mode}
+                onChange={switchMode}
+              />
+            ) : (
+              <Toggle
+                options={[
+                  { value: 'create', label: 'Crea una JOM' },
+                  { value: 'join', label: 'Únete a una JOM' },
+                ]}
+                value={houseMode}
+                onChange={(value) => {
+                  setHouseMode(value);
+                  setError('');
+                  setFieldErrors({});
+                }}
+              />
+            )}
+
             <View style={styles.form}>
-              {mode === 'register' ? (
-                <View style={styles.field}>
-                  <Field
-                    label="Tu nombre"
-                    placeholder="p. ej. Alex"
-                    value={name}
-                    onChangeText={edit('name', setName)}
-                  />
-                  <FieldMessage error={fieldErrors.name} />
-                </View>
+              {!isLogin && houseMode === 'join' ? (
+                <AuthInput
+                  label="Código de invitación"
+                  placeholder="Pega aquí el código"
+                  value={inviteCode}
+                  onChangeText={edit('inviteCode', setInviteCode)}
+                  error={fieldErrors.inviteCode}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
               ) : null}
-              {mode === 'register' && houseMode === 'create' ? (
+              {!isLogin ? (
+                <AuthInput
+                  label="Nombre de Usuario"
+                  placeholder="Tu nombre"
+                  value={name}
+                  onChangeText={edit('name', setName)}
+                  error={fieldErrors.name}
+                  autoComplete="name"
+                  textContentType="name"
+                />
+              ) : null}
+              <AuthInput
+                label="Email"
+                placeholder="tu@email.com"
+                value={email}
+                onChangeText={edit('email', setEmail)}
+                error={fieldErrors.email}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+              />
+              <AuthInput
+                label="Contraseña"
+                placeholder="Mínimo 8 caracteres"
+                value={password}
+                onChangeText={edit('password', setPassword)}
+                error={fieldErrors.password}
+                hint={isLogin ? undefined : PASSWORD_HINT}
+                secure
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                textContentType={isLogin ? 'password' : 'newPassword'}
+                returnKeyType={isLogin ? 'go' : 'next'}
+                onSubmitEditing={isLogin ? () => void submit() : undefined}
+              />
+              {!isLogin && houseMode === 'create' ? (
                 <>
-                  <View style={styles.field}>
-                    <Field
-                      label="Nombre de la casa"
-                      placeholder="p. ej. Piso Centro"
-                      value={householdName}
-                      onChangeText={edit('householdName', setHouseholdName)}
-                    />
-                    <FieldMessage error={fieldErrors.householdName} />
-                  </View>
-                  <View style={styles.field}>
-                    <Field
-                      label="Dirección"
-                      placeholder="p. ej. Calle Mayor 3, Valencia"
-                      value={address}
-                      onChangeText={edit('address', setAddress)}
-                    />
-                    <FieldMessage error={fieldErrors.address} />
-                  </View>
+                  <AuthInput
+                    label="Nombre de tu JOM"
+                    placeholder="p. ej. PisoValencia"
+                    value={householdName}
+                    onChangeText={edit('householdName', setHouseholdName)}
+                    error={fieldErrors.householdName}
+                    autoCorrect={false}
+                  />
+                  <AuthInput
+                    label="Dirección"
+                    placeholder="Calle, número y ciudad"
+                    value={address}
+                    onChangeText={edit('address', setAddress)}
+                    error={fieldErrors.address}
+                    autoComplete="street-address"
+                    textContentType="fullStreetAddress"
+                  />
                 </>
               ) : null}
-              {mode === 'register' && houseMode === 'join' ? (
-                <View style={styles.field}>
-                  <Field
-                    label="Código de invitación"
-                    placeholder="Código de la casa"
-                    value={inviteCode}
-                    onChangeText={edit('inviteCode', setInviteCode)}
-                    autoCapitalize="characters"
-                  />
-                  <FieldMessage error={fieldErrors.inviteCode} />
-                </View>
-              ) : null}
-              <View style={styles.field}>
-                <Field
-                  label="Email"
-                  placeholder="tu@email.com"
-                  value={email}
-                  onChangeText={edit('email', setEmail)}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-                <FieldMessage error={fieldErrors.email} />
-              </View>
-              <View style={styles.field}>
-                <Field
-                  label="Contraseña"
-                  placeholder="Mínimo 8 caracteres"
-                  value={password}
-                  onChangeText={edit('password', setPassword)}
-                  secureTextEntry
-                />
-                <FieldMessage
-                  error={fieldErrors.password}
-                  hint={mode === 'register' ? PASSWORD_HINT : undefined}
-                />
-              </View>
-              {mode === 'login' ? (
+              {isLogin ? (
                 <Pressable
                   onPress={() => router.push('/forgot-password' as Href)}
                   disabled={loading}
                   hitSlop={8}
                   accessibilityRole="link"
                   style={styles.forgot}>
-                  <Text style={styles.forgotText}>¿Has olvidado tu contraseña?</Text>
+                  <Text style={styles.linkText}>¿Has olvidado tu contraseña?</Text>
                 </Pressable>
               ) : null}
             </View>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <PrimaryButton
-              title={mode === 'login' ? 'Entrar' : 'Crear cuenta'}
-              onPress={submit}
-              loading={loading}
-            />
-            <View style={styles.divider}>
-              <View style={styles.line} />
-              <Text style={styles.or}>o</Text>
-              <View style={styles.line} />
+
+            {error ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            ) : null}
+
+            <View style={styles.actions}>
+              <PillButton
+                title={
+                  isLogin ? 'Entrar' : houseMode === 'create' ? 'Crea tu JOM' : 'Únete a tu JOM'
+                }
+                onPress={submit}
+                loading={loading}
+              />
+              {isLogin ? (
+                <>
+                  <View style={styles.divider}>
+                    <View style={styles.line} />
+                    <Text style={styles.or}>o</Text>
+                    <View style={styles.line} />
+                  </View>
+                  <PillButton
+                    title="Continuar con Google"
+                    icon="google"
+                    variant="secondary"
+                    onPress={googleLogin}
+                    disabled={loading}
+                  />
+                </>
+              ) : null}
             </View>
-            <Pressable style={styles.google} onPress={googleLogin} disabled={loading}>
-              <MaterialCommunityIcons name="google" size={20} color={Palette.text} />
-              <Text style={styles.googleText}>Continuar con Google</Text>
-            </Pressable>
           </>
         ) : null}
-        <Text style={styles.footer}>Al continuar aceptas usar Room8 para gestionar tu hogar.</Text>
+
+        <Pressable
+          onPress={() => switchMode(isLogin ? 'register' : 'login')}
+          disabled={loading}
+          hitSlop={8}
+          accessibilityRole="link"
+          style={styles.footer}>
+          <Text style={styles.footerText}>
+            {isLogin ? '¿No tienes cuenta? ' : '¿Ya tienes cuenta? '}
+            <Text style={styles.footerLink}>{isLogin ? 'Regístrate aquí' : 'Inicia sesión'}</Text>
+          </Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// Error (o ayuda) justo debajo de su campo, con el mismo estilo que FieldShell de password-field.tsx
-function FieldMessage({ error, hint }: { error?: string; hint?: string }) {
-  if (error) {
-    return (
-      <Text style={styles.fieldError} accessibilityLiveRegion="polite">
-        {error}
-      </Text>
-    );
-  }
-  return hint ? <Text style={styles.fieldHint}>{hint}</Text> : null;
+// Logo de la casa de la pantalla de bienvenida de JOMIS
+function HouseLogo() {
+  return (
+    <Svg width={30} height={27} viewBox="-10 -10 175 158">
+      <Path
+        d="M0 73 L94 0 L155 48 V138 H0 Z"
+        fill="none"
+        stroke={C.text}
+        strokeWidth={18}
+        strokeLinejoin="miter"
+      />
+    </Svg>
+  );
+}
+
+// Selector de dos opciones en píldora: la elegida en lima y la otra en gris
+function Toggle<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.toggle} accessibilityRole="tablist">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="tab"
+            aria-selected={selected}
+            style={[styles.toggleOption, selected && styles.toggleOptionSelected]}>
+            <Text style={styles.toggleText}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// Campo con etiqueta encima y su error (o ayuda) debajo. Con "secure" lleva el ojo para ver la contraseña
+function AuthInput({
+  label,
+  error,
+  hint,
+  secure = false,
+  onFocus,
+  onBlur,
+  ...inputProps
+}: { label: string; error?: string; hint?: string; secure?: boolean } & TextInputProps) {
+  const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View
+        style={[
+          styles.inputBox,
+          focused && styles.inputBoxFocused,
+          error ? styles.inputBoxError : null,
+        ]}>
+        <TextInput
+          placeholderTextColor={C.border}
+          accessibilityLabel={label}
+          {...inputProps}
+          secureTextEntry={secure && !visible}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={styles.input}
+        />
+        {secure ? (
+          <Pressable
+            onPress={() => setVisible((current) => !current)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            style={styles.eye}>
+            <MaterialCommunityIcons
+              name={visible ? 'eye-outline' : 'eye-off-outline'}
+              size={20}
+              color={C.secondary}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {error ? (
+        <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.fieldHint}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+// Botón píldora de JOMIS: lima (principal) o gris oscuro (secundario)
+function PillButton({
+  title,
+  onPress,
+  loading = false,
+  disabled = false,
+  variant = 'primary',
+  icon,
+}: {
+  title: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+  variant?: 'primary' | 'secondary';
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+}) {
+  const primary = variant === 'primary';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading || disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: loading || disabled }}
+      aria-busy={loading}
+      style={({ pressed }) => [
+        styles.pill,
+        primary ? styles.pillPrimary : styles.pillSecondary,
+        pressed && styles.pressed,
+      ]}>
+      {loading ? (
+        <LoadingIndicator size="small" color={primary ? C.onPrimary : C.text} />
+      ) : (
+        <>
+          {icon ? (
+            <MaterialCommunityIcons name={icon} size={16} color={primary ? C.onPrimary : C.text} />
+          ) : null}
+          <Text style={[styles.pillText, { color: primary ? C.onPrimary : C.text }]}>{title}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+function Notice({
+  tone,
+  icon,
+  children,
+}: {
+  tone: 'success' | 'error';
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  children: ReactNode;
+}) {
+  const color = tone === 'success' ? C.accent : C.error;
+  return (
+    <View style={[styles.notice, { borderColor: color }]} accessibilityLiveRegion="polite">
+      <MaterialCommunityIcons name={icon} size={20} color={color} />
+      <Text style={styles.noticeText}>{children}</Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     flexGrow: 1,
-    justifyContent: 'center',
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 560,
     alignSelf: 'center',
-    padding: 24,
-    gap: 20,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 32,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  logo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.peach,
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 32 },
+  brandText: {
+    fontFamily: FONT,
+    fontSize: 22,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+    color: C.text,
   },
-  logoText: { fontSize: 18, fontWeight: '800', color: Palette.text },
-  brandText: { fontSize: 20, fontWeight: '800', color: Palette.text },
-  header: { gap: 8 },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '800', color: Palette.text },
-  subtitle: { fontSize: 15, lineHeight: 22, color: Palette.textSecondary },
-  form: { gap: 16 },
-  householdSetup: { gap: 8 },
-  householdLabel: { fontSize: 14, fontWeight: '700', color: Palette.text },
-  field: { gap: 6 },
-  fieldError: { fontSize: 13, lineHeight: 18, color: Palette.error },
-  fieldHint: { fontSize: 13, lineHeight: 18, color: Palette.textSecondary },
-  error: { fontSize: 14, color: Palette.error },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  line: { flex: 1, height: 1, backgroundColor: Palette.border },
-  or: { color: Palette.textSecondary },
-  google: {
-    height: 52,
-    borderRadius: Radius.button,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: Palette.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+  eyebrow: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 20,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: C.secondary,
+    marginBottom: 4,
   },
-  googleText: { fontSize: 15, fontWeight: '700', color: Palette.text },
-  footer: { fontSize: 12, textAlign: 'center', color: Palette.textSecondary },
+  // Título y subtítulo: los mismos valores que GASTOS en transactions/index.tsx
+  title: {
+    fontFamily: FONT,
+    fontSize: 50,
+    lineHeight: 56,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  registerTitle: { marginTop: 32 },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  notices: { gap: 10, marginTop: 24 },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 14,
-    borderRadius: Radius.input,
+    borderWidth: 1,
+    borderRadius: 20,
+    backgroundColor: C.surface,
   },
-  noticeWarning: { backgroundColor: '#FBE9E7' },
-  noticeSuccess: { backgroundColor: Palette.mint },
-  noticeText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  forgot: { alignSelf: 'flex-end' },
-  forgotText: { fontSize: 14, fontWeight: '700', color: Palette.primary },
+  noticeText: { flex: 1, fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.text },
+  toggle: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 290,
+    height: 35,
+    marginTop: 40,
+    borderRadius: 18,
+    backgroundColor: C.border,
+  },
+  toggleOption: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+  },
+  toggleOptionSelected: { backgroundColor: C.accent },
+  toggleText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: C.onPrimary,
+  },
+  form: { gap: 22, marginTop: 40 },
+  field: { gap: 10 },
+  label: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    lineHeight: 20,
+    color: C.text,
+  },
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 22,
+    backgroundColor: C.surface,
+    // El <input> es rectangular: recortado a la píldora, no tapa las esquinas del borde (sobre todo
+    // con el autorrelleno del navegador, lib/web-autofill.ts)
+    overflow: 'hidden',
+  },
+  inputBoxFocused: { borderColor: C.accent },
+  inputBoxError: { borderColor: C.error },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    fontFamily: FONT,
+    fontSize: 16,
+    color: C.text,
+    // En web el navegador pinta su contorno rectangular al enfocar el <input>; el foco ya
+    // se ve en el borde lima de inputBox. Con solo outlineWidth: 0 Chromium lo sigue pintando
+    outlineStyle: 'solid',
+    outlineWidth: 0,
+  },
+  eye: { paddingHorizontal: 14, alignSelf: 'stretch', justifyContent: 'center' },
+  fieldError: { fontFamily: FONT, fontSize: 13, lineHeight: 18, color: C.error },
+  fieldHint: { fontFamily: FONT, fontSize: 12, lineHeight: 18, color: C.secondary },
+  forgot: { alignSelf: 'flex-end', marginTop: -8 },
+  linkText: { fontFamily: FONT, fontSize: 12, fontWeight: '400', lineHeight: 22, color: C.text },
+  error: {
+    fontFamily: FONT,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: C.error,
+    marginTop: 20,
+  },
+  actions: { alignItems: 'center', gap: 20, marginTop: 40 },
+  // Botón píldora: los mismos valores que "Escanear ticket" en Gastos
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 34,
+    minWidth: 142,
+    paddingHorizontal: 17,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  pillPrimary: { backgroundColor: C.accent, borderColor: C.buttonBorder },
+  pillSecondary: { backgroundColor: C.surface, borderColor: C.border },
+  pillText: { fontFamily: FONT, fontSize: 12, fontWeight: '300', lineHeight: 24 },
+  pressed: { opacity: 0.78 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
+  line: { flex: 1, height: 1, backgroundColor: C.segment },
+  or: { fontFamily: FONT, fontSize: 12, color: C.secondary },
+  footer: { alignSelf: 'center', marginTop: 32 },
+  footerText: { fontFamily: FONT, fontSize: 13, lineHeight: 20, color: C.secondary },
+  footerLink: { fontFamily: FONT, fontWeight: '600', color: C.text },
 });

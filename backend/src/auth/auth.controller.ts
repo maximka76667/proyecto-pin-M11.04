@@ -48,7 +48,7 @@ export class AuthController {
       .type('html')
       .send(
         typeof result === 'object' && result.status === 'confirmed'
-          ? verificationPage('Email confirmado. Ya puedes volver a Room8')
+          ? verificationPage('Email confirmado. Ya puedes volver a JOMIS')
           : result === 'used'
             ? verificationPage('Este enlace ya se ha usado')
             : verificationPage('Este enlace no es válido o ha caducado'),
@@ -100,10 +100,19 @@ export class AuthController {
   }
 }
 
+// Página que se abre al pulsar el enlace del correo, con el diseño oscuro y lima de la app (los
+// mismos colores que los correos de mail.service.ts)
 function verificationPage(message: string) {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Room8</title></head><body style="font-family:Arial,sans-serif;color:#1F2A24;text-align:center;padding:64px 24px">
-<h1>${message}</h1><p>Ya puedes volver a la aplicación de Room8.</p>
+<meta name="color-scheme" content="dark"><title>JOMIS</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1A1A1A;font-family:Aspekta,Arial,Helvetica,sans-serif;color:#FFFFFF">
+<main style="width:100%;max-width:420px;padding:24px;box-sizing:border-box;text-align:center">
+<p style="margin:0 0 24px;font-size:28px;font-weight:700;letter-spacing:4px;color:#E7FE54">JOMIS</p>
+<div style="padding:32px 24px;background:#363636;border:1px solid #888888;border-radius:24px">
+<h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:600">${message}</h1>
+<p style="margin:0;font-size:15px;line-height:22px;color:#C5C5C5">Ya puedes volver a la aplicación de JOMIS.</p>
+</div>
+</main>
 </body></html>`;
 }

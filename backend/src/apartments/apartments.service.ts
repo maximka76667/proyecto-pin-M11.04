@@ -160,6 +160,8 @@ export class ApartmentsService {
       address: apartment.address,
       members_count: counts.get(apartment.id) ?? 0,
       is_admin: apartment.landlord_id === userId,
+      // Quién administra la casa, para que todos los miembros vean su rol (UT1701)
+      admin_id: apartment.landlord_id,
       joined_at,
     }));
   }

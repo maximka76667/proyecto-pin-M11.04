@@ -176,13 +176,16 @@ const icons: Record<NavigationIconName, IconDefinition> = {
 type Props = {
   name: NavigationIconName;
   color: string;
+  // Escala sobre el tamaño del diseño (1 = 20 px). El viewBox no cambia, así que el trazo crece
+  // en proporción
+  size?: number;
 };
 
-export function NavigationIcon({ name, color }: Props) {
+export function NavigationIcon({ name, color, size = 1 }: Props) {
   const icon = icons[name];
 
   return (
-    <Svg width={icon.width} height={icon.height} viewBox={icon.viewBox}>
+    <Svg width={icon.width * size} height={icon.height * size} viewBox={icon.viewBox}>
       <Path
         d={icon.path}
         fill={icon.outline ? 'none' : color}

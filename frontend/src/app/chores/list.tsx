@@ -22,6 +22,7 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
 import { APARTMENT_ID } from '@/constants/dev-session';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 // Aviso que se muestra después de crear, editar o borrar una tarea
 const notices: Record<string, string> = {
   created: 'Tarea creada correctamente.',
@@ -307,11 +308,19 @@ export default function ChoreListScreen() {
   const renderWeek = (week: Date, position: number) => (
     <View key={position} style={[styles.weekPage, pageWidth ? { width: pageWidth } : null]}>
       <View style={styles.weekHeader}>
-        <Pressable accessibilityLabel="Semana anterior" hitSlop={10} onPress={() => changeWeek(-1)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Semana anterior"
+          hitSlop={10}
+          onPress={() => changeWeek(-1)}>
           <MaterialCommunityIcons name="chevron-left" size={20} color={Palette.primary} />
         </Pressable>
         <Text style={styles.weekTitle}>{formatWeekTitle(week)}</Text>
-        <Pressable accessibilityLabel="Semana siguiente" hitSlop={10} onPress={() => changeWeek(1)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Semana siguiente"
+          hitSlop={10}
+          onPress={() => changeWeek(1)}>
           <MaterialCommunityIcons name="chevron-right" size={20} color={Palette.primary} />
         </Pressable>
       </View>
@@ -329,6 +338,8 @@ export default function ChoreListScreen() {
 
           return (
             <Pressable
+              accessibilityRole="button"
+              aria-pressed={selected}
               key={dayKey}
               onPress={() => setSelectedDay(dayKey)}
               style={[styles.day, selected && styles.daySelected]}>
@@ -359,6 +370,7 @@ export default function ChoreListScreen() {
             <Text style={styles.title}>Plan de tareas</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             style={styles.addButton}
             accessibilityLabel="Añadir una tarea"
             onPress={() => router.push('/chores/create')}>
@@ -367,23 +379,33 @@ export default function ChoreListScreen() {
         </View>
 
         <Pressable
+          accessibilityRole="button"
           style={styles.availabilityButton}
           onPress={() => router.push('/task-preferences')}>
           <MaterialCommunityIcons name="thumb-up-outline" size={18} color={Palette.primary} />
           <Text style={styles.availabilityButtonText}>Preferencias de tareas</Text>
         </Pressable>
 
-        <Pressable style={styles.availabilityButton} onPress={() => router.push('/chores/swaps')}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.availabilityButton}
+          onPress={() => router.push('/chores/swaps')}>
           <MaterialCommunityIcons name="swap-horizontal" size={18} color={Palette.primary} />
           <Text style={styles.availabilityButtonText}>Intercambios de tareas</Text>
         </Pressable>
 
-        <Pressable style={styles.availabilityButton} onPress={() => router.push('/chores/plan')}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.availabilityButton}
+          onPress={() => router.push('/chores/plan')}>
           <MaterialCommunityIcons name="auto-fix" size={18} color={Palette.primary} />
           <Text style={styles.availabilityButtonText}>Repartir la semana</Text>
         </Pressable>
 
-        <Pressable style={styles.availabilityButton} onPress={() => router.push('/ranking')}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.availabilityButton}
+          onPress={() => router.push('/ranking')}>
           <MaterialCommunityIcons name="trophy-outline" size={18} color={Palette.primary} />
           <Text style={styles.availabilityButtonText}>Ranking de la casa</Text>
         </Pressable>
@@ -391,7 +413,7 @@ export default function ChoreListScreen() {
         <View style={styles.segmented}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: !showHouseTasks }}
+            aria-pressed={!showHouseTasks}
             onPress={() => {
               setShowHouseTasks(false);
               setShowAllTasks(false);
@@ -403,7 +425,7 @@ export default function ChoreListScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: showHouseTasks }}
+            aria-pressed={showHouseTasks}
             onPress={() => {
               setShowHouseTasks(true);
               setShowAllTasks(false);
@@ -418,7 +440,7 @@ export default function ChoreListScreen() {
         {!showHouseTasks ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: showAllTasks }}
+            aria-pressed={showAllTasks}
             onPress={() => setShowAllTasks((current) => !current)}
             style={({ pressed }) => [styles.allTasksToggle, pressed && styles.pressed]}>
             <MaterialCommunityIcons
@@ -581,6 +603,9 @@ export default function ChoreListScreen() {
                 : 'No hay tareas asignadas para este día.'}
           </Text>
         ) : null}
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 24) */}
+        <BottomNavSpacer overlap={40} />
       </ScrollView>
       <DeleteChoreDialog
         visible={deleteDialogVisible}
