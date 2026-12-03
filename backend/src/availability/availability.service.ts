@@ -4,6 +4,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { gapsOutside } from './busy-time';
 import { DAYS, ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 
+// PA-1703.04: lo que lee quien intenta guardar un tramo no válido
+export const FIN_ANTES_DEL_INICIO = 'La hora de fin debe ser posterior a la de inicio';
+export const TRAMOS_SOLAPADOS = 'El tramo se solapa con otra franja libre ya configurada';
+
 export function toMinutes(hhmm: string): number {
     const [h, m] = hhmm.split(':').map(Number);
     return h * 60 + m;
@@ -13,6 +17,13 @@ export function toHHmm(minutes: number): string {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+// El final de un tramo que acaba justo a medianoche se escribe 24:00, no 00:00: un evento que
+// cruza la medianoche se parte en dos y el primer trozo acaba ahí. Con 00:00 parecería un tramo
+// que acaba antes de empezar (23:00-00:00) (PA-1703.02)
+export function localEnd(formatted: string): string {
+    return formatted === '00:00' ? '24:00' : formatted;
 }
 
 @Injectable()
@@ -49,7 +60,7 @@ export class AvailabilityService {
         // aunque hoy sea lunes y ya sean las 12:00
         for (const b of data) {
             if (b.end_minute <= b.start_minute) {
-                throw new BadRequestException('End time must be after start time');
+                throw new BadRequestException(FIN_ANTES_DEL_INICIO);
             }
         }
         for (const day of DAYS) {
@@ -58,7 +69,7 @@ export class AvailabilityService {
                 .sort((a, b) => a.start_minute - b.start_minute);
             for (let i = 1; i < delDia.length; i++) {
                 if (delDia[i].start_minute < delDia[i - 1].end_minute) {
-                    throw new BadRequestException(`Blocks overlap on ${day}`);
+                    throw new BadRequestException(TRAMOS_SOLAPADOS);
                 }
             }
         }
@@ -137,7 +148,7 @@ export class AvailabilityService {
             }
             for (const block of user.google_busy_blocks) {
                 const allDay = block.end_at.getTime() - block.start_at.getTime() >= 24 * 60 * 60_000;
-                events.push({ id: `google-${block.id}`, user_id: user.id, person: user.full_name,                 title: 'Ocupado', date: block.event_date.toISOString().slice(0, 10), start: allDay ? '00:00' : this.localTime(block.start_at), end: allDay ? '24:00' : this.localTime(block.end_at), kind: 'busy' });
+                events.push({ id: `google-${block.id}`, user_id: user.id, person: user.full_name,                 title: 'Ocupado', date: block.event_date.toISOString().slice(0, 10), start: allDay ? '00:00' : this.localTime(block.start_at), end: allDay ? '24:00' : localEnd(this.localTime(block.end_at)), kind: 'busy' });
             }
         }
         for (const assignment of assignments) {
