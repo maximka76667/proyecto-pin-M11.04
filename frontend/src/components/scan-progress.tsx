@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Jomis } from '@/constants/jomis';
+
+const FONT = 'Aspekta';
 
 // Which reader the app is waiting for. 'fallback' is shown after Gemini has failed
 export type ScanStep = 'gemini' | 'fallback';
@@ -19,7 +22,7 @@ const NAME_WIDTHS = ['62%', '78%', '50%', '70%', '58%'] as const;
 
 // Placeholder product rows (same shape as the rows of the review screen) while the ticket is
 // being read, with the real step on top. Use key={step} so the "slow" timer restarts per step
-export function ScanProgress({ step }: { step: ScanStep }) {
+export function ScanProgress({ step, imageUri }: { step: ScanStep; imageUri?: string | null }) {
   const [slow, setSlow] = useState(false);
   const opacity = usePulse();
 
@@ -34,10 +37,23 @@ export function ScanProgress({ step }: { step: ScanStep }) {
       accessibilityLabel={MESSAGES[step]}
       accessibilityLiveRegion="polite"
       style={styles.container}>
+      {imageUri ? (
+        <View style={styles.previewFrame}>
+          <Image source={{ uri: imageUri }} style={styles.previewImage} resizeMode="cover" />
+          <View style={styles.previewScrim} />
+          <View style={[styles.corner, styles.cornerTL]} />
+          <View style={[styles.corner, styles.cornerTR]} />
+          <View style={[styles.corner, styles.cornerBL]} />
+          <View style={[styles.corner, styles.cornerBR]} />
+          <Animated.View style={[styles.scanBar, { opacity }]} />
+        </View>
+      ) : null}
+
       <Text style={styles.message}>{MESSAGES[step]}</Text>
       {slow ? (
         <Text style={styles.slow}>Está tardando más de lo normal, pero sigue en marcha.</Text>
       ) : null}
+
       <Animated.View style={[styles.rows, { opacity }]}>
         {NAME_WIDTHS.map((width, index) => (
           <View key={index} style={styles.card}>
@@ -79,23 +95,103 @@ function usePulse() {
   return opacity;
 }
 
+const CORNER = 22;
+
 const styles = StyleSheet.create({
-  container: { gap: 10 },
-  message: { fontSize: 14, fontWeight: '700', color: Palette.text, textAlign: 'center' },
-  slow: { fontSize: 12, color: Palette.textSecondary, textAlign: 'center' },
-  rows: { gap: 8, marginTop: 4 },
+  container: { gap: 14, marginTop: 8 },
+  previewFrame: {
+    height: 180,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: Jomis.surfaceBehind,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    justifyContent: 'center',
+  },
+  previewImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  previewScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(26, 26, 26, 0.45)',
+  },
+  corner: {
+    position: 'absolute',
+    width: CORNER,
+    height: CORNER,
+    borderColor: Jomis.lime,
+  },
+  cornerTL: {
+    top: 14,
+    left: 14,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: 8,
+  },
+  cornerTR: {
+    top: 14,
+    right: 14,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: 8,
+  },
+  cornerBL: {
+    bottom: 14,
+    left: 14,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: 8,
+  },
+  cornerBR: {
+    bottom: 14,
+    right: 14,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: 8,
+  },
+  scanBar: {
+    height: 2,
+    marginHorizontal: 22,
+    borderRadius: 2,
+    backgroundColor: Jomis.lime,
+  },
+  message: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '500',
+    color: C.text,
+    textAlign: 'center',
+  },
+  slow: {
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.secondary,
+    textAlign: 'center',
+  },
+  rows: { gap: 10, marginTop: 2 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 14,
-    backgroundColor: Palette.surface,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 24,
+    backgroundColor: Jomis.surfaceBehind,
   },
-  block: { backgroundColor: Palette.border },
-  quantity: { width: 32, height: 26, borderRadius: 8 },
-  name: { height: 14, borderRadius: 6 },
-  price: { width: 48, height: 14, borderRadius: 6, marginLeft: 'auto' },
+  block: { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+  quantity: { width: 32, height: 24, borderRadius: 12 },
+  name: { height: 13, borderRadius: 6 },
+  price: { width: 52, height: 13, borderRadius: 6, marginLeft: 'auto' },
 });

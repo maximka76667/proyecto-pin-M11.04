@@ -1,8 +1,23 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
+import { Jomis } from '@/constants/jomis';
+
+const FONT = 'Aspekta';
 
 // shared = false: the product is only for the user who pays, it is not split.
 // unit_price = null: the scanner could not read it, the user has to fill it in
@@ -46,6 +61,8 @@ export function toReceiptItems(input: ReceiptItemInput[]): ReceiptItem[] {
 const lineTotal = (item: ReceiptItem) =>
   item.unit_price === null ? 0 : item.quantity * Number(item.unit_price);
 
+const formatEuros = (amount: number) => `${amount.toFixed(2).replace('.', ',')}€`;
+
 // total = only the shared products, which are the ones that get split.
 // missingPrices = shared products without a price: the expense can't be created until they have one
 export function receiptTotals(items: ReceiptItem[]) {
@@ -59,7 +76,7 @@ export function receiptTotals(items: ReceiptItem[]) {
 }
 
 // Product list of a ticket: choose what is shared, edit, add and delete products.
-// Controlled: the page keeps the items. Used by escanearticket and by /dev?tab=scanner
+// Controlled: the page keeps the items.
 export function ReceiptEditor({
   items,
   onChange,
@@ -67,6 +84,7 @@ export function ReceiptEditor({
   items: ReceiptItem[];
   onChange: (items: ReceiptItem[]) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<ReceiptItem | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [name, setName] = useState('');
@@ -137,11 +155,11 @@ export function ReceiptEditor({
   return (
     <>
       <View style={styles.totalCard}>
-        <View>
+        <View style={styles.totalCopy}>
           <Text style={styles.totalLabel}>TOTAL A COMPARTIR</Text>
-          <Text style={styles.total}>{total.toFixed(2)} €</Text>
+          <Text style={styles.total}>{formatEuros(total)}</Text>
           {ownTotal > 0 ? (
-            <Text style={styles.ownTotal}>+ {ownTotal.toFixed(2)} € solo tuyo</Text>
+            <Text style={styles.ownTotal}>+ {formatEuros(ownTotal)} solo tuyo</Text>
           ) : null}
           {missingPrices > 0 ? (
             <Text style={styles.missingPriceSummary}>
@@ -151,26 +169,33 @@ export function ReceiptEditor({
             </Text>
           ) : null}
         </View>
-        <MaterialCommunityIcons
-          name="receipt-text-check-outline"
-          size={34}
-          color={Palette.primary}
-        />
+        <View style={styles.totalIconWrap}>
+          <MaterialCommunityIcons
+            name="receipt-text-check-outline"
+            size={24}
+            color={C.tones.entertainment.border}
+          />
+        </View>
       </View>
 
       <View style={styles.listHeader}>
-        <Text style={styles.sectionTitle}>Productos</Text>
-        <Text style={styles.hint}>Marca lo que compartes · toca para editar</Text>
+        <Text style={styles.sectionTitle}>PRODUCTOS</Text>
+        <Text style={styles.hint}>Toca para editar</Text>
       </View>
+
+      {items.length === 0 ? (
+        <Text style={styles.empty}>Añade al menos un producto para empezar a repartir.</Text>
+      ) : null}
 
       {items.map((item) => (
         <Pressable
           key={item.id}
           onPress={() => openItem(item)}
-          style={[
+          style={({ pressed }) => [
             styles.itemCard,
             !item.shared && styles.itemNotShared,
             item.shared && item.unit_price === null && styles.itemMissingPrice,
+            pressed && styles.pressed,
           ]}>
           <Pressable
             onPress={() => toggleShared(item.id)}
@@ -181,77 +206,99 @@ export function ReceiptEditor({
             <MaterialCommunityIcons
               name={item.shared ? 'checkbox-marked' : 'checkbox-blank-outline'}
               size={22}
-              color={item.shared ? Palette.primary : Palette.textSecondary}
+              color={item.shared ? Jomis.lime : C.secondary}
             />
           </Pressable>
           <View style={styles.quantity}>
             <Text style={styles.quantityText}>{item.quantity}x</Text>
           </View>
-          <Text style={[styles.itemName, !item.shared && styles.textNotShared]}>{item.name}</Text>
+          <Text style={[styles.itemName, !item.shared && styles.textNotShared]} numberOfLines={2}>
+            {item.name}
+          </Text>
           {item.unit_price === null ? (
             <Text style={[styles.missingPrice, !item.shared && styles.textNotShared]}>
-              Falta el precio
+              Sin precio
             </Text>
           ) : (
             <Text style={[styles.itemPrice, !item.shared && styles.textNotShared]}>
-              {lineTotal(item).toFixed(2)} €
+              {formatEuros(lineTotal(item))}
             </Text>
           )}
-          <Pressable onPress={() => removeItem(item.id)} hitSlop={8}>
-            <MaterialCommunityIcons name="trash-can-outline" size={20} color={Palette.error} />
+          <Pressable
+            onPress={() => removeItem(item.id)}
+            hitSlop={8}
+            accessibilityLabel={`Eliminar ${item.name}`}>
+            <MaterialCommunityIcons name="trash-can-outline" size={20} color={C.error} />
           </Pressable>
         </Pressable>
       ))}
 
-      <Pressable onPress={() => openItem(null)} style={styles.addButton}>
-        <MaterialCommunityIcons name="plus" size={21} color={Palette.primary} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => openItem(null)}
+        style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+        <MaterialCommunityIcons name="plus" size={20} color={Jomis.lime} />
         <Text style={styles.addButtonText}>Añadir producto</Text>
       </Pressable>
 
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={closeModal}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>{editing ? 'Editar producto' : 'Nuevo producto'}</Text>
-            <Text style={styles.label}>Nombre</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Ej. Leche"
-              placeholderTextColor={Palette.textSecondary}
-              style={styles.input}
-            />
-            <View style={styles.formRow}>
-              <View style={styles.formHalf}>
-                <Text style={styles.label}>Cantidad</Text>
-                <TextInput
-                  value={quantity}
-                  onChangeText={setQuantity}
-                  keyboardType="number-pad"
-                  style={styles.input}
-                />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}>
+          <Pressable style={styles.modalDismissArea} onPress={closeModal} />
+          <View style={[styles.modal, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
+            <ScrollView
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalContent}>
+              <Text style={styles.modalTitle}>
+                {editing ? 'Editar producto' : 'Nuevo producto'}
+              </Text>
+              <Text style={styles.label}>Nombre</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Ej. Leche"
+                placeholderTextColor={C.border}
+                style={styles.input}
+              />
+              <View style={styles.formRow}>
+                <View style={styles.formHalf}>
+                  <Text style={styles.label}>Cantidad</Text>
+                  <TextInput
+                    value={quantity}
+                    onChangeText={setQuantity}
+                    keyboardType="number-pad"
+                    style={styles.input}
+                  />
+                </View>
+                <View style={styles.formHalf}>
+                  <Text style={styles.label}>Precio unidad</Text>
+                  <TextInput
+                    value={price}
+                    onChangeText={setPrice}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={C.border}
+                    style={styles.input}
+                  />
+                </View>
               </View>
-              <View style={styles.formHalf}>
-                <Text style={styles.label}>Precio unidad</Text>
-                <TextInput
-                  value={price}
-                  onChangeText={setPrice}
-                  keyboardType="decimal-pad"
-                  placeholder="0.00"
-                  placeholderTextColor={Palette.textSecondary}
-                  style={styles.input}
-                />
-              </View>
-            </View>
-            {/* Inside the modal: an error on the page behind it would be hidden */}
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Pressable onPress={saveItem} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Guardar producto</Text>
-            </Pressable>
-            <Pressable onPress={closeModal} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
+              {/* Inside the modal: an error on the page behind it would be hidden */}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Pressable
+                onPress={saveItem}
+                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+                <Text style={styles.primaryButtonText}>Guardar producto</Text>
+              </Pressable>
+              <Pressable
+                onPress={closeModal}
+                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+                <Text style={styles.secondaryButtonText}>Cancelar</Text>
+              </Pressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
@@ -262,91 +309,205 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 18,
-    borderRadius: 18,
-    backgroundColor: Palette.mint,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: C.tones.entertainment.border,
+    backgroundColor: C.tones.entertainment.background,
   },
-  totalLabel: { fontSize: 11, fontWeight: '800', color: Palette.textSecondary },
-  total: { marginTop: 4, fontSize: 30, fontWeight: '800', color: Palette.text },
-  ownTotal: { marginTop: 2, fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
+  totalCopy: { flex: 1, gap: 2 },
+  totalLabel: {
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: '500',
+    letterSpacing: 0.8,
+    color: C.secondary,
+  },
+  total: {
+    fontFamily: FONT,
+    fontSize: 28,
+    fontWeight: '500',
+    color: C.text,
+  },
+  ownTotal: {
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.secondary,
+  },
+  totalIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.tones.entertainment.iconBackground,
+  },
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'baseline',
     marginTop: 8,
   },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: Palette.text },
-  hint: { fontSize: 11, color: Palette.textSecondary },
+  sectionTitle: {
+    fontFamily: FONT,
+    fontSize: 20,
+    fontWeight: '500',
+    color: C.text,
+  },
+  hint: {
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.secondary,
+  },
+  empty: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.secondary,
+    paddingVertical: 6,
+  },
   itemCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 14,
-    backgroundColor: Palette.surface,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 24,
+    backgroundColor: Jomis.surfaceBehind,
   },
-  itemNotShared: { backgroundColor: Palette.background },
+  itemNotShared: {
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
   quantity: {
     minWidth: 32,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: Palette.segment,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: Jomis.surface,
     alignItems: 'center',
   },
-  quantityText: { fontSize: 12, fontWeight: '800', color: Palette.primary },
-  itemName: { flex: 1, fontSize: 14, fontWeight: '700', color: Palette.text },
-  itemPrice: { fontSize: 14, fontWeight: '800', color: Palette.text },
-  textNotShared: { color: Palette.textSecondary, textDecorationLine: 'line-through' },
-  itemMissingPrice: { borderColor: Palette.error },
-  missingPrice: { fontSize: 13, fontWeight: '800', color: Palette.error },
-  missingPriceSummary: { marginTop: 2, fontSize: 12, fontWeight: '700', color: Palette.error },
+  quantityText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: Jomis.lime,
+  },
+  itemName: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '400',
+    color: C.text,
+  },
+  itemPrice: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '500',
+    color: C.text,
+  },
+  textNotShared: { color: '#6E6E6E', textDecorationLine: 'line-through' },
+  itemMissingPrice: { borderColor: C.error },
+  missingPrice: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: C.error,
+  },
+  missingPriceSummary: {
+    marginTop: 2,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: C.error,
+  },
   addButton: {
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    padding: 14,
+    gap: 8,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: Palette.primary,
-    borderRadius: 14,
+    borderColor: 'rgba(231, 254, 84, 0.55)',
+    borderRadius: 25,
+    backgroundColor: 'rgba(231, 254, 84, 0.06)',
   },
-  addButtonText: { fontSize: 14, fontWeight: '800', color: Palette.primary },
-  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  addButtonText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: Jomis.lime,
+  },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.72)' },
+  modalDismissArea: { flex: 1 },
   modal: {
-    gap: 10,
-    padding: 24,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: Palette.background,
+    maxHeight: '88%',
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: Jomis.background,
   },
-  modalTitle: { marginBottom: 6, fontSize: 21, fontWeight: '800', color: Palette.text },
-  label: { marginTop: 5, fontSize: 13, fontWeight: '800', color: Palette.text },
+  modalContent: {
+    gap: 10,
+  },
+  modalTitle: {
+    marginBottom: 4,
+    fontFamily: FONT,
+    fontSize: 22,
+    fontWeight: '500',
+    color: C.text,
+  },
+  label: {
+    marginTop: 4,
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: C.secondary,
+  },
   input: {
     minHeight: 48,
-    paddingHorizontal: 13,
+    paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 12,
-    backgroundColor: Palette.surface,
-    color: Palette.text,
+    borderColor: C.border,
+    borderRadius: 24,
+    backgroundColor: Jomis.surfaceBehind,
+    fontFamily: FONT,
+    fontSize: 15,
+    color: C.text,
   },
   formRow: { flexDirection: 'row', gap: 10 },
   formHalf: { flex: 1, gap: 4 },
-  error: { fontSize: 13, color: Palette.error },
+  error: { fontFamily: FONT, fontSize: 13, color: C.error },
   primaryButton: {
-    minHeight: 52,
-    flexDirection: 'row',
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
     marginTop: 8,
-    borderRadius: 16,
-    backgroundColor: Palette.primary,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
+    ...LIME_GLOW,
   },
-  primaryButtonText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
-  secondaryButton: { alignItems: 'center', padding: 12 },
-  secondaryButtonText: { fontSize: 14, fontWeight: '800', color: Palette.primary },
+  primaryButtonText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '500',
+    color: Jomis.onLime,
+  },
+  secondaryButton: { alignItems: 'center', paddingVertical: 12 },
+  secondaryButtonText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '400',
+    color: C.secondary,
+  },
+  pressed: { opacity: 0.78 },
 });
