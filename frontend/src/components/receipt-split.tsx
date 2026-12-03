@@ -1,12 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LoadingIndicator } from '@/components/loading-indicator';
 
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { LIMIT_MESSAGE, ReceiptItem, receiptTotals } from '@/components/receipt-editor';
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
+import { Theme as Jomis, PersonColors, tone, type PersonColor } from '@/constants/theme';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
 import { splitExpense } from '@/lib/expense-split';
+
+const FONT = 'Aspekta';
+const MEMBER_COLORS: PersonColor[] = ['pink', 'yellow', 'orange', 'blue'];
 
 // What POST /transactions/from-receipt returns
 export type ReceiptExpense = {
@@ -16,7 +21,7 @@ export type ReceiptExpense = {
   transactions: unknown[];
 };
 
-// Products shown in the JSON preview of /dev: only the shared ones, without who shares them
+// Products shown in the JSON preview: only the shared ones, without who shares them
 export function receiptRequestItems(items: ReceiptItem[]) {
   return receiptTotals(items).sharedItems.map(({ name, quantity, unit_price }) => ({
     name,
@@ -43,13 +48,15 @@ export function receiptRequestItemsWithAssignees(
 
 // Same rule as the backend (createFromReceipt): every product is its own expense, split exactly
 // between the people who share it (see splitExpense). Whoever pays never owes anything to
-// themselves. The debts are what each person owes in total, adding up all their products
+// themselves. `debts` is what each roommate owes the payer; `shares` is each active participant's
+// share across the shared products (including the payer when they participate).
 export function receiptDebts(
   items: ReceiptItem[],
   assignedOf: (item: ReceiptItem) => string[],
   payerId: string,
 ) {
   const debts = new Map<string, number>();
+  const shares = new Map<string, number>();
   let unassignedCents = 0;
   let totalCents = 0;
   for (const item of items) {
@@ -57,16 +64,24 @@ export function receiptDebts(
     const cents = Math.round(Number(item.unit_price) * 100) * item.quantity;
     totalCents += cents;
     const ids = [...new Set(assignedOf(item))];
-    if (ids.length === 0) unassignedCents += cents;
+    if (ids.length === 0) {
+      unassignedCents += cents;
+      continue;
+    }
 
-    for (const [id, owed] of splitExpense(cents, payerId, ids).debts) {
+    const split = splitExpense(cents, payerId, ids);
+    for (const [id, owed] of split.debts) {
       debts.set(id, (debts.get(id) ?? 0) + owed);
+      shares.set(id, (shares.get(id) ?? 0) + owed);
+    }
+    if (split.payerParticipates && split.payerCents > 0) {
+      shares.set(payerId, (shares.get(payerId) ?? 0) + split.payerCents);
     }
   }
-  return { debts, totalCents, unassignedCents };
+  return { debts, shares, totalCents, unassignedCents };
 }
 
-const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
+const formatEuro = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')}€`;
 
 // Friendly message for the user. The backend rejects prices/quantities/products over the
 // limit with a 400 that names the field (e.g. "items.0.quantity must not be greater than 999")
@@ -76,30 +91,37 @@ export function receiptErrorMessage(e: unknown) {
   return isLimitError ? LIMIT_MESSAGE : errorMessage(e);
 }
 
-// Second step of a ticket: choose, product by product, who shares it, and create the expense.
-// The current user pays. A product nobody is marked on stays with whoever pays: it counts in
-// the ticket total but generates no debt.
-// Used by escanearticket and by /dev?tab=scanner
+// Ticket confirmation & split view matching the Bellas Artes TICKET design:
+// - Summary card with receipt title, total amount, and payer
+// - PARTICIPANTES list with color-coded rows that toggle equal sharing across the ticket
+// - Optional expandable per-product assignment and link to edit individual products
 export function ReceiptSplit({
   apartmentId,
   items,
+  title,
+  missingPrices = 0,
+  onEditItems,
   onCreated,
   onError,
 }: {
   apartmentId: string;
   items: ReceiptItem[];
+  title?: string | null;
+  missingPrices?: number;
+  onEditItems?: () => void;
   onCreated: (expense: ReceiptExpense) => void;
   onError: (e: unknown) => void;
 }) {
   const [members, setMembers] = useState<Member[]>([]);
   // Explicit choices per product id; a product without an entry uses the default (see assignedOf)
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
+  const [showPerProduct, setShowPerProduct] = useState(false);
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const payer = members.find(({ isCurrentUser }) => isCurrentUser);
   const allIds = members.map(({ id }) => id);
-  // Default: products ticked as shared in the previous step go to everyone, the rest to the payer
+  // Default: products ticked as shared go to everyone, the rest stay with the payer
   const assignedOf = (item: ReceiptItem) => assignments[item.id] ?? (item.shared ? allIds : []);
 
   useEffect(() => {
@@ -118,13 +140,15 @@ export function ReceiptSplit({
         if (!cancelled) setLoadingMembers(false);
       }
     })();
-    // Ignores the answer if the component is gone (or /dev changed the apartment) meanwhile
     return () => {
       cancelled = true;
     };
   }, [apartmentId, onError]);
 
-  const toggleMember = (item: ReceiptItem, memberId: string) => {
+  const pricedItems = items.filter((item) => item.unit_price !== null);
+  const sharedPricedItems = pricedItems.filter((item) => item.shared);
+
+  const toggleMemberForItem = (item: ReceiptItem, memberId: string) => {
     const current = assignedOf(item);
     setAssignments((previous) => ({
       ...previous,
@@ -134,12 +158,46 @@ export function ReceiptSplit({
     }));
   };
 
-  const pricedItems = items.filter((item) => item.unit_price !== null);
-  const { debts, totalCents, unassignedCents } = payer
+  // Tapping a row in PARTICIPANTES adds or removes that member across all shared items
+  const toggleParticipantAcrossTicket = (memberId: string) => {
+    const targetItems = sharedPricedItems.length > 0 ? sharedPricedItems : pricedItems;
+    const isCurrentlyAssigned = targetItems.some((item) => assignedOf(item).includes(memberId));
+    setAssignments((previous) => {
+      const next = { ...previous };
+      for (const item of targetItems) {
+        const current = previous[item.id] ?? (item.shared ? allIds : []);
+        next[item.id] = isCurrentlyAssigned
+          ? current.filter((id) => id !== memberId)
+          : current.includes(memberId)
+            ? current
+            : [...current, memberId];
+      }
+      return next;
+    });
+  };
+
+  const { debts, shares, totalCents, unassignedCents } = payer
     ? receiptDebts(pricedItems, assignedOf, payer.id)
-    : { debts: new Map<string, number>(), totalCents: 0, unassignedCents: 0 };
+    : {
+        debts: new Map<string, number>(),
+        shares: new Map<string, number>(),
+        totalCents: 0,
+        unassignedCents: 0,
+      };
+
+  const sharedTotalCents = Math.max(0, totalCents - unassignedCents);
+  const summaryTotalCents = sharedTotalCents > 0 ? sharedTotalCents : totalCents;
+  const payerFirstName = payer ? payer.full_name.trim().split(' ')[0] : 'ti';
+  const payerIndex = payer ? members.findIndex((m) => m.id === payer.id) : -1;
+  const summaryTone = tone(
+    payerIndex >= 0 ? MEMBER_COLORS[payerIndex % MEMBER_COLORS.length] : 'orange',
+  );
 
   const createExpense = async () => {
+    if (missingPrices > 0) {
+      onError(new Error('Completa los precios que faltan antes de guardar el gasto.'));
+      return;
+    }
     if (debts.size === 0) {
       onError(new Error('Asigna al menos un producto a otra persona para repartir el gasto.'));
       return;
@@ -163,163 +221,424 @@ export function ReceiptSplit({
     }
   };
 
-  const memberLabel = (member: Member) =>
+  const memberFirstName = (member: Member) =>
     member.isCurrentUser ? 'Yo' : member.full_name.trim().split(' ')[0];
 
   return (
-    <>
-      <Text style={styles.label}>¿Quién comparte cada producto?</Text>
+    <View style={styles.root}>
+      {/* Summary card matching Bellas Artes TICKET design */}
+      <View
+        style={[
+          styles.summaryCard,
+          { backgroundColor: summaryTone.background, borderColor: summaryTone.border },
+        ]}>
+        <View style={styles.summaryLeft}>
+          <Text numberOfLines={1} style={styles.summaryTitle}>
+            {title?.trim() || 'Ticket compartido'}
+          </Text>
+          {unassignedCents > 0 ? (
+            <Text style={styles.summaryOwnNote}>+ {formatEuro(unassignedCents)} solo tuyo</Text>
+          ) : null}
+        </View>
+        <View style={styles.summaryRight}>
+          <Text style={styles.summaryAmount}>-{formatEuro(summaryTotalCents)}</Text>
+          <Text numberOfLines={1} style={styles.summaryPayer}>
+            pagado por {payerFirstName}
+          </Text>
+        </View>
+      </View>
+
+      {missingPrices > 0 && onEditItems ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEditItems}
+          style={({ pressed }) => [styles.missingBanner, pressed && styles.pressed]}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={18} color={C.error} />
+          <Text style={styles.missingBannerText}>
+            {missingPrices === 1
+              ? 'Falta el precio de 1 producto. Toca para completarlo.'
+              : `Falta el precio de ${missingPrices} productos. Toca para completarlos.`}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Text style={styles.sectionHeading}>PARTICIPANTES</Text>
+
       {loadingMembers ? (
-        <LoadingIndicator color={Palette.primary} />
+        <View style={styles.loadingWrap}>
+          <LoadingIndicator color={Jomis.lime} />
+        </View>
       ) : members.length < 2 ? (
         <Text style={styles.empty}>No hay más miembros en este piso para repartir el gasto.</Text>
       ) : (
-        pricedItems.map((item) => {
-          const assigned = assignedOf(item);
-          return (
-            <View key={item.id} style={styles.itemCard}>
-              <View style={styles.itemHeader}>
-                <Text style={styles.itemName} numberOfLines={2}>
-                  {item.quantity > 1 ? `${item.quantity} × ` : ''}
-                  {item.name}
+        <View style={styles.participantsList}>
+          {members.map((member, index) => {
+            const colorKey = MEMBER_COLORS[index % MEMBER_COLORS.length];
+            const memberTone = tone(colorKey);
+            const shareCents = shares.get(member.id) ?? 0;
+            const active =
+              shareCents > 0 || pricedItems.some((item) => assignedOf(item).includes(member.id));
+            const initial = member.full_name.trim().charAt(0).toUpperCase() || '?';
+
+            return (
+              <Pressable
+                key={member.id}
+                accessibilityRole="checkbox"
+                aria-checked={active}
+                accessibilityLabel={`${member.full_name}${active ? `, -${formatEuro(shareCents)}` : ''}`}
+                onPress={() => toggleParticipantAcrossTicket(member.id)}
+                style={({ pressed }) => [
+                  styles.participantRow,
+                  active
+                    ? {
+                        backgroundColor: memberTone.background,
+                        borderColor: memberTone.border,
+                      }
+                    : styles.participantRowInactive,
+                  pressed && styles.pressed,
+                ]}>
+                {member.avatar_url ? (
+                  <Image
+                    source={{ uri: member.avatar_url }}
+                    style={[styles.avatar, !active && styles.avatarInactive]}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.avatarPlaceholder,
+                      {
+                        backgroundColor: active ? PersonColors[colorKey] : '#3F3F3F',
+                      },
+                    ]}>
+                    <Text style={styles.avatarInitial}>{initial}</Text>
+                  </View>
+                )}
+
+                <Text
+                  numberOfLines={1}
+                  style={[styles.participantName, !active && styles.participantNameInactive]}>
+                  {member.full_name}
                 </Text>
-                <Text style={styles.itemPrice}>
-                  {euros(Math.round(Number(item.unit_price) * 100) * item.quantity)}
-                </Text>
-              </View>
-              <View style={styles.chips}>
-                {members.map((member) => {
-                  const selected = assigned.includes(member.id);
-                  return (
-                    <Pressable
-                      key={member.id}
-                      onPress={() => toggleMember(item, member.id)}
-                      accessibilityLabel={`${memberLabel(member)}: ${item.name}`}
-                      accessibilityRole="checkbox"
-                      aria-checked={selected}
-                      style={[styles.chip, selected && styles.chipSelected]}>
-                      {member.avatar_url ? (
-                        <Image source={{ uri: member.avatar_url }} style={styles.memberAvatar} />
-                      ) : (
-                        <View style={styles.memberAvatarPlaceholder}>
-                          <Text style={styles.memberAvatarText}>
+
+                {active && shareCents > 0 ? (
+                  <Text style={styles.participantAmount}>-{formatEuro(shareCents)}</Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Secondary actions preserving full product review & per-product split */}
+      <View style={styles.toolsRow}>
+        {onEditItems ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onEditItems}
+            style={({ pressed }) => [styles.toolChip, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="format-list-bulleted" size={16} color={C.text} />
+            <Text style={styles.toolChipText}>Productos ({items.length})</Text>
+          </Pressable>
+        ) : null}
+
+        {members.length >= 2 && pricedItems.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            aria-expanded={showPerProduct}
+            onPress={() => setShowPerProduct((prev) => !prev)}
+            style={({ pressed }) => [
+              styles.toolChip,
+              showPerProduct && styles.toolChipActive,
+              pressed && styles.pressed,
+            ]}>
+            <MaterialCommunityIcons
+              name={showPerProduct ? 'chevron-up' : 'tune-variant'}
+              size={16}
+              color={showPerProduct ? Jomis.lime : C.text}
+            />
+            <Text style={[styles.toolChipText, showPerProduct && styles.toolChipTextActive]}>
+              Repartir por producto
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {showPerProduct && members.length >= 2 ? (
+        <View style={styles.perProductList}>
+          {pricedItems.map((item) => {
+            const assigned = assignedOf(item);
+            const itemCents = Math.round(Number(item.unit_price) * 100) * item.quantity;
+            return (
+              <View key={item.id} style={styles.itemCard}>
+                <View style={styles.itemHeader}>
+                  <Text style={styles.itemName} numberOfLines={2}>
+                    {item.quantity > 1 ? `${item.quantity} × ` : ''}
+                    {item.name}
+                  </Text>
+                  <Text style={styles.itemPrice}>{formatEuro(itemCents)}</Text>
+                </View>
+                <View style={styles.chips}>
+                  {members.map((member, index) => {
+                    const selected = assigned.includes(member.id);
+                    const colorKey = MEMBER_COLORS[index % MEMBER_COLORS.length];
+                    const chipTone = tone(colorKey);
+                    return (
+                      <Pressable
+                        key={member.id}
+                        onPress={() => toggleMemberForItem(item, member.id)}
+                        accessibilityLabel={`${memberFirstName(member)}: ${item.name}`}
+                        accessibilityRole="checkbox"
+                        aria-checked={selected}
+                        style={[
+                          styles.chip,
+                          selected && {
+                            borderColor: chipTone.border,
+                            backgroundColor: chipTone.background,
+                          },
+                        ]}>
+                        <View
+                          style={[
+                            styles.chipDot,
+                            { backgroundColor: selected ? PersonColors[colorKey] : '#555555' },
+                          ]}>
+                          <Text style={styles.chipDotText}>
                             {member.full_name.trim().charAt(0).toUpperCase() || '?'}
                           </Text>
                         </View>
-                      )}
-                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                        {memberLabel(member)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                          {memberFirstName(member)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {assigned.length === 0 ? (
+                  <Text style={styles.itemHint}>Sin marcar: queda a cuenta de quien paga</Text>
+                ) : null}
               </View>
-              {assigned.length === 0 ? (
-                <Text style={styles.itemHint}>Sin marcar: queda a cuenta de quien paga</Text>
-              ) : null}
-            </View>
-          );
-        })
-      )}
-      <View style={styles.splitSummaryBox}>
-        <Text style={styles.splitSummary}>Tú pagas el ticket: {euros(totalCents)}</Text>
-        {members
-          .filter(({ id }) => debts.has(id))
-          .map((member) => (
-            <Text key={member.id} style={styles.splitLine}>
-              {member.full_name} te debe {euros(debts.get(member.id) ?? 0)}
-            </Text>
-          ))}
-        {unassignedCents > 0 ? (
-          <Text style={styles.splitLine}>Sin repartir (a tu cuenta): {euros(unassignedCents)}</Text>
-        ) : null}
-      </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       <Pressable
+        accessibilityRole="button"
         onPress={createExpense}
         disabled={saving || loadingMembers}
-        style={styles.primaryButton}>
+        style={({ pressed }) => [
+          styles.saveButton,
+          (pressed || saving || loadingMembers) && styles.pressed,
+        ]}>
         {saving ? (
-          <LoadingIndicator color={Palette.onPrimary} />
+          <LoadingIndicator color={Jomis.onLime} />
         ) : (
-          <>
-            <Text style={styles.primaryButtonText}>Crear gasto compartido</Text>
-            <MaterialCommunityIcons name="check" size={20} color={Palette.onPrimary} />
-          </>
+          <Text style={styles.saveButtonText}>Guardar gasto</Text>
         )}
       </Pressable>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { marginTop: 5, fontSize: 13, fontWeight: '800', color: Palette.text },
-  empty: { fontSize: 14, color: Palette.textSecondary },
+  root: { gap: 16 },
+  summaryCard: {
+    minHeight: 66,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 33,
+    borderWidth: 1,
+  },
+  summaryLeft: { flex: 1, minWidth: 0, gap: 2 },
+  summaryTitle: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    color: C.text,
+  },
+  summaryOwnNote: {
+    fontFamily: FONT,
+    fontSize: 11,
+    color: C.secondary,
+  },
+  summaryRight: { flexShrink: 0, alignItems: 'flex-end' },
+  summaryAmount: {
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: '400',
+    lineHeight: 22,
+    color: C.text,
+  },
+  summaryPayer: {
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: '300',
+    color: C.secondary,
+  },
+  missingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.error,
+    backgroundColor: 'rgba(255, 138, 128, 0.12)',
+  },
+  missingBannerText: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.error,
+  },
+  sectionHeading: {
+    marginTop: 8,
+    fontFamily: FONT,
+    fontSize: 22,
+    fontWeight: '500',
+    color: C.text,
+  },
+  loadingWrap: { paddingVertical: 20, alignItems: 'center' },
+  empty: { fontFamily: FONT, fontSize: 14, color: C.secondary },
+  participantsList: { gap: 12 },
+  participantRow: {
+    height: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 12,
+    paddingRight: 20,
+    borderWidth: 1,
+    borderRadius: 27,
+  },
+  participantRowInactive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  avatarInactive: { opacity: 0.35 },
+  avatarPlaceholder: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '600',
+    color: Jomis.background,
+  },
+  participantName: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '400',
+    color: C.text,
+  },
+  participantNameInactive: { color: '#5F5F5F' },
+  participantAmount: {
+    fontFamily: FONT,
+    fontSize: 17,
+    fontWeight: '400',
+    color: C.text,
+  },
+  toolsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 2,
+  },
+  toolChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: Jomis.surfaceBehind,
+  },
+  toolChipActive: {
+    borderColor: 'rgba(231, 254, 84, 0.55)',
+    backgroundColor: 'rgba(231, 254, 84, 0.08)',
+  },
+  toolChipText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    color: C.text,
+  },
+  toolChipTextActive: { color: Jomis.lime },
+  perProductList: { gap: 10 },
   itemCard: {
     gap: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 14,
-    backgroundColor: Palette.surface,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 20,
+    backgroundColor: Jomis.surfaceBehind,
   },
   itemHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  itemName: { flex: 1, fontSize: 15, fontWeight: '700', color: Palette.text },
-  itemPrice: { fontSize: 15, fontWeight: '800', color: Palette.text },
-  itemHint: { fontSize: 12, color: Palette.textSecondary },
+  itemName: { flex: 1, fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.text },
+  itemPrice: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.text },
+  itemHint: { fontFamily: FONT, fontSize: 12, color: C.secondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 6,
+    paddingVertical: 5,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: Palette.border,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: 999,
-    backgroundColor: Palette.background,
+    backgroundColor: Jomis.background,
   },
-  chipSelected: { borderColor: Palette.primary, backgroundColor: Palette.mint },
-  chipText: { fontSize: 13, fontWeight: '600', color: Palette.textSecondary },
-  chipTextSelected: { color: Palette.text, fontWeight: '800' },
-  memberAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
-  memberAvatarPlaceholder: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Palette.peach,
+  chipDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  memberAvatarText: {
-    fontSize: 12,
+  chipDotText: {
+    fontFamily: FONT,
+    fontSize: 10,
     fontWeight: '700',
-    color: Palette.text,
+    color: Jomis.background,
   },
-  splitSummaryBox: {
-    gap: 4,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: Palette.mint,
-  },
-  splitSummary: { fontSize: 14, fontWeight: '800', color: Palette.text },
-  splitLine: { fontSize: 13, color: Palette.text },
-  primaryButton: {
-    minHeight: 52,
-    flexDirection: 'row',
+  chipText: { fontFamily: FONT, fontSize: 12, fontWeight: '400', color: C.secondary },
+  chipTextSelected: { color: C.text, fontWeight: '500' },
+  saveButton: {
+    alignSelf: 'center',
+    minWidth: 184,
+    height: 44,
+    paddingHorizontal: 28,
+    marginTop: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 8,
-    borderRadius: 16,
-    backgroundColor: Palette.primary,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
+    ...LIME_GLOW,
   },
-  primaryButtonText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Palette.onPrimary,
+  saveButtonText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: Jomis.onLime,
   },
+  pressed: { opacity: 0.78 },
 });

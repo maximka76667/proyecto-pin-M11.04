@@ -1,12 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScanProgress, ScanStep } from '@/components/scan-progress';
-import { Palette } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
+import { Theme as Jomis } from '@/constants/theme';
 import { ApiError, apiUpload, ConnectionError, ScannedTicket } from '@/lib/api';
 
+const FONT = 'Aspekta';
 type Source = 'camera' | 'library';
 
 export const SCANNER_UNAVAILABLE =
@@ -57,25 +60,39 @@ export async function scanTicketWithFallback(
   }
 }
 
-// Camera / gallery buttons that read a receipt. Used by the review screen and by /dev.
-// compact: one small row, for scanning again from the product list
+// Camera / gallery buttons that read a receipt.
+// compact: one small dark pill bar, for scanning again from the product review or ticket screen
 export function TicketScanner({
   onScanned,
   onError,
+  onScanningChange,
   compact = false,
 }: {
   onScanned: (ticket: ScannedTicket, image: ImagePicker.ImagePickerAsset) => void;
   onError: (e: unknown) => void;
+  onScanningChange?: (scanning: boolean) => void;
   compact?: boolean;
 }) {
   // null = not scanning; otherwise which reader the app is waiting for
   const [step, setStep] = useState<ScanStep | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const pick = async (source: Source) => {
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
+          // Si ya se denegó, el móvil no vuelve a preguntar: solo se puede activar en sus ajustes
+          if (!permission.canAskAgain && Platform.OS !== 'web') {
+            Alert.alert(
+              'Permiso de cámara',
+              'Para hacer la foto del ticket, activa el permiso de la cámara en los ajustes.',
+              [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Abrir ajustes', onPress: () => void Linking.openSettings() },
+              ],
+            );
+          }
           onError(new Error('Necesitamos permiso para usar la cámara.'));
           return;
         }
@@ -89,27 +106,39 @@ export function TicketScanner({
       const asset = picked.assets?.[0];
       if (picked.canceled || !asset) return;
 
+      setPreviewUri(asset.uri);
+      onScanningChange?.(true);
       onScanned(await scanTicketWithFallback(asset, setStep), asset);
     } catch (e) {
       onError(e);
     } finally {
       setStep(null);
+      setPreviewUri(null);
+      onScanningChange?.(false);
     }
   };
 
-  if (step) return <ScanProgress key={step} step={step} />;
+  if (step) return <ScanProgress key={step} step={step} imageUri={previewUri} />;
 
   if (compact) {
     return (
       <View style={styles.compactRow}>
         <Text style={styles.compactLabel}>Volver a escanear</Text>
-        <Pressable onPress={() => pick('camera')} hitSlop={8} style={styles.compactButton}>
-          <MaterialCommunityIcons name="camera-outline" size={18} color={Palette.primary} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => pick('camera')}
+          hitSlop={8}
+          style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
+          <MaterialCommunityIcons name="camera-outline" size={16} color={Jomis.lime} />
           <Text style={styles.compactButtonText}>Foto</Text>
         </Pressable>
-        <Pressable onPress={() => pick('library')} hitSlop={8} style={styles.compactButton}>
-          <MaterialCommunityIcons name="image-outline" size={18} color={Palette.primary} />
-          <Text style={styles.compactButtonText}>Galería</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => pick('library')}
+          hitSlop={8}
+          style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
+          <MaterialCommunityIcons name="image-outline" size={16} color={C.text} />
+          <Text style={styles.compactGalleryText}>Galería</Text>
         </Pressable>
       </View>
     );
@@ -117,43 +146,128 @@ export function TicketScanner({
 
   return (
     <View style={styles.buttons}>
-      <Pressable onPress={() => pick('camera')} style={styles.primaryButton}>
-        <MaterialCommunityIcons name="camera-outline" size={20} color={Palette.onPrimary} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Hacer foto"
+        onPress={() => pick('camera')}
+        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
         <Text style={styles.primaryButtonText}>Hacer foto</Text>
+        <View style={styles.primaryIconBadge}>
+          <MaterialCommunityIcons name="camera-outline" size={20} color={Jomis.onLime} />
+        </View>
       </Pressable>
-      <Pressable onPress={() => pick('library')} style={styles.secondaryButton}>
-        <MaterialCommunityIcons name="image-outline" size={20} color={Palette.primary} />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Elegir de la galería"
+        onPress={() => pick('library')}
+        style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
         <Text style={styles.secondaryButtonText}>Elegir de la galería</Text>
+        <View style={styles.secondaryIconBadge}>
+          <MaterialCommunityIcons name="image-outline" size={20} color={C.text} />
+        </View>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  buttons: { gap: 10 },
+  buttons: { gap: 20 },
   primaryButton: {
-    minHeight: 52,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    borderRadius: 16,
-    backgroundColor: Palette.primary,
-  },
-  primaryButtonText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
-  secondaryButton: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    paddingLeft: 24,
+    paddingRight: 11,
+    borderRadius: 30,
     borderWidth: 1,
-    borderColor: Palette.primary,
-    borderRadius: 16,
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
+    ...LIME_GLOW,
   },
-  secondaryButtonText: { fontSize: 15, fontWeight: '800', color: Palette.primary },
-  compactRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 },
-  compactLabel: { flex: 1, fontSize: 12, color: Palette.textSecondary },
-  compactButton: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  compactButtonText: { fontSize: 13, fontWeight: '800', color: Palette.primary },
+  primaryButtonText: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    color: Jomis.onLime,
+  },
+  primaryIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.65)',
+  },
+  secondaryButton: {
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 24,
+    paddingRight: 11,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: Jomis.surfaceBehind,
+  },
+  secondaryButtonText: {
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: '400',
+    color: C.text,
+  },
+  secondaryIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+  },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: Jomis.surfaceBehind,
+  },
+  compactLabel: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 12,
+    color: C.secondary,
+  },
+  compactButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: Jomis.surface,
+  },
+  compactButtonText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: Jomis.lime,
+  },
+  compactGalleryText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    color: C.text,
+  },
+  pressed: { opacity: 0.78 },
 });
