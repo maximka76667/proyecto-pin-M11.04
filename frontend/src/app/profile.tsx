@@ -4,6 +4,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Modal,
   Platform,
@@ -21,11 +23,16 @@ import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { GlassCircle } from '@/components/glass-circle';
+import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
+import { SlideButton } from '@/components/slide-button';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
 import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
@@ -37,11 +44,15 @@ import { BottomNavSpacer } from '@/components/bottom-nav';
 const FONT = 'Aspekta';
 
 // Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
-const JOM_CARD_HEIGHT = 116;
-const JOM_BUTTON_WIDTH = 124;
-const JOM_BUTTON_HEIGHT = 30;
-const JOM_CORNER = 24;
-const JOM_INSET = 16;
+const JOM_BUTTON_WIDTH = 175;
+const JOM_BUTTON_HEIGHT = 35;
+const JOM_CORNER = 20;
+const JOM_INSET = 20;
+const JOM_TOP = 14;
+// Lo que pueden cubrir de la tarjeta el botón y su estela al deslizarlo, como en Tareas y Gastos
+const JOM_BUTTON_COVER = 0.7;
+// Lo que se reserva a la derecha para el nombre de la casa
+const JOM_NAME_WIDTH = 150;
 
 // Esquinas de la foto del perfil
 const HERO_RADIUS = 28;
@@ -347,22 +358,27 @@ export default function ProfileScreen() {
     }
   };
 
+  if (!profile && !error) return <ProfileSkeleton />;
+
   if (!profile) {
     return (
       <View style={[styles.screen, styles.center]}>
         {error ? (
           <View style={styles.errorContainer}>
             <Text style={styles.error}>{error}</Text>
-            <Pressable
+            <HoverPressable
               accessibilityRole="button"
               onPress={loadProfile}
-              style={({ pressed }) => [styles.limeButton, styles.retry, pressed && styles.pressed]}>
+              style={({ pressed, hovered }) => [
+                styles.limeButton,
+                styles.retry,
+                hovered ? LIME_GLOW_HOVER : LIME_GLOW,
+                pressed && styles.pressed,
+              ]}>
               <Text style={styles.limeButtonText}>Reintentar</Text>
-            </Pressable>
+            </HoverPressable>
           </View>
-        ) : (
-          <LoadingIndicator size="large" color={C.accent} />
-        )}
+        ) : null}
       </View>
     );
   }
@@ -375,7 +391,7 @@ export default function ProfileScreen() {
   const inviteCode = profile.apartments.find(({ id }) => id === household?.id)?.invite_code;
   // Proporción del mockup (1,23 de alto por ancho), sin pasar de media pantalla: en un móvil
   // bajo (iPhone SE) la foto no se come la pantalla
-  const heroHeight = Math.min(Math.min(windowWidth, 480) * 1.23, windowHeight * 0.52);
+  const heroHeight = Math.min(Math.min(windowWidth, 430) * 1.23, windowHeight * 0.52);
 
   const goTo = (href: string) => {
     setMenuOpen(false);
@@ -447,36 +463,40 @@ export default function ProfileScreen() {
 
             {household ? (
               <NotchedCard
-                height={JOM_CARD_HEIGHT}
                 buttonWidth={JOM_BUTTON_WIDTH}
                 buttonHeight={JOM_BUTTON_HEIGHT}
                 cornerRadius={JOM_CORNER}
-                style={styles.jomCard}
-                button={
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push('/members' as Href)}
-                    style={({ pressed }) => [styles.jomisButton, pressed && styles.pressed]}>
-                    <Text style={styles.jomisButtonText}>Ver JOMIS</Text>
-                  </Pressable>
-                }>
-                {({ lowerWidth }) => (
+                button={(cardWidth, offset) => (
+                  // El mismo botón deslizable que «Reasignar» (Tareas) y «Gestionar pagos»
+                  <SlideButton
+                    label="Ver JOMIS"
+                    width={JOM_BUTTON_WIDTH}
+                    height={JOM_BUTTON_HEIGHT}
+                    offset={offset}
+                    travel={Math.max(0, cardWidth * JOM_BUTTON_COVER - JOM_BUTTON_WIDTH)}
+                    onConfirm={() => router.push('/members' as Href)}
+                  />
+                )}>
+                {({ width }) => (
                   <>
                     <Text style={styles.jomLabel}>TU JOM</Text>
+                    {/* La dirección, debajo del título, como el mensaje del balance en Gastos */}
+                    {household.address ? (
+                      <Text
+                        style={[
+                          styles.jomAddress,
+                          { maxWidth: Math.max(0, width - JOM_INSET - JOM_NAME_WIDTH) },
+                        ]}
+                        numberOfLines={2}>
+                        {household.address}
+                      </Text>
+                    ) : null}
                     <Text
-                      style={styles.jomName}
+                      style={[styles.jomName, { maxWidth: JOM_NAME_WIDTH }]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.5}>
                       {household.name}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.jomAddress,
-                        { width: Math.max(0, lowerWidth - JOM_INSET * 2) },
-                      ]}
-                      numberOfLines={1}>
-                      {household.address ?? ''}
                     </Text>
                   </>
                 )}
@@ -752,7 +772,8 @@ function GlassPill({ children }: { children: ReactNode }) {
   return <View style={[styles.rolePill, styles.rolePillFallback]}>{children}</View>;
 }
 
-// Fila en píldora del diseño (Documentos y menú ⋮), con el círculo › a la derecha
+// Fila en píldora del diseño (Documentos y menú ⋮), con el círculo › a la derecha: el mismo
+// círculo de cristal que las tarjetas de Tareas, que pasa a lima con el ratón encima o al pulsar
 function PillRow({
   label,
   onPress,
@@ -762,18 +783,62 @@ function PillRow({
   onPress: () => void;
   danger?: boolean;
 }) {
+  const [active] = useState(() => new Animated.Value(0));
+  const animate = (value: number) =>
+    Animated.timing(active, {
+      toValue: value,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       onPress={onPress}
+      onHoverIn={() => animate(1)}
+      onHoverOut={() => animate(0)}
+      onPressIn={() => animate(1)}
+      onPressOut={() => animate(0)}
       style={({ pressed }) => [styles.pillRow, pressed && styles.pressed]}>
       <Text style={[styles.pillText, danger && { color: C.error }]} numberOfLines={1}>
         {label}
       </Text>
-      <View style={styles.pillChevron}>
-        <MaterialCommunityIcons name="chevron-right" size={18} color={C.text} />
-      </View>
-    </Pressable>
+      <GlassCircle glyph="chevron" size={30} active={active} />
+    </HoverPressable>
+  );
+}
+
+// El perfil mientras carga: la foto, el título, la tarjeta de la casa y las dos filas de
+// documentos, en gris
+function ProfileSkeleton() {
+  const { width, height } = useWindowDimensions();
+  const heroHeight = Math.min(Math.min(width, 430) * 1.23, height * 0.52);
+  return (
+    <View style={styles.screen}>
+      <Skeleton label="Cargando perfil" style={styles.column}>
+        <SkeletonBlock style={[styles.skeletonHero, { height: heroHeight }]} />
+        <View style={styles.content}>
+          <View>
+            <SkeletonBlock style={styles.skeletonTitle} />
+            <SkeletonBlock style={styles.skeletonSubtitle} />
+          </View>
+          <NotchedCard
+            buttonWidth={JOM_BUTTON_WIDTH}
+            buttonHeight={JOM_BUTTON_HEIGHT}
+            cornerRadius={JOM_CORNER}
+            button={<SkeletonBlock style={styles.skeletonButton} />}>
+            <SkeletonBlock style={styles.skeletonJomLabel} />
+            <SkeletonBlock style={styles.skeletonJomAddress} />
+            <SkeletonBlock style={styles.skeletonJomName} />
+          </NotchedCard>
+          <View style={styles.documents}>
+            <SkeletonBlock style={styles.skeletonSection} />
+            <SkeletonBlock style={styles.skeletonPill} />
+            <SkeletonBlock style={styles.skeletonPill} />
+          </View>
+        </View>
+      </Skeleton>
+    </View>
   );
 }
 
@@ -781,7 +846,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   scroll: { flexGrow: 1, paddingBottom: 120 },
-  column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: 430, alignSelf: 'center' },
   pressed: { opacity: 0.7 },
 
   hero: {
@@ -862,73 +927,60 @@ const styles = StyleSheet.create({
     color: C.onPrimary,
   },
 
-  content: { paddingHorizontal: 18, paddingTop: 20, gap: 26 },
+  content: { paddingHorizontal: 20, paddingTop: 20, gap: 22 },
   title: {
     fontFamily: FONT,
-    fontSize: 44,
-    lineHeight: 50,
-    fontWeight: '700',
+    fontSize: 50,
+    lineHeight: 56,
+    fontWeight: '600',
     letterSpacing: -0.5,
     color: C.text,
   },
   subtitle: {
     fontFamily: FONT,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 18,
+    lineHeight: 22,
     fontWeight: '400',
     color: C.text,
   },
 
-  jomCard: { marginTop: 6 },
   jomLabel: {
-    position: 'absolute',
-    top: 14,
-    left: JOM_INSET,
+    marginTop: JOM_TOP,
+    marginLeft: JOM_INSET,
     fontFamily: FONT,
-    fontSize: 19,
-    fontWeight: '600',
-    color: C.text,
-  },
-  jomName: {
-    position: 'absolute',
-    top: 33,
-    right: JOM_INSET,
-    left: '35%',
-    textAlign: 'right',
-    fontFamily: FONT,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '300',
+    fontSize: 24,
+    fontWeight: '500',
+    lineHeight: 34,
+    letterSpacing: -0.3,
     color: C.text,
   },
   jomAddress: {
-    position: 'absolute',
-    left: JOM_INSET,
-    bottom: 12,
+    marginLeft: JOM_INSET,
     fontFamily: FONT,
-    fontSize: 11,
-    fontWeight: '400',
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 18,
+    color: C.secondary,
+  },
+  jomName: {
+    position: 'absolute',
+    top: 36,
+    right: JOM_INSET,
+    textAlign: 'right',
+    fontFamily: FONT,
+    fontSize: 36,
+    lineHeight: 44,
+    fontWeight: '300',
     color: C.text,
   },
-  jomisButton: {
-    flex: 1,
-    borderRadius: JOM_BUTTON_HEIGHT / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.accent,
-    borderWidth: 1,
-    borderColor: Theme.limeBorder,
-  },
-  jomisButtonText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
 
-  documents: { gap: 14, marginTop: 10 },
+  documents: { gap: 14 },
   sectionTitle: {
     fontFamily: FONT,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '400',
+    letterSpacing: -0.3,
     color: C.text,
-    marginBottom: 2,
   },
   pillRow: {
     minHeight: 46,
@@ -943,14 +995,33 @@ const styles = StyleSheet.create({
     borderColor: C.border,
   },
   pillText: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
-  pillChevron: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Theme.roundButton,
+  skeletonHero: {
+    width: '100%',
+    borderRadius: 0,
+    borderBottomLeftRadius: HERO_RADIUS,
+    borderBottomRightRadius: HERO_RADIUS,
   },
+  skeletonTitle: { width: 180, height: 40, borderRadius: 12, marginTop: 8 },
+  skeletonSubtitle: { width: 220, height: 12, borderRadius: 6, marginTop: 12 },
+  skeletonButton: { width: '100%', height: '100%', borderRadius: 18 },
+  skeletonJomLabel: {
+    width: 110,
+    height: 20,
+    borderRadius: 10,
+    marginTop: JOM_TOP + 7,
+    marginLeft: JOM_INSET,
+  },
+  skeletonJomAddress: { width: 130, marginTop: 12, marginLeft: JOM_INSET },
+  skeletonJomName: {
+    position: 'absolute',
+    top: JOM_TOP + 30,
+    right: JOM_INSET,
+    width: 110,
+    height: 30,
+    borderRadius: 10,
+  },
+  skeletonSection: { width: 150, height: 20, borderRadius: 10 },
+  skeletonPill: { height: 46, borderRadius: 23 },
 
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Overlay.backdrop },
   sheet: {
