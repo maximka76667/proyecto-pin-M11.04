@@ -13,8 +13,6 @@ import { TransactionsService } from '../transactions/transactions.service';
 // UT1017 · Administrar / salir de una casa. El administrador de una casa es su landlord_id, que
 // create() rellena con quien la crea. Cada casa tiene un único administrador
 export const ANTES_DA_EL_ROL = 'Antes de salir, da el rol de administrador a otro miembro';
-export const UNICA_PERSONA =
-  'Eres la única persona de la casa: no puedes abandonarla, tendrías que eliminarla';
 export const CON_DEUDAS = 'No puedes abandonar la casa con deudas pendientes';
 export const SOLO_ADMIN_DA_EL_ROL =
   'Solo el administrador de la casa puede dar el rol de administrador';
@@ -40,12 +38,17 @@ export class ApartmentMembershipService {
     await asegurarMiembro(this.prisma, apartmentId, userId);
 
     // PA-1017.04: el administrador no sale sin dar antes su rol. Si es la única persona de la
-    // casa no puede dárselo a nadie: tendría que eliminarla
+    // casa no hay a quién dárselo: la casa se borra y sale. No se miran las deudas, porque ya no
+    // queda nadie con quien saldarlas y se quedaría atrapado en la casa
     if (await this.esAdministrador(apartmentId, userId)) {
       const personas = await this.prisma.userApartment.count({
         where: { apartment_id: apartmentId },
       });
-      throw new ConflictException(personas > 1 ? ANTES_DA_EL_ROL : UNICA_PERSONA);
+      if (personas > 1) {
+        throw new ConflictException(ANTES_DA_EL_ROL);
+      }
+      await this.eliminarCasa(apartmentId);
+      return { apartment_id: apartmentId, deleted: true };
     }
 
     // PA-1017.03: con dinero por pagar o por cobrar, o con un pago aún sin confirmar, no sale
@@ -135,6 +138,20 @@ export class ApartmentMembershipService {
       await tx.userApartment.deleteMany({
         where: { user_id: userId, apartment_id: apartmentId },
       });
+    });
+  }
+
+  // La última persona sale de la casa: se borra entera. Lo que el esquema no borra en cascada
+  // (gastos, tickets, tareas y sus turnos) va antes, en este orden; al borrar los turnos caen sus
+  // puntos, avisos e intercambios, y al borrar la casa, los miembros, notas y documentos
+  private async eliminarCasa(apartmentId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.transaction.deleteMany({ where: { apartment_id: apartmentId } });
+      await tx.expense.deleteMany({ where: { apartment_id: apartmentId } });
+      await tx.receipt.deleteMany({ where: { apartment_id: apartmentId } });
+      await tx.taskAssignment.deleteMany({ where: { task: { apartment_id: apartmentId } } });
+      await tx.task.deleteMany({ where: { apartment_id: apartmentId } });
+      await tx.apartment.delete({ where: { id: apartmentId } });
     });
   }
 

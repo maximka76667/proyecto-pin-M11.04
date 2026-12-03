@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Jomis } from '@/constants/jomis';
+import { Theme } from '@/constants/theme';
 import { Apartment, api, errorMessage } from '@/lib/api';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
@@ -202,7 +202,7 @@ function DarkField({ label, ...inputProps }: { label: string } & TextInputProps)
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={Jomis.textSecondary}
+        placeholderTextColor={Theme.textSecondary}
         style={styles.input}
         {...inputProps}
       />
@@ -224,7 +224,7 @@ function extractInviteCode(value: string) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Jomis.background,
+    backgroundColor: Theme.background,
   },
   container: {
     flexGrow: 1,
@@ -240,12 +240,12 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Jomis.lime,
-    backgroundColor: Jomis.surface,
+    borderColor: Theme.lime,
+    backgroundColor: Theme.surface,
   },
   noticeText: {
     fontFamily: FONT,
-    color: Jomis.text,
+    color: Theme.text,
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    color: Jomis.lime,
+    color: Theme.lime,
   },
   title: {
     fontFamily: FONT,
@@ -268,19 +268,19 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -1,
     textTransform: 'uppercase',
-    color: Jomis.text,
+    color: Theme.text,
   },
   subtitle: {
     fontFamily: FONT,
     fontSize: 16,
     lineHeight: 22,
-    color: Jomis.text,
+    color: Theme.text,
   },
   segmented: {
     flexDirection: 'row',
     marginHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: Jomis.border,
+    backgroundColor: Theme.border,
   },
   segment: {
     flex: 1,
@@ -293,14 +293,14 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   segmentSelected: {
-    backgroundColor: Jomis.lime,
-    borderColor: Jomis.limeBorder,
+    backgroundColor: Theme.lime,
+    borderColor: Theme.limeBorder,
   },
   segmentText: {
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '500',
-    color: Jomis.onLime,
+    color: Theme.onLime,
   },
   form: {
     gap: 24,
@@ -312,23 +312,23 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 15,
     fontWeight: '700',
-    color: Jomis.text,
+    color: Theme.text,
   },
   input: {
     height: 48,
     paddingHorizontal: 18,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: Jomis.border,
-    backgroundColor: Jomis.surface,
+    borderColor: Theme.border,
+    backgroundColor: Theme.surface,
     fontFamily: FONT,
     fontSize: 15,
-    color: Jomis.text,
+    color: Theme.text,
   },
   error: {
     fontFamily: FONT,
     fontSize: 14,
-    color: Jomis.error,
+    color: Theme.textError,
   },
   spacer: {
     flex: 1,
@@ -342,14 +342,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: Jomis.limeBorder,
-    backgroundColor: Jomis.lime,
+    borderColor: Theme.limeBorder,
+    backgroundColor: Theme.lime,
   },
   buttonText: {
     fontFamily: FONT,
     fontSize: 14,
     fontWeight: '600',
-    color: Jomis.onLime,
+    color: Theme.onLime,
   },
   pressed: {
     opacity: 0.85,

@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Jomis, PersonColors, tone, type PersonColor } from '@/constants/jomis';
+import { PersonColors, Theme, tone, type PersonColor } from '@/constants/theme';
 
 // Ilustraciones de las pantallas de bienvenida del tutorial (UT1148). Las tres comparten la
 // estética del diseño JOMIS (tarjetas oscuras con borde gris, Aspekta, flechas a mano alzada e
@@ -14,8 +14,8 @@ import { Jomis, PersonColors, tone, type PersonColor } from '@/constants/jomis';
 const CANVAS_WIDTH = 842;
 const CANVAS_HEIGHT = 615;
 // Contornos y textos sobre el fondo oscuro
-const LINE = Jomis.border;
-const INK = Jomis.text;
+const LINE = Theme.border;
+const INK = Theme.text;
 const FONT = 'Aspekta';
 
 type Icon = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -85,7 +85,7 @@ function Card({
 function IconBadge({ icon, left, top }: { icon: Icon; left: number; top: number }) {
   return (
     <View style={[styles.badge, { left, top }]}>
-      <MaterialCommunityIcons name={icon} size={34} color={Jomis.onLime} />
+      <MaterialCommunityIcons name={icon} size={34} color={Theme.onLime} />
     </View>
   );
 }
@@ -103,7 +103,7 @@ function Avatar({
   color?: PersonColor;
   size?: number;
 }) {
-  const fill = active ? Jomis.lime : color ? PersonColors[color] : null;
+  const fill = active ? Theme.lime : color ? PersonColors[color] : null;
   return (
     <View
       style={[
@@ -134,7 +134,7 @@ function Pill({
   const tinted = tint
     ? { backgroundColor: tone(tint).background, borderColor: tone(tint).border }
     : null;
-  const color = tint ? INK : Jomis.onLime;
+  const color = tint ? INK : Theme.onLime;
   return (
     <View style={[styles.pill, tinted, box, { borderRadius: box.height / 2 }]}>
       {icon ? <MaterialCommunityIcons name={icon} size={24} color={color} /> : null}
@@ -146,7 +146,7 @@ function Pill({
 function CardIcon({ icon, tint }: { icon: Icon; tint?: PersonColor }) {
   return (
     <View style={[styles.cardIcon, tint ? { backgroundColor: tone(tint).iconBackground } : null]}>
-      <MaterialCommunityIcons name={icon} size={26} color={tint ? Jomis.onLime : INK} />
+      <MaterialCommunityIcons name={icon} size={26} color={tint ? Theme.onLime : INK} />
     </View>
   );
 }
@@ -156,7 +156,7 @@ function Scribbles({ paths }: { paths: string[] }) {
   return (
     <Svg width={CANVAS_WIDTH} height={CANVAS_HEIGHT} style={StyleSheet.absoluteFill}>
       {paths.map((d) => (
-        <Path key={d} d={d} stroke={Jomis.lime} strokeWidth={3} fill="none" strokeLinecap="round" />
+        <Path key={d} d={d} stroke={Theme.lime} strokeWidth={3} fill="none" strokeLinecap="round" />
       ))}
     </Svg>
   );
@@ -313,7 +313,7 @@ export function ExpensesIllustration({ width }: IllustrationProps) {
       <Svg width={CANVAS_WIDTH} height={CANVAS_HEIGHT} style={StyleSheet.absoluteFill}>
         <Path
           d={ticketPath()}
-          fill={Jomis.surface}
+          fill={Theme.surface}
           stroke={LINE}
           strokeWidth={2.5}
           strokeLinejoin="round"
@@ -321,7 +321,7 @@ export function ExpensesIllustration({ width }: IllustrationProps) {
         <Path
           d={scanCorners()}
           fill="none"
-          stroke={Jomis.lime}
+          stroke={Theme.lime}
           strokeWidth={5}
           strokeLinecap="round"
         />
@@ -457,7 +457,7 @@ export function ChoresIllustration({ width }: IllustrationProps) {
             <View key={title} style={styles.choreRow}>
               <View style={[styles.checkbox, done && styles.checkboxDone]}>
                 {done ? (
-                  <MaterialCommunityIcons name="check" size={24} color={Jomis.onLime} />
+                  <MaterialCommunityIcons name="check" size={24} color={Theme.onLime} />
                 ) : null}
               </View>
               <Label style={[styles.choreTitle, done && styles.choreDone]}>{title}</Label>
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     borderWidth: 3,
     borderColor: LINE,
-    backgroundColor: Jomis.surfaceBehind,
+    backgroundColor: Theme.surfaceBehind,
   },
   brand: {
     position: 'absolute',
@@ -524,18 +524,18 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Jomis.lime,
+    backgroundColor: Theme.lime,
   },
   card: {
     position: 'absolute',
     borderRadius: 28,
     borderWidth: 2.5,
     borderColor: LINE,
-    backgroundColor: Jomis.surface,
+    backgroundColor: Theme.surface,
     paddingHorizontal: 18,
     paddingVertical: 16,
   },
-  cardBehind: { backgroundColor: Jomis.surfaceBehind },
+  cardBehind: { backgroundColor: Theme.surfaceBehind },
   cardSpread: { justifyContent: 'space-between' },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardIcon: {
@@ -544,35 +544,35 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Jomis.roundButton,
+    backgroundColor: Theme.roundButton,
   },
-  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: Jomis.roundButton },
-  avatarText: { fontFamily: FONT, color: Jomis.text },
-  avatarTextOnColor: { color: Jomis.onLime },
+  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.roundButton },
+  avatarText: { fontFamily: FONT, color: Theme.text },
+  avatarTextOnColor: { color: Theme.onLime },
   pill: {
     position: 'absolute',
     flexDirection: 'row',
     gap: 8,
     borderWidth: 2.5,
-    borderColor: Jomis.limeBorder,
-    backgroundColor: Jomis.lime,
+    borderColor: Theme.limeBorder,
+    backgroundColor: Theme.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillText: { fontFamily: FONT, fontSize: 19, fontWeight: '500', color: Jomis.onLime },
+  pillText: { fontFamily: FONT, fontSize: 19, fontWeight: '500', color: Theme.onLime },
   size22: { fontSize: 22, fontWeight: '500' },
   size24: { fontSize: 24, fontWeight: '500' },
   size30: { fontSize: 30, fontWeight: '500' },
   size34: { fontSize: 34, fontWeight: '500' },
   size38: { fontSize: 38, fontWeight: '500' },
-  date: { fontSize: 16, color: Jomis.textSecondary },
-  caption: { marginTop: 4, fontSize: 15, color: Jomis.textSecondary },
+  date: { fontSize: 16, color: Theme.textSecondary },
+  caption: { marginTop: 4, fontSize: 15, color: Theme.textSecondary },
   balanceAmount: {
     marginTop: 14,
     alignSelf: 'flex-end',
     fontSize: 38,
     fontWeight: '500',
-    color: Jomis.lime,
+    color: Theme.lime,
   },
   gap2: { gap: 2 },
   gap10: { gap: 10 },
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
   },
   weekDay: { alignItems: 'center', gap: 10 },
   taskDots: { flexDirection: 'row', gap: 6, height: 10 },
-  taskDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Jomis.lime },
+  taskDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Theme.lime },
   chores: { marginTop: 22, gap: 24 },
   choreRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   checkbox: {
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxDone: { backgroundColor: Jomis.lime, borderColor: Jomis.limeBorder },
+  checkboxDone: { backgroundColor: Theme.lime, borderColor: Theme.limeBorder },
   choreTitle: { flex: 1, fontSize: 24, fontWeight: '500' },
   choreDone: { color: LINE, textDecorationLine: 'line-through' },
 });

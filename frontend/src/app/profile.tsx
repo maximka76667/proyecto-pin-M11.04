@@ -69,8 +69,6 @@ type Profile = {
   }[];
 };
 
-type GoogleStatus = { configured: boolean; connected: boolean };
-
 // Respuesta de GET /points/me
 type MyPoints = { month: string; points: number; total_points: number; rank: number | null };
 
@@ -101,7 +99,6 @@ export default function ProfileScreen() {
   // Su casa con su rol y quién la administra, de GET /apartments (UT1017 y UT1701)
   const [household, setHousehold] = useState<HouseholdInfo | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
-  const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [myPoints, setMyPoints] = useState<MyPoints | null>(null);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -132,14 +129,12 @@ export default function ProfileScreen() {
     setError('');
     void Promise.all([
       api('GET', '/users/me') as Promise<Profile>,
-      (api('GET', '/availability/google/status') as Promise<GoogleStatus>).catch(() => null),
       (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => []),
     ])
-      .then(([me, googleStatus, households]) => {
+      .then(([me, households]) => {
         if (!active) return;
         setProfile(me);
         setNewName(me.full_name);
-        setGoogle(googleStatus);
         setError('');
 
         // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
@@ -561,14 +556,6 @@ export default function ProfileScreen() {
                   onPress={() => goTo('/ranking')}
                 />
               ) : null}
-              <PillRow
-                label={
-                  google?.configured && google.connected
-                    ? 'Google Calendar · conectado'
-                    : 'Google Calendar y disponibilidad'
-                }
-                onPress={() => goTo('/availability')}
-              />
               {household && inviteCode ? (
                 <PillRow
                   label="Balance del piso"
@@ -716,8 +703,8 @@ export default function ProfileScreen() {
       <ConfirmDialog
         visible={confirmLogout}
         icon="logout"
-        title="Cerrar sesión"
-        message="¿Estás seguro de que quieres cerrar sesión?"
+        title="¿Cerrar sesión?"
+        message="Tendrás que volver a iniciar sesión para entrar."
         confirmLabel="Cerrar sesión"
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {

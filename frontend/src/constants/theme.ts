@@ -9,8 +9,8 @@
  * El diseño por defecto es Theme: oscuro con acento lima (el diseño nuevo, JOMIS). Palette
  * (claro, UT996) y ExpensePalette (versión anterior del diseño oscuro) son de diseños anteriores
  * que aún usan algunas pantallas; lo que comparten con Theme sale de Theme.
- * Los archivos de constants/ que antes tenían paletas (expense-palette.ts, jomis.ts,
- * onboarding.ts, glow.ts) solo las reexportan.
+ * Los archivos de constants/ que antes tenían paletas (expense-palette.ts, onboarding.ts,
+ * glow.ts) solo las reexportan. jomis.ts ya no existe: el diseño JOMIS es Theme.
  */
 
 import '@/global.css';
@@ -101,14 +101,13 @@ export const Theme = {
   border: B.gray,
   text: B.white,
   textSecondary: B.silver,
+  // Mensajes de error (p. ej. al crear o unirse a una casa)
+  textError: B.coral,
   lime: B.lime,
   limeBorder: B.limeDark,
   onLime: B.black,
   roundButton: B.smoke,
 } as const;
-
-// El mismo diseño con su nombre de antes (antes en jomis.ts), para los imports que ya lo usan
-export const Jomis = Theme;
 
 // Lo que devuelve useTheme(). La app solo tiene el diseño oscuro con lima, así que el modo claro
 // y el oscuro del sistema dan lo mismo
@@ -175,7 +174,7 @@ export const ExpensePalette = {
   peach: B.cocoa,
   sun: B.mustard,
   mint: B.navy,
-  error: B.coral,
+  error: Theme.textError,
   tones: {
     supplies: tone('blue'),
     utilities: tone('yellow'),
