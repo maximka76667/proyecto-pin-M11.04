@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -29,6 +29,7 @@ import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, TextOnColor } from '@/constants/theme';
 import { GlassCircle } from '@/components/glass-circle';
 import { api, errorMessage } from '@/lib/api';
+import { useCachedQuery } from '@/lib/query-cache';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 
@@ -101,13 +102,33 @@ function missingParts(total: number, missing: number): MessageParts {
   return ['Quedan ', String(missing), ' tareas más'];
 }
 
+// Tareas en la caché (lib/query-cache.ts): Inicio las precarga para que al pulsar la pestaña ya
+// estén. Pedir antes las verificaciones pendientes hace que el servidor pase a otra persona las que
+// han caducado, así que se hace antes de leer las tareas (si falla, se sigue igual)
+export const tasksKey = () => `tasks:${APARTMENT_ID}`;
+const fetchTasks = (apartmentId = APARTMENT_ID) =>
+  api('GET', `/tasks?apartment_id=${encodeURIComponent(apartmentId)}`) as Promise<Task[]>;
+export async function loadTasks(): Promise<Task[]> {
+  // La casa se toma al empezar: si la sesión cambia mientras tanto, no se piden las de otra
+  const apartmentId = APARTMENT_ID;
+  try {
+    await api('GET', `/tasks/verifications?apartment_id=${encodeURIComponent(apartmentId)}`);
+  } catch {
+    // Es solo para poner al día los verificadores
+  }
+  return fetchTasks(apartmentId);
+}
+
 export default function ChoresScreen() {
   const today = new Date();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
   const [selectedDay, setSelectedDay] = useState(() => dateKey(today));
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  // Al instante si ya se cargaron antes; se vuelven a pedir por detrás cada vez que se abre
+  const tasksQuery = useCachedQuery(tasksKey(), loadTasks);
+  const tasks = tasksQuery.data ?? [];
+  const loading = tasksQuery.loading;
+  const [reloadError, setReloadError] = useState('');
+  const error = reloadError || (tasksQuery.error ? errorMessage(tasksQuery.error) : '');
   const [message, setMessage] = useState('');
   // Mientras se envía una acción, no se admite otra
   const [busy, setBusy] = useState(false);
@@ -119,34 +140,33 @@ export default function ChoresScreen() {
   // La tarea abierta, de una en una
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const loadTasks = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    setError('');
+  // Tras una acción o al recargar arrastrando: solo las tareas, sin tapar la lista con la carga
+  const reloadTasks = async () => {
+    setReloadError('');
     try {
-      // Pedir las verificaciones pendientes hace que el servidor pase a otra persona las que han
-      // caducado, así que se hace antes de leer las tareas (si falla, se sigue igual)
-      if (!silent) {
-        try {
-          await api('GET', `/tasks/verifications?apartment_id=${encodeURIComponent(APARTMENT_ID)}`);
-        } catch {
-          // Es solo para poner al día los verificadores
-        }
-      }
-      setTasks(
-        (await api('GET', `/tasks?apartment_id=${encodeURIComponent(APARTMENT_ID)}`)) as Task[],
-      );
+      const fresh = await fetchTasks();
+      tasksQuery.setData(() => fresh);
     } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
+      setReloadError(errorMessage(e));
     }
-  }, []);
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadTasks();
-    }, [loadTasks]),
-  );
+  // Respuesta al instante: la tarjeta cambia de estado antes de que conteste el servidor. Devuelve
+  // cómo estaba, para dejarla igual si falla. El estado final llega después con reloadTasks()
+  const setStatusNow = (assignmentId: string, status: string) => {
+    const before = tasksQuery.data;
+    tasksQuery.setData((current = []) =>
+      current.map((task) => ({
+        ...task,
+        assignments: task.assignments.map((item) =>
+          item.id === assignmentId ? { ...item, status } : item,
+        ),
+      })),
+    );
+    return () => {
+      if (before) tasksQuery.setData(() => before);
+    };
+  };
 
   function changeWeek(amount: number) {
     const next = addDays(weekStart, amount * 7);
@@ -176,7 +196,7 @@ export default function ChoresScreen() {
   // Recargar arrastrando hacia abajo: vuelve a pedir las tareas sin tapar la lista con la carga
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadTasks(true);
+    await reloadTasks();
     setRefreshing(false);
   };
 
@@ -191,6 +211,8 @@ export default function ChoresScreen() {
   const markDone = async ({ task, assignment }: Row) => {
     if (busy) return;
     setBusy(true);
+    // Sale ya como hecha, a la espera de verificar; si vives solo, el servidor la da por completada
+    const undo = setStatusNow(assignment.id, 'waiting_verification');
     try {
       const result = (await api(
         'POST',
@@ -201,8 +223,9 @@ export default function ChoresScreen() {
           ? `¡Hecho! Has ganado ${task.points ?? 0} puntos.`
           : `Enviada a verificar a ${result.verifier?.full_name ?? 'un compañero'}. Ganarás los puntos cuando la confirme.`,
       );
-      await loadTasks(true);
+      await reloadTasks();
     } catch (e) {
+      undo();
       setMessage(errorMessage(e));
     } finally {
       setBusy(false);
@@ -213,14 +236,16 @@ export default function ChoresScreen() {
   const approve = async ({ task, assignment }: Row) => {
     if (busy) return;
     setBusy(true);
+    const undo = setStatusNow(assignment.id, 'completed');
     try {
       await api('POST', `/tasks/assignments/${encodeURIComponent(assignment.id)}/verify`);
       setMessage(`Tarea confirmada: ${assignment.user.full_name} gana ${task.points ?? 0} puntos.`);
-      await loadTasks(true);
+      await reloadTasks();
     } catch (e) {
+      undo();
       setMessage(errorMessage(e));
       // Si ya no me toca a mí (caducó y pasó a otra persona), se actualiza la lista
-      void loadTasks(true);
+      void reloadTasks();
     } finally {
       setBusy(false);
     }
@@ -239,7 +264,7 @@ export default function ChoresScreen() {
       );
       setRejecting(null);
       setMessage('Tarea rechazada. Le hemos enviado tu motivo.');
-      await loadTasks(true);
+      await reloadTasks();
     } catch (e) {
       setRejectError(errorMessage(e));
     } finally {
