@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LoadingIndicator } from '@/components/loading-indicator';
@@ -14,6 +14,7 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { useCachedQuery } from '@/lib/query-cache';
 import {
   ExpenseListEntry,
   expenseCategory,
@@ -116,6 +117,25 @@ function entryBalance(entry: ExpenseListEntry) {
     : myBalanceCents(entry, USER_ID);
 }
 
+// Datos de la pantalla en la caché (lib/query-cache.ts): Inicio los precarga para que al pulsar la
+// pestaña ya estén
+export type ExpensesData = { transactions: ExpenseListEntry[]; summary: PersonalSummary };
+export const expensesKey = () => `expenses:${APARTMENT_ID}`;
+
+// La lista de gastos y el saldo personal en la casa activa, a la vez (antes iban uno detrás del otro)
+export async function loadExpenses(): Promise<ExpensesData> {
+  const [transactions, summary] = await Promise.all([
+    api('GET', `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`) as Promise<
+      ExpenseListEntry[]
+    >,
+    api(
+      'GET',
+      `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
+    ) as Promise<PersonalSummary>,
+  ]);
+  return { transactions, summary };
+}
+
 export default function Transactions() {
   const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
@@ -128,16 +148,29 @@ export default function Transactions() {
   const settlementCardVisible = settleUp === '1';
   const newExpenseVisible = newExpense === '1';
   const editingExpenseId = editExpense ?? null;
-  const [summary, setSummary] = useState<PersonalSummary | null>(null);
+  // Al instante si ya se cargó antes; se vuelve a pedir por detrás cada vez que se abre
+  const expenses = useCachedQuery(expensesKey(), loadExpenses);
+  const summary = expenses.data?.summary ?? null;
+  const transactions = expenses.data?.transactions ?? [];
+  const loading = expenses.loading;
+  const refreshing = expenses.refreshing;
   const [balanceCardWidth, setBalanceCardWidth] = useState(0);
-  const [transactions, setTransactions] = useState<ExpenseListEntry[]>([]);
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
+  const error = actionError || (expenses.error ? errorMessage(expenses.error) : '');
   const [success, setSuccess] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  // Lo usan también los pagos pendientes (SettleUpCard) para recargarse tras un cambio
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = transactions.find(({ id }) => id === selectedId) ?? null;
+  // Al llegar desde un aviso de un gasto (expenseId) se abre ese gasto
+  const linkedId = expenseId
+    ? (transactions.find((candidate) => containsTransaction(candidate, expenseId))?.id ?? null)
+    : null;
+  const selected = transactions.find(({ id }) => id === (selectedId ?? linkedId)) ?? null;
+  // Tras guardar, editar, borrar o liquidar: se vuelve a pedir todo al servidor
+  const reloadAfterChange = () => {
+    setRefreshKey((key) => key + 1);
+    void expenses.reload();
+  };
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
   const noticeText = notice ? notices[notice] : undefined;
   const [lastNoticeText, setLastNoticeText] = useState('');
@@ -167,54 +200,15 @@ export default function Transactions() {
       );
       setTransactionToDelete(null);
       setSuccess('Gasto eliminado correctamente.');
-      setRefreshKey((key) => key + 1);
+      reloadAfterChange();
     } catch (e) {
       setError(errorMessage(e));
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      const load = async () => {
-        setLoading(true);
-        setError('');
-        try {
-          const loaded = (await api(
-            'GET',
-            `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
-          )) as ExpenseListEntry[];
-          if (active) {
-            setTransactions(loaded);
-            if (expenseId) {
-              const entry = loaded.find((candidate) => containsTransaction(candidate, expenseId));
-              setSelectedId(entry?.id ?? null);
-            }
-          }
-          const balance = (await api(
-            'GET',
-            `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
-          )) as PersonalSummary;
-          if (active) setSummary(balance);
-        } catch (e) {
-          if (active) setError(errorMessage(e));
-        } finally {
-          if (active) setLoading(false);
-        }
-      };
-      void load();
-      return () => {
-        active = false;
-      };
-      // refreshKey intentionally triggers a reload after a mutation.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey, expenseId]),
-  );
-
   const refreshTransactions = () => {
-    setRefreshing(true);
     setRefreshKey((key) => key + 1);
-    setTimeout(() => setRefreshing(false), 500);
+    void expenses.refresh();
   };
 
   const preview = transactions.slice(0, 2);
@@ -299,7 +293,7 @@ export default function Transactions() {
             apartmentId={APARTMENT_ID}
             refreshKey={refreshKey}
             paymentId={paymentId}
-            onSettled={() => setRefreshKey((key) => key + 1)}
+            onSettled={reloadAfterChange}
           />
         ) : null}
 
@@ -413,7 +407,7 @@ export default function Transactions() {
         onSaved={() => {
           clearActionParams();
           setSuccess('Gasto guardado correctamente.');
-          setRefreshKey((key) => key + 1);
+          reloadAfterChange();
         }}
       />
       <EditExpenseCard
@@ -423,7 +417,7 @@ export default function Transactions() {
         onSaved={() => {
           clearActionParams();
           setSuccess('Gasto actualizado correctamente.');
-          setRefreshKey((key) => key + 1);
+          reloadAfterChange();
         }}
       />
       <Modal

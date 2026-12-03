@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Glass } from '@/constants/theme';
-import { getCurrentUser, hasAuthToken } from '@/lib/api';
+import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { getCached } from '@/lib/query-cache';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
@@ -47,7 +48,12 @@ export function BottomNav() {
   const pathname = usePathname();
   const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
-  const [hasHousehold, setHasHousehold] = useState(false);
+  // Con el último usuario conocido (lib/query-cache.ts) la barra sale a la vez que la pantalla, sin
+  // esperar a /auth/me; luego se confirma con la respuesta
+  const [hasHousehold, setHasHousehold] = useState(
+    () =>
+      hasAuthToken() && (getCached<CurrentUser>(CURRENT_USER_KEY)?.user_apartments.length ?? 0) > 0,
+  );
   // El recorrido del tutorial (UT1148) necesita saber dónde está cada pestaña para señalarla
   const tabRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const measureTab = (index: number) => {

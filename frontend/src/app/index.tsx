@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -23,12 +23,14 @@ import { NoteColors, Overlay, PersonColors } from '@/constants/theme';
 import {
   ApiError,
   api,
+  CURRENT_USER_KEY,
   errorMessage,
   getCurrentUser,
   hasAuthToken,
   type CurrentUser,
 } from '@/lib/api';
 import {
+  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
@@ -41,6 +43,7 @@ import {
   fetchApartmentNotes,
   type ApartmentNote,
 } from '@/lib/notes';
+import { getCached, prefetch, useCachedQuery } from '@/lib/query-cache';
 import { BOTTOM_NAV_SPACE, BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
@@ -62,14 +65,46 @@ const notificationIcons: Record<NotificationType, keyof typeof MaterialCommunity
   payment_rejected: 'cash-remove',
 };
 
+// Último usuario conocido, solo si con él se queda en Inicio (tiene casa y no le toca la bienvenida)
+function knownHomeUser(): CurrentUser | null {
+  if (!hasAuthToken()) return null;
+  const known = getCached<CurrentUser>(CURRENT_USER_KEY);
+  return known && known.user_apartments.length > 0 && !shouldShowWelcome(known) ? known : null;
+}
+
+// Cuando Inicio ya se ve, se adelantan el código y los datos de las otras pestañas para que al
+// pulsarlas ya estén. import() mantiene cada pantalla en su propio trozo (asyncRoutes en la web)
+function prefetchTabs() {
+  void import('@/app/chores')
+    .then((screen) => prefetch(screen.tasksKey(), screen.loadTasks))
+    .catch(() => undefined);
+  void import('@/app/transactions')
+    .then((screen) => prefetch(screen.expensesKey(), screen.loadExpenses))
+    .catch(() => undefined);
+  void import('@/app/profile')
+    .then((screen) => prefetch(screen.profileKey(), screen.loadProfileData))
+    .catch(() => undefined);
+}
+
+// Avisos sin leer y notas de la casa activa, en la caché
+const notificationsKey = () => `notifications:${APARTMENT_ID}:${choreRemindersEnabled()}`;
+const loadUnreadNotifications = async () =>
+  (await fetchNotifications(APARTMENT_ID)).filter((item) => !item.is_read);
+const notesKey = () => `notes:${APARTMENT_ID}`;
+const loadNotes = () => fetchApartmentNotes(APARTMENT_ID);
+// Las notas recién escritas llevan este id hasta que el servidor responde
+const PENDING_NOTE = 'pendiente-';
+
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
   }>();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [checked, setChecked] = useState(false);
+  // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
+  // detrás; si no, se espera a /auth/me como siempre
+  const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
+  const [checked, setChecked] = useState(() => knownHomeUser() !== null);
 
   useFocusEffect(
     useCallback(() => {
@@ -131,12 +166,20 @@ export default function Welcome() {
 }
 
 function Home({ name, userId }: { name: string; userId: string }) {
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notes, setNotes] = useState<ApartmentNote[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
-  const [notesLoading, setNotesLoading] = useState(true);
-  const [notificationsError, setNotificationsError] = useState('');
-  const [notesError, setNotesError] = useState('');
+  // Al instante si ya se cargaron antes; se vuelven a pedir por detrás cada vez que se abre
+  const notificationsQuery = useCachedQuery(notificationsKey(), loadUnreadNotifications);
+  const notesQuery = useCachedQuery(notesKey(), loadNotes);
+  const notifications = notificationsQuery.data ?? [];
+  const notes = notesQuery.data ?? [];
+  const notificationsLoading = notificationsQuery.loading;
+  const notesLoading = notesQuery.loading;
+  const notificationsError = notificationsQuery.error ? errorMessage(notificationsQuery.error) : '';
+  const [noteActionError, setNotesError] = useState('');
+  const notesError = noteActionError || (notesQuery.error ? errorMessage(notesQuery.error) : '');
+  const setNotifications = notificationsQuery.setData;
+  const setNotes = notesQuery.setData;
+  const loadNotifications = notificationsQuery.reload;
+  const reloadNotes = notesQuery.reload;
   const [actingId, setActingId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [composerVisible, setComposerVisible] = useState(false);
@@ -148,48 +191,28 @@ function Home({ name, userId }: { name: string; userId: string }) {
   const [selectedNotification, setSelectedNotification] = useState<AppNotification | null>(null);
   const [showAllNotes, setShowAllNotes] = useState(false);
 
-  const loadNotifications = useCallback(async () => {
-    setNotificationsError('');
-    setNotificationsLoading(true);
-    try {
-      const items = await fetchNotifications(APARTMENT_ID);
-      setNotifications(items.filter((item) => !item.is_read));
-    } catch (error) {
-      setNotificationsError(errorMessage(error));
-    } finally {
-      setNotificationsLoading(false);
-    }
-  }, []);
+  // Con Inicio ya pintado, se precargan las otras pestañas (una vez por visita)
+  const homeReady = notesQuery.data !== undefined;
+  useEffect(() => {
+    if (homeReady) prefetchTabs();
+  }, [homeReady]);
 
-  const loadNotes = useCallback(async () => {
-    setNotesError('');
-    setNotesLoading(true);
-    try {
-      setNotes(await fetchApartmentNotes(APARTMENT_ID));
-    } catch (error) {
-      setNotesError(errorMessage(error));
-    } finally {
-      setNotesLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadNotifications();
-      void loadNotes();
-    }, [loadNotes, loadNotifications]),
+  // El aviso desaparece al momento; si el servidor falla, vuelve a su sitio
+  const dismissNotification = useCallback(
+    async (id: string) => {
+      const before = notificationsQuery.data;
+      setNotifications((current = []) => current.filter((item) => item.id !== id));
+      try {
+        await markNotificationRead(id);
+        return true;
+      } catch (error) {
+        if (before) setNotifications(() => before);
+        setNotice(errorMessage(error));
+        return false;
+      }
+    },
+    [notificationsQuery.data, setNotifications],
   );
-
-  const dismissNotification = useCallback(async (id: string) => {
-    try {
-      await markNotificationRead(id);
-      setNotifications((current) => current.filter((item) => item.id !== id));
-      return true;
-    } catch (error) {
-      setNotice(errorMessage(error));
-      return false;
-    }
-  }, []);
 
   const openNotification = (item: AppNotification) => {
     if (!item.is_read) void dismissNotification(item.id);
@@ -218,12 +241,27 @@ function Home({ name, userId }: { name: string; userId: string }) {
     if (!content || savingNote) return;
     setSavingNote(true);
     setNotesError('');
+    // La nota sale ya en la lista y el editor se cierra; cuando responde el servidor se cambia por
+    // la suya. Si falla, se quita y se vuelve a abrir el editor con el texto escrito
+    const pendingId = `${PENDING_NOTE}${Date.now()}`;
+    const pending: ApartmentNote = {
+      id: pendingId,
+      apartment_id: APARTMENT_ID,
+      created_by: userId,
+      content,
+      created_at: new Date().toISOString(),
+      creator: { full_name: name },
+    };
+    setNotes((current = []) => [pending, ...current]);
+    setNoteContent('');
+    setComposerVisible(false);
     try {
       const note = await createApartmentNote(APARTMENT_ID, content);
-      setNotes((current) => [note, ...current]);
-      setNoteContent('');
-      setComposerVisible(false);
+      setNotes((current = []) => current.map((item) => (item.id === pendingId ? note : item)));
     } catch (error) {
+      setNotes((current = []) => current.filter((item) => item.id !== pendingId));
+      setNoteContent(content);
+      setComposerVisible(true);
       setNotesError(errorMessage(error));
     } finally {
       setSavingNote(false);
@@ -244,13 +282,23 @@ function Home({ name, userId }: { name: string; userId: string }) {
 
   const removeNote = async () => {
     if (!noteToDelete || deletingNote) return;
-    setDeletingNote(true);
-    try {
-      await deleteApartmentNote(noteToDelete.id);
-      setNotes((current) => current.filter((item) => item.id !== noteToDelete.id));
-      setSelectedNote(null);
+    // Una nota que aún se está guardando no se puede borrar todavía
+    if (noteToDelete.id.startsWith(PENDING_NOTE)) {
       setNoteToDelete(null);
+      setNotice('La nota aún se está guardando. Inténtalo en un momento');
+      return;
+    }
+    // Desaparece al momento; si el servidor falla, vuelve a su sitio
+    const target = noteToDelete;
+    const before = notesQuery.data;
+    setDeletingNote(true);
+    setNotes((current = []) => current.filter((item) => item.id !== target.id));
+    setSelectedNote(null);
+    setNoteToDelete(null);
+    try {
+      await deleteApartmentNote(target.id);
     } catch (error) {
+      if (before) setNotes(() => before);
       setNotice(errorMessage(error));
     } finally {
       setDeletingNote(false);
@@ -321,7 +369,7 @@ function Home({ name, userId }: { name: string; userId: string }) {
           {notesError ? (
             <View style={styles.inlineError}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable onPress={() => void loadNotes()}>
+              <Pressable onPress={() => void reloadNotes()}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
