@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { ProfileColors, Theme } from '@/constants/theme';
@@ -24,7 +24,6 @@ import { api, errorMessage, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 
 const FONT = 'Aspekta';
-
 
 // Mazo de tarjetas: cada una monta OVERLAP px sobre la anterior, así que de las cerradas solo
 // se ve la cabecera
@@ -162,12 +161,37 @@ export default function MembersScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={load}
-              style={({ pressed }) => [styles.actionButton, styles.lime, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.lime,
+                pressed && styles.pressed,
+              ]}>
               <Text style={styles.actionText}>Reintentar</Text>
             </Pressable>
           </View>
         ) : members === null ? (
-          <LoadingIndicator color={C.accent} size="large" style={styles.loading} />
+          // El mazo mientras carga: cuatro cabeceras con el círculo, el nombre y el rol
+          <Skeleton label="Cargando JOMIS" style={styles.stack}>
+            {[0, 1, 2, 3].map((index) => (
+              <View
+                key={index}
+                style={[
+                  styles.card,
+                  styles.cardClosed,
+                  { zIndex: index },
+                  index > 0 && styles.overlapped,
+                  index < 3 && styles.cardCovered,
+                ]}>
+                <View style={styles.cardHeader}>
+                  <SkeletonBlock style={styles.skeletonAvatar} />
+                  <View style={styles.nameBlock}>
+                    <SkeletonBlock style={styles.skeletonName} />
+                    <SkeletonBlock style={styles.skeletonRole} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Skeleton>
         ) : (
           <View style={styles.stack}>
             {ordered.map((member, index) => {
@@ -176,6 +200,10 @@ export default function MembersScreen() {
               const role = memberRole(member, household?.admin_id);
               // Solo el administrador ve los botones, y nunca en su propia tarjeta
               const showActions = open && isAdmin && !member.isCurrentUser;
+              // La siguiente monta sobre esta (solo la que va después de la abierta no lo hace):
+              // sus esquinas de abajo quedan debajo y no se redondean, para que no asomen por los
+              // lados de la de encima
+              const covered = !open && index < ordered.length - 1;
               return (
                 <View
                   key={member.id}
@@ -188,6 +216,7 @@ export default function MembersScreen() {
                         ? styles.afterOpen
                         : styles.overlapped),
                     open ? styles.cardOpen : styles.cardClosed,
+                    covered && styles.cardCovered,
                   ]}>
                   {/* Tocar la cabecera abre la tarjeta y volver a tocarla la cierra */}
                   <View style={styles.cardHeader}>
@@ -328,7 +357,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: C.text,
   },
-  loading: { marginTop: 60 },
   errorContainer: { marginTop: 48, alignItems: 'center', gap: 14 },
   error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
 
@@ -344,6 +372,8 @@ const styles = StyleSheet.create({
   cardClosed: { paddingBottom: OVERLAP },
   cardOpen: { paddingBottom: 22 },
   overlapped: { marginTop: -OVERLAP },
+  // Con otra tarjeta encima: las esquinas de abajo, rectas
+  cardCovered: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   // La tarjeta de después de la abierta no monta sobre ella, para que no tape su nombre
   afterOpen: { marginTop: 10 },
   cardHeader: {
@@ -364,7 +394,13 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.onPrimary },
   nameBlock: { flex: 1, gap: 1 },
   name: { fontFamily: FONT, fontSize: 18, lineHeight: 22, fontWeight: '500', color: C.text },
-  role: { fontFamily: FONT, fontSize: 12, lineHeight: 15, fontWeight: '400', color: ProfileColors.memberRole },
+  role: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '400',
+    color: ProfileColors.memberRole,
+  },
   body: { alignItems: 'center', gap: 28, paddingTop: 4 },
   photo: {
     width: PHOTO_SIZE,
@@ -375,7 +411,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoImage: { width: '100%', height: '100%' },
-  photoInitial: { fontFamily: FONT, fontSize: 80, fontWeight: '700', color: ProfileColors.photoInitial },
+  photoInitial: {
+    fontFamily: FONT,
+    fontSize: 80,
+    fontWeight: '700',
+    color: ProfileColors.photoInitial,
+  },
   actions: {
     alignSelf: 'stretch',
     flexDirection: 'row',
@@ -392,9 +433,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  blue: { backgroundColor: ProfileColors.adminButton, borderColor: ProfileColors.adminButtonBorder },
+  blue: {
+    backgroundColor: ProfileColors.adminButton,
+    borderColor: ProfileColors.adminButtonBorder,
+  },
   lime: { backgroundColor: C.accent, borderColor: Theme.limeBorder },
   actionText: { fontFamily: FONT, fontSize: 12, fontWeight: '500', color: C.onPrimary },
+  skeletonAvatar: { width: 30, height: 30, borderRadius: 15 },
+  skeletonName: { width: '45%', height: 14, borderRadius: 7 },
+  skeletonRole: { width: '25%', marginTop: 6 },
   snackbar: { backgroundColor: C.accent },
   snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });
