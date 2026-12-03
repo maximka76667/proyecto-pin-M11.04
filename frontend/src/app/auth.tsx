@@ -720,6 +720,10 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 16,
     color: C.text,
+    // En web el navegador pinta su contorno rectangular al enfocar el <input>; el foco ya
+    // se ve en el borde lima de inputBox. Con solo outlineWidth: 0 Chromium lo sigue pintando
+    outlineStyle: 'solid',
+    outlineWidth: 0,
   },
   eye: { paddingHorizontal: 14, alignSelf: 'stretch', justifyContent: 'center' },
   fieldError: { fontFamily: FONT, fontSize: 13, lineHeight: 18, color: C.error },
