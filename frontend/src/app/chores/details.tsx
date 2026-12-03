@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
@@ -529,15 +530,15 @@ export default function ChoreDetailsScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
           <Text style={styles.title}>Detalles de la tarea</Text>
-          <Pressable
+          <BackButton
+            glyph="close"
+            label="Cerrar"
             onPress={() => router.dismissTo('/chores')}
-            hitSlop={12}
-            accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+            style={BACK_IN_ROW}
+          />
         </View>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {task ? (
           <View style={styles.hero}>
@@ -799,7 +800,7 @@ export default function ChoreDetailsScreen() {
             ) : null}
             <Text style={styles.sectionLabel}>PERSONA</Text>
             {membersLoading ? (
-              <LoadingIndicator color={Palette.primary} />
+              <LoadingIndicator size="medium" color={Palette.primary} />
             ) : membersError ? (
               <Text style={styles.error}>{membersError}</Text>
             ) : members.length === 0 ? (

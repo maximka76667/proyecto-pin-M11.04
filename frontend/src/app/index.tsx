@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSkeletonPulse } from '@/components/skeleton';
 import { HoverPressable } from '@/components/hover-pressable';
 import { GlassCircle } from '@/components/glass-circle';
 import { LIME_GLOW, LIME_GLOW_HOVER, PINK_GLOW, PINK_GLOW_HOVER } from '@/constants/glow';
@@ -1235,32 +1236,6 @@ function Home({
 // ─── Esqueletos de carga ─────────────────────────────────────────────────────────────────
 // Mientras llegan los datos se ve la forma de lo que va a aparecer (la pila de notificaciones y
 // las tres notas), con un pulso suave, en vez de un indicador girando en una caja vacía
-
-// Pulso de los esqueletos: la opacidad sube y baja sin parar mientras se ven
-function useSkeletonPulse() {
-  const [pulse] = useState(() => new Animated.Value(0.45));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 700,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.45,
-          duration: 700,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-  return pulse;
-}
 
 // Dos cabeceras de detrás y la notificación de delante entera: icono, título, «×», tres líneas
 // y los dos botones, con las mismas medidas que la pila de verdad

@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -58,15 +59,12 @@ export function PasswordScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.backRow}>
-            <Pressable
-              onPress={onBack}
+            <BackButton
+              label={`Volver a ${backLabel}`}
               disabled={loading}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Volver a ${backLabel}`}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-              <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-            </Pressable>
+              onPress={onBack}
+              style={BACK_IN_ROW}
+            />
             <Text style={styles.backLabel}>{backLabel}</Text>
           </View>
 
@@ -136,14 +134,6 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Theme.roundButton,
-  },
   backLabel: { fontFamily: FONT, fontSize: 15, color: C.secondary },
   header: { gap: 10 },
   // Los mismos valores que los títulos de Miembros y Perfil

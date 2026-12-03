@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -98,9 +99,7 @@ export default function Documents() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
-          <Pressable onPress={goBack} hitSlop={12} accessibilityLabel="Volver">
-            <MaterialCommunityIcons name="arrow-left" size={24} color={Palette.text} />
-          </Pressable>
+          <BackButton onPress={goBack} style={BACK_IN_ROW} />
           <Text style={styles.title}>Documentos de la casa</Text>
           <Pressable
             onPress={() => setEditing('new')}
@@ -116,7 +115,7 @@ export default function Documents() {
           Los ven y pueden editarlos todos los de la casa. PDF, JPG, PNG o enlaces de Google.
         </Text>
 
-        {docs === null && !error ? <LoadingIndicator color={Palette.primary} /> : null}
+        {docs === null && !error ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? (
           <Pressable onPress={() => void load()} accessibilityRole="button">
             <Text style={styles.error}>{error} · Toca para reintentar</Text>

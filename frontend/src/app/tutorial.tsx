@@ -10,6 +10,7 @@ import {
   HomeIllustration,
   type IllustrationProps,
 } from '@/components/tutorial-illustration';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { Theme } from '@/constants/theme';
 import { finishTutorial, markSlidesSeen } from '@/lib/tutorial';
 
@@ -68,17 +69,12 @@ export default function Tutorial() {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Pressable
-            onPress={() => {
-              if (!isFirst) setIndex(index - 1);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Atrás"
-            accessibilityState={{ disabled: isFirst }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.back, pressed && !isFirst && styles.pressed]}>
-            <MaterialCommunityIcons name="chevron-left" size={30} color={Theme.text} />
-          </Pressable>
+          <BackButton
+            label="Atrás"
+            disabled={isFirst}
+            onPress={() => setIndex(index - 1)}
+            style={BACK_IN_ROW}
+          />
           <Pressable
             onPress={skip}
             accessibilityRole="button"
@@ -144,14 +140,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 8,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Theme.roundButton,
   },
   skip: { fontFamily: FONT, fontSize: 20, color: Theme.textSecondary },
   illustration: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },

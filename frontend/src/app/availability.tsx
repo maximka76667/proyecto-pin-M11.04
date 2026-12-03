@@ -14,6 +14,7 @@ import {
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -219,17 +220,7 @@ export default function AvailabilityScreen() {
           />
         }>
         <View style={styles.header}>
-          <HoverPressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed, hovered }) => [
-              styles.back,
-              hovered && styles.backHover,
-              pressed && styles.pressed,
-            ]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </HoverPressable>
+          <BackButton onPress={goBack} />
           <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>
             DISPONIBILIDAD
           </Text>
@@ -367,7 +358,7 @@ export default function AvailabilityScreen() {
           ))
         ) : loadingHours ? (
           <View style={styles.loading}>
-            <LoadingIndicator color={C.accent} />
+            <LoadingIndicator size="large" color={C.accent} />
           </View>
         ) : (
           <View style={styles.retry}>
@@ -424,14 +415,6 @@ const styles = StyleSheet.create({
   // 44×44: zona táctil mínima (PA-1698.03)
 
   header: { gap: 6 },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
   title: {
     fontFamily: FONT,
     fontSize: 40,
@@ -521,8 +504,6 @@ const styles = StyleSheet.create({
   loading: { alignItems: 'center', paddingVertical: 48 },
   retry: { alignItems: 'center', gap: 10, paddingVertical: 32 },
   retryText: { fontFamily: FONT, fontSize: 14, fontWeight: '300', color: C.secondary },
-  // Con el ratón encima
-  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
   hoverScaleSmall: { transform: [{ scale: 1.05 }] },
   googleHover: { transform: [{ scale: 1.02 }], ...LIME_GLOW },
   chipHover: { borderColor: C.secondary },

@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -95,9 +96,12 @@ export default function RequestSwapScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
           <Text style={styles.title}>Solicitar un cambio</Text>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+          <BackButton
+            glyph="close"
+            label="Cerrar"
+            onPress={() => router.back()}
+            style={BACK_IN_ROW}
+          />
         </View>
 
         <Text style={styles.description}>
@@ -105,7 +109,7 @@ export default function RequestSwapScreen() {
           petición y, si la acepta, se cambiarán los responsables.
         </Text>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {!loading && candidates.length === 0 && !error ? (

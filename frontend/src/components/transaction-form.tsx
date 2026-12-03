@@ -245,7 +245,7 @@ export function TransactionForm({
           <Text style={styles.splitText}>Reparto igual: {perPerson} € por persona</Text>
         </View>
       ) : null}
-      {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
+      {loadingMembers ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
       <View style={styles.chipGrid}>
         {roommates
           .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
