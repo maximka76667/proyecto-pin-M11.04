@@ -6,17 +6,18 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Glass } from '@/constants/theme';
 
 // Círculo con efecto cristal y un símbolo dentro: la flecha de las tarjetas de Configuración de
-// Tareas y la «×» de las notificaciones de Inicio. Como en el diseño: un disco gris liso, un borde
+// Tareas, y la «×» de las notificaciones y el «+» de las notas de Inicio. Como en el diseño: un disco gris liso, un borde
 // biselado nítido (brillante arriba a la izquierda y abajo a la derecha, casi invisible en los
 // otros dos lados) y una sombra suave por debajo
 
-export type GlassGlyph = 'chevron' | 'close';
+export type GlassGlyph = 'chevron' | 'close' | 'plus';
 
 // Los símbolos se dibujan en una caja de 26 × 26 con su centro en el del círculo: así no dependen
 // de los espacios internos de una fuente de iconos, que según la plataforma la dejan descentrada
 const GLYPHS: Record<GlassGlyph, string> = {
   chevron: 'M10.2 8.5 L15.8 13 L10.2 17.5',
   close: 'M10.3 10.3 L15.7 15.7 M15.7 10.3 L10.3 15.7',
+  plus: 'M13 8.6 V17.4 M8.6 13 H17.4',
 };
 
 function Glyph({ glyph, color }: { glyph: GlassGlyph; color: string }) {

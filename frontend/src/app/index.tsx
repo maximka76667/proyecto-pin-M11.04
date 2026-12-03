@@ -363,6 +363,16 @@ function Home({
   const [noteToDelete, setNoteToDelete] = useState<ApartmentNote | null>(null);
   const [deletingNote, setDeletingNote] = useState(false);
 
+  // «+» de las notas: 0 en reposo, 1 con el ratón encima o pulsado
+  const [addNoteActive] = useState(() => new Animated.Value(0));
+  const animateAddNote = (value: number) =>
+    Animated.timing(addNoteActive, {
+      toValue: value,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+
   // Toast flotante discreto para feedback inmediato
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastAnim] = useState(() => new Animated.Value(0));
@@ -726,12 +736,18 @@ function Home({
             />
           )}
 
+          {/* El «+» en el mismo círculo de cristal que la «×» de las notificaciones; con el ratón
+              encima o al pulsarlo pasa a lima, como las flechas de Tareas */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Añadir nota"
             onPress={openComposer}
-            style={({ pressed }) => [styles.addNoteButton, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="plus" size={22} color={C.text} />
+            onHoverIn={() => animateAddNote(1)}
+            onHoverOut={() => animateAddNote(0)}
+            onPressIn={() => animateAddNote(1)}
+            onPressOut={() => animateAddNote(0)}
+            style={styles.addNoteButton}>
+            <GlassCircle glyph="plus" size={36} active={addNoteActive} />
           </Pressable>
         </View>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
@@ -2452,13 +2468,10 @@ const styles = StyleSheet.create({
     color: C.secondary,
   },
   addNoteButton: {
-    width: 40,
-    height: 40,
     alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: C.segment,
+    // Zona táctil de 44 alrededor del círculo de 36
+    padding: 4,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
   toastBar: {
     position: 'absolute',
