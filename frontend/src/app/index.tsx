@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassCircle } from '@/components/glass-circle';
-import { LIME_GLOW, PINK_GLOW } from '@/constants/glow';
+import { LIME_GLOW, LIME_GLOW_HOVER, PINK_GLOW, PINK_GLOW_HOVER } from '@/constants/glow';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -402,31 +402,37 @@ function Home({
   // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
   // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
   // para que no parpadee (PA-1700.05 y PA-1700.07)
-  const loadNotifications = useCallback(async (showSpinner = false) => {
-    setNotificationsError('');
-    if (showSpinner) setNotificationsLoading(true);
-    try {
-      const items = await fetchNotifications(apartmentId);
-      setNotifications((items ?? []).filter((item) => !item.is_read));
-    } catch (error) {
-      setNotificationsError(errorMessage(error));
-    } finally {
-      setNotificationsLoading(false);
-    }
-  }, [apartmentId]);
+  const loadNotifications = useCallback(
+    async (showSpinner = false) => {
+      setNotificationsError('');
+      if (showSpinner) setNotificationsLoading(true);
+      try {
+        const items = await fetchNotifications(apartmentId);
+        setNotifications((items ?? []).filter((item) => !item.is_read));
+      } catch (error) {
+        setNotificationsError(errorMessage(error));
+      } finally {
+        setNotificationsLoading(false);
+      }
+    },
+    [apartmentId],
+  );
 
-  const loadNotes = useCallback(async (showSpinner = false) => {
-    setNotesError('');
-    if (showSpinner) setNotesLoading(true);
-    try {
-      const items = await fetchApartmentNotes(apartmentId);
-      setNotes(sortNotesByDateDesc(items ?? []));
-    } catch (error) {
-      setNotesError(errorMessage(error));
-    } finally {
-      setNotesLoading(false);
-    }
-  }, [apartmentId]);
+  const loadNotes = useCallback(
+    async (showSpinner = false) => {
+      setNotesError('');
+      if (showSpinner) setNotesLoading(true);
+      try {
+        const items = await fetchApartmentNotes(apartmentId);
+        setNotes(sortNotesByDateDesc(items ?? []));
+      } catch (error) {
+        setNotesError(errorMessage(error));
+      } finally {
+        setNotesLoading(false);
+      }
+    },
+    [apartmentId],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -747,7 +753,14 @@ function Home({
             onPressIn={() => animateAddNote(1)}
             onPressOut={() => animateAddNote(0)}
             style={styles.addNoteButton}>
-            <GlassCircle glyph="plus" size={36} active={addNoteActive} />
+            {({ hovered }) => (
+              <GlassCircle
+                glyph="plus"
+                size={36}
+                active={addNoteActive}
+                style={hovered ? LIME_GLOW_HOVER : undefined}
+              />
+            )}
           </Pressable>
         </View>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
@@ -1257,7 +1270,11 @@ function NotesLoadingSkeleton() {
       {[2, 1, 0].map((i) => (
         <View
           key={i}
-          style={[styles.fanCardSlot, styles.skeletonNoteSlot, { left: `${i * 23}%`, zIndex: 3 - i }]}>
+          style={[
+            styles.fanCardSlot,
+            styles.skeletonNoteSlot,
+            { left: `${i * 23}%`, zIndex: 3 - i },
+          ]}>
           <View style={[styles.noteCard, styles.skeletonNoteCard]}>
             <View style={styles.skeletonLines}>
               <View style={styles.skeletonBar} />
@@ -1534,10 +1551,10 @@ function NotificationsWalletStack({
               const ok = await onSwapDecision(activeCard, 'accept');
               if (ok) dismissActiveWithAnimation(activeCard, 1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
-              PINK_GLOW,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1552,10 +1569,10 @@ function NotificationsWalletStack({
               const ok = await onSwapDecision(activeCard, 'reject');
               if (ok) dismissActiveWithAnimation(activeCard, -1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
-              LIME_GLOW,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar cambio</Text>
@@ -1573,10 +1590,10 @@ function NotificationsWalletStack({
               const ok = await onPaymentDecision(activeCard, 'confirm');
               if (ok) dismissActiveWithAnimation(activeCard, 1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
-              PINK_GLOW,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1591,10 +1608,10 @@ function NotificationsWalletStack({
               const ok = await onPaymentDecision(activeCard, 'reject');
               if (ok) dismissActiveWithAnimation(activeCard, -1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
-              LIME_GLOW,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar pago</Text>
@@ -1608,20 +1625,20 @@ function NotificationsWalletStack({
         <View style={styles.swapActions}>
           <Pressable
             onPress={() => router.push(targetRoute)}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
-              PINK_GLOW,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.acceptText}>Ver gastos</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
-              LIME_GLOW,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Saldar deudas</Text>
@@ -1642,10 +1659,10 @@ function NotificationsWalletStack({
       <View style={styles.swapActions}>
         <Pressable
           onPress={() => router.push(targetRoute)}
-          style={({ pressed }) => [
+          style={({ pressed, hovered }) => [
             styles.swapButton,
             styles.acceptButton,
-            PINK_GLOW,
+            hovered ? PINK_GLOW_HOVER : PINK_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
@@ -1653,10 +1670,10 @@ function NotificationsWalletStack({
         <Pressable
           disabled={isBusy}
           onPress={() => dismissActiveWithAnimation(activeCard, 1)}
-          style={({ pressed }) => [
+          style={({ pressed, hovered }) => [
             styles.swapButton,
             styles.rejectButton,
-            LIME_GLOW,
+            hovered ? LIME_GLOW_HOVER : LIME_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.rejectText}>{secondaryLabel}</Text>

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -61,16 +61,18 @@ type Props = {
   // oscuro. Se funden dos símbolos, porque el color de un dibujo no se anima. Sin él, el círculo
   // se queda siempre en cristal
   active?: Animated.Value;
+  // Estilo extra del círculo (p. ej. un brillo con el ratón encima, que así sigue su borde)
+  style?: StyleProp<ViewStyle>;
 };
 
-export function GlassCircle({ glyph, size = 28, active }: Props) {
+export function GlassCircle({ glyph, size = 28, active, style }: Props) {
   const box = { width: size, height: size, borderRadius: size / 2 };
   // El símbolo ocupa la caja de 26 × 26 centrada, como antes con el borde de 1 px
   const glyphBox = { position: 'absolute' as const, top: 1, left: 1, right: 1, bottom: 1 };
 
   if (!active) {
     return (
-      <Animated.View style={[styles.circle, box, { backgroundColor: Glass.fill }]}>
+      <Animated.View style={[styles.circle, box, { backgroundColor: Glass.fill }, style]}>
         <Rim size={size} />
         <Animated.View style={glyphBox}>
           <Glyph glyph={glyph} color={C.text} />
@@ -91,6 +93,7 @@ export function GlassCircle({ glyph, size = 28, active }: Props) {
             outputRange: [Glass.fill, C.accent],
           }),
         },
+        style,
       ]}>
       {/* En lima no hay bisel: el borde se apaga con el ratón encima */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: idle }]}>

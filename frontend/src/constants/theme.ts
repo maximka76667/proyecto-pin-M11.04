@@ -254,6 +254,7 @@ export const Glow = {
   limeStrong: withAlpha(B.lime, 0.6),
   // El mismo brillo en rosa, para los botones rosas de Inicio
   pink: withAlpha(B.pink, 0.32),
+  pinkStrong: withAlpha(B.pink, 0.6),
 } as const;
 
 // Brillo lima suave: el mismo para el botón deslizable y para el día seleccionado (antes en glow.ts)
@@ -264,6 +265,14 @@ export const LIME_GLOW: ViewStyle = {
 // El mismo brillo que LIME_GLOW, en rosa (los botones rosas de las notificaciones de Inicio)
 export const PINK_GLOW: ViewStyle = {
   boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 24, color: Glow.pink }],
+};
+
+// Los mismos brillos, más fuertes, con el ratón encima del botón (Inicio)
+export const LIME_GLOW_HOVER: ViewStyle = {
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.limeStrong }],
+};
+export const PINK_GLOW_HOVER: ViewStyle = {
+  boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.pinkStrong }],
 };
 
 // ─── Colores de piezas concretas del diseño ─────────────────────────────────────────────
