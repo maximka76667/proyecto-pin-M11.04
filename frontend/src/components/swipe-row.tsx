@@ -235,18 +235,27 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
           </View>
         </Animated.View>
       ) : null}
+      {/* Al encogerse, la tarea no recoloca su texto (crecería de alto): lo de dentro mantiene el
+          ancho de la fila y lo que no cabe se recorta. Solo mientras se mueve, para no cortar el
+          brillo de las tareas de hoy cuando está quieta */}
       <Animated.View
         {...pan.panHandlers}
-        style={{ marginLeft: shrinkLeft, marginRight: shrinkRight }}>
+        style={[{ marginLeft: shrinkLeft, marginRight: shrinkRight }, moving && styles.clip]}>
         {/* Mientras se arrastra, y hasta que la fila vuelve a su sitio, lo de dentro no recibe toques:
             un arrastre que vuelve al punto de partida no cuenta como un clic */}
-        <View pointerEvents={moving ? 'none' : 'auto'}>{children}</View>
+        <View
+          pointerEvents={moving ? 'none' : 'auto'}
+          style={moving && size.width > 0 ? { width: size.width } : null}>
+          {children}
+        </View>
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Recorta lo que se sale de la tarea encogida, con su mismo redondeo
+  clip: { overflow: 'hidden', borderRadius: RADIUS },
   // La estela: ocupa toda la fila, detrás de la tarea, con su mismo redondeo
   trail: {
     position: 'absolute',
