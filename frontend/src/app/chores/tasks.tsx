@@ -5,6 +5,8 @@ import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } 
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ChoreSheet,
   FREQUENCY_LABELS,
@@ -105,17 +107,7 @@ export default function HouseChoresScreen() {
           />
         }>
         <View style={styles.header}>
-          <HoverPressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed, hovered }) => [
-              styles.back,
-              hovered && styles.backHover,
-              pressed && styles.pressed,
-            ]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </HoverPressable>
+          <BackButton onPress={goBack} />
           <Text accessibilityRole="header" style={styles.title}>
             TAREAS
           </Text>
@@ -187,6 +179,9 @@ export default function HouseChoresScreen() {
             </Text>
           )}
         </HoverPressable>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 32) */}
+        <BottomNavSpacer overlap={54} />
       </ScrollView>
 
       <ChoreSheet
@@ -276,15 +271,6 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { gap: 6 },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
-  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
   title: {
     fontFamily: FONT,
     fontSize: 40,
