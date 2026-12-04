@@ -196,7 +196,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
                         {candidate.task.title}
                       </Text>
                       <Text style={styles.candidateMeta} numberOfLines={1}>
-                        {candidate.user.full_name} · {formatSwapSlot(candidate)}
+                        {`${candidate.user.full_name} · ${formatSwapSlot(candidate)}`}
                       </Text>
                     </View>
                     {isSending ? (

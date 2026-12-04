@@ -699,7 +699,7 @@ const PANTALLAS: Pantalla[] = [
       await pulsar('Fregar los platos');
       await pulsar('Solicitar cambio');
       await esperarDialogo();
-      await screen.findByText('Beto García · 18:00');
+      await screen.findByText(/Beto García.*18:00/);
     },
   },
   {

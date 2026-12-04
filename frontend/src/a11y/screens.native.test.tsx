@@ -367,7 +367,7 @@ const PANTALLAS: Pantalla[] = [
     pasos: async () => {
       await pulsar('Fregar los platos');
       await pulsar('Solicitar cambio');
-      await screen.findByText('Limpiar el baño');
+      await screen.findByText(/Beto García.*18:00/);
     },
   },
   {
