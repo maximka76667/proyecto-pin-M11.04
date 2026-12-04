@@ -108,7 +108,69 @@ export const nombreDelOtroDia = otroDiaDeLaSemana.toLocaleDateString('es-ES', {
   day: 'numeric',
   month: 'long',
 });
-export const TAREAS_RESPUESTAS = { '/tasks/verifications': [], '/tasks': TAREAS };
+export const TAREAS_RESPUESTAS = {
+  '/tasks/verifications': [],
+  '/tasks/swap-requests': [],
+  '/tasks': TAREAS,
+};
+
+export const CANDIDATOS_INTERCAMBIO = [
+  {
+    id: 'a3',
+    user_id: BETO,
+    due_date: hoy,
+    due_time: '18:00',
+    user: { id: BETO, full_name: 'Beto García' },
+    task: { id: 't3', title: 'Limpiar el baño' },
+  },
+];
+
+export const SOLICITUDES_INTERCAMBIO = [
+  {
+    id: 'sw-rec',
+    status: 'pending',
+    from_user_id: BETO,
+    to_user_id: USER_ID,
+    from_user: { id: BETO, full_name: 'Beto García' },
+    to_user: { id: USER_ID, full_name: 'Ana López' },
+    from_assignment: {
+      id: 'a3',
+      due_date: hoy,
+      due_time: '18:00',
+      user: { id: BETO, full_name: 'Beto García' },
+      task: { id: 't3', title: 'Limpiar el baño' },
+    },
+    to_assignment: {
+      id: 'a1',
+      due_date: hoy,
+      due_time: null,
+      user: { id: USER_ID, full_name: 'Ana López' },
+      task: { id: 't1', title: 'Fregar los platos' },
+    },
+  },
+  {
+    id: 'sw-env',
+    status: 'pending',
+    from_user_id: USER_ID,
+    to_user_id: CARLA,
+    from_user: { id: USER_ID, full_name: 'Ana López' },
+    to_user: { id: CARLA, full_name: 'Carla Ruiz' },
+    from_assignment: {
+      id: 'a1',
+      due_date: hoy,
+      due_time: null,
+      user: { id: USER_ID, full_name: 'Ana López' },
+      task: { id: 't1', title: 'Fregar los platos' },
+    },
+    to_assignment: {
+      id: 'a5',
+      due_date: hoy,
+      due_time: '20:00',
+      user: { id: CARLA, full_name: 'Carla Ruiz' },
+      task: { id: 't5', title: 'Poner la lavadora' },
+    },
+  },
+];
 
 // Plan de tareas: con todos los casos de la lista. Una mía, una de Beto, una sin asignar y una ya
 // hecha, de categorías y frecuencias distintas
@@ -316,4 +378,40 @@ export const SALDAR = {
   [`/transactions/${APARTMENT_ID}/settle`]: {},
   '/transactions/aviso-de-pago-1/': {},
 };
+
+// Ranking de la casa: tres miembros con distintos puntos mensuales
+export const RANKING = {
+  month: '2026-12',
+  ranking: [
+    { user_id: USER_ID, full_name: 'Ana López', isCurrentUser: true, points: 45, total_points: 98, rank: 1 },
+    { user_id: BETO, full_name: 'Beto García', isCurrentUser: false, points: 20, total_points: 68, rank: 2 },
+    { user_id: CARLA, full_name: 'Carla Ruiz', isCurrentUser: false, points: 0, total_points: 10, rank: 3 },
+  ],
+};
+
+// Preferencias de tareas: dos tareas con sus preferencias actuales
+export const PREFERENCIAS_TAREAS = [
+  {
+    id: 'p1',
+    apartment_id: APARTMENT_ID,
+    title: 'Regar las plantas',
+    description: 'Dos veces por semana',
+    duration_minutes: 15,
+    category: 'other',
+    priority: 'medium',
+    frequency: 'weekly',
+    preference: 'prefer',
+  },
+  {
+    id: 'p2',
+    apartment_id: APARTMENT_ID,
+    title: 'Limpiar el baño',
+    description: null,
+    duration_minutes: 30,
+    category: 'cleaning',
+    priority: 'high',
+    frequency: 'weekly',
+    preference: 'indifferent',
+  },
+];
 

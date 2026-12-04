@@ -20,6 +20,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
 import { RejectModal } from '@/components/reject-modal';
 import { SlideButton } from '@/components/slide-button';
+import { SwapModal, formatSwapSlot } from '@/components/swap-modal';
 import { SwipeRow } from '@/components/swipe-row';
 import { WeekPicker } from '@/components/week-picker';
 import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
@@ -88,6 +89,25 @@ type Task = {
 };
 type Row = { task: Task; assignment: Assignment };
 
+type SwapAssignment = {
+  id: string;
+  due_date: string;
+  due_time: string | null;
+  user: { id: string; full_name: string };
+  task: { id: string; title: string };
+};
+
+type SwapRequest = {
+  id: string;
+  status: 'pending' | 'completed';
+  from_user_id: string;
+  to_user_id: string;
+  from_user: { id: string; full_name: string };
+  to_user: { id: string; full_name: string };
+  from_assignment: SwapAssignment;
+  to_assignment: SwapAssignment;
+};
+
 // El mensaje de estado en tres trozos: lo de antes, la palabra que se resalta (el número de tareas
 // que faltan) y lo de después
 type MessageParts = [before: string, highlight: string, after: string];
@@ -108,6 +128,11 @@ function missingParts(total: number, missing: number): MessageParts {
 export const tasksKey = () => `tasks:${APARTMENT_ID}`;
 const fetchTasks = (apartmentId = APARTMENT_ID) =>
   api('GET', `/tasks?apartment_id=${encodeURIComponent(apartmentId)}`) as Promise<Task[]>;
+const swapsKey = () => `task-swaps:${APARTMENT_ID}`;
+const fetchSwaps = (apartmentId = APARTMENT_ID) =>
+  api('GET', `/tasks/swap-requests?apartment_id=${encodeURIComponent(apartmentId)}`)
+    .then((data) => (Array.isArray(data) ? (data as SwapRequest[]) : []))
+    .catch(() => [] as SwapRequest[]);
 export async function loadTasks(): Promise<Task[]> {
   // La casa se toma al empezar: si la sesión cambia mientras tanto, no se piden las de otra
   const apartmentId = APARTMENT_ID;
@@ -125,7 +150,9 @@ export default function ChoresScreen() {
   const [selectedDay, setSelectedDay] = useState(() => dateKey(today));
   // Al instante si ya se cargaron antes; se vuelven a pedir por detrás cada vez que se abre
   const tasksQuery = useCachedQuery(tasksKey(), loadTasks);
+  const swapsQuery = useCachedQuery(swapsKey(), fetchSwaps);
   const tasks = tasksQuery.data ?? [];
+  const swapRequests = swapsQuery.data ?? [];
   const loading = tasksQuery.loading;
   const [reloadError, setReloadError] = useState('');
   const error = reloadError || (tasksQuery.error ? errorMessage(tasksQuery.error) : '');
@@ -134,6 +161,7 @@ export default function ChoresScreen() {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState<Row | null>(null);
   const [rejectError, setRejectError] = useState('');
+  const [swapTarget, setSwapTarget] = useState<Row | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
   // Al recargar arrastrando hacia abajo
   const [refreshing, setRefreshing] = useState(false);
@@ -144,8 +172,9 @@ export default function ChoresScreen() {
   const reloadTasks = async () => {
     setReloadError('');
     try {
-      const fresh = await fetchTasks();
-      tasksQuery.setData(() => fresh);
+      const [freshTasks, freshSwaps] = await Promise.all([fetchTasks(), fetchSwaps()]);
+      tasksQuery.setData(() => freshTasks);
+      swapsQuery.setData(() => freshSwaps);
     } catch (e) {
       setReloadError(errorMessage(e));
     }
@@ -272,10 +301,49 @@ export default function ChoresScreen() {
     }
   };
 
+  // Responder o cancelar una petición de intercambio pendiente
+  const respondSwap = async (request: SwapRequest, action: 'accept' | 'reject' | 'cancel') => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (action === 'cancel') {
+        await api('DELETE', `/tasks/swap-requests/${encodeURIComponent(request.id)}`);
+        setMessage('Solicitud de intercambio cancelada.');
+      } else {
+        await api('POST', `/tasks/swap-requests/${encodeURIComponent(request.id)}/${action}`);
+        setMessage(
+          action === 'accept'
+            ? 'Intercambio aceptado. Tareas reasignadas.'
+            : 'Solicitud de intercambio rechazada.',
+        );
+      }
+      await reloadTasks();
+    } catch (e) {
+      setMessage(errorMessage(e));
+      void reloadTasks();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Las solicitudes pendientes: desaparecen en cuanto se aceptan, rechazan o cancelan
+  const pendingSwaps = swapRequests.filter(
+    (request) =>
+      request.status === 'pending' && Boolean(request.from_assignment) && Boolean(request.to_assignment),
+  );
+  const receivedSwaps = pendingSwaps.filter((request) => request.to_user_id === USER_ID);
+  const sentSwaps = pendingSwaps.filter((request) => request.from_user_id === USER_ID);
+  // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes enviadas»
+  // y no se repite en «Te toca a ti»
+  const sentSwapAssignmentIds = new Set(sentSwaps.map((request) => request.from_assignment.id));
+
   // Las tareas del día, agrupadas por quién tiene que hacer algo ahora
   const withKind = dayRows.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
   const toDo = withKind
-    .filter(({ kind }) => kind === 'toVerify' || kind === 'mine')
+    .filter(
+      ({ row, kind }) =>
+        kind === 'toVerify' || (kind === 'mine' && !sentSwapAssignmentIds.has(row.assignment.id)),
+    )
     // Lo que me piden verificar, primero
     .sort((a, b) => Number(b.kind === 'toVerify') - Number(a.kind === 'toVerify'))
     .map(({ row }) => row);
@@ -315,6 +383,7 @@ export default function ChoresScreen() {
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
         expanded={expandedId === row.assignment.id}
         onToggle={() => toggleExpanded(row.assignment.id)}
+        onRequestSwap={kind === 'mine' ? () => setSwapTarget(row) : undefined}
         actions={actions}
         disabled={busy}
       />
@@ -400,6 +469,37 @@ export default function ChoresScreen() {
               {toDo.map((row, index) => renderRow(row, index === 0))}
             </TaskSection>
           ) : null}
+          {receivedSwaps.length > 0 ? (
+            <TaskSection title="Solicitudes recibidas" count={receivedSwaps.length}>
+              {receivedSwaps.map((request) => (
+                <SwapPill
+                  key={request.id}
+                  direction="received"
+                  request={request}
+                  expanded={expandedId === `swap-${request.id}`}
+                  onToggle={() => toggleExpanded(`swap-${request.id}`)}
+                  onAccept={() => void respondSwap(request, 'accept')}
+                  onReject={() => void respondSwap(request, 'reject')}
+                  disabled={busy}
+                />
+              ))}
+            </TaskSection>
+          ) : null}
+          {sentSwaps.length > 0 ? (
+            <TaskSection title="Solicitudes enviadas" count={sentSwaps.length}>
+              {sentSwaps.map((request) => (
+                <SwapPill
+                  key={request.id}
+                  direction="sent"
+                  request={request}
+                  expanded={expandedId === `swap-${request.id}`}
+                  onToggle={() => toggleExpanded(`swap-${request.id}`)}
+                  onCancel={() => void respondSwap(request, 'cancel')}
+                  disabled={busy}
+                />
+              ))}
+            </TaskSection>
+          ) : null}
           {waiting.length > 0 ? (
             <TaskSection title="Esperando a otros" count={waiting.length}>
               {waiting.map((row) => renderRow(row))}
@@ -434,7 +534,7 @@ export default function ChoresScreen() {
             number="01"
             title="Tareas"
             description={'Consulta y edita\nlas tareas del hogar'}
-            onPress={() => router.push('/chores/list' as Href)}
+            onPress={() => router.push('/chores/tasks' as Href)}
           />
           <ConfigCard
             number="02"
@@ -443,13 +543,24 @@ export default function ChoresScreen() {
             onPress={() => router.push('/availability' as Href)}
           />
         </View>
+
+        <HoverPressable
+          accessibilityRole="link"
+          onPress={() => router.push('/ranking' as Href)}>
+          {({ hovered }) => (
+            <Text style={[styles.rankingLink, hovered && styles.rankingLinkHover]}>
+              Ver ranking de la casa
+            </Text>
+          )}
+        </HoverPressable>
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
         {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 28) */}
         <BottomNavSpacer overlap={50} />
       </ScrollView>
       <RejectModal
-        // Una por tarea, para que el motivo empiece vacío cada vez
-        key={rejecting?.assignment.id ?? 'closed'}
+        // Una por tarea, para que el motivo empiece vacío cada vez (prefijo propio para no
+        // compartir la clave 'closed' con SwapModal cuando ambos están cerrados)
+        key={`reject-${rejecting?.assignment.id ?? 'closed'}`}
         visible={rejecting !== null}
         title={rejecting?.task.title ?? ''}
         owner={rejecting ? firstName(rejecting.assignment.user.full_name) : ''}
@@ -460,6 +571,18 @@ export default function ChoresScreen() {
           setRejectError('');
         }}
         onConfirm={(reason) => void reject(reason)}
+      />
+      <SwapModal
+        key={`swap-${swapTarget?.assignment.id ?? 'closed'}`}
+        visible={swapTarget !== null}
+        taskTitle={swapTarget?.task.title ?? ''}
+        assignment={swapTarget?.assignment ?? null}
+        onClose={() => setSwapTarget(null)}
+        onRequested={(recipientName) => {
+          setSwapTarget(null);
+          setMessage(`El cambio se ha solicitado correctamente a ${recipientName}.`);
+          void reloadTasks();
+        }}
       />
       <Snackbar visible={Boolean(message)} onDismiss={() => setMessage('')} duration={4000}>
         {message}
@@ -633,6 +756,7 @@ function TaskPill({
   dueToday,
   expanded,
   onToggle,
+  onRequestSwap,
   actions,
   disabled,
 }: {
@@ -642,6 +766,7 @@ function TaskPill({
   dueToday: boolean;
   expanded: boolean;
   onToggle: () => void;
+  onRequestSwap?: () => void;
   actions?: PillAction[];
   disabled?: boolean;
 }) {
@@ -776,15 +901,11 @@ function TaskPill({
           ) : null}
           {facts ? <Text style={[styles.detailText, detailColor]}>{facts}</Text> : null}
           <Text style={[styles.detailText, detailColor]}>{hints[kind]}</Text>
-          {/* Para lo demás (editar, intercambiar...) sigue estando la pantalla completa */}
-          <Pressable
-            accessibilityRole="link"
-            hitSlop={8}
-            onPress={() =>
-              router.push({ pathname: '/chores/details', params: { taskId: task.id } })
-            }>
-            <Text style={[styles.detailLink, detailColor]}>Ver todos los detalles</Text>
-          </Pressable>
+          {kind === 'mine' && onRequestSwap ? (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={onRequestSwap}>
+              <Text style={[styles.detailLink, detailColor]}>Solicitar cambio</Text>
+            </Pressable>
+          ) : null}
           {actions?.length ? (
             <View style={styles.detailActions}>
               {actions.map((action) => (
@@ -815,6 +936,102 @@ function TaskPill({
   );
 }
 
+// Tarjeta de intercambio pendiente (recibido o enviado) con el mismo aspecto de píldora desplegable
+function SwapPill({
+  direction,
+  request,
+  expanded,
+  onToggle,
+  onAccept,
+  onReject,
+  onCancel,
+  disabled,
+}: {
+  direction: 'received' | 'sent';
+  request: SwapRequest;
+  expanded: boolean;
+  onToggle: () => void;
+  onAccept?: () => void;
+  onReject?: () => void;
+  onCancel?: () => void;
+  disabled?: boolean;
+}) {
+  const received = direction === 'received';
+  const summary = received
+    ? `${request.from_user.full_name} te ofrece ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de tu ${request.to_assignment.task.title} (${formatSwapSlot(request.to_assignment)}).`
+    : `Ofreces ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de ${request.to_assignment.task.title} de ${request.to_user.full_name} (${formatSwapSlot(request.to_assignment)}).`;
+
+  const actions: PillAction[] = received
+    ? [
+        ...(onAccept ? [{ label: 'Aceptar cambio', onPress: onAccept }] : []),
+        ...(onReject ? [{ label: 'Rechazar cambio', secondary: true, onPress: onReject }] : []),
+      ]
+    : onCancel
+      ? [{ label: 'Cancelar solicitud', secondary: true, onPress: onCancel }]
+      : [];
+
+  return (
+    <View
+      style={[
+        styles.taskPill,
+        received ? styles.taskPillOther : styles.taskPillPending,
+        styles.taskPillWithChip,
+        expanded && styles.taskPillExpanded,
+      ]}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={expanded}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.taskTop, pressed && styles.pressed]}>
+        <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, styles.taskTextPending]}>
+          {`${request.from_assignment.task.title} ⇄ ${request.to_assignment.task.title}`}
+        </Text>
+        <View style={styles.taskTrailing}>
+          <View style={[styles.chip, received ? styles.chipMine : styles.chipOther]}>
+            <Text style={styles.chipText} numberOfLines={1}>
+              {received ? 'Responder' : firstName(request.to_user.full_name)}
+            </Text>
+          </View>
+          <MaterialCommunityIcons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color={C.onPrimary}
+            style={styles.taskChevron}
+          />
+        </View>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.taskDetails}>
+          <Text style={[styles.detailText, styles.detailOnColor]}>{summary}</Text>
+          {actions.length ? (
+            <View style={styles.detailActions}>
+              {actions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={action.onPress}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    action.secondary && styles.detailButtonSecondary,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.detailButtonText,
+                      action.secondary && styles.detailButtonTextSecondary,
+                    ]}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 // Enlace a otra pantalla. Al pasar el ratón por encima (o al pulsarlo, en el móvil) la tarjeta se
 // desplaza un poco hacia arriba y a la izquierda y deja ver detrás un bloque verde, como una sombra
 // dura. Lo que detecta el ratón es el contenedor, que no se mueve: si fuera la tarjeta, se
@@ -1119,5 +1336,14 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     color: C.text,
   },
+  rankingLink: {
+    alignSelf: 'center',
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: C.secondary,
+    textDecorationLine: 'underline',
+  },
+  rankingLinkHover: { color: C.text },
   pressed: { opacity: 0.7 },
 });

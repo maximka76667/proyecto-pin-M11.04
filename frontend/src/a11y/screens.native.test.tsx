@@ -23,7 +23,10 @@ import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
+import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
+import RankingScreen from '@/app/ranking';
+import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
@@ -33,10 +36,14 @@ import { api } from '@/lib/api';
 
 import {
   AVISOS,
+  CANDIDATOS_INTERCAMBIO,
   COMPAÑEROS,
   INICIO,
   NOTAS_DE_SOBRA,
+  PREFERENCIAS_TAREAS,
+  RANKING,
   SALDAR,
+  SOLICITUDES_INTERCAMBIO,
   TAREAS_RESPUESTAS,
   DEUDAS,
   EVENTOS,
@@ -208,6 +215,30 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Regar las plantas',
   },
   {
+    nombre: 'Ranking',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
+  },
+  {
+    nombre: 'Tareas de la casa',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Preferencias',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
+  },
+  {
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
@@ -321,7 +352,36 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       await pulsar('Sacar la basura');
-      await screen.findByText('Ver todos los detalles');
+      await screen.findByRole('button', { name: 'Confirmar' });
+    },
+  },
+  {
+    nombre: 'Tareas · solicitar cambio',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
+    },
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Fregar los platos');
+      await pulsar('Solicitar cambio');
+      await screen.findByText(/Beto García.*18:00/);
+    },
+  },
+  {
+    nombre: 'Tareas · solicitudes pendientes',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
+    },
+    esperar: 'Solicitudes recibidas · 1',
+    pasos: async () => {
+      await pulsar('Limpiar el baño ⇄ Fregar los platos');
+      await screen.findByText('Aceptar cambio');
     },
   },
   {

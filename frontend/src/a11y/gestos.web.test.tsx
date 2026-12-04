@@ -80,6 +80,7 @@ const TAREAS = [
 
 const RESPUESTAS: Record<string, unknown> = {
   '/tasks/verifications': [],
+  '/tasks/swap-requests': [],
   '/tasks/assignments/': { status: 'waiting_verification', verifier: { full_name: 'Beto García' } },
   '/tasks': TAREAS,
 };

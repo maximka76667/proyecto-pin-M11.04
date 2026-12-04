@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import {
   Pressable,
@@ -53,11 +53,11 @@ const emptyValues: ChoreFormValues = {
 };
 
 // Vuelve a la lista aunque el formulario se haya abierto directamente por URL
-export function closeChoreForm() {
+export function closeChoreForm(returnTo?: string) {
   if (router.canGoBack()) {
     router.back();
   } else {
-    router.replace('/chores/list');
+    router.replace((returnTo || '/chores/list') as Href);
   }
 }
 
@@ -68,6 +68,7 @@ type ChoreFormProps = {
   initialValues?: ChoreFormValues;
   // Si se da, el campo de puntos no se puede editar y este texto explica por qué
   pointsLockedReason?: string;
+  returnTo?: string;
   children?: ReactNode;
   onSubmit: (values: ChoreFormValues) => Promise<void>;
 };
@@ -79,6 +80,7 @@ export function ChoreForm({
   submitLabel,
   initialValues = emptyValues,
   pointsLockedReason,
+  returnTo,
   children,
   onSubmit,
 }: ChoreFormProps) {
@@ -134,7 +136,12 @@ export function ChoreForm({
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.topBar}>
-          <BackButton glyph="close" label="Cerrar" onPress={closeChoreForm} style={BACK_IN_ROW} />
+          <BackButton
+            glyph="close"
+            label="Cerrar"
+            onPress={() => closeChoreForm(returnTo)}
+            style={BACK_IN_ROW}
+          />
           <Pressable onPress={() => void save()} disabled={saving} hitSlop={12}>
             <Text style={styles.save}>Guardar</Text>
           </Pressable>

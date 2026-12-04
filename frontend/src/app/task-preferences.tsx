@@ -2,14 +2,19 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BackButton, BACK_IN_ROW } from '@/components/back-button';
-import { LoadingIndicator } from '@/components/loading-indicator';
 import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Palette, Radius } from '@/constants/onboarding';
-import { api, errorMessage, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
+import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
+import { Theme } from '@/constants/theme';
+import { api, errorMessage, getCurrentUser, hasAuthToken } from '@/lib/api';
+
+const FONT = 'Aspekta';
 
 type PreferenceType = 'prefer' | 'indifferent' | 'avoid';
 
@@ -39,7 +44,7 @@ function getChoreIcon(
   if (category === 'cleaning') return 'broom';
   if (category === 'maintenance') return 'tools';
   if (category === 'shopping') return 'cart-outline';
-  return 'format-list-checks';
+  return 'dots-horizontal';
 }
 
 const PREFERENCE_OPTIONS: { value: PreferenceType; label: string }[] = [
@@ -121,7 +126,7 @@ export function TaskPreferencesView({
     } else if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/profile' as Href);
+      router.replace('/chores/tasks' as Href);
     }
   };
 
@@ -157,97 +162,58 @@ export function TaskPreferencesView({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* Barra superior de navegación */}
-      {showBackButton ? (
-        <View style={styles.topBar}>
-          <BackButton onPress={goBack} style={BACK_IN_ROW} />
-          <Text style={styles.brandTitle}>Room8</Text>
-        </View>
-      ) : null}
-
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* Título de la pantalla */}
-        <Text style={styles.mainTitle} accessibilityRole="header">
-          Preferencias de tareas
-        </Text>
-        <Text style={styles.subtitle}>
-          Cuéntanos qué te gusta hacer y qué prefieres evitar en casa.
-        </Text>
-
-        {/* Tarjeta explicativa de la IA */}
-        <View style={styles.bannerCard}>
-          <View style={styles.bannerHeader}>
-            <MaterialCommunityIcons
-              name="star-four-points-outline"
-              size={22}
-              color={Palette.primary}
-              style={styles.bannerIcon}
-            />
-            <Text style={styles.bannerTitle}>Tus gustos cuentan, el equilibrio primero</Text>
-          </View>
-          <Text style={styles.bannerBody}>
-            La IA tendrá en cuenta tus preferencias, pero priorizará un reparto equilibrado y la
-            carga de trabajo. Evitar una tarea no la excluye.
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          {showBackButton ? <BackButton onPress={goBack} /> : null}
+          <Text style={styles.title} accessibilityRole="header">
+            PREFERENCIAS
+          </Text>
+          <Text style={styles.subtitle}>
+            Cuéntanos qué te gusta hacer y qué prefieres evitar en casa.
           </Text>
         </View>
 
-        {/* Cabecera de la sección de tareas */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Tus tareas, a tu manera</Text>
-          <Text style={styles.sectionCount}>
-            {tasks.length} {tasks.length === 1 ? 'tarea' : 'tareas'}
-          </Text>
-        </View>
-        <Text style={styles.sectionHelp}>Elige una sola opción para cada tarea.</Text>
-
-        {/* Contenido principal: Estados de carga, error y lista */}
         {loading ? (
           <View style={styles.centerBox}>
-            <LoadingIndicator size="large" color={Palette.primary} />
+            <LoadingIndicator size="large" color={C.accent} />
           </View>
         ) : error ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable
+            <HoverPressable
               accessibilityRole="button"
-              onPress={loadPreferences}
+              onPress={() => void loadPreferences()}
               style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}>
               <Text style={styles.retryBtnText}>Reintentar</Text>
-            </Pressable>
+            </HoverPressable>
           </View>
         ) : tasks.length === 0 ? (
           <View style={styles.emptyBox}>
             <MaterialCommunityIcons
               name="checkbox-blank-off-outline"
-              size={38}
-              color={Palette.textSecondary}
+              size={34}
+              color={C.secondary}
             />
             <Text style={styles.emptyTitle}>No hay tareas registradas</Text>
             <Text style={styles.emptySubtitle}>
-              Crea tareas para tu hogar en la pestaña de Tareas para poder elegir tus preferencias.
+              Crea tareas para tu hogar en la pantalla de Tareas para poder elegir tus preferencias.
             </Text>
           </View>
         ) : (
-          <View style={styles.tasksCard}>
-            {tasks.map((task, index) => {
+          <View style={styles.tasksList}>
+            {tasks.map((task) => {
               const currentPref = preferences[task.id] ?? 'indifferent';
               const iconName = getChoreIcon(task.title, task.category);
-              const isLast = index === tasks.length - 1;
 
               return (
-                <View key={task.id} style={[styles.taskItem, !isLast && styles.taskItemDivider]}>
-                  {/* Fila del icono y título de la tarea */}
+                <View key={task.id} style={styles.taskCard}>
                   <View style={styles.taskTitleRow}>
-                    <MaterialCommunityIcons
-                      name={iconName}
-                      size={20}
-                      color={Palette.text}
-                      style={styles.taskIcon}
-                    />
+                    <View style={styles.taskIconBadge}>
+                      <MaterialCommunityIcons name={iconName} size={18} color={C.accent} />
+                    </View>
                     <Text style={styles.taskTitle}>{task.title}</Text>
                   </View>
 
-                  {/* Selector segmentado de 3 opciones */}
                   <View style={styles.segmentedContainer}>
                     {PREFERENCE_OPTIONS.map((opt) => {
                       const isSelected = currentPref === opt.value;
@@ -257,15 +223,16 @@ export function TaskPreferencesView({
                           accessibilityRole="button"
                           aria-pressed={isSelected}
                           onPress={() => handleSelectPreference(task.id, opt.value)}
-                          style={[
+                          style={({ pressed }) => [
                             styles.segmentButton,
                             isSelected && styles.segmentButtonSelected,
+                            pressed && styles.pressed,
                           ]}>
                           {isSelected ? (
                             <MaterialCommunityIcons
                               name="check"
-                              size={15}
-                              color={Palette.onPrimary}
+                              size={14}
+                              color={C.onPrimary}
                               style={styles.checkIcon}
                             />
                           ) : null}
@@ -287,39 +254,31 @@ export function TaskPreferencesView({
           </View>
         )}
 
-        {/* Botón de Guardar preferencias */}
         {tasks.length > 0 && !loading ? (
-          <View style={styles.bottomSection}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Guardar preferencias"
-              disabled={saving}
-              onPress={handleSave}
-              style={({ pressed }) => [
-                styles.saveButton,
-                saving && styles.saveButtonDisabled,
-                pressed && styles.pressed,
-              ]}>
-              {saving ? (
-                <LoadingIndicator size="small" color={Palette.onPrimary} />
-              ) : (
-                <Text style={styles.saveButtonText}>Guardar preferencias</Text>
-              )}
-            </Pressable>
-            <Text style={styles.footerHint}>Puedes cambiarlas cuando quieras desde tu perfil.</Text>
-          </View>
+          <HoverPressable
+            accessibilityRole="button"
+            accessibilityLabel="Guardar preferencias"
+            disabled={saving}
+            onPress={() => void handleSave()}
+            style={({ pressed, hovered }) => [
+              styles.saveButton,
+              hovered && !saving && styles.saveButtonHover,
+              saving && styles.saveButtonDisabled,
+              pressed && styles.pressed,
+            ]}>
+            {saving ? (
+              <LoadingIndicator size="small" color={C.onPrimary} />
+            ) : (
+              <Text style={styles.saveButtonText}>Guardar preferencias</Text>
+            )}
+          </HoverPressable>
         ) : null}
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
-        {/* contenedor ya deja debajo (paddingBottom 40) */}
-        <BottomNavSpacer overlap={40} />
+        {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 32) */}
+        <BottomNavSpacer overlap={54} />
       </ScrollView>
 
-      {/* Aviso de confirmación */}
-      <Snackbar
-        visible={Boolean(notice)}
-        onDismiss={() => setNotice('')}
-        duration={3000}
-        style={styles.snackbar}>
+      <Snackbar visible={Boolean(notice)} onDismiss={() => setNotice('')} duration={3000}>
         {notice}
       </Snackbar>
     </SafeAreaView>
@@ -332,249 +291,160 @@ export default function TaskPreferencesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Palette.background,
-  },
-  topBar: {
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  brandTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Palette.primary,
-    letterSpacing: -0.5,
-  },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
+    flexGrow: 1,
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 430,
     alignSelf: 'center',
     paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingTop: 12,
+    paddingBottom: 32,
+    gap: 22,
   },
-  mainTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Palette.text,
-    letterSpacing: -0.6,
-    marginTop: 4,
-    marginBottom: 6,
+  header: { gap: 6 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 40,
+    lineHeight: 48,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
   },
   subtitle: {
-    fontSize: 15,
-    color: Palette.textSecondary,
-    lineHeight: 22,
-    marginBottom: 20,
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    color: C.text,
   },
-  bannerCard: {
-    backgroundColor: '#EBF4EE',
-    borderRadius: 18,
+  tasksList: { gap: 12 },
+  taskCard: {
+    gap: 12,
     padding: 16,
-    marginBottom: 24,
-  },
-  bannerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  bannerIcon: {
-    marginRight: 8,
-  },
-  bannerTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Palette.primary,
-    flex: 1,
-  },
-  bannerBody: {
-    fontSize: 13,
-    color: '#385A4E',
-    lineHeight: 19,
-    paddingLeft: 30,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Palette.text,
-  },
-  sectionCount: {
-    fontSize: 14,
-    color: Palette.textSecondary,
-  },
-  sectionHelp: {
-    fontSize: 13,
-    color: Palette.textSecondary,
-    marginBottom: 14,
-  },
-  tasksCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#EFEAE2',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  taskItem: {
-    paddingVertical: 14,
-  },
-  taskItemDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3EFE9',
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
   taskTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    gap: 10,
   },
-  taskIcon: {
-    marginRight: 10,
+  taskIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.surfaceBehind,
   },
   taskTitle: {
+    flex: 1,
+    fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '700',
-    color: Palette.text,
+    fontWeight: '500',
+    color: C.text,
   },
   segmentedContainer: {
     flexDirection: 'row',
-    backgroundColor: '#F3EFEA',
+    backgroundColor: Theme.surfaceBehind,
     borderRadius: 14,
-    padding: 3,
+    padding: 4,
+    gap: 4,
   },
   segmentButton: {
     flex: 1,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 6,
     paddingHorizontal: 4,
-    borderRadius: 11,
+    borderRadius: 10,
   },
   segmentButtonSelected: {
-    backgroundColor: Palette.primary,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    backgroundColor: C.accent,
   },
-  checkIcon: {
-    marginRight: 4,
-  },
+  checkIcon: { marginRight: 4 },
   segmentButtonText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Palette.textSecondary,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    color: C.secondary,
   },
   segmentButtonTextSelected: {
-    color: Palette.onPrimary,
-    fontWeight: '700',
-  },
-  bottomSection: {
-    marginTop: 26,
-    alignItems: 'center',
+    color: C.onPrimary,
+    fontWeight: '600',
   },
   saveButton: {
-    width: '100%',
-    backgroundColor: Palette.primary,
-    borderRadius: Radius.button * 1.5,
-    paddingVertical: 16,
-    alignItems: 'center',
+    alignSelf: 'center',
+    minHeight: 42,
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 3,
+    paddingHorizontal: 26,
+    borderRadius: 21,
+    backgroundColor: C.accent,
   },
-  saveButtonDisabled: {
-    opacity: 0.6,
-  },
+  saveButtonHover: { transform: [{ scale: 1.04 }], ...LIME_GLOW },
+  saveButtonDisabled: { opacity: 0.6 },
   saveButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Palette.onPrimary,
-  },
-  footerHint: {
-    fontSize: 13,
-    color: Palette.textSecondary,
-    textAlign: 'center',
-    marginTop: 12,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '600',
+    color: C.onPrimary,
   },
   centerBox: {
-    paddingVertical: 50,
+    paddingVertical: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
   errorBox: {
-    padding: 24,
+    gap: 12,
+    padding: 20,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FDECEC',
-    borderRadius: 16,
-    marginVertical: 10,
+    borderRadius: 18,
+    backgroundColor: C.surface,
   },
   errorText: {
+    fontFamily: FONT,
     fontSize: 14,
-    color: Palette.error,
+    color: C.error,
     textAlign: 'center',
-    marginBottom: 12,
   },
   retryBtn: {
-    backgroundColor: Palette.primary,
     paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: Radius.pill,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    backgroundColor: C.accent,
   },
   retryBtnText: {
-    color: Palette.onPrimary,
-    fontWeight: '600',
+    fontFamily: FONT,
     fontSize: 13,
+    fontWeight: '600',
+    color: C.onPrimary,
   },
   emptyBox: {
-    padding: 30,
+    padding: 28,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    gap: 8,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#EFEAE2',
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
   emptyTitle: {
+    fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '700',
-    color: Palette.text,
-    marginTop: 10,
-    marginBottom: 6,
+    fontWeight: '600',
+    color: C.text,
   },
   emptySubtitle: {
+    fontFamily: FONT,
     fontSize: 13,
-    color: Palette.textSecondary,
-    textAlign: 'center',
+    fontWeight: '300',
     lineHeight: 18,
+    color: C.secondary,
+    textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.7,
-  },
-  snackbar: {
-    backgroundColor: Palette.primary,
-  },
+  pressed: { opacity: 0.75 },
 });

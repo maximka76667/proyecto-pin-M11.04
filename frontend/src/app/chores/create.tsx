@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ChoreForm } from '@/components/chore-form';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -7,11 +7,14 @@ import { Palette, Radius } from '@/constants/onboarding';
 import { api } from '@/lib/api';
 
 export default function CreateChoreScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+
   return (
     <ChoreForm
       heading="Crear una tarea"
       subtitle="Haz visible el trabajo invisible y deja que Room8 ayude a repartirlo de forma justa."
       submitLabel="Crear tarea"
+      returnTo={returnTo}
       onSubmit={async (values) => {
         await api('POST', '/tasks', {
           apartment_id: APARTMENT_ID,
@@ -23,7 +26,10 @@ export default function CreateChoreScreen() {
           category: values.category,
         });
 
-        router.replace({ pathname: '/chores/list', params: { notice: 'created' } });
+        router.replace({
+          pathname: (returnTo || '/chores/list') as '/chores/list',
+          params: { notice: 'created' },
+        });
       }}>
       <View style={styles.infoCard}>
         <MaterialCommunityIcons name="star-outline" size={18} color={Palette.primary} />

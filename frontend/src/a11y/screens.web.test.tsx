@@ -8,9 +8,12 @@ import AvailabilityScreen from '@/app/availability';
 import Welcome from '@/app/index';
 import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import ChoreListScreen from '@/app/chores/list';
+import HouseChoresScreen from '@/app/chores/tasks';
+import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
@@ -21,6 +24,7 @@ import {
   aviso,
   AVISOS,
   BETO,
+  CANDIDATOS_INTERCAMBIO,
   COMPAÑEROS,
   DEUDAS,
   diaDeHoy,
@@ -38,7 +42,10 @@ import {
   NOTAS_DE_SOBRA,
   NUEVA_NOTA,
   otroDia,
+  PREFERENCIAS_TAREAS,
+  RANKING,
   SALDAR,
+  SOLICITUDES_INTERCAMBIO,
   TAREAS,
   TAREAS_DEL_PLAN,
   TAREAS_RESPUESTAS,
@@ -651,9 +658,11 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       // La tarea de Beto que me toca verificar: en la lista se confirma o se rechaza deslizándola.
-      // Se despliega y se busca otra forma de hacerlo
+      // Se despliega y se busca otra forma de hacerlo; tampoco enseña «Solicitar cambio» (solo
+      // sale en mis tareas)
       await pulsar('Sacar la basura');
-      await screen.findByText('Ver todos los detalles');
+      await screen.findByRole('button', { name: /^confirmar/i });
+      expect(screen.queryByText('Solicitar cambio')).toBeNull();
       // Un control propio que empiece por la acción: la tarjeta desplegada también es un botón y su
       // nombre incluye la pista «Desliza … para confirmarla, o … para rechazarla», que no cuenta
       expect(screen.queryAllByRole('button', { name: /^(confirmar|verificar)/i })).not.toHaveLength(
@@ -678,21 +687,122 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
-    nombre: 'Tareas · marcar hecha sin deslizar (WCAG 2.5.1)',
+    nombre: 'Tareas · solicitar cambio',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
+    },
+    esperar: 'Fregar los platos',
+    pasos: async () => {
+      await pulsar('Fregar los platos');
+      await pulsar('Solicitar cambio');
+      await esperarDialogo();
+      await screen.findByText(/Beto García.*18:00/);
+    },
+  },
+  {
+    nombre: 'Tareas · solicitudes pendientes',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: {
+      ...TAREAS_RESPUESTAS,
+      '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
+    },
+    esperar: 'Solicitudes recibidas · 1',
+    pasos: async () => {
+      await screen.findByText('Solicitudes enviadas · 1');
+      await pulsar('Limpiar el baño ⇄ Fregar los platos');
+      await screen.findByText('Aceptar cambio');
+    },
+  },
+  {
+    nombre: 'Tareas · ver ranking',
     Componente: ChoresScreen,
     ruta: '/chores',
     respuestas: TAREAS_RESPUESTAS,
     esperar: 'Fregar los platos',
     pasos: async () => {
-      // Mi tarea: en la lista se marca deslizándola. Desplegada, lleva a la pantalla de la tarea,
-      // que tiene el botón «Marcar como hecha» (eso se ve leyendo el código: esa pantalla aún no
-      // está rediseñada y no entra en estas pruebas)
-      await pulsar('Fregar los platos');
-      await pulsar('Ver todos los detalles');
-      expect(navegacion().push).toHaveBeenCalledWith({
-        pathname: '/chores/details',
-        params: { taskId: 't1' },
-      });
+      await pulsar('Ver ranking de la casa');
+      expect(navegacion().push).toHaveBeenCalledWith('/ranking');
+    },
+  },
+  {
+    nombre: 'Ranking',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
+  },
+  {
+    nombre: 'Ranking · mes anterior',
+    Componente: RankingScreen,
+    ruta: '/ranking',
+    respuestas: { '/points/ranking': RANKING },
+    esperar: '45 puntos en total',
+    pasos: async () => {
+      // No se muestran puntos acumulados de otros meses, solo los del mes elegido
+      expect(screen.queryByText(/98/)).toBeNull();
+      await pulsarEtiqueta('Mes anterior');
+      await waitFor(() => expect(jest.mocked(api)).toHaveBeenCalledTimes(2));
+    },
+  },
+  {
+    nombre: 'Tareas de la casa',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Tareas de la casa · detalle',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Regar las plantas');
+      await esperarDialogo();
+      await screen.findByText('Editar tarea');
+    },
+  },
+  {
+    nombre: 'Tareas de la casa · confirmar borrado',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Regar las plantas');
+      await pulsar('Eliminar tarea');
+      await esperarDialogo();
+      await screen.findByText('Cancelar');
+    },
+  },
+  {
+    nombre: 'Preferencias',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Preferencias · guardar',
+    Componente: TaskPreferencesScreen,
+    ruta: '/task-preferences',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/tasks/preferences': PREFERENCIAS_TAREAS,
+    },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Prefiero evitar');
+      await pulsarEtiqueta('Guardar preferencias');
+      await screen.findByText('Preferencias guardadas correctamente');
     },
   },
   {

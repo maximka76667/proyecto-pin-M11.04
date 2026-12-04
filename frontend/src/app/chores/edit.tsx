@@ -20,7 +20,7 @@ type TaskToEdit = {
 };
 
 export default function EditChoreScreen() {
-  const { taskId } = useLocalSearchParams<{ taskId?: string }>();
+  const { taskId, returnTo } = useLocalSearchParams<{ taskId?: string; returnTo?: string }>();
   const [initialValues, setInitialValues] = useState<ChoreFormValues | null>(null);
   // Mientras una asignación espera verificación, el servidor no deja cambiar los puntos
   const [pointsLocked, setPointsLocked] = useState(false);
@@ -57,7 +57,7 @@ export default function EditChoreScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.container}>
-          <Pressable onPress={closeChoreForm} hitSlop={12} accessibilityLabel="Cerrar">
+          <Pressable onPress={() => closeChoreForm(returnTo)} hitSlop={12} accessibilityLabel="Cerrar">
             <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
           </Pressable>
           {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
@@ -73,6 +73,7 @@ export default function EditChoreScreen() {
       subtitle="Los cambios se guardan para todas las personas del hogar."
       submitLabel="Guardar cambios"
       initialValues={initialValues}
+      returnTo={returnTo}
       pointsLockedReason={
         pointsLocked
           ? 'Los puntos no se pueden cambiar mientras una asignación de esta tarea espera verificación.'
@@ -90,7 +91,10 @@ export default function EditChoreScreen() {
           frequency: values.frequency,
         });
         // vuelve a la lista aunque se haya entrado desde los detalles, con el aviso de éxito
-        router.dismissTo({ pathname: '/chores/list', params: { notice: 'updated' } });
+        router.dismissTo({
+          pathname: (returnTo || '/chores/list') as '/chores/list',
+          params: { notice: 'updated' },
+        });
       }}
     />
   );
