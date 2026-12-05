@@ -12,6 +12,7 @@ import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import ChoreListScreen from '@/app/chores/list';
+import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
@@ -47,6 +48,8 @@ import {
   SALDAR,
   SOLICITUDES_INTERCAMBIO,
   TAREAS,
+  REPARTO,
+  REPARTO_VALIDO,
   TAREAS_DEL_PLAN,
   TAREAS_RESPUESTAS,
   USUARIO,
@@ -453,6 +456,13 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Regar las plantas',
   },
   {
+    nombre: 'Reparto de la semana',
+    Componente: PlanScreen,
+    ruta: '/chores/plan',
+    respuestas: { '/tasks/plan/preview': REPARTO, '/tasks/plan/validate': REPARTO_VALIDO },
+    esperar: 'Puntos tras el reparto',
+  },
+  {
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
@@ -658,13 +668,13 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       // La tarea de Beto que me toca verificar: en la lista se confirma o se rechaza deslizándola.
-      // Se despliega y se busca otra forma de hacerlo; tampoco enseña «Solicitar cambio» (solo
-      // sale en mis tareas)
+      // Al tocarla se abre su hoja y se busca otra forma de hacerlo; tampoco enseña «Solicitar
+      // cambio» (solo sale en mis tareas)
       await pulsar('Sacar la basura');
       await screen.findByRole('button', { name: /^confirmar/i });
       expect(screen.queryByText('Solicitar cambio')).toBeNull();
-      // Un control propio que empiece por la acción: la tarjeta desplegada también es un botón y su
-      // nombre incluye la pista «Desliza … para confirmarla, o … para rechazarla», que no cuenta
+      // Un control propio cuyo nombre empiece por la acción (la tarea de la lista también es un
+      // botón, y su nombre no cuenta)
       expect(screen.queryAllByRole('button', { name: /^(confirmar|verificar)/i })).not.toHaveLength(
         0,
       );

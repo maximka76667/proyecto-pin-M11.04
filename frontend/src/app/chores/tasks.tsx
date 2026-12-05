@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AssignModal } from '@/components/assign-modal';
+import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
 import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -11,6 +13,8 @@ import {
   ChoreSheet,
   FREQUENCY_LABELS,
   choreCategoryInfo,
+  formatAssignmentWhen,
+  type ChoreAssignment,
   type HouseChore,
 } from '@/components/chore-sheet';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -39,6 +43,34 @@ export default function HouseChoresScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [message, setMessage] = useState('');
+  // La tarea que se está asignando a mano (desde su hoja)
+  const [assigning, setAssigning] = useState<HouseChore | null>(null);
+  // Quitar una asignación (la tarea se conserva)
+  const [assignmentToDelete, setAssignmentToDelete] = useState<{
+    chore: HouseChore;
+    assignment: ChoreAssignment;
+  } | null>(null);
+  const [assignmentDeleting, setAssignmentDeleting] = useState(false);
+  const [assignmentDeleteError, setAssignmentDeleteError] = useState('');
+
+  const confirmAssignmentDelete = async () => {
+    if (!assignmentToDelete || assignmentDeleting) return;
+    setAssignmentDeleting(true);
+    setAssignmentDeleteError('');
+    try {
+      await api(
+        'DELETE',
+        `/tasks/assignments/${encodeURIComponent(assignmentToDelete.assignment.id)}`,
+      );
+      setAssignmentToDelete(null);
+      setMessage('Asignación eliminada. La tarea se conserva.');
+      await loadTasks(true);
+    } catch (e) {
+      setAssignmentDeleteError(errorMessage(e));
+    } finally {
+      setAssignmentDeleting(false);
+    }
+  };
 
   const loadTasks = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -199,7 +231,54 @@ export default function HouseChoresScreen() {
           setDeleteError('');
           setTaskToDelete(chore);
         }}
+        onAssign={(chore) => {
+          setSelectedId(null);
+          setAssigning(chore);
+        }}
+        onDeleteAssignment={(assignment) => {
+          if (!selectedTask) return;
+          setSelectedId(null);
+          setAssignmentDeleteError('');
+          setAssignmentToDelete({ chore: selectedTask, assignment });
+        }}
       />
+      <DeleteChoreDialog
+        visible={assignmentToDelete !== null}
+        chore={
+          assignmentToDelete
+            ? {
+                title: assignmentToDelete.chore.title,
+                assignments: assignmentToDelete.chore.assignments ?? [],
+              }
+            : null
+        }
+        assignmentDescription={
+          assignmentToDelete
+            ? `${assignmentToDelete.assignment.user?.full_name ?? 'Sin nombre'} · ${formatAssignmentWhen(
+                assignmentToDelete.assignment.due_date,
+                assignmentToDelete.assignment.due_time,
+              )}`
+            : undefined
+        }
+        deleting={assignmentDeleting}
+        error={assignmentDeleteError}
+        onCancel={() => {
+          if (!assignmentDeleting) setAssignmentToDelete(null);
+        }}
+        onConfirm={() => void confirmAssignmentDelete()}
+      />
+      {assigning ? (
+        <AssignModal
+          key={assigning.id}
+          task={assigning}
+          onClose={() => setAssigning(null)}
+          onAssigned={(count) => {
+            setAssigning(null);
+            setMessage(`Tarea asignada a ${count} ${count === 1 ? 'persona' : 'personas'}.`);
+            void loadTasks(true);
+          }}
+        />
+      ) : null}
 
       <Modal
         visible={taskToDelete !== null}
@@ -229,7 +308,11 @@ export default function HouseChoresScreen() {
                 accessibilityRole="button"
                 disabled={deleting}
                 onPress={() => setTaskToDelete(null)}
-                style={({ pressed }) => [styles.confirmButton, styles.cancelBtn, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  styles.cancelBtn,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={styles.cancelBtnText}>Cancelar</Text>
               </Pressable>
               <Pressable
@@ -237,7 +320,11 @@ export default function HouseChoresScreen() {
                 aria-busy={deleting}
                 disabled={deleting}
                 onPress={() => void confirmDelete()}
-                style={({ pressed }) => [styles.confirmButton, styles.deleteBtn, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  styles.deleteBtn,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={styles.deleteBtnText}>{deleting ? 'Eliminando…' : 'Eliminar'}</Text>
               </Pressable>
             </View>
@@ -367,7 +454,13 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   confirmTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '600', color: C.text },
-  confirmMessage: { fontFamily: FONT, fontSize: 14, fontWeight: '300', lineHeight: 20, color: C.secondary },
+  confirmMessage: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.secondary,
+  },
   confirmActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   confirmButton: {
     flex: 1,

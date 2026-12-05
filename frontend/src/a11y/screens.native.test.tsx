@@ -23,6 +23,7 @@ import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import ChoreListScreen from '@/app/chores/list';
+import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
 import RankingScreen from '@/app/ranking';
@@ -53,6 +54,8 @@ import {
   MOVIMIENTOS,
   NOTAS,
   TAREAS,
+  REPARTO,
+  REPARTO_VALIDO,
   TAREAS_DEL_PLAN,
   USUARIO,
 } from './datos';
@@ -213,6 +216,13 @@ const PANTALLAS: Pantalla[] = [
       '/availability/calendar': { events: EVENTOS },
     },
     esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Reparto de la semana',
+    Componente: PlanScreen,
+    ruta: '/chores/plan',
+    respuestas: { '/tasks/plan/preview': REPARTO, '/tasks/plan/validate': REPARTO_VALIDO },
+    esperar: 'Puntos tras el reparto',
   },
   {
     nombre: 'Ranking',

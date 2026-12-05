@@ -18,6 +18,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
+import { ChoreSheet } from '@/components/chore-sheet';
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
@@ -145,6 +146,8 @@ export default function ChoreListScreen() {
   const [lastNoticeText, setLastNoticeText] = useState('');
   // Los avisos de lo que se hace en esta misma pantalla
   const toast = useToast();
+  // La tarea con la hoja abierta
+  const [sheetTaskId, setSheetTaskId] = useState<string | null>(null);
   const calendarRef = useRef<ScrollViewInstance>(null);
 
   const dismissNotice = () => {
@@ -508,14 +511,7 @@ export default function ChoreListScreen() {
                 style={styles.choreCard}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/chores/details',
-                      params: {
-                        taskId: task.id,
-                      },
-                    })
-                  }
+                  onPress={() => setSheetTaskId(task.id)}
                   style={({ pressed }) => [styles.choreMain, pressed && styles.pressed]}>
                   <View
                     style={[styles.choreIcon, { backgroundColor: category?.tint ?? Palette.mint }]}>
@@ -610,6 +606,19 @@ export default function ChoreListScreen() {
         {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 24) */}
         <BottomNavSpacer overlap={40} />
       </ScrollView>
+      <ChoreSheet
+        chore={tasks.find(({ id }) => id === sheetTaskId) ?? null}
+        onClose={() => setSheetTaskId(null)}
+        onEdit={(chore) => {
+          setSheetTaskId(null);
+          router.push({ pathname: '/chores/edit', params: { taskId: chore.id } });
+        }}
+        onDelete={(chore) => {
+          setSheetTaskId(null);
+          const task = tasks.find(({ id }) => id === chore.id);
+          if (task) openDeleteDialog(task);
+        }}
+      />
       <DeleteChoreDialog
         visible={deleteDialogVisible}
         chore={taskToDelete ?? assignmentToDelete?.task ?? null}

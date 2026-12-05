@@ -21,7 +21,7 @@ function listFiles(dir: string): string[] {
 const sourceFiles = listFiles(SRC);
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 
-// src/app/chores/details.tsx → /chores/details; index → la carpeta; .web.tsx es la misma ruta
+// src/app/chores/plan.tsx → /chores/plan; index → la carpeta; .web.tsx es la misma ruta
 function routeOf(file: string): string | null {
   const relative = path.relative(APP, file).replace(/\\/g, '/');
   if (relative.startsWith('..')) return null;

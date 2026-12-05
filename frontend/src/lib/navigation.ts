@@ -75,10 +75,8 @@ export const NAV_EXTRA_PAGES: string[] = [
   '/notifications',
   '/chores/create',
   '/chores/edit',
-  '/chores/details',
   '/chores/plan',
   '/chores/swaps',
-  '/chores/swap',
   '/chores/verify',
   '/task-preferences',
 ];
