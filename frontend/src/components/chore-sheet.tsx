@@ -1,11 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
-import { useSheetDrag } from '@/components/sheet-drag';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { Overlay, Theme } from '@/constants/theme';
+import { Theme } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 const C = ExpensePalette;
@@ -236,83 +236,64 @@ export function TaskSheet({
   actions: SheetAction[];
 }) {
   const tone = choreTone(category);
-  // Arrastrar el asa o la cabecera hacia abajo la cierra
-  const drag = useSheetDrag(visible, onClose);
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      aria-label={label}>
-      <View style={styles.backdrop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}
-          accessibilityViewIsModal>
-          <View {...drag.panHandlers}>
-            <View style={styles.handle} />
-            <View style={styles.header}>
-              <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-                <MaterialCommunityIcons
-                  name={icon ?? choreCategoryInfo(category).icon}
-                  size={23}
-                  color={tone.border}
-                />
-              </View>
-              <View style={styles.headerText}>
-                <Text style={styles.eyebrow}>{eyebrow}</Text>
-                <Text style={styles.title} numberOfLines={2}>
-                  {title}
-                </Text>
-                {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-              </View>
-              {typeof points === 'number' ? (
-                <Text style={styles.points}>{`${points} pts`}</Text>
-              ) : null}
-            </View>
+      onClose={onClose}
+      label={label}
+      style={styles.sheet}
+      header={
+        <View style={styles.header}>
+          <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
+            <MaterialCommunityIcons
+              name={icon ?? choreCategoryInfo(category).icon}
+              size={23}
+              color={tone.border}
+            />
           </View>
-
-          <ScrollView
-            style={styles.body}
-            contentContainerStyle={styles.bodyContent}
-            showsVerticalScrollIndicator={false}>
-            <View
-              style={[
-                styles.summaryCard,
-                { backgroundColor: tone.background, borderColor: tone.border },
-              ]}>
-              <Text style={styles.summaryLabel}>RESUMEN</Text>
-              {rows.map((row) => (
-                <View key={row.label} style={styles.summaryRow}>
-                  <Text style={styles.summaryKey}>{row.label}</Text>
-                  <Text style={[styles.summaryValue, row.error && styles.summaryError]}>
-                    {row.value}
-                  </Text>
-                </View>
-              ))}
+          <View style={styles.headerText}>
+            <Text style={styles.eyebrow}>{eyebrow}</Text>
+            <Text style={styles.title} numberOfLines={2}>
+              {title}
+            </Text>
+            {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+          </View>
+          {typeof points === 'number' ? <Text style={styles.points}>{`${points} pts`}</Text> : null}
+        </View>
+      }>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}>
+        <View
+          style={[
+            styles.summaryCard,
+            { backgroundColor: tone.background, borderColor: tone.border },
+          ]}>
+          <Text style={styles.summaryLabel}>RESUMEN</Text>
+          {rows.map((row) => (
+            <View key={row.label} style={styles.summaryRow}>
+              <Text style={styles.summaryKey}>{row.label}</Text>
+              <Text style={[styles.summaryValue, row.error && styles.summaryError]}>
+                {row.value}
+              </Text>
             </View>
-            {assignments ? <AssignmentsCard assignments={assignments} /> : null}
-          </ScrollView>
-
-          {actions.map((action) => (
-            <Action key={action.label} {...action} />
           ))}
+        </View>
+        {assignments ? <AssignmentsCard assignments={assignments} /> : null}
+      </ScrollView>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-            <Text style={styles.closeText}>Cerrar</Text>
-          </Pressable>
-        </Animated.View>
-      </View>
-    </Modal>
+      {actions.map((action) => (
+        <Action key={action.label} {...action} />
+      ))}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={onClose}
+        style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+        <Text style={styles.closeText}>Cerrar</Text>
+      </Pressable>
+    </BottomSheet>
   );
 }
 
@@ -390,32 +371,8 @@ export function ChoreSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    backgroundColor: Overlay.backdrop,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '90%',
-    gap: 6,
-    padding: 24,
-    paddingTop: 12,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: C.background,
-  },
-  // Más grande que el asa típica, para verla y agarrarla mejor
-  handle: {
-    alignSelf: 'center',
-    width: 56,
-    height: 6,
-    marginBottom: 19,
-    borderRadius: 999,
-    backgroundColor: C.handle,
-  },
+  // El marco, el asa y el arrastre son de BottomSheet; aquí solo el relleno
+  sheet: { gap: 6, paddingHorizontal: 24, paddingBottom: 24 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

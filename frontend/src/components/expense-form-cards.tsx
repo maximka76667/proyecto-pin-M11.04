@@ -1,21 +1,11 @@
-import {
-  Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { useSheetDrag } from '@/components/sheet-drag';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { Overlay } from '@/constants/theme';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 
@@ -23,49 +13,24 @@ import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-// Hoja inferior para añadir o editar un gasto, como la del detalle (ExpenseSheet): sube desde
-// abajo con su asa y se cierra tocando fuera. `label` es el nombre del diálogo para el lector
-// de pantalla: sin él solo anuncia «diálogo», sin decir para qué es (RNF-02)
+// Hoja inferior para añadir o editar un gasto (BottomSheet). Se arrastra solo desde el asa: la
+// cabecera es del formulario, que se desplaza. Sube con el teclado en iOS
 function CardModal({
   visible,
   onClose,
   label,
   children,
 }: Props & { label: string; children: ReactNode }) {
-  // Arrastrar el asa hacia abajo la cierra (la cabecera es del formulario, que se desplaza)
-  const drag = useSheetDrag(visible, onClose);
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      aria-label={label}>
-      {/* Tocar fuera de la tarjeta la cierra. El fondo y la tarjeta eran dos Pressable, uno dentro
-          del otro: en iOS un pulsable es un único elemento para VoiceOver, que leía todo el
-          formulario de un tirón y no llegaba a sus campos. Ahora el fondo es un botón «Cerrar»
-          detrás de la tarjeta y la tarjeta, una vista normal (RNF-02, hallazgo 27) */}
-      {/* En iOS el teclado taparía los campos de abajo: la hoja sube con él */}
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}
-          accessibilityViewIsModal>
-          {/* Zona más alta que el asa, para que sea fácil agarrarla */}
-          <View style={styles.handleZone} {...drag.panHandlers}>
-            <View style={styles.handle} />
-          </View>
-          {children}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+      onClose={onClose}
+      label={label}
+      style={styles.sheet}
+      keyboard
+      animationType="slide">
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -200,29 +165,8 @@ function EditExpenseCardContent({
 
 const styles = StyleSheet.create({
   // Como ExpenseSheet: pegada abajo, con las esquinas de arriba redondeadas y el asa
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    backgroundColor: Overlay.backdrop,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '92%',
-    overflow: 'hidden',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: C.background,
-  },
-  // 44 de alto, el mínimo de un objetivo táctil (WCAG 2.5.8 / pautas de iOS y Android)
-  handleZone: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  handle: {
-    width: 56,
-    height: 6,
-    borderRadius: 999,
-    backgroundColor: C.handle,
-  },
+  // El formulario es largo: algo más de alto que las otras hojas
+  sheet: { maxHeight: '92%' },
   message: { gap: 18, alignItems: 'center', padding: 28 },
   messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },
   error: { fontFamily: 'Aspekta', fontSize: 14, textAlign: 'center', color: C.error },

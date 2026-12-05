@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
@@ -558,16 +559,13 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Menú ⋮: todo lo del perfil que no sale en el diseño */}
-      <Modal
+      <BottomSheet
         visible={menuOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setMenuOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-            onPress={() => undefined}>
-            <View style={styles.handle} />
+        onClose={() => setMenuOpen(false)}
+        label="Menú del perfil"
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+        header={
+          <>
             <Text style={styles.sheetTitle} numberOfLines={1}>
               {profile.full_name}
             </Text>
@@ -576,98 +574,98 @@ export default function ProfileScreen() {
                 {profile.email}
               </Text>
             ) : null}
-            <ScrollView contentContainerStyle={styles.sheetList}>
-              <PillRow
-                label="Editar perfil"
-                onPress={() => {
-                  setMenuOpen(false);
-                  setNewName(profile.full_name);
-                  setSelectedPhoto(null);
-                  setRemovePhoto(false);
-                  setEditError('');
-                  setEditModalVisible(true);
-                }}
-              />
-              {household && inviteCode ? (
-                <PillRow
-                  label={`Invitar a alguien a ${household.name}`}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    void handleInvite(household.name, inviteCode);
-                  }}
-                />
-              ) : null}
-              {myPoints ? (
-                <PillRow
-                  label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
-                    myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
-                  }`}
-                  onPress={() => goTo('/ranking')}
-                />
-              ) : null}
-              {household && inviteCode ? (
-                <PillRow
-                  label="Balance del piso"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/shared-balance',
-                      params: { inviteCode },
-                    })
-                  }
-                />
-              ) : null}
-              <View style={styles.pillRow}>
-                <Text style={styles.pillText} numberOfLines={1}>
-                  Recordatorios de tareas
-                </Text>
-                <Switch
-                  value={choreReminders}
-                  onValueChange={handleToggleReminders}
-                  accessibilityLabel="Recordatorios de tareas"
-                  trackColor={{ false: C.segment, true: C.accent }}
-                  thumbColor={choreReminders ? C.onPrimary : C.text}
-                  // En la web el círculo encendido usa activeThumbColor y no thumbColor
-                  {...({ activeThumbColor: C.onPrimary } as object)}
-                />
-              </View>
-              {profile.has_password ? (
-                <PillRow
-                  label="Cambiar contraseña"
-                  onPress={() => {
-                    setMenuOpen(false);
-                    router.push('/change-password' as Href);
-                  }}
-                />
-              ) : (
-                <View style={styles.pillRow}>
-                  <Text style={styles.pillText} numberOfLines={1}>
-                    Inicias sesión con Google
-                  </Text>
-                  <MaterialCommunityIcons name="google" size={18} color={C.textSecondary} />
-                </View>
-              )}
-              {household ? (
-                <PillRow
-                  label="Abandonar la casa"
-                  danger
-                  onPress={() => {
-                    setMenuOpen(false);
-                    householdActions.leave(household);
-                  }}
-                />
-              ) : null}
-              <PillRow
-                label="Cerrar sesión"
-                danger
-                onPress={() => {
-                  setMenuOpen(false);
-                  setConfirmLogout(true);
-                }}
-              />
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+          </>
+        }>
+        <ScrollView contentContainerStyle={styles.sheetList}>
+          <PillRow
+            label="Editar perfil"
+            onPress={() => {
+              setMenuOpen(false);
+              setNewName(profile.full_name);
+              setSelectedPhoto(null);
+              setRemovePhoto(false);
+              setEditError('');
+              setEditModalVisible(true);
+            }}
+          />
+          {household && inviteCode ? (
+            <PillRow
+              label={`Invitar a alguien a ${household.name}`}
+              onPress={() => {
+                setMenuOpen(false);
+                void handleInvite(household.name, inviteCode);
+              }}
+            />
+          ) : null}
+          {myPoints ? (
+            <PillRow
+              label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
+                myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
+              }`}
+              onPress={() => goTo('/ranking')}
+            />
+          ) : null}
+          {household && inviteCode ? (
+            <PillRow
+              label="Balance del piso"
+              onPress={() =>
+                router.push({
+                  pathname: '/shared-balance',
+                  params: { inviteCode },
+                })
+              }
+            />
+          ) : null}
+          <View style={styles.pillRow}>
+            <Text style={styles.pillText} numberOfLines={1}>
+              Recordatorios de tareas
+            </Text>
+            <Switch
+              value={choreReminders}
+              onValueChange={handleToggleReminders}
+              accessibilityLabel="Recordatorios de tareas"
+              trackColor={{ false: C.segment, true: C.accent }}
+              thumbColor={choreReminders ? C.onPrimary : C.text}
+              // En la web el círculo encendido usa activeThumbColor y no thumbColor
+              {...({ activeThumbColor: C.onPrimary } as object)}
+            />
+          </View>
+          {profile.has_password ? (
+            <PillRow
+              label="Cambiar contraseña"
+              onPress={() => {
+                setMenuOpen(false);
+                router.push('/change-password' as Href);
+              }}
+            />
+          ) : (
+            <View style={styles.pillRow}>
+              <Text style={styles.pillText} numberOfLines={1}>
+                Inicias sesión con Google
+              </Text>
+              <MaterialCommunityIcons name="google" size={18} color={C.textSecondary} />
+            </View>
+          )}
+          {household ? (
+            <PillRow
+              label="Abandonar la casa"
+              danger
+              onPress={() => {
+                setMenuOpen(false);
+                householdActions.leave(household);
+              }}
+            />
+          ) : null}
+          <PillRow
+            label="Cerrar sesión"
+            danger
+            onPress={() => {
+              setMenuOpen(false);
+              setConfirmLogout(true);
+            }}
+          />
+        </ScrollView>
+      </BottomSheet>
 
       {/* Modal para editar perfil (UT1016: Foto y Nombre) */}
       <Modal
@@ -1052,28 +1050,15 @@ const styles = StyleSheet.create({
   skeletonSection: { width: 150, height: 20, borderRadius: 10 },
   skeletonPill: { height: 46, borderRadius: 23 },
 
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Overlay.backdrop },
+  // El marco, el asa y el arrastre son de BottomSheet; el menú tiene su fondo y su borde
   sheet: {
-    width: '100%',
     maxWidth: 480,
     maxHeight: '85%',
-    alignSelf: 'center',
     paddingHorizontal: 18,
-    paddingTop: 10,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
     backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: C.border,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 14,
-    backgroundColor: C.border,
   },
   sheetTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
   sheetSubtitle: { fontFamily: FONT, fontSize: 13, color: C.textSecondary, marginTop: 2 },

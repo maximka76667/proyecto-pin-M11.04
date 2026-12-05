@@ -1447,18 +1447,18 @@ const styles = StyleSheet.create({
   swapsBadge: {
     minWidth: 20,
     height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: 5,
     borderRadius: 10,
     backgroundColor: C.accent,
   },
-  // Centrado de verdad: sin el relleno de fuente de Android y con la altura de línea fija
+  // El número ocupa toda la altura del círculo (línea de 20 = alto del círculo) y se centra en
+  // ella: con Aspekta, una línea más baja que el círculo dejaba el número desplazado
   swapsBadgeText: {
+    height: 20,
     fontFamily: FONT,
     fontSize: 11,
     fontWeight: '700',
-    lineHeight: 13,
+    lineHeight: 20,
     includeFontPadding: false,
     textAlign: 'center',
     textAlignVertical: 'center',

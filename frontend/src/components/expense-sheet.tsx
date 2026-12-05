@@ -1,19 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  Animated,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type GestureResponderHandlers,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useSheetDrag } from '@/components/sheet-drag';
+import { BottomSheet } from '@/components/bottom-sheet';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
-import { Overlay } from '@/constants/theme';
 import {
   balanceText,
   categoryLabel,
@@ -109,41 +99,55 @@ function Action({
 // The sliding sheet that opens when you tap an expense or a ticket: who owes what, and the
 // actions to edit or delete it. Only the person who paid gets the actions.
 export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props) {
-  // Arrastrar el asa o la cabecera hacia abajo la cierra
-  const drag = useSheetDrag(entry !== null, onClose);
   return (
     // aria-label: el nombre del diálogo para el lector de pantalla; sin él solo anuncia «diálogo»
     // (RNF-02, hallazgo 3)
-    <Modal
+    <BottomSheet
       visible={entry !== null}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      aria-label="Detalle del movimiento">
-      {/* Tocar fuera la cierra. Eran dos Pressable, uno dentro del otro: en iOS un pulsable es un
-          único elemento para VoiceOver, que leía todo de un tirón y no llegaba a sus botones.
-          Ahora el fondo es un botón «Cerrar» detrás y la hoja, una vista normal (RNF-02, hallazgo 31) */}
-      <View style={styles.backdrop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
+      onClose={onClose}
+      label="Detalle del movimiento"
+      style={styles.sheet}
+      header={entry ? <ExpenseHeader entry={entry} /> : null}>
+      {entry ? (
+        <SheetContent
+          entry={entry}
+          userId={userId}
+          onClose={onClose}
+          onEdit={onEdit}
+          onDelete={onDelete}
         />
-        <Animated.View style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}>
-          {entry ? (
-            <SheetContent
-              entry={entry}
-              userId={userId}
-              onClose={onClose}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              dragHandlers={drag.panHandlers}
-            />
-          ) : null}
-        </Animated.View>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+// La cabecera: el icono, qué es, quién pagó y el importe. Se arrastra junto con el asa
+function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
+  const isReceipt = entry.kind === 'receipt';
+  const settlement = !isReceipt && entry.type === 'SETTLEMENT';
+  const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
+  const tone = expenseTone(expenseCategory(entry));
+  return (
+    <View style={styles.header}>
+      <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
+        <MaterialCommunityIcons
+          name={expenseIcon(expenseCategory(entry))}
+          size={23}
+          color={tone.border}
+        />
       </View>
-    </Modal>
+      <View style={styles.headerText}>
+        <Text style={styles.eyebrow}>{isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}</Text>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={styles.meta}>
+          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
+          {new Date(entry.date).toLocaleDateString('es-ES')}
+        </Text>
+      </View>
+      <Text style={styles.amount}>{money(entry.total_amount)}</Text>
+    </View>
   );
 }
 
@@ -153,42 +157,13 @@ function SheetContent({
   onClose,
   onEdit,
   onDelete,
-  dragHandlers,
-}: Props & { entry: ExpenseListEntry; dragHandlers: GestureResponderHandlers }) {
+}: Props & { entry: ExpenseListEntry }) {
   const isReceipt = entry.kind === 'receipt';
-  const settlement = !isReceipt && entry.type === 'SETTLEMENT';
-  const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
   const myCents = isReceipt ? myReceiptBalanceCents(entry, userId) : myBalanceCents(entry, userId);
   const tone = expenseTone(expenseCategory(entry));
 
   return (
     <>
-      <View {...dragHandlers}>
-        <View style={styles.handle} />
-        <View style={styles.header}>
-          <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-            <MaterialCommunityIcons
-              name={expenseIcon(expenseCategory(entry))}
-              size={23}
-              color={tone.border}
-            />
-          </View>
-          <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>
-              {isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}
-            </Text>
-            <Text style={styles.title} numberOfLines={2}>
-              {title}
-            </Text>
-            <Text style={styles.meta}>
-              {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
-              {new Date(entry.date).toLocaleDateString('es-ES')}
-            </Text>
-          </View>
-          <Text style={styles.amount}>{money(entry.total_amount)}</Text>
-        </View>
-      </View>
-
       <ScrollView
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
@@ -278,32 +253,8 @@ function SheetContent({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    backgroundColor: Overlay.backdrop,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '90%',
-    gap: 6,
-    padding: 24,
-    paddingTop: 12,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: C.background,
-  },
-  // Más grande que el asa típica, para verla y agarrarla mejor
-  handle: {
-    alignSelf: 'center',
-    width: 56,
-    height: 6,
-    marginBottom: 19,
-    borderRadius: 999,
-    backgroundColor: ExpensePalette.handle,
-  },
+  // El marco, el asa y el arrastre son de BottomSheet; aquí solo el relleno
+  sheet: { gap: 6, paddingHorizontal: 24, paddingBottom: 24 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
