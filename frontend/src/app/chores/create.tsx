@@ -27,7 +27,7 @@ export default function CreateChoreScreen() {
         });
 
         router.replace({
-          pathname: (returnTo || '/chores/list') as '/chores/list',
+          pathname: (returnTo || '/chores/tasks') as '/chores/tasks',
           params: { notice: 'created' },
         });
       }}>

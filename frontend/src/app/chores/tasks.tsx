@@ -18,7 +18,7 @@ import {
   type HouseChore,
 } from '@/components/chore-sheet';
 import { HoverPressable } from '@/components/hover-pressable';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
@@ -147,9 +147,20 @@ export default function HouseChoresScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.center}>
-            <LoadingIndicator color={C.accent} />
-          </View>
+          // La forma de la lista: filas con su icono, el nombre y la frecuencia, latiendo
+          <Skeleton label="Cargando las tareas" style={styles.list}>
+            {[0, 1, 2, 3, 4].map((index) => (
+              <View key={index} style={[styles.row, styles.skeletonRow]}>
+                <SkeletonBlock style={styles.skeletonIcon} />
+                <View style={styles.skeletonTitleBox}>
+                  <SkeletonBlock
+                    style={[styles.skeletonTitle, index % 2 === 1 && styles.skeletonTitleShort]}
+                  />
+                </View>
+                <SkeletonBlock style={styles.skeletonFrequency} />
+              </View>
+            ))}
+          </Skeleton>
         ) : error ? (
           <View style={styles.retry}>
             <Text style={styles.error}>{error}</Text>
@@ -384,6 +395,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   list: { gap: 12 },
+  skeletonRow: { borderColor: 'transparent' },
+  skeletonIcon: { width: 32, height: 32, borderRadius: 16 },
+  skeletonTitleBox: { flex: 1 },
+  skeletonTitle: { width: '60%', height: 12 },
+  skeletonTitleShort: { width: '42%' },
+  skeletonFrequency: { width: 52, height: 10 },
   row: {
     minHeight: 54,
     flexDirection: 'row',

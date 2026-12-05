@@ -57,7 +57,10 @@ export default function EditChoreScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.container}>
-          <Pressable onPress={() => closeChoreForm(returnTo)} hitSlop={12} accessibilityLabel="Cerrar">
+          <Pressable
+            onPress={() => closeChoreForm(returnTo)}
+            hitSlop={12}
+            accessibilityLabel="Cerrar">
             <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
           </Pressable>
           {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
@@ -90,9 +93,9 @@ export default function EditChoreScreen() {
           category: values.category,
           frequency: values.frequency,
         });
-        // vuelve a la lista aunque se haya entrado desde los detalles, con el aviso de éxito
+        // vuelve a la lista de tareas (o a returnTo), con el aviso de éxito
         router.dismissTo({
-          pathname: (returnTo || '/chores/list') as '/chores/list',
+          pathname: (returnTo || '/chores/tasks') as '/chores/tasks',
           params: { notice: 'updated' },
         });
       }}

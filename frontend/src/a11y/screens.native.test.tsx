@@ -22,7 +22,6 @@ import type { TestInstance } from 'test-renderer';
 import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
-import ChoreListScreen from '@/app/chores/list';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
@@ -204,18 +203,6 @@ const PANTALLAS: Pantalla[] = [
       '/availability/calendar': { events: EVENTOS },
     },
     esperar: 'Carla Ruiz',
-  },
-  {
-    nombre: 'Plan de tareas',
-    Componente: ChoreListScreen,
-    ruta: '/chores/list',
-    respuestas: {
-      '/tasks/swap-requests': [],
-      '/tasks': TAREAS_DEL_PLAN,
-      '/availability/google/sync': {},
-      '/availability/calendar': { events: EVENTOS },
-    },
-    esperar: 'Regar las plantas',
   },
   {
     nombre: 'Reparto de la semana',

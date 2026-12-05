@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Toast, useToast } from '@/components/toast';
 import { HoverPressable } from '@/components/hover-pressable';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { NotchedCard } from '@/components/notched-card';
 import { RejectModal } from '@/components/reject-modal';
 import { SlideButton } from '@/components/slide-button';
@@ -603,8 +603,8 @@ export default function ChoresScreen() {
           onSelectDay={setSelectedDay}
         />
 
-        <View style={[styles.list, loading && styles.listLoading]}>
-          {loading ? <LoadingIndicator size="large" color={C.accent} /> : null}
+        <View style={styles.list}>
+          {loading ? <TasksSkeleton /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {toDo.length > 0 ? (
             <TaskSection title="Te toca a ti" count={toDo.length}>
@@ -688,6 +688,7 @@ export default function ChoresScreen() {
         <StatusCard
           percent={percent}
           message={missingParts(totalCount, missing)}
+          loading={loading}
           onReassign={openPlan}
         />
 
@@ -856,10 +857,13 @@ function TaskSection({
 function StatusCard({
   percent,
   message,
+  loading,
   onReassign,
 }: {
   percent: number;
   message: MessageParts;
+  // Aún no han llegado las tareas: sin número ni mensaje inventados
+  loading?: boolean;
   onReassign: () => void;
 }) {
   return (
@@ -883,7 +887,9 @@ function StatusCard({
           <Text style={[styles.statusLabel, { marginTop: STATUS_TOP, marginLeft: STATUS_INSET }]}>
             ESTADO JOM
           </Text>
-          <Text style={[styles.statusPercent, { right: STATUS_INSET }]}>{percent}%</Text>
+          <Text style={[styles.statusPercent, { right: STATUS_INSET }]}>
+            {loading ? '–' : `${percent}%`}
+          </Text>
           <Text
             numberOfLines={2}
             style={[
@@ -893,9 +899,9 @@ function StatusCard({
                 maxWidth: Math.max(0, width - STATUS_INSET - STATUS_PERCENT_WIDTH),
               },
             ]}>
-            {message[0]}
-            <Text style={styles.statusHighlight}>{message[1]}</Text>
-            {message[2]}
+            {loading ? 'Cargando la semana…' : message[0]}
+            {loading ? null : <Text style={styles.statusHighlight}>{message[1]}</Text>}
+            {loading ? null : message[2]}
           </Text>
           {/* Barra de progreso en el hueco de abajo a la izquierda, a la altura del botón. Se
               acorta con la parte de abajo de la tarjeta cuando el botón se desliza */}
@@ -1068,6 +1074,28 @@ function TaskPill({
         </View>
       </View>
     </Pressable>
+  );
+}
+
+// Mientras llegan las tareas: la forma de la lista (un grupo con su título y unas píldoras),
+// latiendo, en vez de un indicador girando
+function TasksSkeleton() {
+  return (
+    <Skeleton label="Cargando las tareas" style={styles.list}>
+      {[3, 2].map((pills, group) => (
+        <View key={group} style={styles.group}>
+          <SkeletonBlock style={styles.skeletonLabel} />
+          {Array.from({ length: pills }, (_, index) => (
+            <View key={index} style={styles.skeletonPill}>
+              <SkeletonBlock
+                style={[styles.skeletonTitle, index % 2 === 1 && styles.skeletonTitleShort]}
+              />
+              <SkeletonBlock style={styles.skeletonChip} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </Skeleton>
   );
 }
 
@@ -1452,8 +1480,22 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   list: { gap: 20 },
-  // Mientras carga, hay sitio para el indicador; el resto del tiempo mide lo que lleva dentro
-  listLoading: { minHeight: 56 },
+  // El esqueleto: mide lo mismo que una píldora de verdad (44 + el borde)
+  skeletonPill: {
+    minHeight: 47,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingLeft: 20,
+    paddingRight: 22,
+    borderRadius: 22,
+    backgroundColor: C.surface,
+  },
+  skeletonLabel: { width: 110, height: 10 },
+  skeletonTitle: { width: '55%', height: 12 },
+  skeletonTitleShort: { width: '38%' },
+  skeletonChip: { width: 44, height: 12 },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   groupLabel: {

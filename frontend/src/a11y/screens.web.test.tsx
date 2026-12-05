@@ -11,7 +11,6 @@ import ChoresScreen from '@/app/chores';
 import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
-import ChoreListScreen from '@/app/chores/list';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import TaskPreferencesScreen from '@/app/task-preferences';
@@ -442,18 +441,6 @@ const PANTALLAS: Pantalla[] = [
     pasos: async () => {
       await screen.findByText(GOOGLE_DESCONECTADO);
     },
-  },
-  {
-    nombre: 'Plan de tareas',
-    Componente: ChoreListScreen,
-    ruta: '/chores/list',
-    respuestas: {
-      '/tasks/swap-requests': [],
-      '/tasks': TAREAS_DEL_PLAN,
-      '/availability/google/sync': {},
-      '/availability/calendar': { events: EVENTOS },
-    },
-    esperar: 'Regar las plantas',
   },
   {
     nombre: 'Reparto de la semana',
