@@ -47,6 +47,12 @@ export class ValidatePlanDto {
   @IsOptional()
   @IsBoolean()
   ignore_calendar?: boolean;
+  // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'La semana debe tener el formato AAAA-MM-DD',
+  })
+  week_start?: string;
 }
 
 // POST /tasks/plan/apply: sin `assignments` se aplica el reparto automático tal cual
@@ -65,4 +71,10 @@ export class ApplyPlanDto {
   @IsOptional()
   @IsBoolean()
   ignore_calendar?: boolean;
+  // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'La semana debe tener el formato AAAA-MM-DD',
+  })
+  week_start?: string;
 }

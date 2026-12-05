@@ -691,9 +691,14 @@ const PANTALLAS: Pantalla[] = [
       const boton = await screen.findByLabelText('Reasignar. Desliza hacia la izquierda');
       // WCAG 2.1.1: se puede llegar con el teclado
       expect(boton.tabIndex).toBeGreaterThanOrEqual(0);
-      // WCAG 2.5.1: una pulsación hace lo mismo que deslizarlo (abre el plan de tareas)
+      // WCAG 2.5.1: una pulsación hace lo mismo que deslizarlo (abre el reparto de la semana
+      // que se está viendo)
       fireEvent.click(boton);
-      await waitFor(() => expect(navegacion().push).toHaveBeenCalledWith('/chores/plan'));
+      await waitFor(() =>
+        expect(navegacion().push).toHaveBeenCalledWith(
+          expect.objectContaining({ pathname: '/chores/plan' }),
+        ),
+      );
     },
   },
   {

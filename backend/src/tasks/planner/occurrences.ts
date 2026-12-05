@@ -14,6 +14,13 @@ export function nextWeekDays(today: DateKey): DateKey[] {
   });
 }
 
+// Los 7 días (lunes a domingo) de la semana en la que cae `date`
+export function weekDaysOf(date: DateKey): DateKey[] {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  day.setUTCDate(day.getUTCDate() - 7);
+  return nextWeekDays(day.toISOString().slice(0, 10));
+}
+
 export interface ExistingAssignment {
   taskId: string;
   date: DateKey;

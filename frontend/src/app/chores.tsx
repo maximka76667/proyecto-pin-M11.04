@@ -268,9 +268,14 @@ export default function ChoresScreen() {
   const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
 
-  // Siempre la misma función: si cambiara en cada pintado, el botón deslizable reharía su gesto
-  // mientras se arrastra
-  const openPlan = useCallback(() => router.push('/chores/plan'), []);
+  // Reasignar abre el reparto de la semana que se está viendo (si ya pasó, Reparto empieza en
+  // la actual). Solo cambia al cambiar de semana: si cambiara en cada pintado, el botón
+  // deslizable reharía su gesto mientras se arrastra
+  const weekParam = dateKey(weekStart);
+  const openPlan = useCallback(
+    () => router.push({ pathname: '/chores/plan', params: { week: weekParam } }),
+    [weekParam],
+  );
 
   // Recargar arrastrando hacia abajo: vuelve a pedir las tareas sin tapar la lista con la carga
   const onRefresh = async () => {

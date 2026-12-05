@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   InternalServerErrorException,
@@ -240,6 +241,49 @@ describe('TaskPlannerService', () => {
       expect(plan.unassigned).toEqual([
         expect.objectContaining({ task_id: TASK, task_title: 'Limpiar el baño' }),
       ]);
+    });
+  });
+
+  // TODAY (14-11-2026) es sábado: su semana va del 9 al 15 y solo quedan el 14 y el 15
+  describe('elegir la semana', () => {
+    it('reparte la semana del día que se pide, no solo la siguiente', async () => {
+      const plan = await service.preview(APARTMENT, ANA, TODAY, false, '2026-11-25');
+
+      expect(plan.week).toEqual({ from: '2026-11-23', to: '2026-11-29' });
+      expect(plan.assignments).toHaveLength(1);
+      expect(plan.assignments[0].date >= '2026-11-23').toBe(true);
+    });
+
+    it('en la semana actual solo reparte de hoy en adelante', async () => {
+      prisma.task.findMany.mockResolvedValue([tarea({ frequency: 'daily' })]);
+
+      const plan = await service.preview(APARTMENT, ANA, TODAY, false, TODAY);
+
+      expect(plan.week).toEqual({ from: '2026-11-09', to: '2026-11-15' });
+      expect(plan.assignments.map((a) => a.date).sort()).toEqual([
+        '2026-11-14',
+        '2026-11-15',
+      ]);
+    });
+
+    it('rechaza una semana que ya ha pasado', async () => {
+      await expect(
+        service.preview(APARTMENT, ANA, TODAY, false, '2026-11-05'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('al validar, un día que ya ha pasado no vale', async () => {
+      const result = await service.validate(
+        APARTMENT,
+        ANA,
+        [{ task_id: TASK, user_id: LUIS, date: '2026-11-10', time: '10:00' }],
+        TODAY,
+        false,
+        TODAY,
+      );
+
+      expect(result.valid).toBe(false);
+      expect(result.items[0].issues).toContain('Ese día ya ha pasado');
     });
   });
 

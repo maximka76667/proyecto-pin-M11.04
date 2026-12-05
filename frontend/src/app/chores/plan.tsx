@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Theme, ToastColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
 // Las tareas de otra persona, del mismo rosa que en Tareas
@@ -103,7 +104,78 @@ function PlanSkeleton() {
   );
 }
 
+// El lunes de la semana de `key` ("AAAA-MM-DD"), sin que la zona horaria cambie el día
+function mondayOf(key: string) {
+  const [year, month, day] = key.slice(0, 10).split('-').map(Number);
+  return startOfWeek(new Date(year, month - 1, day));
+}
+
+// Encima del reparto: la semana que se reparte, con flechas para cambiarla. No se puede ir a
+// una semana que ya ha pasado
+function WeekStepper({
+  weekStart,
+  onChange,
+  disabled,
+}: {
+  weekStart: Date;
+  onChange: (amount: number) => void;
+  disabled: boolean;
+}) {
+  const thisWeek = startOfWeek(new Date());
+  const canGoBack = weekStart.getTime() > thisWeek.getTime();
+  const weeksAhead = Math.round((weekStart.getTime() - thisWeek.getTime()) / (7 * 86400000));
+  const caption =
+    weeksAhead === 0
+      ? 'Esta semana · desde hoy'
+      : weeksAhead === 1
+        ? 'Semana que viene'
+        : `Dentro de ${weeksAhead} semanas`;
+  const arrow = (amount: -1 | 1) => {
+    const enabled = !disabled && (amount === 1 || canGoBack);
+    return (
+      <HoverPressable
+        accessibilityRole="button"
+        accessibilityLabel={amount === 1 ? 'Semana siguiente' : 'Semana anterior'}
+        disabled={!enabled}
+        hitSlop={6}
+        onPress={() => onChange(amount)}
+        style={({ pressed, hovered }) => [
+          styles.weekArrow,
+          hovered && enabled && styles.weekArrowHover,
+          !enabled && styles.weekArrowDisabled,
+          pressed && styles.pressed,
+        ]}>
+        <MaterialCommunityIcons
+          name={amount === 1 ? 'chevron-right' : 'chevron-left'}
+          size={22}
+          color={C.text}
+        />
+      </HoverPressable>
+    );
+  };
+  return (
+    <View style={styles.weekStepper}>
+      {arrow(-1)}
+      <View style={styles.weekText}>
+        <Text style={[styles.subtitle, styles.centered]} numberOfLines={2}>
+          {weekLabel(dateKey(weekStart), dateKey(addDays(weekStart, 6)))}
+        </Text>
+        <Text style={[styles.hint, styles.centered]}>{caption}</Text>
+      </View>
+      {arrow(1)}
+    </View>
+  );
+}
+
 export default function PlanScreen() {
+  // La semana que se reparte: la que se veía en Tareas, o la siguiente. Nunca una que ya pasó
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  const [weekStart, setWeekStart] = useState(() => {
+    const thisWeek = startOfWeek(new Date());
+    const asked = week ? mondayOf(week) : addDays(thisWeek, 7);
+    return asked.getTime() < thisWeek.getTime() ? thisWeek : asked;
+  });
+  const weekKey = dateKey(weekStart);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [items, setItems] = useState<EditableItem[]>([]);
   const [validated, setValidated] = useState<{
@@ -130,7 +202,7 @@ export default function PlanScreen() {
       setRefreshing(true);
       setError('');
       setValidated(null);
-      const query = `apartment_id=${encodeURIComponent(APARTMENT_ID)}${ignoreCalendar ? '&ignore_calendar=true' : ''}`;
+      const query = `apartment_id=${encodeURIComponent(APARTMENT_ID)}&week_start=${weekKey}${ignoreCalendar ? '&ignore_calendar=true' : ''}`;
       void (api('GET', `/tasks/plan/preview?${query}`) as Promise<WeekPlan>)
         .then((result) => {
           if (!active) return;
@@ -151,7 +223,7 @@ export default function PlanScreen() {
       };
       // reloadKey: «Reintentar» vuelve a pedirla
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ignoreCalendar, reloadKey]),
+    }, [ignoreCalendar, reloadKey, weekKey]),
   );
 
   // Errores de formato que se ven sin preguntar al servidor
@@ -184,6 +256,7 @@ export default function PlanScreen() {
         api('POST', '/tasks/plan/validate', {
           apartment_id: APARTMENT_ID,
           assignments,
+          week_start: weekKey,
           ...(ignoreCalendar ? { ignore_calendar: true } : {}),
         }) as Promise<ValidationResponse>
       )
@@ -198,7 +271,7 @@ export default function PlanScreen() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [signature, ignoreCalendar]);
+  }, [signature, ignoreCalendar, weekKey]);
 
   const serverChecked = signature !== null && validated?.signature === signature;
   const serverIssues = (index: number) =>
@@ -224,6 +297,7 @@ export default function PlanScreen() {
       await api('POST', '/tasks/plan/apply', {
         apartment_id: APARTMENT_ID,
         assignments,
+        week_start: weekKey,
         ...(ignoreCalendar ? { ignore_calendar: true } : {}),
       });
       // Tareas lo confirma con un aviso
@@ -250,9 +324,19 @@ export default function PlanScreen() {
             </Text>
             <BackButton glyph="close" label="Cerrar" onPress={close} style={BACK_IN_ROW} />
           </View>
+          <WeekStepper
+            weekStart={weekStart}
+            disabled={applying}
+            onChange={(amount) => {
+              // Al cambiar de semana se recalcula entera, con el esqueleto
+              setLoading(true);
+              setPlan(null);
+              setItems([]);
+              setWeekStart((current) => addDays(current, amount * 7));
+            }}
+          />
           {plan ? (
             <>
-              <Text style={styles.subtitle}>{weekLabel(plan.week.from, plan.week.to)}</Text>
               <Text style={styles.hint}>
                 Se reparte según los puntos de cada persona y su disponibilidad. Toca una hora para
                 cambiarla antes de aplicar.
@@ -501,6 +585,21 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   subtitle: { fontFamily: FONT, fontSize: 18, fontWeight: '400', lineHeight: 22, color: C.text },
+  weekStepper: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  weekText: { flex: 1, alignItems: 'center', gap: 2 },
+  weekArrow: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
+  weekArrowHover: { borderColor: C.text },
+  weekArrowDisabled: { opacity: 0.35 },
+  centered: { textAlign: 'center' },
   hint: { fontFamily: FONT, fontSize: 12, fontWeight: '300', lineHeight: 18, color: C.secondary },
   content: { gap: 22 },
   refreshing: { opacity: 0.45 },
