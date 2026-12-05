@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { BottomSheet } from '@/components/bottom-sheet';
+import { BottomSheet, SheetTitle } from '@/components/bottom-sheet';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
@@ -190,12 +190,7 @@ export default function ProfileScreen() {
   const onRefresh = () => void profileQuery.refresh();
 
   // Abandonar la casa (UT1017), lanzado desde el menú ⋮
-  const householdActions = useHouseholdActions({
-    onChanged: () => {
-      void loadProfile();
-    },
-    onNotice: showNotice,
-  });
+  const householdActions = useHouseholdActions({ onNotice: showNotice });
 
   const dismissNotice = () => {
     setLastNotice(noticeText ?? '');
@@ -564,18 +559,7 @@ export default function ProfileScreen() {
         onClose={() => setMenuOpen(false)}
         label="Menú del perfil"
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-        header={
-          <>
-            <Text style={styles.sheetTitle} numberOfLines={1}>
-              {profile.full_name}
-            </Text>
-            {profile.email ? (
-              <Text style={styles.sheetSubtitle} numberOfLines={1}>
-                {profile.email}
-              </Text>
-            ) : null}
-          </>
-        }>
+        header={<SheetTitle title={profile.full_name} subtitle={profile.email || undefined} />}>
         <ScrollView contentContainerStyle={styles.sheetList}>
           <PillRow
             label="Editar perfil"
@@ -1060,9 +1044,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: C.border,
   },
-  sheetTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
-  sheetSubtitle: { fontFamily: FONT, fontSize: 13, color: C.textSecondary, marginTop: 2 },
-  sheetList: { gap: 10, paddingTop: 16 },
+  sheetList: { gap: 10, paddingTop: 4 },
 
   modalOverlay: {
     flex: 1,

@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BottomSheet } from '@/components/bottom-sheet';
+import { BottomSheet, SheetActionRow, SheetCloseButton } from '@/components/bottom-sheet';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import {
@@ -71,28 +71,6 @@ function Shares({ item, userId }: { item: ExpenseItem; userId: string }) {
         </View>
       ) : null}
     </View>
-  );
-}
-
-function Action({
-  icon,
-  label,
-  destructive,
-  onPress,
-}: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  label: string;
-  destructive?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.item}>
-      <View style={[styles.itemIcon, destructive && styles.itemIconDelete]}>
-        <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
-      </View>
-      <Text style={destructive ? styles.itemDeleteText : styles.itemText}>{label}</Text>
-      <MaterialCommunityIcons name="chevron-right" size={21} color={C.secondary} />
-    </Pressable>
   );
 }
 
@@ -218,7 +196,7 @@ function SheetContent({
 
       {entry.canEdit ? (
         entry.kind === 'receipt' ? (
-          <Action
+          <SheetActionRow
             icon="trash-can-outline"
             label="Eliminar ticket"
             destructive
@@ -235,8 +213,12 @@ function SheetContent({
           />
         ) : (
           <>
-            <Action icon="pencil-outline" label="Editar gasto" onPress={() => onEdit(entry.id)} />
-            <Action
+            <SheetActionRow
+              icon="pencil-outline"
+              label="Editar gasto"
+              onPress={() => onEdit(entry.id)}
+            />
+            <SheetActionRow
               icon="trash-can-outline"
               label="Eliminar gasto"
               destructive
@@ -245,9 +227,7 @@ function SheetContent({
           </>
         )
       ) : null}
-      <Pressable accessibilityRole="button" onPress={onClose} style={styles.close}>
-        <Text style={styles.closeText}>Cerrar</Text>
-      </Pressable>
+      <SheetCloseButton onPress={onClose} />
     </>
   );
 }
@@ -327,45 +307,4 @@ const styles = StyleSheet.create({
   shareText: { fontFamily: FONT, flex: 1, fontSize: 14, color: C.text },
   sharePayerText: { fontFamily: FONT, flex: 1, fontSize: 14, color: C.secondary },
   muted: { fontFamily: FONT, fontSize: 13, color: C.secondary },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 58,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: C.surface,
-  },
-  itemIcon: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-    backgroundColor: ExpensePalette.segment,
-  },
-  itemIconDelete: { backgroundColor: ExpensePalette.peach },
-  itemText: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: FONT,
-    color: C.text,
-  },
-  itemDeleteText: {
-    fontFamily: FONT,
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: C.error,
-  },
-  close: {
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: 6,
-    borderRadius: 15,
-    backgroundColor: ExpensePalette.segment,
-  },
-  closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
 });

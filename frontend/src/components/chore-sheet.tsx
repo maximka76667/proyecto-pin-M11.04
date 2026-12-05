@@ -3,9 +3,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
-import { BottomSheet } from '@/components/bottom-sheet';
+import {
+  BottomSheet,
+  SheetActionRow,
+  SheetCloseButton,
+  type SheetAction,
+} from '@/components/bottom-sheet';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { Theme } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 const C = ExpensePalette;
@@ -125,36 +129,8 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 // Una línea del recuadro «RESUMEN»
 // `error`: en rojo (p. ej. el motivo por el que te devolvieron la tarea)
 export type SheetRow = { label: string; value: string; error?: boolean };
-// Una acción de la hoja: icono, texto y flecha, como en Gastos. Las destructivas van en rojo
-export type SheetAction = {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  destructive?: boolean;
-  disabled?: boolean;
-};
-
-function Action({ icon, label, destructive, disabled, onPress }: SheetAction) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      // Solo el texto: sin él, el nombre empezaría por el carácter del icono, que no se puede leer
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.item,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}>
-      <View style={[styles.itemIcon, destructive && styles.itemIconDelete]}>
-        <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
-      </View>
-      <Text style={destructive ? styles.itemDeleteText : styles.itemText}>{label}</Text>
-      <MaterialCommunityIcons name="chevron-right" size={21} color={C.secondary} />
-    </Pressable>
-  );
-}
+// Una acción de la hoja: es la de BottomSheet (icono, texto y flecha, como en Gastos)
+export type { SheetAction };
 
 // El recuadro «ASIGNACIONES», plegado al abrir la hoja: la cabecera dice cuántas hay
 function AssignmentsCard({ assignments }: { assignments: SheetAssignment[] }) {
@@ -284,15 +260,10 @@ export function TaskSheet({
       </ScrollView>
 
       {actions.map((action) => (
-        <Action key={action.label} {...action} />
+        <SheetActionRow key={action.label} {...action} />
       ))}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={onClose}
-        style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-        <Text style={styles.closeText}>Cerrar</Text>
-      </Pressable>
+      <SheetCloseButton onPress={onClose} />
     </BottomSheet>
   );
 }
@@ -438,47 +409,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 18,
   },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 58,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: C.surface,
-  },
-  itemIcon: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-    backgroundColor: Theme.surfaceBehind,
-  },
-  itemIconDelete: { backgroundColor: C.peach },
-  itemText: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: FONT,
-    color: C.text,
-  },
-  itemDeleteText: {
-    fontFamily: FONT,
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: C.error,
-  },
-  close: {
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: 6,
-    borderRadius: 15,
-    backgroundColor: C.segment,
-  },
-  closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
-  disabled: { opacity: 0.5 },
   pressed: { opacity: 0.75 },
 });

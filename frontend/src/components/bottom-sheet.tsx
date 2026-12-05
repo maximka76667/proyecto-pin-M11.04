@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -6,6 +7,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Text,
   View,
   type StyleProp,
   type ViewStyle,
@@ -86,6 +88,77 @@ export function BottomSheet({
   );
 }
 
+// Una acción de la hoja: icono, texto y flecha. `destructive` la pinta en rojo (eliminar, salir…)
+export type SheetAction = {
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  label: string;
+  onPress: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+};
+
+export function SheetActionRow({ icon, label, destructive, disabled, onPress }: SheetAction) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      // Solo el texto: sin él, el nombre empezaría por el carácter del icono, que no se puede leer
+      accessibilityLabel={label}
+      aria-disabled={disabled}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.action,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}>
+      <View style={[styles.actionIcon, destructive && styles.actionIconDanger]}>
+        <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
+      </View>
+      <Text style={[styles.actionText, destructive && styles.actionTextDanger]}>{label}</Text>
+      <MaterialCommunityIcons name="chevron-right" size={21} color={C.secondary} />
+    </Pressable>
+  );
+}
+
+// Título de una hoja sencilla (menús): la etiqueta pequeña, el título y una línea debajo
+export function SheetTitle({
+  eyebrow,
+  title,
+  subtitle,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <View style={styles.titleBox}>
+      {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+      <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text style={styles.subtitle} numberOfLines={2}>
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// El botón «Cerrar» de abajo de las hojas de detalle
+export function SheetCloseButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+      <Text style={styles.closeText}>Cerrar</Text>
+    </Pressable>
+  );
+}
+
+const FONT = 'Aspekta';
+
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
@@ -105,4 +178,45 @@ const styles = StyleSheet.create({
   handleZone: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   // Más grande que el asa típica, para verla y agarrarla mejor
   handle: { width: 56, height: 6, borderRadius: 999, backgroundColor: C.handle },
+  titleBox: { gap: 2, marginBottom: 12 },
+  eyebrow: {
+    fontFamily: FONT,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: C.secondary,
+  },
+  title: { fontFamily: FONT, fontSize: 24, fontWeight: '500', color: C.text },
+  subtitle: { fontFamily: FONT, fontSize: 14, color: C.textSecondary },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 58,
+    paddingHorizontal: 10,
+    borderRadius: 15,
+    backgroundColor: C.surface,
+  },
+  actionIcon: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 11,
+    backgroundColor: C.segment,
+  },
+  actionIconDanger: { backgroundColor: C.peach },
+  actionText: { flex: 1, fontFamily: FONT, fontSize: 16, fontWeight: '700', color: C.text },
+  actionTextDanger: { color: C.error },
+  close: {
+    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
+    marginTop: 6,
+    borderRadius: 15,
+    backgroundColor: C.segment,
+  },
+  closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.75 },
 });
