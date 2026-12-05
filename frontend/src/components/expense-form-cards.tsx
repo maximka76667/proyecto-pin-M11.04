@@ -1,5 +1,15 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { useSheetDrag } from '@/components/sheet-drag';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
@@ -13,14 +23,17 @@ import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-// `label` es el nombre del diálogo para el lector de pantalla: sin él solo anuncia «diálogo»,
-// sin decir para qué es (RNF-02)
+// Hoja inferior para añadir o editar un gasto, como la del detalle (ExpenseSheet): sube desde
+// abajo con su asa y se cierra tocando fuera. `label` es el nombre del diálogo para el lector
+// de pantalla: sin él solo anuncia «diálogo», sin decir para qué es (RNF-02)
 function CardModal({
   visible,
   onClose,
   label,
   children,
 }: Props & { label: string; children: ReactNode }) {
+  // Arrastrar el asa hacia abajo la cierra (la cabecera es del formulario, que se desplaza)
+  const drag = useSheetDrag(visible, onClose);
   return (
     <Modal
       visible={visible}
@@ -32,15 +45,26 @@ function CardModal({
           del otro: en iOS un pulsable es un único elemento para VoiceOver, que leía todo el
           formulario de un tirón y no llegaba a sus campos. Ahora el fondo es un botón «Cerrar»
           detrás de la tarjeta y la tarjeta, una vista normal (RNF-02, hallazgo 27) */}
-      <View style={styles.backdrop}>
+      {/* En iOS el teclado taparía los campos de abajo: la hoja sube con él */}
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Cerrar"
           style={StyleSheet.absoluteFill}
           onPress={onClose}
         />
-        <View style={styles.card}>{children}</View>
-      </View>
+        <Animated.View
+          style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}
+          accessibilityViewIsModal>
+          {/* Zona más alta que el asa, para que sea fácil agarrarla */}
+          <View style={styles.handleZone} {...drag.panHandlers}>
+            <View style={styles.handle} />
+          </View>
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -145,7 +169,7 @@ function EditExpenseCardContent({
       ) : error ? (
         <View style={styles.message}>
           <Text style={styles.error}>{error}</Text>
-          <Pressable onPress={onClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeText}>Cerrar</Text>
           </Pressable>
         </View>
@@ -175,22 +199,29 @@ function EditExpenseCardContent({
 }
 
 const styles = StyleSheet.create({
+  // Como ExpenseSheet: pegada abajo, con las esquinas de arriba redondeadas y el asa
   backdrop: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    padding: 12,
     backgroundColor: Overlay.backdrop,
   },
-  card: {
+  sheet: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 560,
     maxHeight: '92%',
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 26,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     backgroundColor: C.background,
+  },
+  // 44 de alto, el mínimo de un objetivo táctil (WCAG 2.5.8 / pautas de iOS y Android)
+  handleZone: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  handle: {
+    width: 56,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: C.handle,
   },
   message: { gap: 18, alignItems: 'center', padding: 28 },
   messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },

@@ -1,5 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderHandlers,
+} from 'react-native';
+
+import { useSheetDrag } from '@/components/sheet-drag';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';
@@ -98,6 +109,8 @@ function Action({
 // The sliding sheet that opens when you tap an expense or a ticket: who owes what, and the
 // actions to edit or delete it. Only the person who paid gets the actions.
 export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props) {
+  // Arrastrar el asa o la cabecera hacia abajo la cierra
+  const drag = useSheetDrag(entry !== null, onClose);
   return (
     // aria-label: el nombre del diálogo para el lector de pantalla; sin él solo anuncia «diálogo»
     // (RNF-02, hallazgo 3)
@@ -117,7 +130,7 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
           style={StyleSheet.absoluteFill}
           onPress={onClose}
         />
-        <View style={styles.sheet}>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}>
           {entry ? (
             <SheetContent
               entry={entry}
@@ -125,9 +138,10 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
               onClose={onClose}
               onEdit={onEdit}
               onDelete={onDelete}
+              dragHandlers={drag.panHandlers}
             />
           ) : null}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -139,7 +153,8 @@ function SheetContent({
   onClose,
   onEdit,
   onDelete,
-}: Props & { entry: ExpenseListEntry }) {
+  dragHandlers,
+}: Props & { entry: ExpenseListEntry; dragHandlers: GestureResponderHandlers }) {
   const isReceipt = entry.kind === 'receipt';
   const settlement = !isReceipt && entry.type === 'SETTLEMENT';
   const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
@@ -148,26 +163,30 @@ function SheetContent({
 
   return (
     <>
-      <View style={styles.handle} />
-      <View style={styles.header}>
-        <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-          <MaterialCommunityIcons
-            name={expenseIcon(expenseCategory(entry))}
-            size={23}
-            color={tone.border}
-          />
+      <View {...dragHandlers}>
+        <View style={styles.handle} />
+        <View style={styles.header}>
+          <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
+            <MaterialCommunityIcons
+              name={expenseIcon(expenseCategory(entry))}
+              size={23}
+              color={tone.border}
+            />
+          </View>
+          <View style={styles.headerText}>
+            <Text style={styles.eyebrow}>
+              {isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}
+            </Text>
+            <Text style={styles.title} numberOfLines={2}>
+              {title}
+            </Text>
+            <Text style={styles.meta}>
+              {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
+              {new Date(entry.date).toLocaleDateString('es-ES')}
+            </Text>
+          </View>
+          <Text style={styles.amount}>{money(entry.total_amount)}</Text>
         </View>
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow}>{isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}</Text>
-          <Text style={styles.title} numberOfLines={2}>
-            {title}
-          </Text>
-          <Text style={styles.meta}>
-            {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
-            {new Date(entry.date).toLocaleDateString('es-ES')}
-          </Text>
-        </View>
-        <Text style={styles.amount}>{money(entry.total_amount)}</Text>
       </View>
 
       <ScrollView
@@ -276,11 +295,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     backgroundColor: C.background,
   },
+  // Más grande que el asa típica, para verla y agarrarla mejor
   handle: {
     alignSelf: 'center',
-    width: 42,
-    height: 5,
-    marginBottom: 20,
+    width: 56,
+    height: 6,
+    marginBottom: 19,
     borderRadius: 999,
     backgroundColor: ExpensePalette.handle,
   },

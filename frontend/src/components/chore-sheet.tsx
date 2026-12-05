@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
+import { useSheetDrag } from '@/components/sheet-drag';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { Overlay, Theme } from '@/constants/theme';
 
@@ -235,6 +236,8 @@ export function TaskSheet({
   actions: SheetAction[];
 }) {
   const tone = choreTone(category);
+  // Arrastrar el asa o la cabecera hacia abajo la cierra
+  const drag = useSheetDrag(visible, onClose);
   return (
     <Modal
       visible={visible}
@@ -249,26 +252,30 @@ export function TaskSheet({
           style={StyleSheet.absoluteFill}
           onPress={onClose}
         />
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <View style={styles.header}>
-            <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-              <MaterialCommunityIcons
-                name={icon ?? choreCategoryInfo(category).icon}
-                size={23}
-                color={tone.border}
-              />
+        <Animated.View
+          style={[styles.sheet, { transform: [{ translateY: drag.translateY }] }]}
+          accessibilityViewIsModal>
+          <View {...drag.panHandlers}>
+            <View style={styles.handle} />
+            <View style={styles.header}>
+              <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
+                <MaterialCommunityIcons
+                  name={icon ?? choreCategoryInfo(category).icon}
+                  size={23}
+                  color={tone.border}
+                />
+              </View>
+              <View style={styles.headerText}>
+                <Text style={styles.eyebrow}>{eyebrow}</Text>
+                <Text style={styles.title} numberOfLines={2}>
+                  {title}
+                </Text>
+                {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+              </View>
+              {typeof points === 'number' ? (
+                <Text style={styles.points}>{`${points} pts`}</Text>
+              ) : null}
             </View>
-            <View style={styles.headerText}>
-              <Text style={styles.eyebrow}>{eyebrow}</Text>
-              <Text style={styles.title} numberOfLines={2}>
-                {title}
-              </Text>
-              {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-            </View>
-            {typeof points === 'number' ? (
-              <Text style={styles.points}>{`${points} pts`}</Text>
-            ) : null}
           </View>
 
           <ScrollView
@@ -303,7 +310,7 @@ export function TaskSheet({
             style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
             <Text style={styles.closeText}>Cerrar</Text>
           </Pressable>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -400,11 +407,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     backgroundColor: C.background,
   },
+  // Más grande que el asa típica, para verla y agarrarla mejor
   handle: {
     alignSelf: 'center',
-    width: 42,
-    height: 5,
-    marginBottom: 20,
+    width: 56,
+    height: 6,
+    marginBottom: 19,
     borderRadius: 999,
     backgroundColor: C.handle,
   },

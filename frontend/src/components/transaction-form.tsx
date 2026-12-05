@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackButton } from '@/components/back-button';
+import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { Radius } from '@/constants/onboarding';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
 
@@ -149,22 +151,15 @@ export function TransactionForm({
       style={presentation === 'card' ? styles.cardScroll : undefined}
       contentContainerStyle={[styles.container, presentation === 'card' && styles.cardContainer]}
       keyboardShouldPersistTaps="handled">
+      {/* Como la cabecera de las otras hojas: el título y la X. Se guarda con el botón de abajo */}
       <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          onPress={onCancel}
-          hitSlop={12}>
-          <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
-        </Pressable>
-        <Text style={styles.screenTitle}>{title}</Text>
-        <Pressable accessibilityRole="button" onPress={save} disabled={saving} hitSlop={12}>
-          {saving ? (
-            <LoadingIndicator color={Palette.primary} />
-          ) : (
-            <Text style={styles.saveLink}>Guardar</Text>
-          )}
-        </Pressable>
+        <View style={styles.titleBox}>
+          <Text style={styles.eyebrow}>GASTO</Text>
+          <Text style={styles.screenTitle} accessibilityRole="header">
+            {title}
+          </Text>
+        </View>
+        <BackButton glyph="close" label="Cerrar" onPress={onCancel} disabled={saving} />
       </View>
 
       <Text style={styles.label}>Importe</Text>
@@ -245,7 +240,7 @@ export function TransactionForm({
           <Text style={styles.splitText}>Reparto igual: {perPerson} € por persona</Text>
         </View>
       ) : null}
-      {loadingMembers ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
+      {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
       <View style={styles.chipGrid}>
         {roommates
           .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
@@ -293,17 +288,21 @@ export function TransactionForm({
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable
+      <HoverPressable
         accessibilityRole="button"
         onPress={save}
         disabled={saving}
-        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+        style={({ pressed, hovered }) => [
+          styles.primaryButton,
+          !saving && (hovered ? LIME_GLOW_HOVER : LIME_GLOW),
+          pressed && styles.pressed,
+        ]}>
         {saving ? (
           <LoadingIndicator color={Palette.onPrimary} />
         ) : (
           <Text style={styles.primaryButtonText}>{submitLabel}</Text>
         )}
-      </Pressable>
+      </HoverPressable>
     </ScrollView>
   );
 
@@ -324,15 +323,26 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
-  cardContainer: { padding: 22, paddingBottom: 26 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  cardContainer: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28 },
+  topBar: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 2 },
+  titleBox: { flex: 1, gap: 2 },
+  eyebrow: {
+    fontFamily: FONT,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: Palette.secondary,
   },
-  screenTitle: { fontFamily: FONT, fontSize: 18, fontWeight: '800', color: Palette.text },
-  saveLink: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: Palette.primary },
-  label: { fontFamily: FONT, marginTop: 4, fontSize: 13, fontWeight: '800', color: Palette.text },
+  screenTitle: { fontFamily: FONT, fontSize: 24, fontWeight: '500', color: Palette.text },
+  label: {
+    marginTop: 4,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: Palette.secondary,
+  },
   amountField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -360,7 +370,7 @@ const styles = StyleSheet.create({
     color: Palette.text,
     borderWidth: 1,
     borderColor: Palette.border,
-    borderRadius: Radius.input,
+    borderRadius: 16,
     backgroundColor: Palette.surface,
   },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -368,47 +378,60 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    borderRadius: Radius.input,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     backgroundColor: Palette.surface,
     borderWidth: 1,
     borderColor: Palette.border,
   },
   chipActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
-  chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
-  chipTextActive: { fontWeight: '800', color: Palette.onPrimary },
+  chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: Palette.text },
+  chipTextActive: { fontWeight: '500', color: Palette.onPrimary },
   debtorHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
   },
-  selectAllText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.primary },
+  selectAllText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: Palette.secondary,
+    textDecorationLine: 'underline',
+  },
   splitBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 9,
     paddingHorizontal: 12,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.mint,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
   },
-  splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
+  splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: Palette.text },
   readOnlyHint: { fontFamily: FONT, fontSize: 13, color: Palette.textSecondary },
   error: { fontFamily: FONT, fontSize: 14, color: Palette.error },
   pressed: { opacity: 0.85 },
+  // El botón lima de las otras hojas y de Reparto
   primaryButton: {
-    minHeight: 52,
+    minHeight: 48,
+    marginTop: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.button,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Palette.buttonBorder,
     backgroundColor: Palette.primary,
   },
   primaryButtonText: {
     fontFamily: FONT,
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '500',
     color: Palette.onPrimary,
   },
 });
