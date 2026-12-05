@@ -119,20 +119,22 @@ export function SwipeRow({ children, right, left, onRight, onLeft, disabled, hin
     });
   }, [x, canRight, canLeft, threshold, max, onRight, onLeft]);
 
-  // Un tirón corto hacia el lado en el que se puede deslizar, una sola vez
+  // Un tirón corto hacia cada lado en el que se puede deslizar (derecha primero), una sola vez
   useEffect(() => {
     if (!hint || (!canRight && !canLeft)) return;
-    const direction = canRight ? 1 : -1;
+    const directions = [...(canRight ? [1] : []), ...(canLeft ? [-1] : [])];
     const timer = setTimeout(() => {
-      Animated.sequence([
-        Animated.timing(x, {
-          toValue: direction * HINT_DISTANCE,
-          duration: 220,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: false,
-        }),
-        Animated.spring(x, { toValue: 0, useNativeDriver: false, speed: 12, bounciness: 14 }),
-      ]).start();
+      Animated.sequence(
+        directions.flatMap((direction) => [
+          Animated.timing(x, {
+            toValue: direction * HINT_DISTANCE,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: false,
+          }),
+          Animated.spring(x, { toValue: 0, useNativeDriver: false, speed: 12, bounciness: 14 }),
+        ]),
+      ).start();
     }, 900);
     return () => clearTimeout(timer);
   }, [hint, canRight, canLeft, x]);

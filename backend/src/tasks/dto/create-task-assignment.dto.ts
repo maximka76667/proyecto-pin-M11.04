@@ -2,7 +2,9 @@ import { Transform } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
+  IsBoolean,
   IsDateString,
+  IsOptional,
   Matches,
   ValidateIf,
 } from 'class-validator';
@@ -34,4 +36,10 @@ export class CreateTaskAssignmentDto {
   @Transform(normalizeTaskTime)
   @Matches(TASK_TIME_PATTERN, { message: TASK_TIME_MESSAGE })
   due_time: string;
+
+  // Asignar aunque la persona tenga esa franja ocupada en su calendario (como en el reparto).
+  // Las tareas que ya tiene asignadas siguen sin poder solaparse
+  @IsOptional()
+  @IsBoolean()
+  ignore_calendar?: boolean;
 }

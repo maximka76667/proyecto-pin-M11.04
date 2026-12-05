@@ -264,6 +264,9 @@ model TaskSwapRequest {
   from_assignment_id String     @db.Uuid // tarea de A
   to_assignment_id   String     @db.Uuid // tarea de B elegida por A
   status             SwapStatus @default(pending)
+  // Pedido con «Ignorar el calendario»: ni al pedirlo ni al aceptarlo se mira la disponibilidad
+  // (las tareas ya asignadas siguen sin poder solaparse)
+  ignore_calendar    Boolean    @default(false)
   created_at         DateTime   @default(now())
   resolved_at        DateTime?
 

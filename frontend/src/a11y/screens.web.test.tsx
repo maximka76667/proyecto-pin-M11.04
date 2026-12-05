@@ -720,9 +720,9 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes recibidas · 1',
+    esperar: 'Solicitudes de intercambio · 2',
     pasos: async () => {
-      await screen.findByText('Solicitudes enviadas · 1');
+      await screen.findByText('Cambio pendiente');
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');
     },

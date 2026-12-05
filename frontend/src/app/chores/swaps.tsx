@@ -1,14 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Toast } from '@/components/toast';
-import { BackButton, BACK_IN_ROW } from '@/components/back-button';
-import { LoadingIndicator } from '@/components/loading-indicator';
-import { Palette, Radius } from '@/constants/onboarding';
-import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { api, errorMessage } from '@/lib/api';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
+import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { Toast, useToast } from '@/components/toast';
+import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { api, errorMessage } from '@/lib/api';
+
+const FONT = 'Aspekta';
 
 type SwapAssignment = {
   id: string;
@@ -27,33 +32,146 @@ type SwapRequest = {
   to_user: { id: string; full_name: string };
   from_assignment: SwapAssignment;
   to_assignment: SwapAssignment;
+  // Pedido con «Ignorar el calendario»
+  ignore_calendar?: boolean;
 };
 
+// "8 dic · 09:30"
 function slot(assignment: SwapAssignment) {
-  const day = new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES', {
+  const [year, month, day] = assignment.due_date.slice(0, 10).split('-').map(Number);
+  const date = new Date(year, month - 1, day).toLocaleDateString('es-ES', {
     month: 'short',
     day: 'numeric',
   });
-  return `${day}${assignment.due_time ? ` · ${assignment.due_time}` : ''}`;
+  return `${date}${assignment.due_time ? ` · ${assignment.due_time.slice(0, 5)}` : ''}`;
 }
 
+type CardAction = { label: string; onPress: () => void; destructive?: boolean };
+
+// Una solicitud: las dos tareas que se cambian, quién da cuál y, si hay, sus botones
+function SwapCard({
+  request,
+  done,
+  busy,
+  highlighted,
+  actions = [],
+}: {
+  request: SwapRequest;
+  done?: boolean;
+  busy: boolean;
+  highlighted: boolean;
+  actions?: CardAction[];
+}) {
+  const received = request.to_user_id === USER_ID;
+  const other = received ? request.from_user.full_name : request.to_user.full_name;
+  // Lo mío y lo del otro, sea quien sea el que la pidió
+  const mine = received ? request.to_assignment : request.from_assignment;
+  const theirs = received ? request.from_assignment : request.to_assignment;
+  const heading = done
+    ? received
+      ? `Aceptaste el cambio con ${other}`
+      : `${other} aceptó tu cambio`
+    : received
+      ? `${other} te pide un cambio`
+      : `Esperando a ${other}`;
+  return (
+    <View style={[styles.card, highlighted && styles.cardHighlighted]}>
+      <View style={styles.cardHeader}>
+        <MaterialCommunityIcons
+          name={done ? 'check-circle-outline' : 'swap-horizontal'}
+          size={20}
+          color={done ? C.secondary : C.accent}
+        />
+        <Text style={styles.cardTitle}>{heading}</Text>
+      </View>
+      <View style={styles.trade}>
+        <View style={styles.side}>
+          <Text style={styles.sideLabel}>{done ? 'DISTE' : 'DAS'}</Text>
+          <Text style={styles.sideTask} numberOfLines={2}>
+            {mine.task.title}
+          </Text>
+          <Text style={styles.sideSlot}>{slot(mine)}</Text>
+        </View>
+        <MaterialCommunityIcons name="arrow-left-right" size={18} color={C.secondary} />
+        <View style={styles.side}>
+          <Text style={styles.sideLabel}>{done ? 'RECIBISTE' : 'RECIBES'}</Text>
+          <Text style={styles.sideTask} numberOfLines={2}>
+            {theirs.task.title}
+          </Text>
+          <Text style={styles.sideSlot}>{slot(theirs)}</Text>
+        </View>
+      </View>
+      {request.ignore_calendar && !done ? (
+        <Text style={styles.ignored}>
+          Pedido ignorando el calendario: no se mira si estáis ocupados.
+        </Text>
+      ) : null}
+      {actions.length > 0 ? (
+        <View style={styles.actions}>
+          {actions.map((action) => (
+            <HoverPressable
+              key={action.label}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={action.onPress}
+              style={({ pressed, hovered }) => [
+                styles.button,
+                action.destructive ? styles.buttonSecondary : styles.buttonPrimary,
+                hovered && styles.buttonHover,
+                busy && styles.disabled,
+                pressed && styles.pressed,
+              ]}>
+              <Text
+                style={action.destructive ? styles.buttonSecondaryText : styles.buttonPrimaryText}>
+                {action.label}
+              </Text>
+            </HoverPressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.sectionLabel}>
+        {`${title} · ${count}`}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+// Intercambios: las solicitudes pendientes (también están en Tareas) y el historial de los
+// cambios hechos. Se llega desde el botón de Tareas, Inicio y los avisos (swapId la resalta)
 export default function SwapsInboxScreen() {
   const { noticeText, swapId } = useLocalSearchParams<{ noticeText?: string; swapId?: string }>();
   const [requests, setRequests] = useState<SwapRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [actingId, setActingId] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  const [acting, setActing] = useState(false);
+  const toast = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = (await api(
         'GET',
         `/tasks/swap-requests?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
       )) as SwapRequest[];
-      setRequests(data);
+      setRequests(Array.isArray(data) ? data : []);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -67,197 +185,256 @@ export default function SwapsInboxScreen() {
     }, [load]),
   );
 
-  const act = async (
-    id: string,
-    method: 'POST' | 'DELETE',
-    suffix: string,
-    successMessage: string,
-  ) => {
-    setActingId(id);
-    setError('');
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load(true);
+    setRefreshing(false);
+  };
+
+  const act = async (id: string, method: 'POST' | 'DELETE', suffix: string, success: string) => {
+    if (acting) return;
+    setActing(true);
     try {
       await api(method, `/tasks/swap-requests/${encodeURIComponent(id)}${suffix}`);
-      setMessage(successMessage);
-      await load();
+      toast.show(success);
+      await load(true);
     } catch (e) {
-      setError(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
     } finally {
-      setActingId(null);
+      setActing(false);
     }
   };
 
-  const prioritizeTarget = (items: SwapRequest[]) =>
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/chores' as Href);
+  };
+
+  // La del aviso, primero
+  const first = (items: SwapRequest[]) =>
     swapId ? [...items].sort((a, b) => Number(b.id === swapId) - Number(a.id === swapId)) : items;
-  const received = prioritizeTarget(
-    requests.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID),
+  const mineOnly = requests.filter((r) => r.to_user_id === USER_ID || r.from_user_id === USER_ID);
+  const received = first(
+    mineOnly.filter((r) => r.status === 'pending' && r.to_user_id === USER_ID),
   );
-  const sentPending = prioritizeTarget(
-    requests.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID),
-  );
-  const sentCompleted = prioritizeTarget(
-    requests.filter((r) => r.status === 'completed' && r.from_user_id === USER_ID),
-  );
+  const sent = first(mineOnly.filter((r) => r.status === 'pending' && r.from_user_id === USER_ID));
+  const history = first(mineOnly.filter((r) => r.status === 'completed'));
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.topBar}>
-          <Text style={styles.title}>Intercambios de tareas</Text>
-          <BackButton
-            glyph="close"
-            label="Cerrar"
-            onPress={() => router.back()}
-            style={BACK_IN_ROW}
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
           />
+        }>
+        <View style={styles.header}>
+          <BackButton onPress={goBack} />
+          <Text accessibilityRole="header" style={styles.title}>
+            INTERCAMBIOS
+          </Text>
+          <Text style={styles.subtitle}>
+            Para pedir uno, desliza a la izquierda una tarea tuya en Tareas
+          </Text>
         </View>
 
-        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <Text style={styles.sectionLabel}>PETICIONES RECIBIDAS</Text>
-        {!loading && received.length === 0 ? (
-          <Text style={styles.muted}>No tienes peticiones de intercambio pendientes.</Text>
-        ) : null}
-        {received.map((request) => (
-          <View key={request.id} style={styles.card}>
-            <Text style={styles.cardText}>
-              <Text style={styles.strong}>{request.from_user.full_name}</Text> te ofrece{' '}
-              <Text style={styles.strong}>{request.from_assignment.task.title}</Text> (
-              {slot(request.from_assignment)}) a cambio de tu{' '}
-              <Text style={styles.strong}>{request.to_assignment.task.title}</Text> (
-              {slot(request.to_assignment)}).
-            </Text>
-            <View style={styles.actions}>
-              <Pressable
-                disabled={actingId !== null}
-                onPress={() =>
-                  void act(request.id, 'POST', '/accept', 'Intercambio realizado con éxito')
-                }
-                style={[styles.actionButton, styles.accept]}>
-                {actingId === request.id ? (
-                  <LoadingIndicator color={Palette.onPrimary} />
-                ) : (
-                  <Text style={styles.acceptText}>Aceptar cambio</Text>
-                )}
-              </Pressable>
-              <Pressable
-                disabled={actingId !== null}
-                onPress={() =>
-                  void act(request.id, 'POST', '/reject', 'Solicitud de intercambio rechazada')
-                }
-                style={[styles.actionButton, styles.reject]}>
-                <Text style={styles.rejectText}>Rechazar cambio</Text>
-              </Pressable>
-            </View>
+        {loading ? (
+          <View style={styles.center}>
+            <LoadingIndicator color={C.accent} />
           </View>
-        ))}
-
-        <Text style={styles.sectionLabel}>PETICIONES ENVIADAS</Text>
-        {!loading && sentPending.length === 0 && sentCompleted.length === 0 ? (
-          <Text style={styles.muted}>No has enviado ninguna petición.</Text>
-        ) : null}
-        {sentPending.map((request) => (
-          <View key={request.id} style={styles.card}>
-            <Text style={styles.cardText}>
-              Ofreces <Text style={styles.strong}>{request.from_assignment.task.title}</Text> (
-              {slot(request.from_assignment)}) a cambio de{' '}
-              <Text style={styles.strong}>{request.to_assignment.task.title}</Text> de{' '}
-              <Text style={styles.strong}>{request.to_user.full_name}</Text>.
-            </Text>
-            <View style={styles.actions}>
-              <Pressable
-                disabled={actingId !== null}
-                onPress={() =>
-                  void act(request.id, 'DELETE', '', 'Solicitud de intercambio cancelada')
-                }
-                style={[styles.actionButton, styles.reject]}>
-                {actingId === request.id ? (
-                  <LoadingIndicator color={Palette.error} />
-                ) : (
-                  <Text style={styles.rejectText}>Cancelar solicitud de intercambio</Text>
-                )}
-              </Pressable>
-            </View>
+        ) : error ? (
+          <View style={styles.retry}>
+            <Text style={styles.error}>{error}</Text>
+            <HoverPressable accessibilityRole="button" onPress={() => void load()}>
+              {({ hovered }) => (
+                <Text style={[styles.link, hovered && styles.linkHover]}>Reintentar</Text>
+              )}
+            </HoverPressable>
           </View>
-        ))}
-        {/* Aviso pasivo al emisor de que su petición fue aceptada (PA-1010.02) */}
-        {sentCompleted.map((request) => (
-          <View key={request.id} style={[styles.card, styles.cardDone]}>
-            <View style={styles.doneHeader}>
-              <MaterialCommunityIcons name="check-circle" size={18} color={Palette.primary} />
-              <Text style={styles.doneLabel}>Aceptada — intercambio realizado</Text>
-            </View>
-            <Text style={styles.cardText}>
-              <Text style={styles.strong}>{request.to_user.full_name}</Text> aceptó cambiar su{' '}
-              <Text style={styles.strong}>{request.to_assignment.task.title}</Text> por tu{' '}
-              <Text style={styles.strong}>{request.from_assignment.task.title}</Text>.
-            </Text>
-          </View>
-        ))}
-        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
-        {/* contenedor ya deja debajo (gap + paddingBottom: 12 + 32) */}
-        <BottomNavSpacer overlap={44} />
+        ) : received.length + sent.length + history.length === 0 ? (
+          <Text style={styles.empty}>Todavía no has hecho ningún intercambio.</Text>
+        ) : (
+          <>
+            {received.length > 0 ? (
+              <Section title="Recibidas" count={received.length}>
+                {received.map((request) => (
+                  <SwapCard
+                    key={request.id}
+                    request={request}
+                    busy={acting}
+                    highlighted={request.id === swapId}
+                    actions={[
+                      {
+                        label: 'Aceptar',
+                        onPress: () =>
+                          void act(
+                            request.id,
+                            'POST',
+                            '/accept',
+                            'Intercambio aceptado. Tareas reasignadas.',
+                          ),
+                      },
+                      {
+                        label: 'Rechazar',
+                        destructive: true,
+                        onPress: () =>
+                          void act(
+                            request.id,
+                            'POST',
+                            '/reject',
+                            'Solicitud de intercambio rechazada.',
+                          ),
+                      },
+                    ]}
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {sent.length > 0 ? (
+              <Section title="Enviadas" count={sent.length}>
+                {sent.map((request) => (
+                  <SwapCard
+                    key={request.id}
+                    request={request}
+                    busy={acting}
+                    highlighted={request.id === swapId}
+                    actions={[
+                      {
+                        label: 'Cancelar solicitud',
+                        destructive: true,
+                        onPress: () =>
+                          void act(request.id, 'DELETE', '', 'Solicitud de intercambio cancelada.'),
+                      },
+                    ]}
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {history.length > 0 ? (
+              <Section title="Hechos" count={history.length}>
+                {history.map((request) => (
+                  <SwapCard
+                    key={request.id}
+                    request={request}
+                    done
+                    busy={acting}
+                    highlighted={request.id === swapId}
+                  />
+                ))}
+              </Section>
+            ) : null}
+          </>
+        )}
+        {/* La barra flota encima: hueco para que lo último no quede debajo */}
+        <BottomNavSpacer overlap={54} />
       </ScrollView>
       <Toast
-        visible={Boolean(message) || Boolean(noticeText)}
+        visible={toast.visible || Boolean(noticeText)}
+        tone={toast.visible ? toast.tone : 'success'}
         onDismiss={() => {
-          setMessage('');
+          toast.hide();
           if (noticeText) router.setParams({ noticeText: undefined });
-        }}
-        duration={4000}>
-        {message || noticeText || ''}
+        }}>
+        {toast.visible ? toast.text : (noticeText ?? '')}
       </Toast>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 32,
-    gap: 12,
+    gap: 22,
   },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 18, fontWeight: '800', color: Palette.text },
+  header: { gap: 6 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 40,
+    lineHeight: 48,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  subtitle: { fontFamily: FONT, fontSize: 13, fontWeight: '300', color: C.text },
+  center: { alignItems: 'center', paddingVertical: 40 },
+  retry: { alignItems: 'center', gap: 10, paddingVertical: 32 },
+  error: { fontFamily: FONT, fontSize: 14, color: C.error, textAlign: 'center' },
+  empty: {
+    paddingVertical: 24,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '300',
+    color: C.secondary,
+    textAlign: 'center',
+  },
+  link: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: C.secondary,
+    textDecorationLine: 'underline',
+  },
+  linkHover: { color: C.text },
+  section: { gap: 10 },
   sectionLabel: {
-    marginTop: 10,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    color: Palette.primary,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: C.secondary,
   },
-  error: { fontSize: 14, textAlign: 'center', color: Palette.error },
-  muted: { fontSize: 14, color: Palette.textSecondary },
   card: {
     gap: 12,
     padding: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
-  cardDone: { backgroundColor: Palette.mint },
-  doneHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  doneLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, color: Palette.primary },
-  cardText: { fontSize: 14, lineHeight: 20, color: Palette.text },
-  strong: { fontWeight: '800' },
+  cardHighlighted: { borderColor: C.accent },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  trade: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  side: { flex: 1, gap: 2 },
+  sideLabel: {
+    fontFamily: FONT,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: C.secondary,
+  },
+  sideTask: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.text },
+  sideSlot: { fontFamily: FONT, fontSize: 12, fontWeight: '300', color: C.secondary },
+  ignored: { fontFamily: FONT, fontSize: 12, fontWeight: '300', color: C.secondary },
   actions: { flexDirection: 'row', gap: 10 },
-  actionButton: {
+  button: {
     flex: 1,
+    minHeight: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: Radius.button,
+    paddingHorizontal: 14,
+    borderRadius: 21,
     borderWidth: 1,
   },
-  accept: { backgroundColor: Palette.primary, borderColor: Palette.primary },
-  acceptText: { fontSize: 14, fontWeight: '800', color: Palette.onPrimary },
-  reject: { backgroundColor: Palette.surface, borderColor: Palette.error },
-  rejectText: { fontSize: 14, fontWeight: '800', color: Palette.error },
+  buttonPrimary: { borderColor: C.buttonBorder, backgroundColor: C.accent },
+  buttonSecondary: { borderColor: C.border, backgroundColor: 'transparent' },
+  buttonHover: { opacity: 0.88 },
+  buttonPrimaryText: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
+  buttonSecondaryText: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.error },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.75 },
 });

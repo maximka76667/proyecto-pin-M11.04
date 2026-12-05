@@ -139,6 +139,7 @@ describe('TaskSwapsService', () => {
         720,
         30,
         'assign-A',
+        false, // sin «Ignorar el calendario»
       );
       expect(tasksService.assertUserFreeAt).toHaveBeenCalledWith(
         'user-B',
@@ -146,6 +147,7 @@ describe('TaskSwapsService', () => {
         600,
         30,
         'assign-B',
+        false,
       );
     });
 
@@ -244,9 +246,44 @@ describe('TaskSwapsService', () => {
 
       expect(prisma.taskSwapRequest.create).not.toHaveBeenCalled();
     });
+
+    it('con «Ignorar el calendario» solo mira las tareas ya asignadas y lo guarda en la petición', async () => {
+      prisma.taskAssignment.findUnique
+        .mockResolvedValueOnce(fromAssignment())
+        .mockResolvedValueOnce(toAssignment());
+      prisma.taskSwapRequest.findFirst.mockResolvedValue(null);
+      prisma.taskSwapRequest.create.mockResolvedValue({ id: 'swap-1' });
+
+      await service.createSwapRequest('assign-A', 'assign-B', 'user-A', true);
+
+      // El último argumento de assertUserFreeAt es ignoreCalendar, en las dos comprobaciones
+      expect(tasksService.assertUserFreeAt).toHaveBeenCalledTimes(2);
+      for (const call of tasksService.assertUserFreeAt.mock.calls) {
+        expect(call[5]).toBe(true);
+      }
+      expect(prisma.taskSwapRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ ignore_calendar: true }),
+        }),
+      );
+    });
   });
 
   describe('acceptSwapRequest (PA-1010.02)', () => {
+    it('una petición hecha ignorando el calendario tampoco lo mira al aceptarla', async () => {
+      prisma.taskSwapRequest.findUnique.mockResolvedValue(
+        pendingRequest({ ignore_calendar: true }),
+      );
+      prisma.$transaction.mockResolvedValue([{}, {}, {}, {}]);
+
+      await service.acceptSwapRequest('swap-1', 'user-B');
+
+      expect(tasksService.assertUserFreeAt).toHaveBeenCalledTimes(2);
+      for (const call of tasksService.assertUserFreeAt.mock.calls) {
+        expect(call[5]).toBe(true);
+      }
+    });
+
     it('intercambia los dueños en una transacción (sin duplicado intermedio) y borra la petición', async () => {
       prisma.taskSwapRequest.findUnique.mockResolvedValue(pendingRequest());
       prisma.$transaction.mockResolvedValue([{}, {}, {}, {}]);

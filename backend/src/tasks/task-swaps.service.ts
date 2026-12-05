@@ -116,6 +116,8 @@ export class TaskSwapsService {
     fromAssignmentId: string,
     toAssignmentId: string,
     currentUserId: string,
+    // «Ignorar el calendario»: se guarda en la petición para que al aceptarla tampoco se mire
+    ignoreCalendar = false,
   ) {
     if (fromAssignmentId === toAssignmentId) {
       throw new BadRequestException(
@@ -150,7 +152,7 @@ export class TaskSwapsService {
 
     await this.ensureNotAlreadyPending([fromAssignmentId, toAssignmentId]);
 
-    await this.assertCrossAvailability(from, to);
+    await this.assertCrossAvailability(from, to, ignoreCalendar);
 
     try {
       const request = await this.prisma.taskSwapRequest.create({
@@ -160,6 +162,8 @@ export class TaskSwapsService {
           to_user_id: to.user_id,
           from_assignment_id: from.id,
           to_assignment_id: to.id,
+          // Solo si se pidió: así una petición normal se guarda igual que antes
+          ...(ignoreCalendar ? { ignore_calendar: true } : {}),
         },
         include: {
           from_assignment: { select: ASSIGNMENT_SELECT },
@@ -219,6 +223,7 @@ export class TaskSwapsService {
     await this.assertCrossAvailability(
       request.from_assignment,
       request.to_assignment,
+      request.ignore_calendar === true,
     );
 
     // La restricción única (user_id, due_date, due_time) se comprueba fila a fila, incluso dentro
@@ -340,9 +345,12 @@ export class TaskSwapsService {
     }
   }
 
+  // Con `ignoreCalendar` solo se miran las tareas ya asignadas, y el aviso es el del choque
+  // (no dice «calendario», que no se ha mirado)
   private async assertCrossAvailability(
     from: AssignmentForSwap,
     to: AssignmentForSwap,
+    ignoreCalendar = false,
   ) {
     const companionName = to.user.full_name;
 
@@ -355,9 +363,10 @@ export class TaskSwapsService {
         this.startMinute(to),
         to.task.duration_minutes ?? 30,
         from.id,
+        ignoreCalendar,
       );
     } catch (error) {
-      if (error instanceof ConflictException) {
+      if (error instanceof ConflictException && !ignoreCalendar) {
         throw new ConflictException(
           `No se puede solicitar el cambio. No tienes disponibilidad en tu calendario para realizar la tarea de ${companionName}`,
         );
@@ -374,9 +383,10 @@ export class TaskSwapsService {
         this.startMinute(from),
         from.task.duration_minutes ?? 30,
         to.id,
+        ignoreCalendar,
       );
     } catch (error) {
-      if (error instanceof ConflictException) {
+      if (error instanceof ConflictException && !ignoreCalendar) {
         throw new ConflictException(
           `No se puede solicitar el cambio. ${companionName} no tiene disponibilidad en su calendario para realizar tu tarea`,
         );

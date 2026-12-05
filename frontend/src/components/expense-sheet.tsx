@@ -170,7 +170,10 @@ function SheetContent({
         <Text style={styles.amount}>{money(entry.total_amount)}</Text>
       </View>
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}>
         <View style={[styles.mine, { backgroundColor: tone.background, borderColor: tone.border }]}>
           <Text style={styles.mineLabel}>PARA TI</Text>
           <Text style={styles.mineText}>{balanceText(myCents)}</Text>

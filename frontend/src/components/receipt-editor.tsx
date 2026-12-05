@@ -249,6 +249,7 @@ export function ReceiptEditor({
           <View style={[styles.modal, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
             <ScrollView
               bounces={false}
+              showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.modalContent}>
               <Text style={styles.modalTitle}>

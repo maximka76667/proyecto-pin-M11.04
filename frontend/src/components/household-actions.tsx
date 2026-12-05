@@ -155,7 +155,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
         ) : members.length === 0 ? (
           <Text style={styles.subtitle}>No hay nadie más en la casa.</Text>
         ) : (
-          <ScrollView style={styles.memberList}>
+          <ScrollView style={styles.memberList} showsVerticalScrollIndicator={false}>
             {members.map((member) => (
               <Pressable
                 key={member.id}

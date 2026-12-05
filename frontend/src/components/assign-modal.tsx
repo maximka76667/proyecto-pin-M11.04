@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -77,6 +77,8 @@ export function AssignModal({
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null);
   const [warning, setWarning] = useState('');
   const [saving, setSaving] = useState(false);
+  // «Ignorar el calendario», como en el reparto: se puede elegir a quien tiene la franja ocupada
+  const [ignoreCalendar, setIgnoreCalendar] = useState(false);
   const [error, setError] = useState('');
 
   const taskId = task?.id;
@@ -107,12 +109,13 @@ export function AssignModal({
 
   const time = startTime(timeText);
   const endsAfterMidnight = Boolean(time && duration && toMinutes(time) + duration > 24 * 60);
-  const availabilityKey = taskId && time && !endsAfterMidnight ? `${day}|${time}` : null;
+  const availabilityKey =
+    taskId && time && !endsAfterMidnight && !ignoreCalendar ? `${day}|${time}` : null;
   // La respuesta solo vale si es del día y la hora que hay ahora en el formulario
   const current = availability?.key === availabilityKey ? availability : null;
   const checking = Boolean(availabilityKey) && !current;
   const busyById = new Map(
-    (current?.data?.members ?? [])
+    (ignoreCalendar ? [] : (current?.data?.members ?? []))
       .filter((member) => !member.available)
       .map((member) => [member.id, member.busy]),
   );
@@ -184,6 +187,7 @@ export function AssignModal({
         user_ids: selectedIds,
         due_date: day,
         due_time: time,
+        ...(ignoreCalendar ? { ignore_calendar: true } : {}),
       })) as unknown[];
       onAssigned(Array.isArray(created) ? created.length : selectedIds.length);
     } catch (e) {
@@ -230,11 +234,6 @@ export function AssignModal({
               <BackButton glyph="close" label="Cerrar" onPress={close} disabled={saving} />
             </View>
 
-            <Text style={styles.hint}>
-              Elige el día y la hora: quien tenga esa franja ocupada en su calendario no se podrá
-              elegir.
-            </Text>
-
             <WeekPicker
               weekStart={weekStart}
               selectedDay={day}
@@ -267,6 +266,31 @@ export function AssignModal({
                       ? `De ${time} a ${addMinutes(time, duration)} (${duration} min)`
                       : `A las ${time}`}
               </Text>
+            </View>
+
+            {/* El mismo interruptor que en «Reparto de la semana» */}
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleText}>
+                <Text style={styles.toggleTitle}>Ignorar el calendario</Text>
+                <Text style={styles.hint}>
+                  {ignoreCalendar
+                    ? 'Puedes elegir aunque alguien tenga esa franja ocupada. Las tareas ya asignadas siguen sin poder solaparse.'
+                    : 'Quien tenga esa franja ocupada no se puede elegir.'}
+                </Text>
+              </View>
+              <Switch
+                value={ignoreCalendar}
+                onValueChange={(value) => {
+                  setIgnoreCalendar(value);
+                  setWarning('');
+                  setError('');
+                }}
+                accessibilityLabel="Ignorar el calendario"
+                trackColor={{ false: C.segment, true: C.accent }}
+                thumbColor={ignoreCalendar ? C.onPrimary : C.text}
+                // En la web el círculo encendido usa activeThumbColor y no thumbColor
+                {...({ activeThumbColor: C.onPrimary } as object)}
+              />
             </View>
 
             <Text style={styles.label}>Personas</Text>
@@ -419,6 +443,9 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: C.secondary,
   },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggleText: { flex: 1, gap: 2 },
+  toggleTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   slot: { flex: 1, fontFamily: FONT, fontSize: 13, fontWeight: '400', color: C.text },
   slotWarning: { color: ToastColors.error },

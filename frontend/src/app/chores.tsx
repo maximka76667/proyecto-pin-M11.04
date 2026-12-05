@@ -22,7 +22,7 @@ import { SlideButton } from '@/components/slide-button';
 import { SwapModal, formatSwapSlot } from '@/components/swap-modal';
 import { SwipeRow } from '@/components/swipe-row';
 import { WeekPicker } from '@/components/week-picker';
-import { CONFIRM_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
+import { CONFIRM_TRAIL, GREEN_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
 import {
   TaskSheet,
   sheetAssignments,
@@ -118,6 +118,8 @@ type SwapRequest = {
   to_user: { id: string; full_name: string };
   from_assignment: SwapAssignment;
   to_assignment: SwapAssignment;
+  // Pedido con «Ignorar el calendario»
+  ignore_calendar?: boolean;
 };
 
 // El mensaje de estado en tres trozos: lo de antes, la palabra que se resalta (el número de tareas
@@ -377,9 +379,15 @@ export default function ChoresScreen() {
   );
   const receivedSwaps = pendingSwaps.filter((request) => request.to_user_id === USER_ID);
   const sentSwaps = pendingSwaps.filter((request) => request.from_user_id === USER_ID);
-  // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes enviadas»
+  // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes de intercambio»
   // y no se repite en «Te toca a ti»
   const sentSwapAssignmentIds = new Set(sentSwaps.map((request) => request.from_assignment.id));
+  // En la lista, cada solicitud sale solo el día de MI tarea: la que me piden si la he recibido,
+  // la que ofrezco si la he enviado. El número del botón «Intercambios» sigue contándolas todas
+  const onSelectedDay = (assignment: SwapAssignment) =>
+    dateKey(assignment.due_date) === selectedDay;
+  const dayReceivedSwaps = receivedSwaps.filter((request) => onSelectedDay(request.to_assignment));
+  const daySentSwaps = sentSwaps.filter((request) => onSelectedDay(request.from_assignment));
 
   // Las tareas del día, agrupadas por quién tiene que hacer algo ahora
   const withKind = dayRows.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
@@ -399,8 +407,9 @@ export default function ChoresScreen() {
     .filter(({ kind }) => kind === 'mineDone' || kind === 'otherDone')
     .map(({ row }) => row);
 
-  // Una fila de la lista. Las mías por hacer se marcan como hechas deslizando a la derecha, y las
-  // que me toca verificar se confirman a la derecha y se rechazan a la izquierda
+  // Una fila de la lista. Las mías por hacer se marcan como hechas deslizando a la derecha y se
+  // piden cambiar a la izquierda (si no hay ya una solicitud), y las que me toca verificar se
+  // confirman a la derecha y se rechazan a la izquierda
   const renderRow = (row: Row, hint = false) => {
     const kind = taskKind(row.assignment, USER_ID);
     // Tocarla abre su hoja, con las mismas acciones que los gestos (RNF-02, hallazgo 18; WCAG
@@ -411,6 +420,7 @@ export default function ChoresScreen() {
         task={row.task}
         names={names}
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
+        swapPending={sentSwapAssignmentIds.has(row.assignment.id)}
         onOpen={() => setSheetId(row.assignment.id)}
       />
     );
@@ -427,7 +437,13 @@ export default function ChoresScreen() {
             busyLabel: 'Marcando…',
             trail: CONFIRM_TRAIL,
           }}
-          onRight={() => markDone(row)}>
+          left={
+            sentSwapAssignmentIds.has(row.assignment.id)
+              ? undefined
+              : { label: 'Cambiar', armedLabel: 'Suelta para pedir cambio', trail: GREEN_TRAIL }
+          }
+          onRight={() => markDone(row)}
+          onLeft={() => setSwapTarget(row)}>
           {pill}
         </SwipeRow>
       );
@@ -501,7 +517,6 @@ export default function ChoresScreen() {
           setRejectError('');
           setRejecting(sheetRow);
         }),
-        viewSwaps: then(() => router.push('/chores/swaps')),
         edit: then(() =>
           router.push({
             pathname: '/chores/edit',
@@ -548,7 +563,31 @@ export default function ChoresScreen() {
           />
         }>
         <View style={styles.header}>
-          <Text style={styles.title}>TAREAS</Text>
+          <View style={styles.headerRow}>
+            <Text style={styles.title}>TAREAS</Text>
+            {/* Las solicitudes y el historial de intercambios; el número, las que esperan respuesta */}
+            <HoverPressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                receivedSwaps.length > 0
+                  ? `Intercambios, ${receivedSwaps.length} por responder`
+                  : 'Intercambios'
+              }
+              onPress={() => router.push('/chores/swaps')}
+              style={({ pressed, hovered }) => [
+                styles.swapsButton,
+                hovered && styles.swapsButtonHover,
+                pressed && styles.pressed,
+              ]}>
+              <MaterialCommunityIcons name="swap-horizontal" size={18} color={C.text} />
+              <Text style={styles.swapsButtonText}>Intercambios</Text>
+              {receivedSwaps.length > 0 ? (
+                <View style={styles.swapsBadge}>
+                  <Text style={styles.swapsBadgeText}>{receivedSwaps.length}</Text>
+                </View>
+              ) : null}
+            </HoverPressable>
+          </View>
           <Text style={styles.subtitle}>Revisa las labores pendientes</Text>
         </View>
 
@@ -567,27 +606,55 @@ export default function ChoresScreen() {
               {toDo.map((row, index) => renderRow(row, index === 0))}
             </TaskSection>
           ) : null}
-          {receivedSwaps.length > 0 ? (
-            <TaskSection title="Solicitudes recibidas" count={receivedSwaps.length}>
-              {receivedSwaps.map((request) => (
-                <SwapPill
+          {/* Las recibidas (por confirmar) y las enviadas (pendientes), en un solo bloque;
+              primero las que esperan mi respuesta */}
+          {dayReceivedSwaps.length + daySentSwaps.length > 0 ? (
+            <TaskSection
+              title="Solicitudes de intercambio"
+              count={dayReceivedSwaps.length + daySentSwaps.length}>
+              {/* Se deslizan como las tareas: la recibida se acepta a la derecha y se rechaza a
+                  la izquierda; la enviada se cancela a la izquierda. Tocarla abre su hoja con
+                  los mismos botones */}
+              {dayReceivedSwaps.map((request) => (
+                <SwipeRow
                   key={request.id}
-                  direction="received"
-                  request={request}
-                  onOpen={() => setSheetId(`swap-${request.id}`)}
-                />
+                  disabled={busy}
+                  right={{
+                    label: 'Aceptar',
+                    armedLabel: 'Suelta para aceptar',
+                    busyLabel: 'Aceptando…',
+                    trail: CONFIRM_TRAIL,
+                  }}
+                  left={{
+                    label: 'Rechazar',
+                    armedLabel: 'Suelta para rechazar',
+                    trail: REJECT_TRAIL,
+                  }}
+                  onRight={() => respondSwap(request, 'accept')}
+                  onLeft={() => respondSwap(request, 'reject')}>
+                  <SwapPill
+                    direction="received"
+                    request={request}
+                    onOpen={() => setSheetId(`swap-${request.id}`)}
+                  />
+                </SwipeRow>
               ))}
-            </TaskSection>
-          ) : null}
-          {sentSwaps.length > 0 ? (
-            <TaskSection title="Solicitudes enviadas" count={sentSwaps.length}>
-              {sentSwaps.map((request) => (
-                <SwapPill
+              {daySentSwaps.map((request) => (
+                <SwipeRow
                   key={request.id}
-                  direction="sent"
-                  request={request}
-                  onOpen={() => setSheetId(`swap-${request.id}`)}
-                />
+                  disabled={busy}
+                  left={{
+                    label: 'Cancelar',
+                    armedLabel: 'Suelta para cancelar',
+                    trail: REJECT_TRAIL,
+                  }}
+                  onLeft={() => respondSwap(request, 'cancel')}>
+                  <SwapPill
+                    direction="sent"
+                    request={request}
+                    onOpen={() => setSheetId(`swap-${request.id}`)}
+                  />
+                </SwipeRow>
               ))}
             </TaskSection>
           ) : null}
@@ -883,12 +950,15 @@ function TaskPill({
   task,
   names,
   dueToday,
+  swapPending,
   onOpen,
 }: {
   assignment: Assignment;
   task: Task;
   names: Map<string, string>;
   dueToday: boolean;
+  // Ya pedí cambiarla y nadie ha respondido
+  swapPending?: boolean;
   onOpen: () => void;
 }) {
   const kind = taskKind(assignment, USER_ID);
@@ -947,7 +1017,10 @@ function TaskPill({
       labelText: owner,
     },
   };
-  const look = looks[kind];
+  const look =
+    kind === 'mine' && swapPending
+      ? { ...looks.mine, labelText: 'Cambio pendiente', chip: styles.chipOther }
+      : looks[kind];
   const done = kind === 'mineDone' || kind === 'otherDone';
 
   return (
@@ -1021,7 +1094,7 @@ function SwapPill({
         <View style={styles.taskTrailing}>
           <View style={[styles.chip, received ? styles.chipMine : styles.chipOther]}>
             <Text style={styles.chipText} numberOfLines={1}>
-              {received ? 'Responder' : firstName(request.to_user.full_name)}
+              {received ? 'Confirmar cambio' : 'Cambio pendiente'}
             </Text>
           </View>
           <MaterialCommunityIcons
@@ -1079,7 +1152,6 @@ function taskSheet(
     requestSwap: () => void;
     approve: () => void;
     reject: () => void;
-    viewSwaps: () => void;
     edit: () => void;
     deleteTask: () => void;
     deleteAssignment: (assignmentId: string) => void;
@@ -1106,7 +1178,6 @@ function taskSheet(
 
   // Lo que tienen todas las tareas, sea de quien sea
   const common: SheetAction[] = [
-    { icon: 'swap-vertical-bold', label: 'Ver intercambios', onPress: on.viewSwaps },
     { icon: 'pencil-outline', label: 'Editar tarea', onPress: on.edit },
     {
       icon: 'trash-can-outline',
@@ -1205,15 +1276,20 @@ function swapSheet(
       ? `Te lo pide ${request.from_user.full_name}`
       : `Se lo has pedido a ${request.to_user.full_name}`,
     icon: 'swap-horizontal',
-    rows: received
-      ? [
-          { label: `${firstName(request.from_user.full_name)} te ofrece`, value: offered },
-          { label: 'A cambio de tu', value: wanted },
-        ]
-      : [
-          { label: 'Ofreces', value: offered },
-          { label: `A cambio de la de ${firstName(request.to_user.full_name)}`, value: wanted },
-        ],
+    rows: [
+      ...(received
+        ? [
+            { label: `${firstName(request.from_user.full_name)} te ofrece`, value: offered },
+            { label: 'A cambio de tu', value: wanted },
+          ]
+        : [
+            { label: 'Ofreces', value: offered },
+            { label: `A cambio de la de ${firstName(request.to_user.full_name)}`, value: wanted },
+          ]),
+      ...(request.ignore_calendar
+        ? [{ label: 'Calendario', value: 'Ignorado: no se mira si estáis ocupados' }]
+        : []),
+    ],
     actions: received
       ? [
           {
@@ -1316,6 +1392,45 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { minHeight: 85, justifyContent: 'center' },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  swapsButton: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
+  swapsButtonHover: { borderColor: C.text },
+  swapsButtonText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.text },
+  swapsBadge: {
+    minWidth: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: C.accent,
+  },
+  // Centrado de verdad: sin el relleno de fuente de Android y con la altura de línea fija
+  swapsBadgeText: {
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: '700',
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    color: C.onPrimary,
+  },
   title: {
     fontFamily: FONT,
     fontSize: 50,
