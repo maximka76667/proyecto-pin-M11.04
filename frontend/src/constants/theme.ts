@@ -130,6 +130,13 @@ export const Colors = {
   dark: esquemaPorDefecto,
 } as const;
 
+// Los avisos cortos (Toast): el borde y el icono dicen qué tipo de aviso es
+export const ToastColors = {
+  success: B.lime,
+  error: B.coral,
+  info: B.blue,
+} as const;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 // Colores de persona del diseño (avatares y etiquetas de nombre)

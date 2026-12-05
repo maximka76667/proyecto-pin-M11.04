@@ -20,9 +20,9 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -157,6 +157,11 @@ export default function ProfileScreen() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [noticeTone, setNoticeTone] = useState<ToastTone>('success');
+  const showNotice = (text: string, tone: ToastTone = 'success') => {
+    setNoticeTone(tone);
+    setSuccessNotice(text);
+  };
 
   // Preferencia local de recordatorios (UT1020, persistencia local)
   const [choreReminders, setChoreReminders] = useState(readReminders);
@@ -188,7 +193,7 @@ export default function ProfileScreen() {
     onChanged: () => {
       void loadProfile();
     },
-    onNotice: setSuccessNotice,
+    onNotice: showNotice,
   });
 
   const dismissNotice = () => {
@@ -319,7 +324,7 @@ export default function ProfileScreen() {
         }));
       }
       closeEditor();
-      setSuccessNotice('Perfil actualizado correctamente');
+      showNotice('Perfil actualizado correctamente');
       // La foto y el nombre también salen en la lista de miembros
       void loadProfile();
     } catch (e) {
@@ -342,7 +347,7 @@ export default function ProfileScreen() {
 
   const handleInvite = async (apartmentName: string, inviteCode?: string) => {
     if (!inviteCode) {
-      setSuccessNotice('No se ha encontrado el código de invitación.');
+      showNotice('No se ha encontrado el código de invitación.', 'error');
       return;
     }
 
@@ -356,7 +361,7 @@ export default function ProfileScreen() {
       } catch {
         // Fallback en caso de que clipboard falle
       }
-      setSuccessNotice(`¡Código copiado al portapapeles! (${inviteCode})`);
+      showNotice(`¡Código copiado al portapapeles! (${inviteCode})`);
       return;
     }
 
@@ -365,9 +370,9 @@ export default function ProfileScreen() {
         message,
         title: `Invitar a ${apartmentName}`,
       });
-      setSuccessNotice('Invitación compartida');
+      showNotice('Invitación compartida');
     } catch {
-      setSuccessNotice(`Código de invitación: ${inviteCode}`);
+      showNotice(`Código de invitación: ${inviteCode}`, 'info');
     }
   };
 
@@ -765,13 +770,13 @@ export default function ProfileScreen() {
 
       {householdActions.element}
 
-      <Snackbar
+      <Toast
         visible={Boolean(noticeText || successNotice)}
+        tone={successNotice ? noticeTone : 'success'}
         onDismiss={dismissNotice}
-        duration={3000}
-        style={styles.snackbar}>
-        <Text style={styles.snackbarText}>{successNotice || noticeText || lastNotice}</Text>
-      </Snackbar>
+        duration={3000}>
+        {successNotice || noticeText || lastNotice}
+      </Toast>
     </View>
   );
 }
@@ -1165,6 +1170,4 @@ const styles = StyleSheet.create({
   errorContainer: { alignItems: 'center', gap: 14 },
   error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
   retry: { alignSelf: 'center' },
-  snackbar: { backgroundColor: C.accent },
-  snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });

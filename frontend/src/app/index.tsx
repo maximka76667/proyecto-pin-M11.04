@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
 import { useSkeletonPulse } from '@/components/skeleton';
 import { HoverPressable } from '@/components/hover-pressable';
 import { GlassCircle } from '@/components/glass-circle';
@@ -26,7 +27,7 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { NoteColors, PersonColors } from '@/constants/theme';
-import { BOTTOM_NAV_SPACE, BottomNavSpacer } from '@/components/bottom-nav';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ApiError,
   api,
@@ -58,8 +59,8 @@ const MAX_NOTE_LENGTH = 280;
 const MAX_VISIBLE_NOTIFICATIONS = 3;
 const WALLET_HEADER_STEP = 54;
 const NOTIF_CARD_RADIUS = 22;
-// Todas las notificaciones de la pila miden lo mismo que la de delante y ya tienen su contenido
-// pintado: de las de detrás solo asoma la cabecera, y junto a las esquinas redondeadas de la de
+// Todas las notificaciones de la pila miden lo mismo que la de delante (que mide lo que ocupa su
+// texto) y ya tienen su contenido pintado: de las de detrás solo asoma la cabecera, y junto a las esquinas redondeadas de la de
 // delante se ven sus lados rectos, como en el diseño. Al pasar una delante solo se mueve, sin
 // cambiar de tamaño ni esperar a su contenido. Este es su alto hasta que se mide la de delante
 const NOTIF_CARD_ESTIMATED_HEIGHT = 170;
@@ -412,31 +413,10 @@ function Home({
       useNativeDriver: false,
     }).start();
 
-  // Toast flotante discreto para feedback inmediato
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [toastAnim] = useState(() => new Animated.Value(0));
-
-  const showToast = useCallback(
-    (msg: string) => {
-      setToastMessage(msg);
-      toastAnim.setValue(0);
-      Animated.timing(toastAnim, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
-      setTimeout(() => {
-        Animated.timing(toastAnim, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: Platform.OS !== 'web',
-        }).start(() => {
-          setToastMessage((curr) => (curr === msg ? null : curr));
-        });
-      }, 2800);
-    },
-    [toastAnim],
-  );
+  // Aviso corto para lo que acaba de pasar (el Toast común: siempre por encima de la barra). El
+  // texto se guarda aparte para que no desaparezca mientras se oculta
+  const toast = useToast();
+  const showToast = toast.show;
 
   // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
   // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
@@ -534,7 +514,7 @@ function Home({
       try {
         await markNotificationRead(item.id);
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         void loadNotifications();
       }
     },
@@ -557,7 +537,7 @@ function Home({
         showToast(action === 'accept' ? 'Intercambio aceptado' : 'Solicitud rechazada');
         return true;
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         return false;
       } finally {
         setActingNotifId(null);
@@ -579,7 +559,7 @@ function Home({
         showToast(action === 'confirm' ? 'Pago confirmado' : 'Pago rechazado');
         return true;
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         return false;
       } finally {
         setActingNotifId(null);
@@ -694,7 +674,7 @@ function Home({
       showToast('Nota eliminada');
     } catch (error) {
       setNotes(before);
-      showToast(errorMessage(error));
+      showToast(errorMessage(error), 'error');
     } finally {
       setDeletingNote(false);
     }
@@ -827,28 +807,9 @@ function Home({
         <BottomNavSpacer overlap={76} />
       </ScrollView>
 
-      {/* Toast flotante discreto */}
-      {toastMessage ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.toastBar,
-            {
-              opacity: toastAnim,
-              transform: [
-                {
-                  translateY: toastAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [12, 0],
-                  }),
-                },
-              ],
-            },
-          ]}>
-          <MaterialCommunityIcons name="check-circle-outline" size={16} color={C.accent} />
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </Animated.View>
-      ) : null}
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide}>
+        {toast.text}
+      </Toast>
 
       {/* Modal para crear nueva nota (guardada en PostgreSQL) */}
       <Modal
@@ -1715,13 +1676,14 @@ function NotificationsWalletStack({
     );
   };
 
-  const activeTranslateY =
-    rotatingBackIdx !== null
-      ? rotateAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, -(backCards.length * WALLET_HEADER_STEP)],
-        })
-      : activeSlideY;
+  // Lo mismo para la de delante: su entrada (activeSlideY) más la subida al girar la pila
+  const activeTranslateY = Animated.add(
+    activeSlideY,
+    rotateAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, rotatingBackIdx !== null ? -(backCards.length * WALLET_HEADER_STEP) : 0],
+    }),
+  );
 
   return (
     <View
@@ -1743,13 +1705,13 @@ function NotificationsWalletStack({
             ? WALLET_HEADER_STEP
             : 0;
 
-        const backTranslateY =
-          rotatingBackIdx !== null && targetShiftY !== 0
-            ? rotateAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, targetShiftY],
-              })
-            : 0;
+        // Siempre ligado a la animación (sin moverse, de 0 a 0): en el móvil, pasar de un valor
+        // animado a un 0 fijo a veces no llega a la vista nativa y la tarjeta se quedaba desplazada,
+        // encima de la de al lado
+        const backTranslateY = rotateAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, rotatingBackIdx !== null ? targetShiftY : 0],
+        });
 
         const cardZIndex = isBeingPromoted ? 30 : idx + 2;
 
@@ -1760,6 +1722,9 @@ function NotificationsWalletStack({
               styles.notifCard,
               styles.notifCardBack,
               idx > 0 && stackedStyle,
+              // Del alto de la de delante, sea cual sea su texto: así de cada una asoma justo la
+              // cabecera
+              { height: cardHeight, overflow: 'hidden' },
               {
                 zIndex: cardZIndex,
                 elevation: cardZIndex,
@@ -2419,9 +2384,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     gap: 12,
   },
+  // Entre dos y tres líneas: con poco texto no queda un hueco grande antes de los botones
   notificationBody: {
-    // Siempre el alto de tres líneas: así la tarjeta no cambia de tamaño de una notificación a otra
-    minHeight: 17 * 3,
+    minHeight: 17 * 2,
     fontFamily: FONT,
     fontSize: 12,
     lineHeight: 17,
@@ -2522,31 +2487,6 @@ const styles = StyleSheet.create({
     // Zona táctil de 44 alrededor del círculo de 36
     padding: 4,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
-  },
-  toastBar: {
-    position: 'absolute',
-    // Por encima de la barra de navegación, que flota sobre la pantalla
-    bottom: BOTTOM_NAV_SPACE,
-    left: 24,
-    right: 24,
-    maxWidth: 460,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#2B2B2B',
-    borderColor: C.buttonBorder,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    elevation: 14,
-  },
-  toastText: {
-    fontFamily: FONT,
-    fontSize: 13,
-    color: C.text,
   },
   modalBackdrop: {
     flex: 1,

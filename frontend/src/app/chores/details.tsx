@@ -12,9 +12,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
 import { Palette, Radius } from '@/constants/onboarding';
 import { USER_ID } from '@/constants/dev-session';
@@ -158,7 +158,7 @@ export default function ChoreDetailsScreen() {
   const [assignedTime, setAssignedTime] = useState(DEFAULT_ASSIGNMENT_TIME);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
-  const [assignmentNotice, setAssignmentNotice] = useState('');
+  const toast = useToast();
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null);
   const [availabilityWarning, setAvailabilityWarning] = useState('');
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
@@ -214,7 +214,7 @@ export default function ChoreDetailsScreen() {
           : current,
       );
       setAssignmentDeleteDialogVisible(false);
-      setAssignmentNotice('Asignación eliminada. La tarea se conserva.');
+      toast.show('Asignación eliminada. La tarea se conserva.');
     } catch (e) {
       setAssignmentDeleteError(errorMessage(e));
     } finally {
@@ -389,7 +389,7 @@ export default function ChoreDetailsScreen() {
           },
       );
       setAssignDialogVisible(false);
-      setAssignmentNotice(
+      toast.show(
         `Tarea asignada a ${newAssignments.length} ${
           newAssignments.length === 1 ? 'persona' : 'personas'
         }.`,
@@ -458,7 +458,7 @@ export default function ChoreDetailsScreen() {
             }
           : current,
       );
-      setAssignmentNotice(
+      toast.show(
         result.status === 'completed'
           ? `¡Hecho! Has ganado ${task.points} puntos.`
           : `Enviada a verificar a ${result.verifier?.full_name ?? 'un compañero'}. Ganarás los puntos cuando la confirme.`,
@@ -511,6 +511,7 @@ export default function ChoreDetailsScreen() {
     try {
       await api('DELETE', `/tasks/swap-requests/${encodeURIComponent(sentSwapId)}`);
       setSentSwapId(null);
+      toast.show('Solicitud de intercambio cancelada.');
     } catch (e) {
       setSwapError(errorMessage(e));
     } finally {
@@ -597,7 +598,6 @@ export default function ChoreDetailsScreen() {
             </View>
           </View>
         ) : null}
-        {assignmentNotice ? <Text style={styles.success}>{assignmentNotice}</Text> : null}
 
         {task ? (
           <>
@@ -915,13 +915,16 @@ export default function ChoreDetailsScreen() {
           </View>
         </View>
       </Modal>
-      <Snackbar
-        visible={Boolean(swapNotice)}
-        onDismiss={() => router.setParams({ swapNotice: undefined })}
-        duration={4000}
-        style={styles.snackbar}>
-        {swapNotice ?? ''}
-      </Snackbar>
+      <Toast
+        visible={toast.visible || Boolean(swapNotice)}
+        tone={toast.visible ? toast.tone : 'error'}
+        onDismiss={() => {
+          toast.hide();
+          if (swapNotice) router.setParams({ swapNotice: undefined });
+        }}
+        duration={4000}>
+        {toast.visible ? toast.text : (swapNotice ?? '')}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -965,7 +968,6 @@ const styles = StyleSheet.create({
     color: Palette.textSecondary,
   },
   error: { fontSize: 14, textAlign: 'center', color: Palette.error },
-  success: { fontSize: 14, textAlign: 'center', color: '#4C8B6F' },
   assignmentCard: {
     flexDirection: 'row',
     gap: 10,
@@ -1059,7 +1061,6 @@ const styles = StyleSheet.create({
   },
   secondaryText: { fontSize: 15, fontWeight: '700', color: Palette.primary },
   disabledButton: { opacity: 0.5 },
-  snackbar: { backgroundColor: Palette.primary },
   deleteButton: { borderColor: Palette.error },
   deleteText: { color: Palette.error },
   modalBackdrop: {

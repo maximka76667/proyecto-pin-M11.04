@@ -2,9 +2,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import {
@@ -245,7 +245,7 @@ export default function HouseChoresScreen() {
         </View>
       </Modal>
 
-      <Snackbar
+      <Toast
         visible={Boolean(message || noticeText)}
         onDismiss={() => {
           setMessage('');
@@ -253,7 +253,7 @@ export default function HouseChoresScreen() {
         }}
         duration={3500}>
         {message || noticeText || ''}
-      </Snackbar>
+      </Toast>
     </SafeAreaView>
   );
 }

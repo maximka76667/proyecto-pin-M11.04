@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -12,9 +12,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
@@ -156,7 +156,12 @@ export default function ChoresScreen() {
   const loading = tasksQuery.loading;
   const [reloadError, setReloadError] = useState('');
   const error = reloadError || (tasksQuery.error ? errorMessage(tasksQuery.error) : '');
-  const [message, setMessage] = useState('');
+  const toast = useToast();
+  // Al volver de aplicar el reparto de la semana: cuántas tareas se han asignado
+  const { planned } = useLocalSearchParams<{ planned?: string }>();
+  const plannedText = planned
+    ? `Reparto aplicado: ${planned} ${planned === '1' ? 'tarea asignada' : 'tareas asignadas'}.`
+    : '';
   // Mientras se envía una acción, no se admite otra
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState<Row | null>(null);
@@ -247,7 +252,7 @@ export default function ChoresScreen() {
         'POST',
         `/tasks/assignments/${encodeURIComponent(assignment.id)}/submit`,
       )) as { status: string; verifier: { full_name: string } | null };
-      setMessage(
+      toast.show(
         result.status === 'completed'
           ? `¡Hecho! Has ganado ${task.points ?? 0} puntos.`
           : `Enviada a verificar a ${result.verifier?.full_name ?? 'un compañero'}. Ganarás los puntos cuando la confirme.`,
@@ -255,7 +260,7 @@ export default function ChoresScreen() {
       await reloadTasks();
     } catch (e) {
       undo();
-      setMessage(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
     } finally {
       setBusy(false);
     }
@@ -268,11 +273,11 @@ export default function ChoresScreen() {
     const undo = setStatusNow(assignment.id, 'completed');
     try {
       await api('POST', `/tasks/assignments/${encodeURIComponent(assignment.id)}/verify`);
-      setMessage(`Tarea confirmada: ${assignment.user.full_name} gana ${task.points ?? 0} puntos.`);
+      toast.show(`Tarea confirmada: ${assignment.user.full_name} gana ${task.points ?? 0} puntos.`);
       await reloadTasks();
     } catch (e) {
       undo();
-      setMessage(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
       // Si ya no me toca a mí (caducó y pasó a otra persona), se actualiza la lista
       void reloadTasks();
     } finally {
@@ -292,7 +297,7 @@ export default function ChoresScreen() {
         { reason },
       );
       setRejecting(null);
-      setMessage('Tarea rechazada. Le hemos enviado tu motivo.');
+      toast.show('Tarea rechazada. Le hemos enviado tu motivo.');
       await reloadTasks();
     } catch (e) {
       setRejectError(errorMessage(e));
@@ -308,10 +313,10 @@ export default function ChoresScreen() {
     try {
       if (action === 'cancel') {
         await api('DELETE', `/tasks/swap-requests/${encodeURIComponent(request.id)}`);
-        setMessage('Solicitud de intercambio cancelada.');
+        toast.show('Solicitud de intercambio cancelada.');
       } else {
         await api('POST', `/tasks/swap-requests/${encodeURIComponent(request.id)}/${action}`);
-        setMessage(
+        toast.show(
           action === 'accept'
             ? 'Intercambio aceptado. Tareas reasignadas.'
             : 'Solicitud de intercambio rechazada.',
@@ -319,7 +324,7 @@ export default function ChoresScreen() {
       }
       await reloadTasks();
     } catch (e) {
-      setMessage(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
       void reloadTasks();
     } finally {
       setBusy(false);
@@ -580,13 +585,20 @@ export default function ChoresScreen() {
         onClose={() => setSwapTarget(null)}
         onRequested={(recipientName) => {
           setSwapTarget(null);
-          setMessage(`El cambio se ha solicitado correctamente a ${recipientName}.`);
+          toast.show(`El cambio se ha solicitado correctamente a ${recipientName}.`);
           void reloadTasks();
         }}
       />
-      <Snackbar visible={Boolean(message)} onDismiss={() => setMessage('')} duration={4000}>
-        {message}
-      </Snackbar>
+      <Toast
+        visible={toast.visible || Boolean(plannedText)}
+        tone={toast.visible ? toast.tone : 'success'}
+        onDismiss={() => {
+          toast.hide();
+          if (planned) router.setParams({ planned: undefined });
+        }}
+        duration={4000}>
+        {toast.visible ? toast.text : plannedText}
+      </Toast>
     </SafeAreaView>
   );
 }

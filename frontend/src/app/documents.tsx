@@ -14,9 +14,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -43,7 +43,7 @@ type Source = 'file' | 'link';
 export default function Documents() {
   const [docs, setDocs] = useState<ApartmentDocument[] | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
   const [editing, setEditing] = useState<ApartmentDocument | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<ApartmentDocument | null>(null);
 
@@ -78,7 +78,7 @@ export default function Documents() {
       }
     } catch (e) {
       tab?.close();
-      setNotice(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
     }
   };
 
@@ -88,10 +88,10 @@ export default function Documents() {
     if (!doc) return;
     try {
       await api('DELETE', `/documents/${doc.id}`);
-      setNotice('Documento borrado');
+      toast.show('Documento borrado');
       await load();
     } catch (e) {
-      setNotice(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
     }
   };
 
@@ -191,7 +191,7 @@ export default function Documents() {
           onClose={() => setEditing(null)}
           onSaved={(message) => {
             setEditing(null);
-            setNotice(message);
+            toast.show(message);
             void load();
           }}
         />
@@ -206,9 +206,9 @@ export default function Documents() {
         onCancel={() => setToDelete(null)}
         onConfirm={() => void confirmDelete()}
       />
-      <Snackbar visible={notice !== ''} onDismiss={() => setNotice('')} duration={3500}>
-        {notice}
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }

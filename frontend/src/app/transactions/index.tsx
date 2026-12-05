@@ -11,13 +11,13 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { NotchedCard } from '@/components/notched-card';
 import { SlideButton } from '@/components/slide-button';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
@@ -145,9 +145,8 @@ export default function Transactions() {
   const transactions = expenses.data?.transactions ?? [];
   const loading = expenses.loading;
   const refreshing = expenses.refreshing;
-  const [actionError, setError] = useState('');
-  const error = actionError || (expenses.error ? errorMessage(expenses.error) : '');
-  const [success, setSuccess] = useState('');
+  const error = expenses.error ? errorMessage(expenses.error) : '';
+  const toast = useToast();
   // Lo usan también los pagos pendientes (SettleUpCard) para recargarse tras un cambio
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -199,10 +198,10 @@ export default function Transactions() {
         `/${kind === 'receipt' ? 'receipts' : 'expenses'}/${id}?version=${version}`,
       );
       setTransactionToDelete(null);
-      setSuccess('Gasto eliminado correctamente.');
+      toast.show('Gasto eliminado correctamente.');
       reloadAfterChange();
     } catch (e) {
-      setError(errorMessage(e));
+      toast.show(errorMessage(e), 'error');
     }
   };
 
@@ -312,7 +311,6 @@ export default function Transactions() {
         ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        {success ? <Text style={styles.success}>{success}</Text> : null}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>MOVIMIENTOS</Text>
@@ -422,7 +420,7 @@ export default function Transactions() {
         onClose={clearActionParams}
         onSaved={() => {
           clearActionParams();
-          setSuccess('Gasto guardado correctamente.');
+          toast.show('Gasto guardado correctamente.');
           reloadAfterChange();
         }}
       />
@@ -432,7 +430,7 @@ export default function Transactions() {
         onClose={clearActionParams}
         onSaved={() => {
           clearActionParams();
-          setSuccess('Gasto actualizado correctamente.');
+          toast.show('Gasto actualizado correctamente.');
           reloadAfterChange();
         }}
       />
@@ -445,13 +443,16 @@ export default function Transactions() {
         onCancel={() => setTransactionToDelete(null)}
         onConfirm={() => void deleteTransaction()}
       />
-      <Snackbar
-        visible={Boolean(noticeText)}
-        onDismiss={dismissNotice}
-        duration={3000}
-        style={styles.snackbar}>
-        {noticeText ?? lastNoticeText}
-      </Snackbar>
+      <Toast
+        visible={toast.visible || Boolean(noticeText)}
+        tone={toast.visible ? toast.tone : 'success'}
+        onDismiss={() => {
+          toast.hide();
+          if (noticeText) dismissNotice();
+        }}
+        duration={3000}>
+        {toast.visible ? toast.text : (noticeText ?? lastNoticeText)}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -669,7 +670,6 @@ const styles = StyleSheet.create({
   scanButton: { minWidth: 142 },
   muted: { fontFamily: FONT, fontSize: 14, color: C.muted },
   error: { fontFamily: FONT, fontSize: 14, color: C.error },
-  success: { fontFamily: FONT, fontSize: 13, color: C.accent },
   skeletonButton: { width: '100%', height: '100%', borderRadius: 18 },
   skeletonBalanceLabel: {
     width: 150,
@@ -692,5 +692,4 @@ const styles = StyleSheet.create({
   skeletonDate: { width: 40, marginTop: 6 },
   skeletonTitle: { width: '70%', height: 12, borderRadius: 6 },
   skeletonAmount: { width: '55%', height: 28, borderRadius: 10, marginTop: 6 },
-  snackbar: { backgroundColor: C.surface },
 });

@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { WeekPicker } from '@/components/week-picker';
@@ -136,7 +136,8 @@ export default function HouseAvailabilityScreen() {
   const [loading, setLoading] = useState(true);
   // Al recargar arrastrando hacia abajo
   const [refreshing, setRefreshing] = useState(false);
-  const [message, setMessage] = useState('');
+  const toast = useToast();
+  const showToast = toast.show;
 
   // Con `silent` (al recargar arrastrando) no se tapa lo que ya se ve con el indicador de carga
   const load = useCallback(
@@ -147,9 +148,9 @@ export default function HouseAvailabilityScreen() {
       // Que Google falle no debe esconder el calendario: se sigue con lo que ya hay guardado
       try {
         const sync = await api('POST', '/availability/google/sync', { from, to });
-        if (sync?.connected === false) setMessage(GOOGLE_DESCONECTADO);
+        if (sync?.connected === false) showToast(GOOGLE_DESCONECTADO, 'info');
       } catch (e) {
-        setMessage(errorMessage(e));
+        showToast(errorMessage(e), 'error');
       }
       try {
         const [house, calendar] = await Promise.all([
@@ -162,12 +163,12 @@ export default function HouseAvailabilityScreen() {
         setMembers(house.members);
         setEvents(calendar.events);
       } catch (e) {
-        setMessage(errorMessage(e));
+        showToast(errorMessage(e), 'error');
       } finally {
         setLoading(false);
       }
     },
-    [week],
+    [week, showToast],
   );
 
   useFocusEffect(
@@ -264,9 +265,9 @@ export default function HouseAvailabilityScreen() {
           </>
         )}
       </ScrollView>
-      <Snackbar visible={!!message} onDismiss={() => setMessage('')} duration={3500}>
-        {message}
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }

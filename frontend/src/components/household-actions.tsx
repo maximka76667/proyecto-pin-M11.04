@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ToastTone } from '@/components/toast';
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -36,7 +37,7 @@ type Options = {
   // Después de dar el rol, para volver a cargar el perfil
   onChanged: () => void;
   // Mensaje para el Snackbar de la pantalla
-  onNotice: (text: string) => void;
+  onNotice: (text: string, tone?: ToastTone) => void;
 };
 
 // UT1017 · Menú ⋮ de la casa en el perfil: dar el rol de administrador y abandonar la casa.
@@ -62,7 +63,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
     setMenuOpen(false);
     // PA-1017.04: el administrador no sale sin dar antes su rol a otro miembro
     if (household.is_admin && household.members_count > 1) {
-      onNotice(ANTES_DA_EL_ROL);
+      onNotice(ANTES_DA_EL_ROL, 'info');
       return;
     }
     setConfirmLeave(true);
@@ -79,7 +80,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
         // Va directo a crear un hogar o unirse a otro, que no enseña la barra de abajo
         router.replace({ pathname: '/household', params: { left: household.name } });
       })
-      .catch((e: unknown) => onNotice(errorMessage(e)))
+      .catch((e: unknown) => onNotice(errorMessage(e), 'error'))
       .finally(() => {
         setLeaving(false);
         setConfirmLeave(false);
@@ -98,7 +99,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
       .then((list) => setMembers(list.filter((member) => !member.isCurrentUser)))
       .catch((e: unknown) => {
         setPickerOpen(false);
-        onNotice(errorMessage(e));
+        onNotice(errorMessage(e), 'error');
       });
   };
 
@@ -117,7 +118,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
         onNotice(`${newAdmin.full_name} ahora administra la casa`);
         onChanged();
       })
-      .catch((e: unknown) => onNotice(errorMessage(e)))
+      .catch((e: unknown) => onNotice(errorMessage(e), 'error'))
       .finally(() => {
         setGiving(false);
         setNewAdmin(null);
@@ -212,7 +213,7 @@ export function useHouseholdActions({ onChanged, onNotice }: Options) {
   const leaveFrom = (info: HouseholdInfo) => {
     setHousehold(info);
     if (info.is_admin && info.members_count > 1) {
-      onNotice(ANTES_DA_EL_ROL);
+      onNotice(ANTES_DA_EL_ROL, 'info');
       return;
     }
     setConfirmLeave(true);

@@ -2,9 +2,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Toast } from '@/components/toast';
 import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { Palette, Radius } from '@/constants/onboarding';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
@@ -198,16 +198,15 @@ export default function SwapsInboxScreen() {
         {/* contenedor ya deja debajo (gap + paddingBottom: 12 + 32) */}
         <BottomNavSpacer overlap={44} />
       </ScrollView>
-      <Snackbar
+      <Toast
         visible={Boolean(message) || Boolean(noticeText)}
         onDismiss={() => {
           setMessage('');
           if (noticeText) router.setParams({ noticeText: undefined });
         }}
-        duration={4000}
-        style={styles.snackbar}>
+        duration={4000}>
         {message || noticeText || ''}
-      </Snackbar>
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -248,7 +247,6 @@ const styles = StyleSheet.create({
   doneLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, color: Palette.primary },
   cardText: { fontSize: 14, lineHeight: 20, color: Palette.text },
   strong: { fontWeight: '800' },
-  snackbar: { backgroundColor: Palette.primary },
   actions: { flexDirection: 'row', gap: 10 },
   actionButton: {
     flex: 1,

@@ -205,12 +205,14 @@ export default function PlanScreen() {
     setApplying(true);
     setError('');
     try {
+      const assignments = JSON.parse(signature) as unknown[];
       await api('POST', '/tasks/plan/apply', {
         apartment_id: APARTMENT_ID,
-        assignments: JSON.parse(signature),
+        assignments,
         ...(ignoreCalendar ? { ignore_calendar: true } : {}),
       });
-      router.dismissTo('/chores');
+      // Tareas lo confirma con un aviso
+      router.dismissTo({ pathname: '/chores', params: { planned: String(assignments.length) } });
     } catch (e) {
       setError(errorMessage(e));
     } finally {

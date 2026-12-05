@@ -13,8 +13,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
@@ -143,6 +143,8 @@ export default function ChoreListScreen() {
   // guarda el texto para que no desaparezca mientras se desvanece
   const noticeText = notice ? notices[notice] : undefined;
   const [lastNoticeText, setLastNoticeText] = useState('');
+  // Los avisos de lo que se hace en esta misma pantalla
+  const toast = useToast();
   const calendarRef = useRef<ScrollViewInstance>(null);
 
   const dismissNotice = () => {
@@ -268,6 +270,7 @@ export default function ChoreListScreen() {
         ),
       );
       setDeleteDialogVisible(false);
+      toast.show('Asignación eliminada. La tarea se conserva.');
     } catch (e) {
       setDeleteError(errorMessage(e));
     } finally {
@@ -620,13 +623,15 @@ export default function ChoreListScreen() {
         onCancel={closeDeleteDialog}
         onConfirm={() => void (assignmentToDelete ? deleteAssignment() : deleteTask())}
       />
-      <Snackbar
-        visible={Boolean(noticeText)}
-        onDismiss={dismissNotice}
-        duration={3000}
-        style={styles.snackbar}>
-        {noticeText ?? lastNoticeText}
-      </Snackbar>
+      <Toast
+        visible={toast.visible || Boolean(noticeText)}
+        onDismiss={() => {
+          toast.hide();
+          if (noticeText) dismissNotice();
+        }}
+        duration={3000}>
+        {toast.visible ? toast.text : (noticeText ?? lastNoticeText)}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -748,7 +753,6 @@ const styles = StyleSheet.create({
   agendaTitle: { fontSize: 14, fontWeight: '700', color: Palette.text },
   agendaPerson: { fontSize: 12, color: Palette.textSecondary },
   error: { fontSize: 14, color: Palette.error },
-  snackbar: { backgroundColor: Palette.primary },
   muted: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
   choreCard: {
     flexDirection: 'row',
