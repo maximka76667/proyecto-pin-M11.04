@@ -11,9 +11,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
@@ -66,13 +66,17 @@ export default function AvailabilityScreen() {
   const [loaded, setLoaded] = useState(false);
   // Mientras se leen las horas guardadas (para enseñar una carga y no una cuadrícula vacía)
   const [loadingHours, setLoadingHours] = useState(true);
-  const [message, setMessage] = useState(
+  const toast = useToast(
     googleCallback === '1'
-      ? 'Google Calendar conectado.'
+      ? { text: 'Google Calendar conectado.' }
       : googleCallback === '0'
-        ? 'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.'
-        : '',
+        ? {
+            text: 'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.',
+            tone: 'error',
+          }
+        : undefined,
   );
+  const showToast = toast.show;
   const [googleConnected, setGoogleConnected] = useState(googleCallback === '1');
   const [googleConfigured, setGoogleConfigured] = useState(false);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
@@ -90,11 +94,11 @@ export default function AvailabilityScreen() {
       setSelection(selectionFrom(mine.blocks));
       setLoaded(true);
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setLoadingHours(false);
     }
-  }, []);
+  }, [showToast]);
 
   // Que falle lo de Google no debe impedir editar las horas
   const loadGoogle = useCallback(async () => {
@@ -136,7 +140,7 @@ export default function AvailabilityScreen() {
 
   async function save() {
     if (!loaded) {
-      setMessage('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.');
+      showToast('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.', 'info');
       return;
     }
     // Se guarda la semana entera: lo que se ve marcado, más lo de la madrugada que ya había
@@ -154,9 +158,9 @@ export default function AvailabilityScreen() {
       });
       setSaved(result.blocks);
       setSelection(selectionFrom(result.blocks));
-      setMessage('Disponibilidad guardada');
+      showToast('Disponibilidad guardada');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setSaving(false);
     }
@@ -181,11 +185,10 @@ export default function AvailabilityScreen() {
       if (result.type !== 'success') return;
       const status = await api('GET', '/availability/google/status');
       setGoogleConnected(status.connected);
-      setMessage(
-        status.connected ? 'Google Calendar conectado.' : 'No se pudo conectar Google Calendar',
-      );
+      if (status.connected) showToast('Google Calendar conectado.');
+      else showToast('No se pudo conectar Google Calendar', 'error');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setConnectingGoogle(false);
     }
@@ -195,9 +198,9 @@ export default function AvailabilityScreen() {
     try {
       await api('DELETE', '/availability/google');
       setGoogleConnected(false);
-      setMessage('Google Calendar desconectado');
+      showToast('Google Calendar desconectado', 'info');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     }
   }
 
@@ -393,9 +396,9 @@ export default function AvailabilityScreen() {
           )}
         </HoverPressable>
       </ScrollView>
-      <Snackbar visible={!!message} onDismiss={() => setMessage('')} duration={3500}>
-        {message}
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }

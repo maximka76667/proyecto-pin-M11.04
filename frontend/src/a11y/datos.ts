@@ -209,6 +209,48 @@ export const TAREAS_DEL_PLAN = [
   ]),
 ];
 
+// Reparto de la semana: una tarea para mí, otra para Beto y una que no cabe en los calendarios
+const lunes = dateKey(addDays(startOfWeek(new Date()), 7));
+const martes = dateKey(addDays(startOfWeek(new Date()), 8));
+export const REPARTO = {
+  week: { from: lunes, to: dateKey(addDays(startOfWeek(new Date()), 13)) },
+  assignments: [
+    {
+      task_id: 'p1',
+      task_title: 'Regar las plantas',
+      user_id: USER_ID,
+      user_name: 'Ana López',
+      date: lunes,
+      time: '09:00',
+      duration_minutes: 30,
+      points: 10,
+    },
+    {
+      task_id: 'p2',
+      task_title: 'Limpiar la nevera',
+      user_id: BETO,
+      user_name: 'Beto García',
+      date: martes,
+      time: '18:00',
+      duration_minutes: 45,
+      points: 15,
+    },
+  ],
+  unassigned: [
+    {
+      task_id: 'p3',
+      task_title: 'Cambiar la bombilla',
+      days: [martes],
+      reason: 'Nadie tiene una hora libre ese día',
+    },
+  ],
+  points: [
+    { user_id: USER_ID, user_name: 'Ana López', before: 20, after: 30 },
+    { user_id: BETO, user_name: 'Beto García', before: 25, after: 40 },
+  ],
+};
+export const REPARTO_VALIDO = { valid: true, items: [] };
+
 // Movimientos: un gasto mío repartido con Beto, una factura de Beto de la que debo mi parte, un
 // ticket mío con dos productos y un pago de Beto para saldar lo que me debía
 export const YO = { id: USER_ID, full_name: 'Ana López' };

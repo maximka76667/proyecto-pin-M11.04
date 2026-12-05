@@ -1,20 +1,25 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AssignModal } from '@/components/assign-modal';
+import { TaskFormSheet, type TaskFormTarget } from '@/components/chore-form';
+import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
+import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ChoreSheet,
   FREQUENCY_LABELS,
   choreCategoryInfo,
+  formatAssignmentWhen,
+  type ChoreAssignment,
   type HouseChore,
 } from '@/components/chore-sheet';
 import { HoverPressable } from '@/components/hover-pressable';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
@@ -23,13 +28,12 @@ import { api, errorMessage } from '@/lib/api';
 
 const FONT = 'Aspekta';
 
-const notices: Record<string, string> = {
+const savedNotices = {
   created: 'Tarea creada correctamente.',
   updated: 'Tarea actualizada correctamente.',
 };
 
 export default function HouseChoresScreen() {
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
   const [tasks, setTasks] = useState<HouseChore[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,6 +43,36 @@ export default function HouseChoresScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [message, setMessage] = useState('');
+  // Hoja de crear o editar tarea
+  const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
+  // La tarea que se está asignando a mano (desde su hoja)
+  const [assigning, setAssigning] = useState<HouseChore | null>(null);
+  // Quitar una asignación (la tarea se conserva)
+  const [assignmentToDelete, setAssignmentToDelete] = useState<{
+    chore: HouseChore;
+    assignment: ChoreAssignment;
+  } | null>(null);
+  const [assignmentDeleting, setAssignmentDeleting] = useState(false);
+  const [assignmentDeleteError, setAssignmentDeleteError] = useState('');
+
+  const confirmAssignmentDelete = async () => {
+    if (!assignmentToDelete || assignmentDeleting) return;
+    setAssignmentDeleting(true);
+    setAssignmentDeleteError('');
+    try {
+      await api(
+        'DELETE',
+        `/tasks/assignments/${encodeURIComponent(assignmentToDelete.assignment.id)}`,
+      );
+      setAssignmentToDelete(null);
+      setMessage('Asignación eliminada. La tarea se conserva.');
+      await loadTasks(true);
+    } catch (e) {
+      setAssignmentDeleteError(errorMessage(e));
+    } finally {
+      setAssignmentDeleting(false);
+    }
+  };
 
   const loadTasks = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -74,7 +108,6 @@ export default function HouseChoresScreen() {
   };
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
-  const noticeText = notice ? notices[notice] : undefined;
 
   const confirmDelete = async () => {
     if (!taskToDelete || deleting) return;
@@ -115,9 +148,20 @@ export default function HouseChoresScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.center}>
-            <LoadingIndicator color={C.accent} />
-          </View>
+          // La forma de la lista: filas con su icono, el nombre y la frecuencia, latiendo
+          <Skeleton label="Cargando las tareas" style={styles.list}>
+            {[0, 1, 2, 3, 4].map((index) => (
+              <View key={index} style={[styles.row, styles.skeletonRow]}>
+                <SkeletonBlock style={styles.skeletonIcon} />
+                <View style={styles.skeletonTitleBox}>
+                  <SkeletonBlock
+                    style={[styles.skeletonTitle, index % 2 === 1 && styles.skeletonTitleShort]}
+                  />
+                </View>
+                <SkeletonBlock style={styles.skeletonFrequency} />
+              </View>
+            ))}
+          </Skeleton>
         ) : error ? (
           <View style={styles.retry}>
             <Text style={styles.error}>{error}</Text>
@@ -159,9 +203,7 @@ export default function HouseChoresScreen() {
 
         <HoverPressable
           accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: '/chores/create', params: { returnTo: '/chores/tasks' } })
-          }
+          onPress={() => setFormTarget({ mode: 'create' })}
           style={({ pressed, hovered }) => [
             styles.addButton,
             hovered && styles.addButtonHover,
@@ -189,17 +231,61 @@ export default function HouseChoresScreen() {
         onClose={() => setSelectedId(null)}
         onEdit={(chore) => {
           setSelectedId(null);
-          router.push({
-            pathname: '/chores/edit',
-            params: { taskId: chore.id, returnTo: '/chores/tasks' },
-          });
+          setFormTarget({ mode: 'edit', taskId: chore.id });
         }}
         onDelete={(chore) => {
           setSelectedId(null);
           setDeleteError('');
           setTaskToDelete(chore);
         }}
+        onAssign={(chore) => {
+          setSelectedId(null);
+          setAssigning(chore);
+        }}
+        onDeleteAssignment={(assignment) => {
+          if (!selectedTask) return;
+          setSelectedId(null);
+          setAssignmentDeleteError('');
+          setAssignmentToDelete({ chore: selectedTask, assignment });
+        }}
       />
+      <DeleteChoreDialog
+        visible={assignmentToDelete !== null}
+        chore={
+          assignmentToDelete
+            ? {
+                title: assignmentToDelete.chore.title,
+                assignments: assignmentToDelete.chore.assignments ?? [],
+              }
+            : null
+        }
+        assignmentDescription={
+          assignmentToDelete
+            ? `${assignmentToDelete.assignment.user?.full_name ?? 'Sin nombre'} · ${formatAssignmentWhen(
+                assignmentToDelete.assignment.due_date,
+                assignmentToDelete.assignment.due_time,
+              )}`
+            : undefined
+        }
+        deleting={assignmentDeleting}
+        error={assignmentDeleteError}
+        onCancel={() => {
+          if (!assignmentDeleting) setAssignmentToDelete(null);
+        }}
+        onConfirm={() => void confirmAssignmentDelete()}
+      />
+      {assigning ? (
+        <AssignModal
+          key={assigning.id}
+          task={assigning}
+          onClose={() => setAssigning(null)}
+          onAssigned={(count) => {
+            setAssigning(null);
+            setMessage(`Tarea asignada a ${count} ${count === 1 ? 'persona' : 'personas'}.`);
+            void loadTasks(true);
+          }}
+        />
+      ) : null}
 
       <Modal
         visible={taskToDelete !== null}
@@ -229,7 +315,11 @@ export default function HouseChoresScreen() {
                 accessibilityRole="button"
                 disabled={deleting}
                 onPress={() => setTaskToDelete(null)}
-                style={({ pressed }) => [styles.confirmButton, styles.cancelBtn, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  styles.cancelBtn,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={styles.cancelBtnText}>Cancelar</Text>
               </Pressable>
               <Pressable
@@ -237,7 +327,11 @@ export default function HouseChoresScreen() {
                 aria-busy={deleting}
                 disabled={deleting}
                 onPress={() => void confirmDelete()}
-                style={({ pressed }) => [styles.confirmButton, styles.deleteBtn, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  styles.deleteBtn,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={styles.deleteBtnText}>{deleting ? 'Eliminando…' : 'Eliminar'}</Text>
               </Pressable>
             </View>
@@ -245,15 +339,19 @@ export default function HouseChoresScreen() {
         </View>
       </Modal>
 
-      <Snackbar
-        visible={Boolean(message || noticeText)}
-        onDismiss={() => {
-          setMessage('');
-          if (notice) router.setParams({ notice: undefined });
+      <TaskFormSheet
+        target={formTarget}
+        onClose={() => setFormTarget(null)}
+        onSaved={(result) => {
+          setFormTarget(null);
+          setMessage(savedNotices[result]);
+          void loadTasks(true);
         }}
-        duration={3500}>
-        {message || noticeText || ''}
-      </Snackbar>
+      />
+
+      <Toast visible={Boolean(message)} onDismiss={() => setMessage('')} duration={3500}>
+        {message}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -297,6 +395,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   list: { gap: 12 },
+  skeletonRow: { borderColor: 'transparent' },
+  skeletonIcon: { width: 32, height: 32, borderRadius: 16 },
+  skeletonTitleBox: { flex: 1 },
+  skeletonTitle: { width: '60%', height: 12 },
+  skeletonTitleShort: { width: '42%' },
+  skeletonFrequency: { width: 52, height: 10 },
   row: {
     minHeight: 54,
     flexDirection: 'row',
@@ -367,7 +471,13 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   confirmTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '600', color: C.text },
-  confirmMessage: { fontFamily: FONT, fontSize: 14, fontWeight: '300', lineHeight: 20, color: C.secondary },
+  confirmMessage: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '300',
+    lineHeight: 20,
+    color: C.secondary,
+  },
   confirmActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   confirmButton: {
     flex: 1,

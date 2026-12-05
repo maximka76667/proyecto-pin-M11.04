@@ -1,11 +1,11 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { Overlay } from '@/constants/theme';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 
@@ -13,8 +13,8 @@ import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-// `label` es el nombre del diálogo para el lector de pantalla: sin él solo anuncia «diálogo»,
-// sin decir para qué es (RNF-02)
+// Hoja inferior para añadir o editar un gasto (BottomSheet). Se arrastra solo desde el asa: la
+// cabecera es del formulario, que se desplaza. Sube con el teclado en iOS
 function CardModal({
   visible,
   onClose,
@@ -22,26 +22,15 @@ function CardModal({
   children,
 }: Props & { label: string; children: ReactNode }) {
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      aria-label={label}>
-      {/* Tocar fuera de la tarjeta la cierra. El fondo y la tarjeta eran dos Pressable, uno dentro
-          del otro: en iOS un pulsable es un único elemento para VoiceOver, que leía todo el
-          formulario de un tirón y no llegaba a sus campos. Ahora el fondo es un botón «Cerrar»
-          detrás de la tarjeta y la tarjeta, una vista normal (RNF-02, hallazgo 27) */}
-      <View style={styles.backdrop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
-        <View style={styles.card}>{children}</View>
-      </View>
-    </Modal>
+      onClose={onClose}
+      label={label}
+      style={styles.sheet}
+      keyboard
+      animationType="slide">
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -145,7 +134,7 @@ function EditExpenseCardContent({
       ) : error ? (
         <View style={styles.message}>
           <Text style={styles.error}>{error}</Text>
-          <Pressable onPress={onClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeText}>Cerrar</Text>
           </Pressable>
         </View>
@@ -175,23 +164,9 @@ function EditExpenseCardContent({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: Overlay.backdrop,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 520,
-    maxHeight: '92%',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 26,
-    backgroundColor: C.background,
-  },
+  // Como ExpenseSheet: pegada abajo, con las esquinas de arriba redondeadas y el asa
+  // El formulario es largo: algo más de alto que las otras hojas
+  sheet: { maxHeight: '92%' },
   message: { gap: 18, alignItems: 'center', padding: 28 },
   messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },
   error: { fontFamily: 'Aspekta', fontSize: 14, textAlign: 'center', color: C.error },

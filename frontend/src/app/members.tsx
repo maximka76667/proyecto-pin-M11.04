@@ -14,9 +14,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
@@ -72,7 +72,7 @@ export default function MembersScreen() {
   const [toAdmin, setToAdmin] = useState<Member | null>(null);
   const [toRemove, setToRemove] = useState<Member | null>(null);
   const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
 
   const load = useCallback(() => {
     if (!hasAuthToken()) {
@@ -120,10 +120,10 @@ export default function MembersScreen() {
       user_id: member.id,
     })
       .then(() => {
-        setNotice(`${member.full_name} ahora administra la casa`);
+        toast.show(`${member.full_name} ahora administra la casa`);
         load();
       })
-      .catch((e: unknown) => setNotice(errorMessage(e)))
+      .catch((e: unknown) => toast.show(errorMessage(e), 'error'))
       .finally(() => {
         setSending(false);
         setToAdmin(null);
@@ -141,11 +141,11 @@ export default function MembersScreen() {
       `/apartments/${encodeURIComponent(household.id)}/members/${encodeURIComponent(member.id)}`,
     )
       .then(() => {
-        setNotice(`${member.full_name} ya no está en la casa`);
+        toast.show(`${member.full_name} ya no está en la casa`);
         select(null);
         load();
       })
-      .catch((e: unknown) => setNotice(errorMessage(e)))
+      .catch((e: unknown) => toast.show(errorMessage(e), 'error'))
       .finally(() => {
         setSending(false);
         setToRemove(null);
@@ -381,13 +381,9 @@ export default function MembersScreen() {
         onConfirm={removeMember}
       />
 
-      <Snackbar
-        visible={Boolean(notice)}
-        onDismiss={() => setNotice('')}
-        duration={3000}
-        style={styles.snackbar}>
-        <Text style={styles.snackbarText}>{notice}</Text>
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3000}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -542,6 +538,4 @@ const styles = StyleSheet.create({
   skeletonAvatar: { width: 30, height: 30, borderRadius: 15 },
   skeletonName: { width: '45%', height: 14, borderRadius: 7 },
   skeletonRole: { width: '25%', marginTop: 6 },
-  snackbar: { backgroundColor: C.accent },
-  snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });

@@ -27,8 +27,8 @@ export const BOTTOM_NAV_SPACE = BAR_HEIGHT + 16;
 // En el ordenador (web con la ventana ancha) la barra pasa a ser una columna a la izquierda, con
 // el nombre de la app arriba e icono y nombre en cada pestaña. Las pantallas tienen como mucho
 // 560 de ancho y van centradas, así que desde este ancho la columna cabe en el margen sin tapar nada
-const DESKTOP_MIN_WIDTH = 1000;
-const RAIL_WIDTH = 200;
+export const DESKTOP_MIN_WIDTH = 1000;
+export const RAIL_WIDTH = 200;
 
 // Hueco al final del contenido de las pantallas con barra (ver BOTTOM_NAV_SPACE). `overlap` es lo
 // que la pantalla ya deja debajo de lo último (el gap de su contenedor más su paddingBottom): se

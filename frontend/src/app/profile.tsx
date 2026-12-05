@@ -20,10 +20,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { BottomSheet, SheetTitle } from '@/components/bottom-sheet';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
@@ -157,6 +158,11 @@ export default function ProfileScreen() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [noticeTone, setNoticeTone] = useState<ToastTone>('success');
+  const showNotice = (text: string, tone: ToastTone = 'success') => {
+    setNoticeTone(tone);
+    setSuccessNotice(text);
+  };
 
   // Preferencia local de recordatorios (UT1020, persistencia local)
   const [choreReminders, setChoreReminders] = useState(readReminders);
@@ -184,12 +190,7 @@ export default function ProfileScreen() {
   const onRefresh = () => void profileQuery.refresh();
 
   // Abandonar la casa (UT1017), lanzado desde el menú ⋮
-  const householdActions = useHouseholdActions({
-    onChanged: () => {
-      void loadProfile();
-    },
-    onNotice: setSuccessNotice,
-  });
+  const householdActions = useHouseholdActions({ onNotice: showNotice });
 
   const dismissNotice = () => {
     setLastNotice(noticeText ?? '');
@@ -319,7 +320,7 @@ export default function ProfileScreen() {
         }));
       }
       closeEditor();
-      setSuccessNotice('Perfil actualizado correctamente');
+      showNotice('Perfil actualizado correctamente');
       // La foto y el nombre también salen en la lista de miembros
       void loadProfile();
     } catch (e) {
@@ -342,7 +343,7 @@ export default function ProfileScreen() {
 
   const handleInvite = async (apartmentName: string, inviteCode?: string) => {
     if (!inviteCode) {
-      setSuccessNotice('No se ha encontrado el código de invitación.');
+      showNotice('No se ha encontrado el código de invitación.', 'error');
       return;
     }
 
@@ -356,7 +357,7 @@ export default function ProfileScreen() {
       } catch {
         // Fallback en caso de que clipboard falle
       }
-      setSuccessNotice(`¡Código copiado al portapapeles! (${inviteCode})`);
+      showNotice(`¡Código copiado al portapapeles! (${inviteCode})`);
       return;
     }
 
@@ -365,9 +366,9 @@ export default function ProfileScreen() {
         message,
         title: `Invitar a ${apartmentName}`,
       });
-      setSuccessNotice('Invitación compartida');
+      showNotice('Invitación compartida');
     } catch {
-      setSuccessNotice(`Código de invitación: ${inviteCode}`);
+      showNotice(`Código de invitación: ${inviteCode}`, 'info');
     }
   };
 
@@ -553,116 +554,102 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Menú ⋮: todo lo del perfil que no sale en el diseño */}
-      <Modal
+      <BottomSheet
         visible={menuOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setMenuOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-            onPress={() => undefined}>
-            <View style={styles.handle} />
-            <Text style={styles.sheetTitle} numberOfLines={1}>
-              {profile.full_name}
+        onClose={() => setMenuOpen(false)}
+        label="Menú del perfil"
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+        header={<SheetTitle title={profile.full_name} subtitle={profile.email || undefined} />}>
+        <ScrollView contentContainerStyle={styles.sheetList}>
+          <PillRow
+            label="Editar perfil"
+            onPress={() => {
+              setMenuOpen(false);
+              setNewName(profile.full_name);
+              setSelectedPhoto(null);
+              setRemovePhoto(false);
+              setEditError('');
+              setEditModalVisible(true);
+            }}
+          />
+          {household && inviteCode ? (
+            <PillRow
+              label={`Invitar a alguien a ${household.name}`}
+              onPress={() => {
+                setMenuOpen(false);
+                void handleInvite(household.name, inviteCode);
+              }}
+            />
+          ) : null}
+          {myPoints ? (
+            <PillRow
+              label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
+                myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
+              }`}
+              onPress={() => goTo('/ranking')}
+            />
+          ) : null}
+          {household && inviteCode ? (
+            <PillRow
+              label="Balance del piso"
+              onPress={() =>
+                router.push({
+                  pathname: '/shared-balance',
+                  params: { inviteCode },
+                })
+              }
+            />
+          ) : null}
+          <View style={styles.pillRow}>
+            <Text style={styles.pillText} numberOfLines={1}>
+              Recordatorios de tareas
             </Text>
-            {profile.email ? (
-              <Text style={styles.sheetSubtitle} numberOfLines={1}>
-                {profile.email}
+            <Switch
+              value={choreReminders}
+              onValueChange={handleToggleReminders}
+              accessibilityLabel="Recordatorios de tareas"
+              trackColor={{ false: C.segment, true: C.accent }}
+              thumbColor={choreReminders ? C.onPrimary : C.text}
+              // En la web el círculo encendido usa activeThumbColor y no thumbColor
+              {...({ activeThumbColor: C.onPrimary } as object)}
+            />
+          </View>
+          {profile.has_password ? (
+            <PillRow
+              label="Cambiar contraseña"
+              onPress={() => {
+                setMenuOpen(false);
+                router.push('/change-password' as Href);
+              }}
+            />
+          ) : (
+            <View style={styles.pillRow}>
+              <Text style={styles.pillText} numberOfLines={1}>
+                Inicias sesión con Google
               </Text>
-            ) : null}
-            <ScrollView contentContainerStyle={styles.sheetList}>
-              <PillRow
-                label="Editar perfil"
-                onPress={() => {
-                  setMenuOpen(false);
-                  setNewName(profile.full_name);
-                  setSelectedPhoto(null);
-                  setRemovePhoto(false);
-                  setEditError('');
-                  setEditModalVisible(true);
-                }}
-              />
-              {household && inviteCode ? (
-                <PillRow
-                  label={`Invitar a alguien a ${household.name}`}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    void handleInvite(household.name, inviteCode);
-                  }}
-                />
-              ) : null}
-              {myPoints ? (
-                <PillRow
-                  label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
-                    myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
-                  }`}
-                  onPress={() => goTo('/ranking')}
-                />
-              ) : null}
-              {household && inviteCode ? (
-                <PillRow
-                  label="Balance del piso"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/shared-balance',
-                      params: { inviteCode },
-                    })
-                  }
-                />
-              ) : null}
-              <View style={styles.pillRow}>
-                <Text style={styles.pillText} numberOfLines={1}>
-                  Recordatorios de tareas
-                </Text>
-                <Switch
-                  value={choreReminders}
-                  onValueChange={handleToggleReminders}
-                  accessibilityLabel="Recordatorios de tareas"
-                  trackColor={{ false: C.segment, true: C.accent }}
-                  thumbColor={choreReminders ? C.onPrimary : C.text}
-                  // En la web el círculo encendido usa activeThumbColor y no thumbColor
-                  {...({ activeThumbColor: C.onPrimary } as object)}
-                />
-              </View>
-              {profile.has_password ? (
-                <PillRow
-                  label="Cambiar contraseña"
-                  onPress={() => {
-                    setMenuOpen(false);
-                    router.push('/change-password' as Href);
-                  }}
-                />
-              ) : (
-                <View style={styles.pillRow}>
-                  <Text style={styles.pillText} numberOfLines={1}>
-                    Inicias sesión con Google
-                  </Text>
-                  <MaterialCommunityIcons name="google" size={18} color={C.textSecondary} />
-                </View>
-              )}
-              {household ? (
-                <PillRow
-                  label="Abandonar la casa"
-                  danger
-                  onPress={() => {
-                    setMenuOpen(false);
-                    householdActions.leave(household);
-                  }}
-                />
-              ) : null}
-              <PillRow
-                label="Cerrar sesión"
-                danger
-                onPress={() => {
-                  setMenuOpen(false);
-                  setConfirmLogout(true);
-                }}
-              />
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+              <MaterialCommunityIcons name="google" size={18} color={C.textSecondary} />
+            </View>
+          )}
+          {household ? (
+            <PillRow
+              label="Abandonar la casa"
+              danger
+              onPress={() => {
+                setMenuOpen(false);
+                householdActions.leave(household);
+              }}
+            />
+          ) : null}
+          <PillRow
+            label="Cerrar sesión"
+            danger
+            onPress={() => {
+              setMenuOpen(false);
+              setConfirmLogout(true);
+            }}
+          />
+        </ScrollView>
+      </BottomSheet>
 
       {/* Modal para editar perfil (UT1016: Foto y Nombre) */}
       <Modal
@@ -765,13 +752,13 @@ export default function ProfileScreen() {
 
       {householdActions.element}
 
-      <Snackbar
+      <Toast
         visible={Boolean(noticeText || successNotice)}
+        tone={successNotice ? noticeTone : 'success'}
         onDismiss={dismissNotice}
-        duration={3000}
-        style={styles.snackbar}>
-        <Text style={styles.snackbarText}>{successNotice || noticeText || lastNotice}</Text>
-      </Snackbar>
+        duration={3000}>
+        {successNotice || noticeText || lastNotice}
+      </Toast>
     </View>
   );
 }
@@ -1047,32 +1034,17 @@ const styles = StyleSheet.create({
   skeletonSection: { width: 150, height: 20, borderRadius: 10 },
   skeletonPill: { height: 46, borderRadius: 23 },
 
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Overlay.backdrop },
+  // El marco, el asa y el arrastre son de BottomSheet; el menú tiene su fondo y su borde
   sheet: {
-    width: '100%',
     maxWidth: 480,
     maxHeight: '85%',
-    alignSelf: 'center',
     paddingHorizontal: 18,
-    paddingTop: 10,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
     backgroundColor: ProfileColors.sheet,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: C.border,
   },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 14,
-    backgroundColor: C.border,
-  },
-  sheetTitle: { fontFamily: FONT, fontSize: 22, fontWeight: '700', color: C.text },
-  sheetSubtitle: { fontFamily: FONT, fontSize: 13, color: C.textSecondary, marginTop: 2 },
-  sheetList: { gap: 10, paddingTop: 16 },
+  sheetList: { gap: 10, paddingTop: 4 },
 
   modalOverlay: {
     flex: 1,
@@ -1165,6 +1137,4 @@ const styles = StyleSheet.create({
   errorContainer: { alignItems: 'center', gap: 14 },
   error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
   retry: { alignSelf: 'center' },
-  snackbar: { backgroundColor: C.accent },
-  snackbarText: { fontFamily: FONT, color: C.onPrimary },
 });

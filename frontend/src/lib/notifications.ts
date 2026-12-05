@@ -70,7 +70,8 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
     };
   }
   if (!item.reference_id) return null;
-  return { pathname: '/chores/details', params: { taskId: item.reference_id } };
+  // Tareas abre la hoja de esa tarea
+  return { pathname: '/chores', params: { taskId: item.reference_id } };
 }
 
 // Donde el perfil guarda el interruptor «Recordatorios de tareas» (UT1020)

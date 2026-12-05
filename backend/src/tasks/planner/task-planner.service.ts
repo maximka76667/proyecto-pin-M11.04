@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -15,7 +16,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { busyIntervals } from '../../availability/busy-time';
 import { minuteOfDay, todayKey, toMinutes, weekdayOf } from './calendar-time';
 import { intervalsOf, overlaps, touches } from './intervals';
-import { buildOccurrences, nextWeekDays } from './occurrences';
+import { buildOccurrences, nextWeekDays, weekDaysOf } from './occurrences';
 import { planAssignments } from './plan';
 import {
   DateKey,
@@ -77,7 +78,10 @@ export interface WeekPlan {
 }
 
 interface PlanContext {
+  // Los 7 días de la semana que se reparte
   days: DateKey[];
+  // Los que aún no han pasado: solo en ellos se reparte (en la semana actual, de hoy en adelante)
+  openDays: DateKey[];
   users: { id: string; full_name: string }[];
   members: PlannerMember[];
   tasks: PlannerTask[];
@@ -104,6 +108,8 @@ export class TaskPlannerService {
     userId: string,
     today?: DateKey,
     ignoreCalendar = false,
+    // Cualquier día de la semana que se reparte; sin él, la semana siguiente
+    weekStart?: DateKey,
   ) {
     await this.assertMember(apartmentId, userId);
     return this.guarded('preview', PLAN_FAILED, async () => {
@@ -112,6 +118,7 @@ export class TaskPlannerService {
         today,
         true,
         ignoreCalendar,
+        weekStart,
       );
       const result = this.plan(context);
       this.assertCoherent(context, result);
@@ -151,6 +158,7 @@ export class TaskPlannerService {
     items: PlanItem[],
     today?: DateKey,
     ignoreCalendar = false,
+    weekStart?: DateKey,
   ) {
     await this.assertMember(apartmentId, userId);
     return this.guarded('validate', VALIDATE_FAILED, async () => {
@@ -159,6 +167,7 @@ export class TaskPlannerService {
         today,
         false,
         ignoreCalendar,
+        weekStart,
       );
       const checks = this.check(context, items);
       return {
@@ -178,10 +187,11 @@ export class TaskPlannerService {
     items?: PlanItem[],
     today?: DateKey,
     ignoreCalendar = false,
+    weekStart?: DateKey,
   ) {
     await this.assertMember(apartmentId, userId);
     return this.guarded('apply', PLAN_FAILED, () =>
-      this.applyPlan(apartmentId, items, today, ignoreCalendar),
+      this.applyPlan(apartmentId, items, today, ignoreCalendar, weekStart),
     );
   }
 
@@ -190,12 +200,14 @@ export class TaskPlannerService {
     items: PlanItem[] | undefined,
     today: DateKey | undefined,
     ignoreCalendar: boolean,
+    weekStart?: DateKey,
   ) {
     const context = await this.loadContext(
       apartmentId,
       today,
       true,
       ignoreCalendar,
+      weekStart,
     );
 
     let toCreate: PlanItem[];
@@ -356,6 +368,8 @@ export class TaskPlannerService {
       }
       if (!context.days.includes(item.date)) {
         issues.push('El día no está en la semana que se reparte');
+      } else if (!context.openDays.includes(item.date)) {
+        issues.push('Ese día ya ha pasado');
       }
       if (!TIME_PATTERN.test(item.time)) {
         issues.push('La hora debe tener el formato HH:mm, por ejemplo 09:30');
@@ -441,8 +455,16 @@ export class TaskPlannerService {
     today: DateKey | undefined,
     syncGoogle: boolean,
     ignoreCalendar: boolean,
+    weekStart?: DateKey,
   ): Promise<PlanContext> {
-    const days = nextWeekDays(today ?? todayKey());
+    const now = today ?? todayKey();
+    const days = weekStart ? weekDaysOf(weekStart) : nextWeekDays(now);
+    const openDays = days.filter((day) => day >= now);
+    if (openDays.length === 0) {
+      throw new BadRequestException(
+        'Esa semana ya ha pasado: elige esta semana o una siguiente',
+      );
+    }
     const from = new Date(`${days[0]}T00:00:00.000Z`);
     const after = new Date(`${days[6]}T00:00:00.000Z`);
     after.setUTCDate(after.getUTCDate() + 1);
@@ -553,7 +575,7 @@ export class TaskPlannerService {
 
     const occurrences = buildOccurrences(
       plannerTasks,
-      days,
+      openDays,
       existingThisWeek,
       new Set(everAssigned.map((row) => row.task_id)),
     );
@@ -573,6 +595,7 @@ export class TaskPlannerService {
 
     return {
       days,
+      openDays,
       users,
       members,
       tasks: plannerTasks,

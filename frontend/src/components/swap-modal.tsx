@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -54,6 +55,9 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
   const [swapError, setSwapError] = useState('');
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // «Ignorar el calendario», como en el reparto: se guarda en la petición y al aceptarla
+  // tampoco se mira. Las tareas ya asignadas siguen sin poder solaparse
+  const [ignoreCalendar, setIgnoreCalendar] = useState(false);
 
   useEffect(() => {
     if (!visible || !assignment) return;
@@ -93,6 +97,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
       await api('POST', '/tasks/swap-requests', {
         from_assignment_id: assignment.id,
         to_assignment_id: candidate.id,
+        ...(ignoreCalendar ? { ignore_calendar: true } : {}),
       });
       onRequested(candidate.user.full_name);
     } catch (e) {
@@ -146,6 +151,31 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
             </Text>
           ) : null}
 
+          {/* El mismo interruptor que en «Reparto de la semana» */}
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleText}>
+              <Text style={styles.toggleTitle}>Ignorar el calendario</Text>
+              <Text style={styles.toggleHint}>
+                {ignoreCalendar
+                  ? 'No se mira si estáis ocupados, tampoco al aceptarlo. Las tareas ya asignadas siguen sin poder solaparse.'
+                  : 'Los dos tenéis que estar libres en la hora de la otra tarea.'}
+              </Text>
+            </View>
+            <Switch
+              value={ignoreCalendar}
+              onValueChange={(value) => {
+                setIgnoreCalendar(value);
+                setSwapError('');
+              }}
+              disabled={sendingId !== null}
+              accessibilityLabel="Ignorar el calendario"
+              trackColor={{ false: C.segment, true: C.accent }}
+              thumbColor={ignoreCalendar ? C.onPrimary : C.text}
+              // En la web el círculo encendido usa activeThumbColor y no thumbColor
+              {...({ activeThumbColor: C.onPrimary } as object)}
+            />
+          </View>
+
           {swapError ? (
             <View style={styles.errorBox}>
               <Text style={styles.errorTitle}>No se puede realizar el cambio</Text>
@@ -173,7 +203,10 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
               No hay tareas de compañeros disponibles para intercambiar ahora mismo.
             </Text>
           ) : (
-            <ScrollView style={styles.listScroll} contentContainerStyle={styles.list}>
+            <ScrollView
+              style={styles.listScroll}
+              contentContainerStyle={styles.list}
+              showsVerticalScrollIndicator={false}>
               {candidates.map((candidate) => {
                 const isSending = sendingId === candidate.id;
                 return (
@@ -202,11 +235,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
                     {isSending ? (
                       <ActivityIndicator size="small" color={C.accent} />
                     ) : (
-                      <MaterialCommunityIcons
-                        name="chevron-right"
-                        size={20}
-                        color={C.secondary}
-                      />
+                      <MaterialCommunityIcons name="chevron-right" size={20} color={C.secondary} />
                     )}
                   </HoverPressable>
                 );
@@ -228,6 +257,16 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
 }
 
 const styles = StyleSheet.create({
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggleText: { flex: 1, gap: 2 },
+  toggleTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  toggleHint: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 17,
+    color: C.secondary,
+  },
   backdrop: {
     flex: 1,
     alignItems: 'center',

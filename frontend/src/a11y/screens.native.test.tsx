@@ -22,7 +22,7 @@ import type { TestInstance } from 'test-renderer';
 import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
-import ChoreListScreen from '@/app/chores/list';
+import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
 import RankingScreen from '@/app/ranking';
@@ -53,6 +53,8 @@ import {
   MOVIMIENTOS,
   NOTAS,
   TAREAS,
+  REPARTO,
+  REPARTO_VALIDO,
   TAREAS_DEL_PLAN,
   USUARIO,
 } from './datos';
@@ -203,16 +205,11 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Carla Ruiz',
   },
   {
-    nombre: 'Plan de tareas',
-    Componente: ChoreListScreen,
-    ruta: '/chores/list',
-    respuestas: {
-      '/tasks/swap-requests': [],
-      '/tasks': TAREAS_DEL_PLAN,
-      '/availability/google/sync': {},
-      '/availability/calendar': { events: EVENTOS },
-    },
-    esperar: 'Regar las plantas',
+    nombre: 'Reparto de la semana',
+    Componente: PlanScreen,
+    ruta: '/chores/plan',
+    respuestas: { '/tasks/plan/preview': REPARTO, '/tasks/plan/validate': REPARTO_VALIDO },
+    esperar: 'Puntos tras el reparto',
   },
   {
     nombre: 'Ranking',
@@ -378,7 +375,7 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes recibidas · 1',
+    esperar: 'Solicitudes de intercambio · 2',
     pasos: async () => {
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');

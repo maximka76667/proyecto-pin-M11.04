@@ -200,10 +200,13 @@ export class TasksService {
       );
     }
 
-    // Nadie con esa franja ocupada en su calendario (PA-1524.02 y .03)
-    const busyMembers = await this.findBusyMembers(userIds, dueDate, startMinute, endMinute);
-    if (busyMembers.length > 0) {
-      throw new ConflictException(this.busyMessage(busyMembers));
+    // Nadie con esa franja ocupada en su calendario (PA-1524.02 y .03), salvo que se pida
+    // ignorar el calendario
+    if (!assignmentDto.ignore_calendar) {
+      const busyMembers = await this.findBusyMembers(userIds, dueDate, startMinute, endMinute);
+      if (busyMembers.length > 0) {
+        throw new ConflictException(this.busyMessage(busyMembers));
+      }
     }
 
     try {
@@ -397,13 +400,15 @@ export class TasksService {
   // Comprueba que `userId` tiene el hueco libre en `dueDate` desde `startMinute` durante
   // `durationMinutes`, contra sus otras asignaciones, su disponibilidad semanal y sus eventos
   // de Google Calendar. Reutiliza las mismas reglas que al asignar una tarea. `excludeAssignmentId`
-  // ignora una asignación propia (la que el usuario libera en un intercambio).
+  // ignora una asignación propia (la que el usuario libera en un intercambio). Con
+  // `ignoreCalendar` solo se miran las otras asignaciones.
   async assertUserFreeAt(
     userId: string,
     dueDate: Date,
     startMinute: number,
     durationMinutes: number,
     excludeAssignmentId?: string,
+    ignoreCalendar = false,
   ): Promise<void> {
     const endMinute = startMinute + durationMinutes;
 
@@ -435,6 +440,8 @@ export class TasksService {
         `${assignmentConflict.user.full_name} ya tiene otra tarea asignada que se solapa con ese horario`,
       );
     }
+
+    if (ignoreCalendar) return;
 
     // Disponibilidad de calendario (semanal + Google, con sincronización y borde inclusivo
     // PA-1524.03), igual que al asignar una tarea.

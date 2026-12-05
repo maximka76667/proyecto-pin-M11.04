@@ -2,9 +2,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -109,7 +109,7 @@ export default function NotificationsScreen() {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const toast = useToast();
   // Momento de la última carga: con él se calcula el «hace 5 min» de cada aviso
   const [loadedAt, setLoadedAt] = useState(0);
   const [category, setCategory] = useState<NotificationCategory>('all');
@@ -174,7 +174,7 @@ export default function NotificationsScreen() {
         return;
       }
       setRead(id, false);
-      setMessage('No se ha podido marcar como leída. Inténtalo de nuevo');
+      toast.show('No se ha podido marcar como leída. Inténtalo de nuevo', 'error');
     }
   };
 
@@ -263,14 +263,9 @@ export default function NotificationsScreen() {
         <BottomNavSpacer overlap={44} />
       </ScrollView>
 
-      <Snackbar
-        visible={Boolean(message)}
-        onDismiss={() => setMessage('')}
-        duration={4000}
-        style={styles.snackbar}>
-        {/* Con el color fijado: el del tema se lee mal sobre el verde si el sistema está en oscuro */}
-        <Text style={styles.snackbarText}>{message}</Text>
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={4000}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -401,6 +396,4 @@ const styles = StyleSheet.create({
   },
   markText: { fontSize: 13, fontWeight: '700', color: Palette.primary },
   pressed: { opacity: 0.6 },
-  snackbar: { backgroundColor: Palette.primary },
-  snackbarText: { fontSize: 14, color: Palette.onPrimary },
 });

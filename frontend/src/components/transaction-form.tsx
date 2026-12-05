@@ -1,12 +1,20 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ChipGroup,
+  ChoiceChip,
+  FieldInput,
+  FieldLabel,
+  FormError,
+  FormHeader,
+  PrimaryButton,
+} from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { Radius } from '@/constants/onboarding';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
 
@@ -149,25 +157,9 @@ export function TransactionForm({
       style={presentation === 'card' ? styles.cardScroll : undefined}
       contentContainerStyle={[styles.container, presentation === 'card' && styles.cardContainer]}
       keyboardShouldPersistTaps="handled">
-      <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          onPress={onCancel}
-          hitSlop={12}>
-          <MaterialCommunityIcons name="close" size={24} color={Palette.text} />
-        </Pressable>
-        <Text style={styles.screenTitle}>{title}</Text>
-        <Pressable accessibilityRole="button" onPress={save} disabled={saving} hitSlop={12}>
-          {saving ? (
-            <LoadingIndicator color={Palette.primary} />
-          ) : (
-            <Text style={styles.saveLink}>Guardar</Text>
-          )}
-        </Pressable>
-      </View>
+      <FormHeader eyebrow="GASTO" title={title} onClose={onCancel} disabled={saving} />
 
-      <Text style={styles.label}>Importe</Text>
+      <FieldLabel>Importe</FieldLabel>
       <View style={styles.amountField}>
         <Text style={styles.currency}>€</Text>
         <TextInput
@@ -180,49 +172,32 @@ export function TransactionForm({
         />
       </View>
 
-      <Text style={styles.label}>Concepto</Text>
-      <TextInput
+      <FieldLabel>Concepto</FieldLabel>
+      <FieldInput
         value={concept}
         onChangeText={setConcept}
         maxLength={100}
-        style={styles.input}
         placeholder="Compra del súper"
-        placeholderTextColor={Palette.textSecondary}
       />
 
-      <Text style={styles.label}>Fecha</Text>
-      <TextInput
-        value={date}
-        onChangeText={setDate}
-        style={styles.input}
-        placeholder="AAAA-MM-DD"
-        placeholderTextColor={Palette.textSecondary}
-      />
+      <FieldLabel>Fecha</FieldLabel>
+      <FieldInput value={date} onChangeText={setDate} placeholder="AAAA-MM-DD" />
 
-      <Text style={styles.label}>Categoría</Text>
-      <View style={styles.chipGrid}>
-        {categories.map((item) => {
-          const selected = category === item.value;
-          return (
-            <Pressable
-              accessibilityRole="radio"
-              aria-checked={selected}
-              key={item.value}
-              onPress={() => setCategory(item.value)}
-              style={[styles.chip, selected && styles.chipActive]}>
-              <MaterialCommunityIcons
-                name={expenseIcon(item.value)}
-                size={18}
-                color={selected ? Palette.onPrimary : Palette.primary}
-              />
-              <Text style={[styles.chipText, selected && styles.chipTextActive]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <FieldLabel>Categoría</FieldLabel>
+      <ChipGroup>
+        {categories.map((item) => (
+          <ChoiceChip
+            key={item.value}
+            label={item.label}
+            icon={expenseIcon(item.value)}
+            selected={category === item.value}
+            onPress={() => setCategory(item.value)}
+          />
+        ))}
+      </ChipGroup>
 
       <View style={styles.debtorHeaderRow}>
-        <Text style={styles.label}>¿Quién comparte el gasto?</Text>
+        <FieldLabel>¿Quién comparte el gasto?</FieldLabel>
         {allowDebtorChange && allowMultipleDebtors && roommates.length > 0 ? (
           <Pressable accessibilityRole="button" onPress={toggleAll} hitSlop={8}>
             <Text style={styles.selectAllText}>
@@ -245,65 +220,47 @@ export function TransactionForm({
           <Text style={styles.splitText}>Reparto igual: {perPerson} € por persona</Text>
         </View>
       ) : null}
-      {loadingMembers ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
-      <View style={styles.chipGrid}>
+      {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
+      <ChipGroup>
         {roommates
           .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
           .filter((member) => allowDebtorChange || selectedDebtorIds.includes(member.id))
           .map((member) => {
             const selected = selectedDebtorIds.includes(member.id);
             return (
-              <Pressable
-                accessibilityRole="checkbox"
-                aria-checked={selected}
+              <ChoiceChip
                 key={member.id}
-                onPress={() =>
-                  !allowDebtorChange
-                    ? undefined
-                    : setSelectedDebtorIds((current) =>
-                        allowMultipleDebtors
-                          ? selected
-                            ? current.filter((id) => id !== member.id)
-                            : [...current, member.id]
-                          : [member.id],
-                      )
+                role="checkbox"
+                label={`${member.id === USER_ID ? 'Yo' : member.full_name}${
+                  selected && perPerson ? ` (${perPerson} €)` : ''
+                }`}
+                icon={
+                  allowMultipleDebtors
+                    ? selected
+                      ? 'checkbox-marked'
+                      : 'checkbox-blank-outline'
+                    : selected
+                      ? 'radiobox-marked'
+                      : 'radiobox-blank'
                 }
+                selected={selected}
                 disabled={!allowDebtorChange}
-                style={[styles.chip, selected && styles.chipActive]}>
-                <MaterialCommunityIcons
-                  name={
+                onPress={() =>
+                  setSelectedDebtorIds((current) =>
                     allowMultipleDebtors
                       ? selected
-                        ? 'checkbox-marked'
-                        : 'checkbox-blank-outline'
-                      : selected
-                        ? 'radiobox-marked'
-                        : 'radiobox-blank'
-                  }
-                  size={18}
-                  color={selected ? Palette.onPrimary : Palette.primary}
-                />
-                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                  {member.id === USER_ID ? 'Yo' : member.full_name}
-                  {selected && perPerson ? ` (${perPerson} €)` : ''}
-                </Text>
-              </Pressable>
+                        ? current.filter((id) => id !== member.id)
+                        : [...current, member.id]
+                      : [member.id],
+                  )
+                }
+              />
             );
           })}
-      </View>
+      </ChipGroup>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={save}
-        disabled={saving}
-        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-        {saving ? (
-          <LoadingIndicator color={Palette.onPrimary} />
-        ) : (
-          <Text style={styles.primaryButtonText}>{submitLabel}</Text>
-        )}
-      </Pressable>
+      <FormError>{error}</FormError>
+      <PrimaryButton label={submitLabel} onPress={() => void save()} loading={saving} />
     </ScrollView>
   );
 
@@ -324,15 +281,7 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
-  cardContainer: { padding: 22, paddingBottom: 26 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  screenTitle: { fontFamily: FONT, fontSize: 18, fontWeight: '800', color: Palette.text },
-  saveLink: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: Palette.primary },
-  label: { fontFamily: FONT, marginTop: 4, fontSize: 13, fontWeight: '800', color: Palette.text },
+  cardContainer: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28 },
   amountField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -352,63 +301,30 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Palette.text,
   },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontFamily: FONT,
-    color: Palette.text,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
-  },
-  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
-  chipActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
-  chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
-  chipTextActive: { fontWeight: '800', color: Palette.onPrimary },
   debtorHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
   },
-  selectAllText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.primary },
+  selectAllText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '400',
+    color: Palette.secondary,
+    textDecorationLine: 'underline',
+  },
   splitBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 9,
     paddingHorizontal: 12,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.mint,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
   },
-  splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: Palette.text },
+  splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: Palette.text },
   readOnlyHint: { fontFamily: FONT, fontSize: 13, color: Palette.textSecondary },
-  error: { fontFamily: FONT, fontSize: 14, color: Palette.error },
-  pressed: { opacity: 0.85 },
-  primaryButton: {
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.button,
-    backgroundColor: Palette.primary,
-  },
-  primaryButtonText: {
-    fontFamily: FONT,
-    fontSize: 16,
-    fontWeight: '800',
-    color: Palette.onPrimary,
-  },
 });

@@ -39,7 +39,7 @@ const RUTAS_INTERNAS = [
   '/documents',
   '/ranking',
   '/chores',
-  '/chores/details',
+  '/chores/plan',
   '/chores/swaps',
   '/task-preferences',
   '/escanearticket',
@@ -113,7 +113,7 @@ describe('PA-1698.01 Navegación principal', () => {
   });
 
   it('las tareas y sus preferencias iluminan Calendario, desde donde se abren', () => {
-    for (const ruta of ['/chores', '/chores/details', '/chores/plan', '/task-preferences']) {
+    for (const ruta of ['/chores', '/chores/tasks', '/chores/plan', '/task-preferences']) {
       expect(NAV_TABS.filter((tab) => isTabActive(tab.href, ruta)).map((tab) => tab.label)).toEqual(
         ['Calendario'],
       );
@@ -150,7 +150,7 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
       '/availability',
       '/transactions',
       '/chores',
-      '/chores/details',
+      '/chores/plan',
       '/notifications',
       '/documents',
       '/ranking',
@@ -172,7 +172,7 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
   });
 
   it('la primera vez, cualquier enlace lleva antes al tutorial de bienvenida', () => {
-    for (const ruta of ['/', '/transactions', '/chores/details', '/profile']) {
+    for (const ruta of ['/', '/transactions', '/chores/plan', '/profile']) {
       expect(routeForUser(ruta, BIENVENIDA)).toBe('/tutorial');
     }
     // Crear o unirse al hogar forma parte del tutorial
@@ -201,13 +201,13 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
   });
 
   it('cada estado acaba en la pantalla que le corresponde', () => {
-    expect(destinoFinal('/chores/details', routeWithoutSession).final).toBe('/auth');
-    expect(destinoFinal('/chores/details', (r) => routeForUser(r, SIN_HOGAR)).final).toBe('/');
-    expect(destinoFinal('/chores/details', (r) => routeForUser(r, BIENVENIDA)).final).toBe(
+    expect(destinoFinal('/chores/plan', routeWithoutSession).final).toBe('/auth');
+    expect(destinoFinal('/chores/plan', (r) => routeForUser(r, SIN_HOGAR)).final).toBe('/');
+    expect(destinoFinal('/chores/plan', (r) => routeForUser(r, BIENVENIDA)).final).toBe(
       '/tutorial',
     );
-    expect(destinoFinal('/chores/details', (r) => routeForUser(r, CON_HOGAR)).final).toBe(
-      '/chores/details',
+    expect(destinoFinal('/chores/plan', (r) => routeForUser(r, CON_HOGAR)).final).toBe(
+      '/chores/plan',
     );
   });
 });

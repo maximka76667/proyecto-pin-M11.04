@@ -11,7 +11,7 @@ import ChoresScreen from '@/app/chores';
 import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
-import ChoreListScreen from '@/app/chores/list';
+import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
@@ -47,6 +47,8 @@ import {
   SALDAR,
   SOLICITUDES_INTERCAMBIO,
   TAREAS,
+  REPARTO,
+  REPARTO_VALIDO,
   TAREAS_DEL_PLAN,
   TAREAS_RESPUESTAS,
   USUARIO,
@@ -441,16 +443,11 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
-    nombre: 'Plan de tareas',
-    Componente: ChoreListScreen,
-    ruta: '/chores/list',
-    respuestas: {
-      '/tasks/swap-requests': [],
-      '/tasks': TAREAS_DEL_PLAN,
-      '/availability/google/sync': {},
-      '/availability/calendar': { events: EVENTOS },
-    },
-    esperar: 'Regar las plantas',
+    nombre: 'Reparto de la semana',
+    Componente: PlanScreen,
+    ruta: '/chores/plan',
+    respuestas: { '/tasks/plan/preview': REPARTO, '/tasks/plan/validate': REPARTO_VALIDO },
+    esperar: 'Puntos tras el reparto',
   },
   {
     nombre: 'Dinero',
@@ -658,13 +655,13 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Fregar los platos',
     pasos: async () => {
       // La tarea de Beto que me toca verificar: en la lista se confirma o se rechaza deslizándola.
-      // Se despliega y se busca otra forma de hacerlo; tampoco enseña «Solicitar cambio» (solo
-      // sale en mis tareas)
+      // Al tocarla se abre su hoja y se busca otra forma de hacerlo; tampoco enseña «Solicitar
+      // cambio» (solo sale en mis tareas)
       await pulsar('Sacar la basura');
       await screen.findByRole('button', { name: /^confirmar/i });
       expect(screen.queryByText('Solicitar cambio')).toBeNull();
-      // Un control propio que empiece por la acción: la tarjeta desplegada también es un botón y su
-      // nombre incluye la pista «Desliza … para confirmarla, o … para rechazarla», que no cuenta
+      // Un control propio cuyo nombre empiece por la acción (la tarea de la lista también es un
+      // botón, y su nombre no cuenta)
       expect(screen.queryAllByRole('button', { name: /^(confirmar|verificar)/i })).not.toHaveLength(
         0,
       );
@@ -681,9 +678,14 @@ const PANTALLAS: Pantalla[] = [
       const boton = await screen.findByLabelText('Reasignar. Desliza hacia la izquierda');
       // WCAG 2.1.1: se puede llegar con el teclado
       expect(boton.tabIndex).toBeGreaterThanOrEqual(0);
-      // WCAG 2.5.1: una pulsación hace lo mismo que deslizarlo (abre el plan de tareas)
+      // WCAG 2.5.1: una pulsación hace lo mismo que deslizarlo (abre el reparto de la semana
+      // que se está viendo)
       fireEvent.click(boton);
-      await waitFor(() => expect(navegacion().push).toHaveBeenCalledWith('/chores/plan'));
+      await waitFor(() =>
+        expect(navegacion().push).toHaveBeenCalledWith(
+          expect.objectContaining({ pathname: '/chores/plan' }),
+        ),
+      );
     },
   },
   {
@@ -710,9 +712,9 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes recibidas · 1',
+    esperar: 'Solicitudes de intercambio · 2',
     pasos: async () => {
-      await screen.findByText('Solicitudes enviadas · 1');
+      await screen.findByText('Cambio pendiente');
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');
     },
@@ -765,6 +767,19 @@ const PANTALLAS: Pantalla[] = [
       await pulsar('Regar las plantas');
       await esperarDialogo();
       await screen.findByText('Editar tarea');
+    },
+  },
+  {
+    // Crear y editar tarea son una hoja (antes, las páginas /chores/create y /chores/edit)
+    nombre: 'Tareas de la casa · nueva tarea',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Añadir tarea');
+      await esperarDialogo();
+      await screen.findByText('Crear tarea');
     },
   },
   {

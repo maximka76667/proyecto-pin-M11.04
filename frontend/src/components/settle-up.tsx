@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Button, Portal, Snackbar } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
@@ -160,7 +161,7 @@ export function SettleUpCard({
   } | null>(null);
   const [dialogoVisible, setDialogoVisible] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     const loadDeudas = async () => {
@@ -220,7 +221,7 @@ export function SettleUpCard({
         const paso = accion === 'confirmar_pago' ? 'confirm' : 'reject';
         await api('POST', `/transactions/${encodeURIComponent(deuda.pagoPendienteId)}/${paso}`);
       }
-      setAviso(TEXTOS[accion].hecho);
+      toast.show(TEXTOS[accion].hecho);
       setDialogoVisible(false);
       onSettled();
     } catch (e) {
@@ -385,15 +386,9 @@ export function SettleUpCard({
         </View>
       </Modal>
 
-      <Portal>
-        <Snackbar
-          visible={aviso !== null}
-          onDismiss={() => setAviso(null)}
-          duration={3000}
-          style={styles.snackbar}>
-          {aviso ?? ''}
-        </Snackbar>
-      </Portal>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3000}>
+        {toast.text}
+      </Toast>
     </View>
   );
 }
@@ -572,8 +567,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: Palette.text,
-  },
-  snackbar: {
-    backgroundColor: Palette.primary,
   },
 });
