@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AssignModal } from '@/components/assign-modal';
+import { TaskFormSheet, type TaskFormTarget } from '@/components/chore-form';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
 import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
@@ -27,13 +28,12 @@ import { api, errorMessage } from '@/lib/api';
 
 const FONT = 'Aspekta';
 
-const notices: Record<string, string> = {
+const savedNotices = {
   created: 'Tarea creada correctamente.',
   updated: 'Tarea actualizada correctamente.',
 };
 
 export default function HouseChoresScreen() {
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
   const [tasks, setTasks] = useState<HouseChore[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -43,6 +43,8 @@ export default function HouseChoresScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [message, setMessage] = useState('');
+  // Hoja de crear o editar tarea
+  const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
   // La tarea que se está asignando a mano (desde su hoja)
   const [assigning, setAssigning] = useState<HouseChore | null>(null);
   // Quitar una asignación (la tarea se conserva)
@@ -106,7 +108,6 @@ export default function HouseChoresScreen() {
   };
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
-  const noticeText = notice ? notices[notice] : undefined;
 
   const confirmDelete = async () => {
     if (!taskToDelete || deleting) return;
@@ -202,9 +203,7 @@ export default function HouseChoresScreen() {
 
         <HoverPressable
           accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: '/chores/create', params: { returnTo: '/chores/tasks' } })
-          }
+          onPress={() => setFormTarget({ mode: 'create' })}
           style={({ pressed, hovered }) => [
             styles.addButton,
             hovered && styles.addButtonHover,
@@ -232,10 +231,7 @@ export default function HouseChoresScreen() {
         onClose={() => setSelectedId(null)}
         onEdit={(chore) => {
           setSelectedId(null);
-          router.push({
-            pathname: '/chores/edit',
-            params: { taskId: chore.id, returnTo: '/chores/tasks' },
-          });
+          setFormTarget({ mode: 'edit', taskId: chore.id });
         }}
         onDelete={(chore) => {
           setSelectedId(null);
@@ -343,14 +339,18 @@ export default function HouseChoresScreen() {
         </View>
       </Modal>
 
-      <Toast
-        visible={Boolean(message || noticeText)}
-        onDismiss={() => {
-          setMessage('');
-          if (notice) router.setParams({ notice: undefined });
+      <TaskFormSheet
+        target={formTarget}
+        onClose={() => setFormTarget(null)}
+        onSaved={(result) => {
+          setFormTarget(null);
+          setMessage(savedNotices[result]);
+          void loadTasks(true);
         }}
-        duration={3500}>
-        {message || noticeText || ''}
+      />
+
+      <Toast visible={Boolean(message)} onDismiss={() => setMessage('')} duration={3500}>
+        {message}
       </Toast>
     </SafeAreaView>
   );

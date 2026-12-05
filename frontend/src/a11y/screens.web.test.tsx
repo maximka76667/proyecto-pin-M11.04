@@ -770,6 +770,19 @@ const PANTALLAS: Pantalla[] = [
     },
   },
   {
+    // Crear y editar tarea son una hoja (antes, las páginas /chores/create y /chores/edit)
+    nombre: 'Tareas de la casa · nueva tarea',
+    Componente: HouseChoresScreen,
+    ruta: '/chores/tasks',
+    respuestas: { '/tasks': TAREAS_DEL_PLAN },
+    esperar: 'Regar las plantas',
+    pasos: async () => {
+      await pulsar('Añadir tarea');
+      await esperarDialogo();
+      await screen.findByText('Crear tarea');
+    },
+  },
+  {
     nombre: 'Tareas de la casa · confirmar borrado',
     Componente: HouseChoresScreen,
     ruta: '/chores/tasks',

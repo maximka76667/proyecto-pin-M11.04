@@ -1,10 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { BackButton } from '@/components/back-button';
-import { HoverPressable } from '@/components/hover-pressable';
+import {
+  ChipGroup,
+  ChoiceChip,
+  FieldInput,
+  FieldLabel,
+  FormError,
+  FormHeader,
+  PrimaryButton,
+} from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
@@ -151,18 +157,9 @@ export function TransactionForm({
       style={presentation === 'card' ? styles.cardScroll : undefined}
       contentContainerStyle={[styles.container, presentation === 'card' && styles.cardContainer]}
       keyboardShouldPersistTaps="handled">
-      {/* Como la cabecera de las otras hojas: el título y la X. Se guarda con el botón de abajo */}
-      <View style={styles.topBar}>
-        <View style={styles.titleBox}>
-          <Text style={styles.eyebrow}>GASTO</Text>
-          <Text style={styles.screenTitle} accessibilityRole="header">
-            {title}
-          </Text>
-        </View>
-        <BackButton glyph="close" label="Cerrar" onPress={onCancel} disabled={saving} />
-      </View>
+      <FormHeader eyebrow="GASTO" title={title} onClose={onCancel} disabled={saving} />
 
-      <Text style={styles.label}>Importe</Text>
+      <FieldLabel>Importe</FieldLabel>
       <View style={styles.amountField}>
         <Text style={styles.currency}>€</Text>
         <TextInput
@@ -175,49 +172,32 @@ export function TransactionForm({
         />
       </View>
 
-      <Text style={styles.label}>Concepto</Text>
-      <TextInput
+      <FieldLabel>Concepto</FieldLabel>
+      <FieldInput
         value={concept}
         onChangeText={setConcept}
         maxLength={100}
-        style={styles.input}
         placeholder="Compra del súper"
-        placeholderTextColor={Palette.textSecondary}
       />
 
-      <Text style={styles.label}>Fecha</Text>
-      <TextInput
-        value={date}
-        onChangeText={setDate}
-        style={styles.input}
-        placeholder="AAAA-MM-DD"
-        placeholderTextColor={Palette.textSecondary}
-      />
+      <FieldLabel>Fecha</FieldLabel>
+      <FieldInput value={date} onChangeText={setDate} placeholder="AAAA-MM-DD" />
 
-      <Text style={styles.label}>Categoría</Text>
-      <View style={styles.chipGrid}>
-        {categories.map((item) => {
-          const selected = category === item.value;
-          return (
-            <Pressable
-              accessibilityRole="radio"
-              aria-checked={selected}
-              key={item.value}
-              onPress={() => setCategory(item.value)}
-              style={[styles.chip, selected && styles.chipActive]}>
-              <MaterialCommunityIcons
-                name={expenseIcon(item.value)}
-                size={18}
-                color={selected ? Palette.onPrimary : Palette.primary}
-              />
-              <Text style={[styles.chipText, selected && styles.chipTextActive]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <FieldLabel>Categoría</FieldLabel>
+      <ChipGroup>
+        {categories.map((item) => (
+          <ChoiceChip
+            key={item.value}
+            label={item.label}
+            icon={expenseIcon(item.value)}
+            selected={category === item.value}
+            onPress={() => setCategory(item.value)}
+          />
+        ))}
+      </ChipGroup>
 
       <View style={styles.debtorHeaderRow}>
-        <Text style={styles.label}>¿Quién comparte el gasto?</Text>
+        <FieldLabel>¿Quién comparte el gasto?</FieldLabel>
         {allowDebtorChange && allowMultipleDebtors && roommates.length > 0 ? (
           <Pressable accessibilityRole="button" onPress={toggleAll} hitSlop={8}>
             <Text style={styles.selectAllText}>
@@ -241,68 +221,46 @@ export function TransactionForm({
         </View>
       ) : null}
       {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
-      <View style={styles.chipGrid}>
+      <ChipGroup>
         {roommates
           .filter((member) => !excludeCurrentUser || member.id !== USER_ID)
           .filter((member) => allowDebtorChange || selectedDebtorIds.includes(member.id))
           .map((member) => {
             const selected = selectedDebtorIds.includes(member.id);
             return (
-              <Pressable
-                accessibilityRole="checkbox"
-                aria-checked={selected}
+              <ChoiceChip
                 key={member.id}
-                onPress={() =>
-                  !allowDebtorChange
-                    ? undefined
-                    : setSelectedDebtorIds((current) =>
-                        allowMultipleDebtors
-                          ? selected
-                            ? current.filter((id) => id !== member.id)
-                            : [...current, member.id]
-                          : [member.id],
-                      )
+                role="checkbox"
+                label={`${member.id === USER_ID ? 'Yo' : member.full_name}${
+                  selected && perPerson ? ` (${perPerson} €)` : ''
+                }`}
+                icon={
+                  allowMultipleDebtors
+                    ? selected
+                      ? 'checkbox-marked'
+                      : 'checkbox-blank-outline'
+                    : selected
+                      ? 'radiobox-marked'
+                      : 'radiobox-blank'
                 }
+                selected={selected}
                 disabled={!allowDebtorChange}
-                style={[styles.chip, selected && styles.chipActive]}>
-                <MaterialCommunityIcons
-                  name={
+                onPress={() =>
+                  setSelectedDebtorIds((current) =>
                     allowMultipleDebtors
                       ? selected
-                        ? 'checkbox-marked'
-                        : 'checkbox-blank-outline'
-                      : selected
-                        ? 'radiobox-marked'
-                        : 'radiobox-blank'
-                  }
-                  size={18}
-                  color={selected ? Palette.onPrimary : Palette.primary}
-                />
-                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                  {member.id === USER_ID ? 'Yo' : member.full_name}
-                  {selected && perPerson ? ` (${perPerson} €)` : ''}
-                </Text>
-              </Pressable>
+                        ? current.filter((id) => id !== member.id)
+                        : [...current, member.id]
+                      : [member.id],
+                  )
+                }
+              />
             );
           })}
-      </View>
+      </ChipGroup>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <HoverPressable
-        accessibilityRole="button"
-        onPress={save}
-        disabled={saving}
-        style={({ pressed, hovered }) => [
-          styles.primaryButton,
-          !saving && (hovered ? LIME_GLOW_HOVER : LIME_GLOW),
-          pressed && styles.pressed,
-        ]}>
-        {saving ? (
-          <LoadingIndicator color={Palette.onPrimary} />
-        ) : (
-          <Text style={styles.primaryButtonText}>{submitLabel}</Text>
-        )}
-      </HoverPressable>
+      <FormError>{error}</FormError>
+      <PrimaryButton label={submitLabel} onPress={() => void save()} loading={saving} />
     </ScrollView>
   );
 
@@ -324,25 +282,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   cardContainer: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28 },
-  topBar: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 2 },
-  titleBox: { flex: 1, gap: 2 },
-  eyebrow: {
-    fontFamily: FONT,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    color: Palette.secondary,
-  },
-  screenTitle: { fontFamily: FONT, fontSize: 24, fontWeight: '500', color: Palette.text },
-  label: {
-    marginTop: 4,
-    fontFamily: FONT,
-    fontSize: 12,
-    fontWeight: '500',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: Palette.secondary,
-  },
   amountField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,32 +301,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Palette.text,
   },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontFamily: FONT,
-    color: Palette.text,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 16,
-    backgroundColor: Palette.surface,
-  },
-  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: Palette.surface,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
-  chipActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
-  chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: Palette.text },
-  chipTextActive: { fontWeight: '500', color: Palette.onPrimary },
   debtorHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -414,24 +327,4 @@ const styles = StyleSheet.create({
   },
   splitText: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: Palette.text },
   readOnlyHint: { fontFamily: FONT, fontSize: 13, color: Palette.textSecondary },
-  error: { fontFamily: FONT, fontSize: 14, color: Palette.error },
-  pressed: { opacity: 0.85 },
-  // El botón lima de las otras hojas y de Reparto
-  primaryButton: {
-    minHeight: 48,
-    marginTop: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: Palette.buttonBorder,
-    backgroundColor: Palette.primary,
-  },
-  primaryButtonText: {
-    fontFamily: FONT,
-    fontSize: 15,
-    fontWeight: '500',
-    color: Palette.onPrimary,
-  },
 });

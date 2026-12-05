@@ -31,7 +31,7 @@ import {
   type SheetRow,
 } from '@/components/chore-sheet';
 import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
-import type { ChoreCategory } from '@/components/chore-form';
+import { TaskFormSheet, type ChoreCategory, type TaskFormTarget } from '@/components/chore-form';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
@@ -217,6 +217,9 @@ export default function ChoresScreen() {
       setDeleting(false);
     }
   };
+
+  // Hoja de editar tarea (desde el detalle)
+  const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
 
   // Tras una acción o al recargar arrastrando: solo las tareas, sin tapar la lista con la carga
   const reloadTasks = async () => {
@@ -522,12 +525,7 @@ export default function ChoresScreen() {
           setRejectError('');
           setRejecting(sheetRow);
         }),
-        edit: then(() =>
-          router.push({
-            pathname: '/chores/edit',
-            params: { taskId: sheetRow.task.id, returnTo: '/chores' },
-          }),
-        ),
+        edit: then(() => setFormTarget({ mode: 'edit', taskId: sheetRow.task.id })),
         deleteTask: then(() => {
           setDeleteError('');
           setTaskToDelete(sheetRow.task);
@@ -778,6 +776,15 @@ export default function ChoresScreen() {
         onRequested={(recipientName) => {
           setSwapTarget(null);
           toast.show(`El cambio se ha solicitado correctamente a ${recipientName}.`);
+          void reloadTasks();
+        }}
+      />
+      <TaskFormSheet
+        target={formTarget}
+        onClose={() => setFormTarget(null)}
+        onSaved={() => {
+          setFormTarget(null);
+          toast.show('Tarea actualizada correctamente.');
           void reloadTasks();
         }}
       />

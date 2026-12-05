@@ -73,8 +73,6 @@ export const NAV_TABS: NavTab[] = [
 // _layout.tsx, así que no se desmonta ni se vuelve a cargar al entrar
 export const NAV_EXTRA_PAGES: string[] = [
   '/notifications',
-  '/chores/create',
-  '/chores/edit',
   '/chores/plan',
   '/chores/swaps',
   '/chores/verify',

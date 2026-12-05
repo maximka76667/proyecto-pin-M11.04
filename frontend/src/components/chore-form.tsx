@@ -1,20 +1,20 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
-import { type ReactNode, useState } from 'react';
-import {
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { BackButton, BACK_IN_ROW } from '@/components/back-button';
-import { Palette, Radius } from '@/constants/onboarding';
-import { errorMessage } from '@/lib/api';
-import { BottomNavSpacer } from '@/components/bottom-nav';
+import { BottomSheet } from '@/components/bottom-sheet';
+import {
+  ChipGroup,
+  ChoiceChip,
+  FieldInput,
+  FieldLabel,
+  FormError,
+  FormHeader,
+  PrimaryButton,
+} from '@/components/form-kit';
+import { LoadingIndicator } from '@/components/loading-indicator';
+import { APARTMENT_ID } from '@/constants/dev-session';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { api, errorMessage } from '@/lib/api';
 
 export type ChoreCategory = 'cleaning' | 'maintenance' | 'shopping' | 'other';
 export type ChoreFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
@@ -37,10 +37,10 @@ const frequencies = [
 ] as const;
 
 export const choreCategories = [
-  { value: 'cleaning', label: 'Limpieza', icon: 'broom', tint: Palette.lavender },
-  { value: 'maintenance', label: 'Mantenimiento', icon: 'tools', tint: Palette.mint },
-  { value: 'shopping', label: 'Compras', icon: 'cart-outline', tint: Palette.peach },
-  { value: 'other', label: 'Otra', icon: 'dots-horizontal', tint: Palette.sun },
+  { value: 'cleaning', label: 'Limpieza', icon: 'broom' },
+  { value: 'maintenance', label: 'Mantenimiento', icon: 'tools' },
+  { value: 'shopping', label: 'Compras', icon: 'cart-outline' },
+  { value: 'other', label: 'Otra', icon: 'dots-horizontal' },
 ] as const;
 
 const emptyValues: ChoreFormValues = {
@@ -52,38 +52,161 @@ const emptyValues: ChoreFormValues = {
   frequency: 'weekly',
 };
 
-// Vuelve a la lista aunque el formulario se haya abierto directamente por URL
-export function closeChoreForm(returnTo?: string) {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace((returnTo || '/chores/tasks') as Href);
-  }
-}
-
-type ChoreFormProps = {
-  heading: string;
-  subtitle: string;
-  submitLabel: string;
-  initialValues?: ChoreFormValues;
-  // Si se da, el campo de puntos no se puede editar y este texto explica por qué
-  pointsLockedReason?: string;
-  returnTo?: string;
-  children?: ReactNode;
-  onSubmit: (values: ChoreFormValues) => Promise<void>;
+type TaskToEdit = {
+  title: string;
+  description: string | null;
+  duration_minutes: number;
+  points: number;
+  category: ChoreCategory;
+  frequency: ChoreFrequency;
+  // GET /tasks/:id trae las asignaciones con su estado
+  assignments?: { status: string }[];
 };
 
-// Formulario de crear y editar tarea: valida el nombre y muestra el error que lance onSubmit
-export function ChoreForm({
+// Qué hay abierto: crear una tarea nueva o editar una que ya existe
+export type TaskFormTarget = { mode: 'create' } | { mode: 'edit'; taskId: string };
+
+// Hoja para crear o editar una tarea (antes eran las páginas /chores/create y /chores/edit).
+// onSaved dice qué se hizo, para que la página recargue y muestre el aviso
+export function TaskFormSheet({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: TaskFormTarget | null;
+  onClose: () => void;
+  onSaved: (result: 'created' | 'updated') => void;
+}) {
+  const editing = target?.mode === 'edit';
+  return (
+    <BottomSheet
+      visible={target !== null}
+      onClose={onClose}
+      label={editing ? 'Editar tarea' : 'Nueva tarea'}
+      style={styles.sheet}
+      keyboard
+      animationType="slide">
+      {/* key: al abrir otra tarea el formulario empieza de cero */}
+      {target ? (
+        <TaskFormBody
+          key={target.mode === 'edit' ? target.taskId : 'new'}
+          target={target}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+function TaskFormBody({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: TaskFormTarget;
+  onClose: () => void;
+  onSaved: (result: 'created' | 'updated') => void;
+}) {
+  const taskId = target.mode === 'edit' ? target.taskId : null;
+  const [values, setValues] = useState<ChoreFormValues | null>(taskId ? null : emptyValues);
+  // Mientras una asignación espera verificación, el servidor no deja cambiar los puntos
+  const [pointsLocked, setPointsLocked] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    if (!taskId) return;
+    void (async () => {
+      try {
+        const task = (await api('GET', `/tasks/${encodeURIComponent(taskId)}`)) as TaskToEdit;
+        setPointsLocked(
+          (task.assignments ?? []).some((item) => item.status === 'waiting_verification'),
+        );
+        setValues({
+          title: task.title,
+          description: task.description ?? '',
+          duration_minutes: task.duration_minutes,
+          points: task.points,
+          category: task.category,
+          frequency: task.frequency,
+        });
+      } catch (e) {
+        setLoadError(errorMessage(e));
+      }
+    })();
+  }, [taskId]);
+
+  const heading = taskId ? 'Editar tarea' : 'Nueva tarea';
+  if (!values) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <FormHeader eyebrow="TAREA" title={heading} onClose={onClose} />
+        {loadError ? (
+          <FormError>{loadError}</FormError>
+        ) : (
+          <LoadingIndicator size="large" color={C.primary} />
+        )}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <TaskFields
+      heading={heading}
+      initialValues={values}
+      submitLabel={taskId ? 'Guardar cambios' : 'Crear tarea'}
+      pointsLockedReason={
+        pointsLocked
+          ? 'Los puntos no se pueden cambiar mientras una asignación de esta tarea espera verificación.'
+          : undefined
+      }
+      onClose={onClose}
+      onSubmit={async (v) => {
+        if (taskId) {
+          // El PATCH rechaza cualquier campo que no sea uno de estos (p. ej. apartment_id).
+          // Una descripción vacía borra la que hubiera
+          await api('PATCH', `/tasks/${encodeURIComponent(taskId)}`, {
+            title: v.title,
+            description: v.description,
+            duration_minutes: v.duration_minutes,
+            points: v.points ?? undefined,
+            category: v.category,
+            frequency: v.frequency,
+          });
+          onSaved('updated');
+        } else {
+          await api('POST', '/tasks', {
+            apartment_id: APARTMENT_ID,
+            title: v.title,
+            description: v.description || undefined,
+            duration_minutes: v.duration_minutes,
+            points: v.points ?? undefined,
+            frequency: v.frequency,
+            category: v.category,
+          });
+          onSaved('created');
+        }
+      }}
+    />
+  );
+}
+
+// Los campos: valida el nombre, la duración y los puntos, y muestra el error que lance onSubmit
+function TaskFields({
   heading,
-  subtitle,
+  initialValues,
   submitLabel,
-  initialValues = emptyValues,
   pointsLockedReason,
-  returnTo,
-  children,
+  onClose,
   onSubmit,
-}: ChoreFormProps) {
+}: {
+  heading: string;
+  initialValues: ChoreFormValues;
+  submitLabel: string;
+  pointsLockedReason?: string;
+  onClose: () => void;
+  onSubmit: (values: ChoreFormValues) => Promise<void>;
+}) {
   const [title, setTitle] = useState(initialValues.title);
   const [description, setDescription] = useState(initialValues.description);
   const [durationMinutes, setDurationMinutes] = useState(String(initialValues.duration_minutes));
@@ -133,200 +256,89 @@ export function ChoreForm({
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.topBar}>
-          <BackButton
-            glyph="close"
-            label="Cerrar"
-            onPress={() => closeChoreForm(returnTo)}
-            style={BACK_IN_ROW}
+    <ScrollView
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}>
+      <FormHeader eyebrow="TAREA" title={heading} onClose={onClose} disabled={saving} />
+
+      <FieldLabel>¿Qué hay que hacer?</FieldLabel>
+      <FieldInput
+        value={title}
+        onChangeText={(value) => {
+          setTitle(value);
+          if (error) setError('');
+        }}
+        placeholder="p. ej. Regar las plantas"
+        accessibilityLabel="Nombre de la tarea"
+        returnKeyType="done"
+      />
+
+      <FieldLabel>Categoría</FieldLabel>
+      <ChipGroup>
+        {choreCategories.map((item) => (
+          <ChoiceChip
+            key={item.value}
+            label={item.label}
+            icon={item.icon}
+            selected={category === item.value}
+            onPress={() => setCategory(item.value)}
           />
-          <Pressable onPress={() => void save()} disabled={saving} hitSlop={12}>
-            <Text style={styles.save}>Guardar</Text>
-          </Pressable>
-        </View>
+        ))}
+      </ChipGroup>
 
-        <View style={styles.intro}>
-          <Text style={styles.title}>{heading}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
-        </View>
+      <FieldLabel>¿Con qué frecuencia?</FieldLabel>
+      <ChipGroup>
+        {frequencies.map((item) => (
+          <ChoiceChip
+            key={item.value}
+            label={item.label}
+            selected={frequency === item.value}
+            onPress={() => setFrequency(item.value)}
+          />
+        ))}
+      </ChipGroup>
 
-        <Text style={styles.label}>¿Qué hay que hacer?</Text>
-        <TextInput
-          value={title}
-          onChangeText={(value) => {
-            setTitle(value);
-            if (error) setError('');
-          }}
-          placeholder="p. ej. Regar las plantas"
-          placeholderTextColor={Palette.textSecondary}
-          style={styles.input}
-          accessibilityLabel="Nombre de la tarea"
-          returnKeyType="done"
-        />
+      <FieldLabel>Duración (minutos)</FieldLabel>
+      <FieldInput
+        value={durationMinutes}
+        onChangeText={setDurationMinutes}
+        placeholder="30"
+        accessibilityLabel="Duración de la tarea en minutos"
+        keyboardType="number-pad"
+      />
 
-        <Text style={styles.label}>Duración (minutos)</Text>
-        <TextInput
-          value={durationMinutes}
-          onChangeText={setDurationMinutes}
-          placeholder="30"
-          placeholderTextColor={Palette.textSecondary}
-          style={styles.input}
-          accessibilityLabel="Duración de la tarea en minutos"
-          keyboardType="number-pad"
-        />
+      <FieldLabel>Puntos (opcional)</FieldLabel>
+      <FieldInput
+        value={points}
+        onChangeText={setPoints}
+        placeholder="Automático según la duración"
+        accessibilityLabel="Puntos que da la tarea"
+        keyboardType="number-pad"
+        editable={!pointsLockedReason}
+        style={pointsLockedReason ? styles.locked : undefined}
+      />
+      {pointsLockedReason ? <Text style={styles.hint}>{pointsLockedReason}</Text> : null}
 
-        <Text style={styles.label}>Puntos (opcional)</Text>
-        <TextInput
-          value={points}
-          onChangeText={setPoints}
-          placeholder="Automático según la duración"
-          placeholderTextColor={Palette.textSecondary}
-          style={[styles.input, pointsLockedReason ? styles.inputLocked : null]}
-          accessibilityLabel="Puntos que da la tarea"
-          keyboardType="number-pad"
-          editable={!pointsLockedReason}
-        />
-        {pointsLockedReason ? <Text style={styles.hint}>{pointsLockedReason}</Text> : null}
+      <FieldLabel>Detalles (opcional)</FieldLabel>
+      <FieldInput
+        value={description}
+        onChangeText={setDescription}
+        placeholder="p. ej. Usar los productos de limpieza azules"
+        accessibilityLabel="Detalles de la tarea"
+        multiline
+      />
 
-        <Text style={styles.label}>Detalles (opcional)</Text>
-        <TextInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder="p. ej. Usar los productos de limpieza azules"
-          placeholderTextColor={Palette.textSecondary}
-          style={[styles.input, styles.descriptionInput]}
-          accessibilityLabel="Detalles de la tarea"
-          multiline
-          textAlignVertical="top"
-        />
-
-        <Text style={styles.label}>Categoría</Text>
-        <View style={styles.categoryGrid}>
-          {choreCategories.map((item) => (
-            <Pressable
-              key={item.value}
-              onPress={() => setCategory(item.value)}
-              style={[styles.category, category === item.value && styles.categorySelected]}>
-              <MaterialCommunityIcons
-                name={item.icon}
-                size={18}
-                color={category === item.value ? Palette.primary : Palette.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.categoryText,
-                  category === item.value && styles.categoryTextSelected,
-                ]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={styles.label}>¿Con qué frecuencia?</Text>
-        <View style={styles.frequencyRow}>
-          {frequencies.map((item) => (
-            <Pressable
-              key={item.value}
-              onPress={() => setFrequency(item.value)}
-              style={[styles.frequency, frequency === item.value && styles.frequencySelected]}>
-              <Text
-                style={[
-                  styles.frequencyText,
-                  frequency === item.value && styles.frequencyTextSelected,
-                ]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {children}
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Pressable onPress={() => void save()} disabled={saving} style={styles.primaryButton}>
-          {saving ? (
-            <Text style={styles.primaryButtonText}>Guardando...</Text>
-          ) : (
-            <Text style={styles.primaryButtonText}>{submitLabel}</Text>
-          )}
-        </Pressable>
-        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
-        {/* contenedor ya deja debajo (gap + paddingBottom: 16 + 32) */}
-        <BottomNavSpacer overlap={48} />
-      </ScrollView>
-    </SafeAreaView>
+      <FormError>{error}</FormError>
+      <PrimaryButton label={submitLabel} onPress={() => void save()} loading={saving} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
-  container: {
-    flexGrow: 1,
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 32,
-    gap: 16,
-  },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  save: { fontSize: 14, fontWeight: '800', color: Palette.primary },
-  intro: { gap: 8, marginTop: 12, marginBottom: 8 },
-  title: { fontSize: 28, fontWeight: '800', color: Palette.text },
-  subtitle: { fontSize: 14, lineHeight: 20, color: Palette.textSecondary },
-  label: { marginTop: 4, fontSize: 13, fontWeight: '800', color: Palette.text },
-  input: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
-    color: Palette.text,
-    fontSize: 15,
-  },
-  descriptionInput: { minHeight: 88, paddingTop: 14 },
-  inputLocked: { opacity: 0.55 },
-  hint: { fontSize: 12, lineHeight: 17, color: Palette.textSecondary },
-  frequencyRow: { flexDirection: 'row', gap: 8 },
-  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  category: {
-    width: '48%',
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
-  },
-  categorySelected: { borderColor: Palette.primary, backgroundColor: Palette.mint },
-  categoryText: { fontSize: 13, fontWeight: '700', color: Palette.textSecondary },
-  categoryTextSelected: { color: Palette.primary },
-  frequency: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
-  },
-  frequencySelected: { borderColor: Palette.primary, backgroundColor: Palette.mint },
-  frequencyText: { fontSize: 13, fontWeight: '700', color: Palette.textSecondary },
-  frequencyTextSelected: { color: Palette.primary },
-  error: { fontSize: 14, color: Palette.error },
-  primaryButton: {
-    alignItems: 'center',
-    paddingVertical: 15,
-    borderRadius: Radius.button,
-    backgroundColor: Palette.primary,
-  },
-  primaryButtonText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
+  // El formulario es largo: algo más de alto que las otras hojas
+  sheet: { maxHeight: '92%' },
+  content: { gap: 16, paddingHorizontal: 22, paddingTop: 4, paddingBottom: 28 },
+  locked: { opacity: 0.55 },
+  hint: { fontFamily: 'Aspekta', fontSize: 12, lineHeight: 17, color: C.textSecondary },
 });
