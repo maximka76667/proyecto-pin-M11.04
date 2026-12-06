@@ -44,6 +44,7 @@ import {
   type ApartmentNote,
 } from '@/lib/notes';
 import {
+  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
@@ -278,7 +279,8 @@ function prefetchTabs() {
 
 // Avisos sin leer y notas de la casa, guardados en la caché (lib/query-cache.ts) para que Inicio
 // los enseñe al momento la próxima vez, mientras se vuelven a pedir
-const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`;
+const notificationsKey = (apartmentId: string) =>
+  `notifications:${apartmentId}:${choreRemindersEnabled()}`;
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
 
 export default function Welcome() {

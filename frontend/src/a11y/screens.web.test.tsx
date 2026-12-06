@@ -9,6 +9,7 @@ import Welcome from '@/app/index';
 import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import DocumentsScreen from '@/app/documents';
+import NotificationsScreen from '@/app/notifications';
 import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { SwapModal } from '@/components/swap-modal';
@@ -854,6 +855,13 @@ const PANTALLAS: Pantalla[] = [
       await esperarDialogo();
       await screen.findByText('Nuevo documento');
     },
+  },
+  {
+    nombre: 'Notificaciones',
+    Componente: NotificationsScreen,
+    ruta: '/notifications',
+    respuestas: { '/notifications': AVISOS },
+    esperar: 'Beto quiere cambiar una tarea',
   },
   {
     nombre: 'Preferencias · guardar',

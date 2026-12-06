@@ -186,7 +186,10 @@ describe('TasksService', () => {
       where: { id: 'task-1' },
       include: {
         assignments: {
-          include: { user: { select: { id: true, full_name: true } } },
+          include: {
+            user: { select: { id: true, full_name: true } },
+            verifier: { select: { id: true, full_name: true } },
+          },
           orderBy: [{ due_date: 'asc' }, { due_time: 'asc' }],
         },
       },

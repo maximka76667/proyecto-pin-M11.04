@@ -9,10 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
 import { EditExpenseCard } from '@/components/expense-form-cards';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
-import { removeExpenseIcon } from '@/lib/expense-icons';
+import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import {
   ExpenseListEntry,
   expenseCategory,
@@ -55,6 +55,7 @@ function dateKey(date: string) {
 }
 
 export default function Movements() {
+  const customIcons = useExpenseIcons();
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -131,6 +132,7 @@ export default function Movements() {
             <View style={styles.rows}>
               {[0, 1, 2].map((i) => (
                 <View key={i} style={[styles.row, styles.skeletonRow]}>
+                  <SkeletonBlock style={styles.skeletonIcon} />
                   <SkeletonBlock style={styles.skeletonName} />
                   <View style={styles.rowMeta}>
                     <SkeletonBlock style={styles.skeletonAmount} />
@@ -151,7 +153,12 @@ export default function Movements() {
             <View style={styles.rows}>
               {group.entries.map((entry) => {
                 const balance = balanceFor(entry);
-                const tone = expenseTone(expenseCategory(entry));
+                const category = expenseCategory(entry);
+                const tone = expenseTone(category);
+                const iconName =
+                  entry.kind === 'receipt'
+                    ? 'receipt-text-outline'
+                    : (customIcons[entry.id] ?? expenseIcon(category));
                 return (
                   <Pressable
                     accessibilityRole="button"
@@ -165,6 +172,9 @@ export default function Movements() {
                       },
                       pressed && styles.pressed,
                     ]}>
+                    <View style={[styles.rowIcon, { backgroundColor: tone.iconBackground }]}>
+                      <MaterialCommunityIcons name={iconName} size={20} color={tone.border} />
+                    </View>
                     <View style={styles.rowCopy}>
                       <Text numberOfLines={1} style={styles.name}>
                         {titleFor(entry)}
@@ -293,10 +303,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 24,
+    gap: 12,
+    paddingLeft: 12,
+    paddingRight: 20,
     borderWidth: 1,
     borderRadius: 30,
+  },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   rowCopy: { flex: 1, minWidth: 0 },
   rowMeta: { flexShrink: 0, alignItems: 'flex-end' },
@@ -320,7 +339,8 @@ const styles = StyleSheet.create({
   empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
   skeletonDate: { width: 90, marginLeft: 1, marginTop: 7, marginBottom: 15 },
   skeletonRow: { borderColor: C.segment },
-  skeletonName: { width: '45%', height: 12, borderRadius: 6 },
+  skeletonIcon: { width: 38, height: 38, borderRadius: 19 },
+  skeletonName: { flex: 1, maxWidth: 130, height: 12, borderRadius: 6 },
   skeletonAmount: { width: 60, height: 14, borderRadius: 7 },
   skeletonPaidBy: { width: 80, marginTop: 7 },
   pressed: { opacity: 0.78 },

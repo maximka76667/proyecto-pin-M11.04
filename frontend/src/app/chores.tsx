@@ -49,10 +49,8 @@ const CARD_HOVER_MS = 160;
 const BAR_HEIGHT = 14;
 // Margen de la barra por la izquierda y por la derecha, el mismo en los dos lados
 const BAR_SIDE_INSET = 16;
-// Color de las tareas de otras personas: el rosa lila de las casillas de disponibilidad. La
-// etiqueta del caso «la verifica otra persona» es una versión más oscura
+// Color de las tareas de otras personas: el rosa lila de las casillas de disponibilidad
 const OTHER_FILL = C.tones.maintenance.border;
-const OTHER_DEEP = ChoreColors.otherDeep;
 // Margen lateral de los textos de la tarjeta de estado (20, como en el diseño): el título y el
 // mensaje a la izquierda, el porcentaje a la derecha. El mensaje va abajo, a la altura del botón
 const STATUS_INSET = 20;
@@ -77,6 +75,7 @@ type Assignment = {
   due_time: string | null;
   // Quién tiene que verificarla, si está esperando verificación
   verifier_id: string | null;
+  verifier?: { id: string; full_name: string } | null;
   // Por qué te la devolvieron al verificarla, si la rechazaron
   rejection_reason?: string | null;
   user: { full_name: string };
@@ -838,7 +837,9 @@ function TaskPill({
 }) {
   const kind = taskKind(assignment, USER_ID);
   const owner = firstName(assignment.user.full_name);
-  const verifierName = assignment.verifier_id ? names.get(assignment.verifier_id) : undefined;
+  const verifierName =
+    assignment.verifier?.full_name ??
+    (assignment.verifier_id ? names.get(assignment.verifier_id) : undefined);
 
   const looks: Record<
     TaskKind,
@@ -860,7 +861,7 @@ function TaskPill({
       pill: styles.taskPillPending,
       text: styles.taskTextWaiting,
       label: styles.assignee,
-      labelText: 'En verificación',
+      labelText: verifierName ? `Verifica ${firstName(verifierName)}` : 'En verificación',
       chip: styles.chipOther,
       dim: true,
     },
@@ -882,7 +883,7 @@ function TaskPill({
       text: styles.taskTextWaiting,
       label: styles.assignee,
       labelText: `Verifica ${verifierName ? firstName(verifierName) : 'otra persona'}`,
-      chip: styles.chipOtherDeep,
+      chip: styles.chipMine,
       dim: true,
     },
     otherDone: {
@@ -1283,7 +1284,6 @@ const styles = StyleSheet.create({
   },
   chipOther: { backgroundColor: OTHER_FILL },
   chipMine: { backgroundColor: C.accent },
-  chipOtherDeep: { backgroundColor: OTHER_DEEP },
   // Etiqueta del nombre en los intercambios: color contrario al de la píldora
   chipSwapSent: { backgroundColor: ChoreColors.swapReceived },
   chipSwapReceived: { backgroundColor: ChoreColors.swapSent },

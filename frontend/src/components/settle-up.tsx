@@ -235,7 +235,7 @@ export function SettleUpCard({
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Pagar deudas</Text>
+        <Text style={styles.title}>Deudas</Text>
         <MaterialCommunityIcons name="scale-balance" size={20} color={Palette.textSecondary} />
       </View>
 

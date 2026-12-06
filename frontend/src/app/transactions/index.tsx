@@ -349,9 +349,9 @@ export default function Transactions() {
                     <View style={[styles.movementIcon, { backgroundColor: tone.iconBackground }]}>
                       <MaterialCommunityIcons
                         name={
-                          entry.kind === 'expense'
-                            ? (customIcons[entry.id] ?? expenseIcon(category))
-                            : expenseIcon(category)
+                          entry.kind === 'receipt'
+                            ? 'receipt-text-outline'
+                            : (customIcons[entry.id] ?? expenseIcon(category))
                         }
                         size={20}
                         color={tone.border}

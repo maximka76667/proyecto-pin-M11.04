@@ -23,6 +23,7 @@ import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import DocumentsScreen from '@/app/documents';
+import NotificationsScreen from '@/app/notifications';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
@@ -258,6 +259,13 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/documents',
     respuestas: { '/documents': DOCUMENTOS },
     esperar: 'Factura de luz',
+  },
+  {
+    nombre: 'Notificaciones',
+    Componente: NotificationsScreen,
+    ruta: '/notifications',
+    respuestas: { '/notifications': AVISOS },
+    esperar: 'Beto quiere cambiar una tarea',
   },
   {
     nombre: 'Dinero',

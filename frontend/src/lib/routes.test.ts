@@ -96,10 +96,15 @@ function isRedirectAlias(file: string) {
 }
 
 // Recorrido desde lo que se abre al arrancar: el layout (barra, recorrido del tutorial, toques de
-// push), Inicio y el login
+// push), Inicio, el login y el enlace público de balance compartido (?inviteCode=...)
 function reachableRoutes() {
-  const reached = new Set<string>(['/', '/auth']);
-  const pending = [path.join(APP, '_layout.tsx'), routeFiles.get('/')!, routeFiles.get('/auth')!];
+  const reached = new Set<string>(['/', '/auth', '/shared-balance']);
+  const pending = [
+    path.join(APP, '_layout.tsx'),
+    routeFiles.get('/')!,
+    routeFiles.get('/auth')!,
+    ...(routeFiles.has('/shared-balance') ? [routeFiles.get('/shared-balance')!] : []),
+  ];
   const visited = new Set<string>();
   while (pending.length) {
     const file = pending.pop()!;
