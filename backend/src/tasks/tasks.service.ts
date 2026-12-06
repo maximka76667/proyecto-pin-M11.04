@@ -54,7 +54,10 @@ export class TasksService {
       where: { apartment_id: apartmentId },
       include: {
         assignments: {
-          include: { user: { select: { id: true, full_name: true } } },
+          include: {
+            user: { select: { id: true, full_name: true } },
+            verifier: { select: { id: true, full_name: true } },
+          },
           orderBy: [{ due_date: 'asc' }, { due_time: 'asc' }],
         },
       },
@@ -112,7 +115,10 @@ export class TasksService {
       where: { id },
       include: {
         assignments: {
-          include: { user: { select: { id: true, full_name: true } } },
+          include: {
+            user: { select: { id: true, full_name: true } },
+            verifier: { select: { id: true, full_name: true } },
+          },
           orderBy: [{ due_date: 'asc' }, { due_time: 'asc' }],
         },
       },

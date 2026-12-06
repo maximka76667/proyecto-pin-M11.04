@@ -108,7 +108,9 @@ function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
   const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
   const category = expenseCategory(entry);
   const tone = expenseTone(category);
-  const iconName = !isReceipt ? (customIcons[entry.id] ?? expenseIcon(category)) : expenseIcon(category);
+  const iconName = isReceipt
+    ? 'receipt-text-outline'
+    : (customIcons[entry.id] ?? expenseIcon(category));
   return (
     <View style={styles.header}>
       <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>

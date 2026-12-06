@@ -1,14 +1,18 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Toast, useToast } from '@/components/toast';
-import { BackButton, BACK_IN_ROW } from '@/components/back-button';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
+import { BottomNavSpacer } from '@/components/bottom-nav';
+import { HoverPressable } from '@/components/hover-pressable';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
+import { Toast, useToast } from '@/components/toast';
 import { APARTMENT_ID } from '@/constants/dev-session';
-import { Palette, Radius } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
+import { PersonColors, Theme } from '@/constants/theme';
 import { ApiError, errorMessage } from '@/lib/api';
 import {
   destination,
@@ -18,41 +22,31 @@ import {
   type NotificationCategory,
   type NotificationType,
 } from '@/lib/notifications';
-import { BottomNavSpacer } from '@/components/bottom-nav';
 
-// Notificaciones de tareas (UT1019): asignaciones nuevas, solicitudes de intercambio y sus
-// respuestas, y tareas que vencen pronto. Y de gastos (UT1018): avisos de cobro, gastos
-// editados o borrados y pagos marcados, confirmados o rechazados. Se llega desde «Mi cuenta»
+const FONT = 'Aspekta';
 
+// Notificaciones de tareas (UT1019) y de gastos (UT1018). Se llega desde Inicio tocando en
+// Notificaciones
 type Look = {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  tint: string;
   color: string;
 };
 
 const looks: Record<NotificationType, Look> = {
-  task_assigned: { icon: 'clipboard-account-outline', tint: Palette.lavender, color: Palette.text },
-  task_due_soon: { icon: 'clock-alert-outline', tint: '#FDF1DB', color: '#D97706' },
-  swap_requested: { icon: 'swap-horizontal', tint: Palette.peach, color: Palette.text },
-  swap_accepted: { icon: 'check-circle-outline', tint: Palette.mint, color: Palette.primary },
-  swap_rejected: { icon: 'close-circle-outline', tint: '#FBE9E7', color: Palette.error },
-  verification_requested: { icon: 'clipboard-check-outline', tint: '#FDF1DB', color: '#D97706' },
-  verification_approved: {
-    icon: 'check-decagram-outline',
-    tint: Palette.mint,
-    color: Palette.primary,
-  },
-  verification_rejected: {
-    icon: 'clipboard-remove-outline',
-    tint: '#FBE9E7',
-    color: Palette.error,
-  },
-  expense_added: { icon: 'cash-plus', tint: Palette.peach, color: Palette.text },
-  expense_updated: { icon: 'pencil-outline', tint: Palette.lavender, color: Palette.text },
-  expense_deleted: { icon: 'trash-can-outline', tint: Palette.segment, color: Palette.text },
-  payment_marked: { icon: 'cash-clock', tint: '#FDF1DB', color: '#D97706' },
-  payment_confirmed: { icon: 'cash-check', tint: Palette.mint, color: Palette.primary },
-  payment_rejected: { icon: 'cash-remove', tint: '#FBE9E7', color: Palette.error },
+  task_assigned: { icon: 'clipboard-account-outline', color: PersonColors.pink },
+  task_due_soon: { icon: 'clock-alert-outline', color: PersonColors.yellow },
+  swap_requested: { icon: 'swap-horizontal', color: PersonColors.orange },
+  swap_accepted: { icon: 'check-circle-outline', color: C.accent },
+  swap_rejected: { icon: 'close-circle-outline', color: C.error },
+  verification_requested: { icon: 'clipboard-check-outline', color: PersonColors.yellow },
+  verification_approved: { icon: 'check-decagram-outline', color: C.accent },
+  verification_rejected: { icon: 'clipboard-remove-outline', color: C.error },
+  expense_added: { icon: 'cash-plus', color: PersonColors.orange },
+  expense_updated: { icon: 'pencil-outline', color: PersonColors.blue },
+  expense_deleted: { icon: 'trash-can-outline', color: C.secondary },
+  payment_marked: { icon: 'cash-clock', color: PersonColors.yellow },
+  payment_confirmed: { icon: 'cash-check', color: C.accent },
+  payment_rejected: { icon: 'cash-remove', color: C.error },
 };
 
 // Filtros del panel (UT1018)
@@ -83,8 +77,9 @@ const emptyStates: Record<
     text: 'Aquí verás los gastos que te carguen tus compañeros y los pagos que tengas que confirmar.',
   },
 };
+
 // Por si el backend añade un tipo que esta versión de la app todavía no conoce
-const defaultLook: Look = { icon: 'bell-outline', tint: Palette.segment, color: Palette.text };
+const defaultLook: Look = { icon: 'bell-outline', color: C.secondary };
 
 // "hace 5 min", "hace 2 h", "ayer"… y, a partir de una semana, la fecha
 function timeAgo(createdAt: string, now: number) {
@@ -108,6 +103,7 @@ function unreadSummary(unread: number) {
 export default function NotificationsScreen() {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const toast = useToast();
   // Momento de la última carga: con él se calcula el «hace 5 min» de cada aviso
@@ -139,6 +135,12 @@ export default function NotificationsScreen() {
       void load();
     }, [load]),
   );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
 
   const retry = () => {
     setLoading(true);
@@ -185,9 +187,9 @@ export default function NotificationsScreen() {
     if (target) router.push(target);
   };
 
-  const close = () => {
+  const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/profile' as Href);
+    else router.replace('/' as Href);
   };
 
   const unread = items.filter((item) => !item.is_read).length;
@@ -195,72 +197,110 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.topBar}>
-          <Text style={styles.title} accessibilityRole="header">
-            Notificaciones
-          </Text>
-          <BackButton glyph="close" label="Cerrar" onPress={close} style={BACK_IN_ROW} />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
+        <View style={styles.header}>
+          <BackButton onPress={goBack} />
+          <View style={styles.headerText}>
+            <Text style={styles.title} accessibilityRole="header">
+              NOTIFICACIONES
+            </Text>
+            <Text style={styles.subtitle}>Revisa los avisos de tareas y gastos</Text>
+          </View>
         </View>
 
         <View style={styles.segmented} accessibilityRole="tablist">
           {categories.map(({ value, label }) => {
             const selected = value === category;
             return (
-              <Pressable
+              <HoverPressable
                 key={value}
                 accessibilityRole="tab"
                 aria-selected={selected}
                 onPress={() => changeCategory(value)}
-                style={[styles.segment, selected && styles.segmentSelected]}>
+                style={({ pressed, hovered }) => [
+                  styles.segment,
+                  selected && styles.segmentSelected,
+                  !selected && hovered && styles.segmentHover,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={selected ? styles.segmentSelectedText : styles.segmentText}>
                   {label}
                 </Text>
-              </Pressable>
+              </HoverPressable>
             );
           })}
         </View>
 
-        {loading ? <LoadingIndicator size="large" color={Palette.primary} /> : null}
-
-        {error ? (
+        {loading ? (
+          <Skeleton label="Cargando notificaciones" style={styles.list}>
+            {[0, 1, 2, 3].map((index) => (
+              <View key={index} style={[styles.card, styles.skeletonCard]}>
+                <View style={styles.cardMain}>
+                  <SkeletonBlock style={styles.skeletonIcon} />
+                  <View style={styles.skeletonText}>
+                    <SkeletonBlock style={styles.skeletonTitle} />
+                    <SkeletonBlock style={styles.skeletonBody} />
+                    <SkeletonBlock style={styles.skeletonTime} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Skeleton>
+        ) : error ? (
           <View style={styles.errorBox}>
             <Text style={styles.error}>{error}</Text>
-            <Pressable
+            <HoverPressable
               onPress={retry}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
+              style={({ pressed, hovered }) => [
+                styles.retryButton,
+                hovered ? LIME_GLOW_HOVER : LIME_GLOW,
+                pressed && styles.pressed,
+              ]}>
               <Text style={styles.retryText}>Reintentar</Text>
-            </Pressable>
+            </HoverPressable>
           </View>
-        ) : null}
-
-        {!loading && !error && items.length === 0 ? (
+        ) : items.length === 0 ? (
           <View style={styles.empty}>
-            <MaterialCommunityIcons name={empty.icon} size={32} color={Palette.textSecondary} />
+            <View style={styles.emptyIcon}>
+              <MaterialCommunityIcons name={empty.icon} size={28} color={C.accent} />
+            </View>
             <Text style={styles.emptyTitle}>{empty.title}</Text>
             <Text style={styles.emptyText}>{empty.text}</Text>
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.list}>
+            <Text
+              style={[styles.summary, unread > 0 && styles.summaryUnread]}
+              accessibilityLiveRegion="polite">
+              {unreadSummary(unread)}
+            </Text>
+            {items.map((item) => (
+              <NotificationCard
+                key={item.id}
+                item={item}
+                now={loadedAt}
+                onOpen={open}
+                onMarkRead={(id) => void markAsRead(id)}
+              />
+            ))}
+          </View>
+        )}
 
-        {items.length > 0 ? (
-          <Text style={styles.summary} accessibilityLiveRegion="polite">
-            {unreadSummary(unread)}
-          </Text>
-        ) : null}
-
-        {items.map((item) => (
-          <NotificationCard
-            key={item.id}
-            item={item}
-            now={loadedAt}
-            onOpen={open}
-            onMarkRead={(id) => void markAsRead(id)}
-          />
-        ))}
         {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
-        {/* contenedor ya deja debajo (gap + paddingBottom: 12 + 32) */}
-        <BottomNavSpacer overlap={44} />
+        {/* contenedor ya deja debajo (gap + paddingBottom: 18 + 32) */}
+        <BottomNavSpacer overlap={50} />
       </ScrollView>
 
       <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={4000}>
@@ -270,8 +310,8 @@ export default function NotificationsScreen() {
   );
 }
 
-// Un aviso sin leer se distingue por el borde verde, el punto y el título en negrita; uno leído
-// queda atenuado. El botón va fuera de la zona que abre el aviso: son dos acciones distintas
+// Un aviso sin leer destaca por el borde lima, el punto y el título más marcado; uno leído va en
+// tono apagado. El botón de marcar como leída va fuera del área que abre el aviso
 function NotificationCard({
   item,
   now,
@@ -287,16 +327,19 @@ function NotificationCard({
 
   return (
     <View style={[styles.card, item.is_read ? styles.cardRead : styles.cardUnread]}>
-      <Pressable
+      <HoverPressable
         onPress={() => onOpen(item)}
         accessibilityRole="button"
         accessibilityLabel={`${item.is_read ? 'Leída' : 'Sin leer'}. ${item.title}. ${item.body}`}
-        style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}>
-        <View
-          style={[styles.iconTile, { backgroundColor: look.tint }, item.is_read && styles.dimmed]}>
+        style={({ pressed, hovered }) => [
+          styles.cardMain,
+          hovered && styles.cardHover,
+          pressed && styles.pressed,
+        ]}>
+        <View style={styles.iconTile}>
           <MaterialCommunityIcons name={look.icon} size={20} color={look.color} />
         </View>
-        <View style={[styles.cardText, item.is_read && styles.dimmed]}>
+        <View style={styles.cardText}>
           <View style={styles.cardHeader}>
             <Text
               style={[styles.cardTitle, !item.is_read && styles.cardTitleUnread]}
@@ -305,86 +348,153 @@ function NotificationCard({
             </Text>
             {!item.is_read ? <View style={styles.dot} /> : null}
           </View>
-          <Text style={styles.cardBody}>{item.body}</Text>
+          <Text style={[styles.cardBody, item.is_read && styles.cardBodyRead]}>{item.body}</Text>
           <Text style={styles.cardTime}>{timeAgo(item.created_at, now)}</Text>
         </View>
-      </Pressable>
+      </HoverPressable>
 
       {!item.is_read ? (
-        <Pressable
+        <HoverPressable
           onPress={() => onMarkRead(item.id)}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.markButton, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="check" size={16} color={Palette.primary} />
+          style={({ pressed, hovered }) => [
+            styles.markButton,
+            hovered && styles.cardHover,
+            pressed && styles.pressed,
+          ]}>
+          <MaterialCommunityIcons name="check" size={16} color={C.accent} />
           <Text style={styles.markText}>Marcar como leída</Text>
-        </Pressable>
+        </HoverPressable>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 32,
-    gap: 12,
+    gap: 18,
   },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 18, fontWeight: '800', color: Palette.text },
+  header: { gap: 6 },
+  headerText: { gap: 4 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    color: C.text,
+  },
   segmented: {
     flexDirection: 'row',
-    padding: 3,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.segment,
+    padding: 4,
+    gap: 4,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: 9 },
-  segmentSelected: { borderRadius: 9, backgroundColor: Palette.surface },
-  segmentText: { fontSize: 13, fontWeight: '600', color: Palette.textSecondary },
-  segmentSelectedText: { fontSize: 13, fontWeight: '700', color: Palette.text },
+  segment: {
+    flex: 1,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
+  segmentHover: { backgroundColor: C.segment },
+  segmentSelected: { backgroundColor: C.accent },
+  segmentText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '500',
+    color: C.secondary,
+  },
+  segmentSelectedText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '600',
+    color: C.onPrimary,
+  },
+  list: { gap: 12 },
   summary: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
-    color: Palette.primary,
+    color: C.secondary,
   },
-  errorBox: { alignItems: 'center', gap: 12 },
-  error: { fontSize: 14, textAlign: 'center', color: Palette.error },
+  summaryUnread: { color: C.accent },
+  errorBox: { alignItems: 'center', gap: 14, paddingVertical: 32 },
+  error: { fontFamily: FONT, fontSize: 14, textAlign: 'center', color: C.error },
   retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: Radius.button,
-    backgroundColor: Palette.primary,
+    minWidth: 130,
+    height: 40,
+    paddingHorizontal: 22,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.accent,
+    borderWidth: 1,
+    borderColor: Theme.limeBorder,
   },
-  retryText: { fontSize: 14, fontWeight: '700', color: Palette.onPrimary },
-  empty: { alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: 12 },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: Palette.text },
-  emptyText: { fontSize: 14, lineHeight: 20, textAlign: 'center', color: Palette.textSecondary },
-  card: { borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
-  cardUnread: { borderColor: Palette.primary, backgroundColor: '#FFFFFF' },
-  cardRead: { borderColor: Palette.border, backgroundColor: Palette.surface },
-  cardMain: { flexDirection: 'row', gap: 12, padding: 16 },
+  retryText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.onPrimary },
+  empty: { alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 16 },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.surfaceBehind,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  emptyTitle: { fontFamily: FONT, fontSize: 17, fontWeight: '600', color: C.text, textAlign: 'center' },
+  emptyText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '300',
+    textAlign: 'center',
+    color: C.secondary,
+  },
+  card: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
+  cardUnread: { borderColor: C.accent, backgroundColor: C.surface },
+  cardRead: { borderColor: C.border, backgroundColor: Theme.surfaceBehind },
+  cardMain: { flexDirection: 'row', gap: 12, padding: 15 },
+  cardHover: { backgroundColor: C.segment },
   iconTile: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: Theme.surfaceBehind,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   cardText: { flex: 1, gap: 4 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: Palette.text },
-  cardTitleUnread: { fontWeight: '800' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Palette.primary },
-  cardBody: { fontSize: 14, lineHeight: 20, color: Palette.text },
-  cardTime: { fontSize: 12, color: Palette.textSecondary },
-  dimmed: { opacity: 0.6 },
+  cardTitle: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  cardTitleUnread: { fontWeight: '600' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
+  cardBody: { fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '300', color: C.text },
+  cardBodyRead: { color: C.secondary },
+  cardTime: { fontFamily: FONT, fontSize: 12, fontWeight: '300', color: C.secondary, marginTop: 2 },
   markButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -392,8 +502,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: Palette.border,
+    borderTopColor: C.border,
   },
-  markText: { fontSize: 13, fontWeight: '700', color: Palette.primary },
-  pressed: { opacity: 0.6 },
+  markText: { fontFamily: FONT, fontSize: 13, fontWeight: '600', color: C.accent },
+  skeletonCard: { borderColor: 'transparent', backgroundColor: C.surface },
+  skeletonIcon: { width: 40, height: 40, borderRadius: 20 },
+  skeletonText: { flex: 1, gap: 8, paddingTop: 2 },
+  skeletonTitle: { width: '58%', height: 14 },
+  skeletonBody: { width: '90%', height: 12 },
+  skeletonTime: { width: 64, height: 10 },
+  pressed: { opacity: 0.72 },
 });
