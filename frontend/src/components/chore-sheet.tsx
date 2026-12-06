@@ -10,6 +10,7 @@ import {
   type SheetAction,
 } from '@/components/bottom-sheet';
 import { ExpensePalette } from '@/constants/expense-palette';
+import { useChoreIcons } from '@/lib/chore-icons';
 
 const FONT = 'Aspekta';
 const C = ExpensePalette;
@@ -122,6 +123,8 @@ type Props = {
   onAssign?: (chore: HouseChore) => void;
   // Quitar una de sus asignaciones (la tarea se conserva)
   onDeleteAssignment?: (assignment: ChoreAssignment) => void;
+  // Mostrar el recuadro «ASIGNACIONES» debajo del resumen
+  showAssignments?: boolean;
 };
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -277,8 +280,11 @@ export function ChoreSheet({
   onDelete,
   onAssign,
   onDeleteAssignment,
+  showAssignments = false,
 }: Props) {
+  const customIcons = useChoreIcons();
   const category = chore ? choreCategoryInfo(chore.category) : null;
+  const iconName = chore ? (customIcons[chore.id] ?? category?.icon) : undefined;
   const metaParts = chore
     ? [
         FREQUENCY_LABELS[chore.frequency] ?? chore.frequency,
@@ -291,6 +297,7 @@ export function ChoreSheet({
       label="Resumen de la tarea"
       onClose={onClose}
       category={chore?.category}
+      icon={iconName}
       eyebrow={`TAREA · ${category?.label.toUpperCase() ?? ''}`}
       title={chore?.title ?? ''}
       meta={metaParts.join(' · ')}
@@ -311,7 +318,7 @@ export function ChoreSheet({
           : []
       }
       assignments={
-        chore?.assignments
+        showAssignments && chore?.assignments
           ? sheetAssignments(chore.assignments, chore.duration_minutes, onDeleteAssignment)
           : undefined
       }

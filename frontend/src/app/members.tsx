@@ -1,5 +1,5 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -53,6 +53,8 @@ export default function MembersScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Tarjetas que se han ido tocando, en orden: cada una pasa al fondo del mazo
   const [moved, setMoved] = useState<string[]>([]);
+  // Al entrar por primera vez, se coloca abajo y desplegada la tarjeta del usuario actual
+  const initialized = useRef(false);
   // Lo que se desplaza cada tarjeta mientras la tocada baja (en px, al final de la animación)
   const [slide, setSlide] = useState<{ id: string; shifts: Record<string, number> } | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
@@ -96,6 +98,14 @@ export default function MembersScreen() {
         if (!active) return;
         setHousehold(home);
         setMembers(list);
+        if (!initialized.current) {
+          initialized.current = true;
+          const me = list.find((member) => member.isCurrentUser);
+          if (me) {
+            setMoved([me.id]);
+            setSelectedId(me.id);
+          }
+        }
       } catch (e) {
         if (active) setError(errorMessage(e));
       }

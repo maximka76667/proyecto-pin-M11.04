@@ -54,11 +54,11 @@ const JOM_INSET = 20;
 const JOM_TOP = 14;
 // Lo que pueden cubrir de la tarjeta el botón y su estela al deslizarlo, como en Tareas y Gastos
 const JOM_BUTTON_COVER = 0.7;
-// Lo que se reserva a la derecha para el nombre de la casa
-const JOM_NAME_WIDTH = 150;
 
-// Esquinas de la foto del perfil
+// Foto del perfil: esquinas de abajo, proporción vertical y tope fijo para que no crezca de más en web
 const HERO_RADIUS = 28;
+const HERO_ASPECT = 1.12;
+const HERO_MAX_HEIGHT = 450;
 
 // Píldora del rol, medida sobre el mockup: monta ROLE_OVERLAP px sobre la del nombre
 const ROLE_HEIGHT = 36;
@@ -143,7 +143,7 @@ export async function loadProfileData(): Promise<ProfileData> {
 export default function ProfileScreen() {
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
 
   // Al instante si ya se cargó antes; se vuelve a pedir por detrás cada vez que se abre
   const profileQuery = useCachedQuery(profileKey(), loadProfileData);
@@ -170,6 +170,7 @@ export default function ProfileScreen() {
   // Modal para editar nombre y foto (UT1016)
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -278,6 +279,20 @@ export default function ProfileScreen() {
       return;
     }
 
+    const currentEmail = (profile.email ?? '').trim().toLowerCase();
+    const trimmedEmail = newEmail.trim().toLowerCase();
+    const emailChanged = trimmedEmail !== currentEmail;
+    if (emailChanged || Boolean(currentEmail)) {
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        setEditError('Introduce un correo electrónico válido');
+        return;
+      }
+      if (trimmedEmail.length > 254) {
+        setEditError('El correo electrónico no puede superar los 254 caracteres');
+        return;
+      }
+    }
+
     setSaving(true);
     setEditError('');
     try {
@@ -302,10 +317,11 @@ export default function ProfileScreen() {
         )) as Profile;
       }
 
-      // 3. Guardar el nombre actualizado si cambió o si no tenemos perfil actualizado
-      if (trimmed !== profile.full_name || !updatedProfile) {
+      // 3. Guardar el nombre y/o correo actualizados si cambiaron o si no tenemos perfil actualizado
+      if (trimmed !== profile.full_name || emailChanged || !updatedProfile) {
         updatedProfile = (await api('PATCH', '/users/me', {
           full_name: trimmed,
+          ...(emailChanged ? { email: trimmedEmail } : {}),
         })) as Profile;
       }
 
@@ -324,10 +340,10 @@ export default function ProfileScreen() {
       // La foto y el nombre también salen en la lista de miembros
       void loadProfile();
     } catch (e) {
-      // Un 400 es el backend rechazando lo enviado (nombre o imagen no válidos): se muestra
-      // su mensaje. Cualquier otro fallo (sin conexión, servidor caído) es «no se han podido
-      // guardar», y el nombre escrito se mantiene para volver a intentarlo (PA-1016.04)
-      if (e instanceof ApiError && e.status === 400) {
+      // Un 400 o 409 es el backend rechazando lo enviado (nombre, correo o imagen no válidos, o
+      // correo ya en uso): se muestra su mensaje. Cualquier otro fallo es «no se han podido
+      // guardar», y lo escrito se mantiene para volver a intentarlo (PA-1016.04)
+      if (e instanceof ApiError && (e.status === 400 || e.status === 409)) {
         setEditError(e.message);
       } else {
         // Con lo que ha fallado de verdad, para poder saber qué pasa
@@ -403,9 +419,8 @@ export default function ProfileScreen() {
   const myColor = memberColor(Math.max(0, myIndex));
   const role = household ? memberRole(profile, household.admin_id) : null;
   const inviteCode = profile.apartments.find(({ id }) => id === household?.id)?.invite_code;
-  // Proporción del mockup (1,23 de alto por ancho), sin pasar de media pantalla: en un móvil
-  // bajo (iPhone SE) la foto no se come la pantalla
-  const heroHeight = Math.min(Math.min(windowWidth, 430) * 1.23, windowHeight * 0.52);
+  // Proporción vertical con tope fijo para que mantenga siempre la forma sin comerse la pantalla
+  const heroHeight = Math.min(Math.min(windowWidth, 430) * HERO_ASPECT, HERO_MAX_HEIGHT);
 
   const goTo = (href: string) => {
     setMenuOpen(false);
@@ -504,25 +519,24 @@ export default function ProfileScreen() {
                 )}>
                 {({ width }) => (
                   <>
-                    <Text style={styles.jomLabel}>TU JOM</Text>
-                    {/* La dirección, debajo del título, como el mensaje del balance en Gastos */}
+                    <Text
+                      style={[styles.jomLabel, { maxWidth: Math.max(0, width - JOM_INSET * 2) }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}>
+                      {household.name}
+                    </Text>
+                    {/* La dirección, debajo del nombre de la casa */}
                     {household.address ? (
                       <Text
                         style={[
                           styles.jomAddress,
-                          { maxWidth: Math.max(0, width - JOM_INSET - JOM_NAME_WIDTH) },
+                          { maxWidth: Math.max(0, width - JOM_INSET * 2) },
                         ]}
                         numberOfLines={2}>
                         {household.address}
                       </Text>
                     ) : null}
-                    <Text
-                      style={[styles.jomName, { maxWidth: JOM_NAME_WIDTH }]}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.5}>
-                      {household.name}
-                    </Text>
                   </>
                 )}
               </NotchedCard>
@@ -534,17 +548,12 @@ export default function ProfileScreen() {
             )}
 
             {household ? (
-              <View style={styles.documents}>
-                <Text style={styles.sectionTitle}>DOCUMENTOS</Text>
-                <PillRow
-                  label="Contrato de alquiler"
-                  onPress={() => router.push('/documents' as Href)}
-                />
-                <PillRow
-                  label="Documentos legales"
-                  onPress={() => router.push('/documents' as Href)}
-                />
-              </View>
+              <PillRow
+                icon="file-document-outline"
+                label="Documentos"
+                large
+                onPress={() => router.push('/documents' as Href)}
+              />
             ) : null}
           </View>
         </View>
@@ -560,12 +569,13 @@ export default function ProfileScreen() {
         label="Menú del perfil"
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
         header={<SheetTitle title={profile.full_name} subtitle={profile.email || undefined} />}>
-        <ScrollView contentContainerStyle={styles.sheetList}>
+        <ScrollView contentContainerStyle={styles.sheetList} showsVerticalScrollIndicator={false}>
           <PillRow
             label="Editar perfil"
             onPress={() => {
               setMenuOpen(false);
               setNewName(profile.full_name);
+              setNewEmail(profile.email ?? '');
               setSelectedPhoto(null);
               setRemovePhoto(false);
               setEditError('');
@@ -651,11 +661,12 @@ export default function ProfileScreen() {
         </ScrollView>
       </BottomSheet>
 
-      {/* Modal para editar perfil (UT1016: Foto y Nombre) */}
+      {/* Modal para editar perfil (UT1016: Foto, Nombre y Correo) */}
       <Modal
         visible={editModalVisible}
         transparent
         animationType="fade"
+        aria-label="Editar perfil"
         onRequestClose={closeEditor}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
@@ -708,8 +719,24 @@ export default function ProfileScreen() {
               onChangeText={setNewName}
               placeholder="Introduce tu nombre"
               placeholderTextColor={C.border}
-              maxLength={60}
+              accessibilityLabel="Nombre"
+              maxLength={50}
               autoFocus
+            />
+
+            {/* Campo de correo electrónico */}
+            <Text style={[styles.inputLabel, styles.fieldSpacer]}>Correo electrónico</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={newEmail}
+              onChangeText={setNewEmail}
+              placeholder="Introduce tu correo electrónico"
+              placeholderTextColor={C.border}
+              accessibilityLabel="Correo electrónico"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={254}
             />
 
             {editError ? <Text style={styles.modalError}>{editError}</Text> : null}
@@ -786,13 +813,17 @@ function GlassPill({ children }: { children: ReactNode }) {
 // Fila en píldora del diseño (Documentos y menú ⋮), con el círculo › a la derecha: el mismo
 // círculo de cristal que las tarjetas de Tareas, que pasa a lima con el ratón encima o al pulsar
 function PillRow({
+  icon,
   label,
   onPress,
   danger,
+  large,
 }: {
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   label: string;
   onPress: () => void;
   danger?: boolean;
+  large?: boolean;
 }) {
   const [active] = useState(() => new Animated.Value(0));
   const animate = (value: number) =>
@@ -805,16 +836,30 @@ function PillRow({
   return (
     <HoverPressable
       accessibilityRole="button"
+      accessibilityLabel={icon ? label : undefined}
       onPress={onPress}
       onHoverIn={() => animate(1)}
       onHoverOut={() => animate(0)}
       onPressIn={() => animate(1)}
       onPressOut={() => animate(0)}
-      style={({ pressed }) => [styles.pillRow, pressed && styles.pressed]}>
-      <Text style={[styles.pillText, danger && { color: C.error }]} numberOfLines={1}>
+      style={({ pressed }) => [
+        styles.pillRow,
+        large && styles.pillRowLarge,
+        pressed && styles.pressed,
+      ]}>
+      {icon ? (
+        <MaterialCommunityIcons
+          name={icon}
+          size={large ? 22 : 20}
+          color={danger ? C.error : C.accent}
+        />
+      ) : null}
+      <Text
+        style={[styles.pillText, large && styles.pillTextLarge, danger && { color: C.error }]}
+        numberOfLines={1}>
         {label}
       </Text>
-      <GlassCircle glyph="chevron" size={30} active={active} />
+      <GlassCircle glyph="chevron" size={large ? 34 : 30} active={active} />
     </HoverPressable>
   );
 }
@@ -822,8 +867,8 @@ function PillRow({
 // El perfil mientras carga: la foto, el título, la tarjeta de la casa y las dos filas de
 // documentos, en gris
 function ProfileSkeleton() {
-  const { width, height } = useWindowDimensions();
-  const heroHeight = Math.min(Math.min(width, 430) * 1.23, height * 0.52);
+  const { width } = useWindowDimensions();
+  const heroHeight = Math.min(Math.min(width, 430) * HERO_ASPECT, HERO_MAX_HEIGHT);
   return (
     <View style={styles.screen}>
       <Skeleton label="Cargando perfil" style={styles.column}>
@@ -840,13 +885,8 @@ function ProfileSkeleton() {
             button={<SkeletonBlock style={styles.skeletonButton} />}>
             <SkeletonBlock style={styles.skeletonJomLabel} />
             <SkeletonBlock style={styles.skeletonJomAddress} />
-            <SkeletonBlock style={styles.skeletonJomName} />
           </NotchedCard>
-          <View style={styles.documents}>
-            <SkeletonBlock style={styles.skeletonSection} />
-            <SkeletonBlock style={styles.skeletonPill} />
-            <SkeletonBlock style={styles.skeletonPill} />
-          </View>
+          <SkeletonBlock style={styles.skeletonPill} />
         </View>
       </Skeleton>
     </View>
@@ -959,40 +999,22 @@ const styles = StyleSheet.create({
     marginTop: JOM_TOP,
     marginLeft: JOM_INSET,
     fontFamily: FONT,
-    fontSize: 24,
-    fontWeight: '500',
-    lineHeight: 34,
-    letterSpacing: -0.3,
+    fontSize: 34,
+    fontWeight: '600',
+    lineHeight: 40,
+    letterSpacing: -0.4,
     color: C.text,
   },
   jomAddress: {
+    marginTop: 4,
     marginLeft: JOM_INSET,
     fontFamily: FONT,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '300',
     lineHeight: 18,
     color: C.secondary,
   },
-  jomName: {
-    position: 'absolute',
-    top: 36,
-    right: JOM_INSET,
-    textAlign: 'right',
-    fontFamily: FONT,
-    fontSize: 36,
-    lineHeight: 44,
-    fontWeight: '300',
-    color: C.text,
-  },
 
-  documents: { gap: 14 },
-  sectionTitle: {
-    fontFamily: FONT,
-    fontSize: 24,
-    fontWeight: '400',
-    letterSpacing: -0.3,
-    color: C.text,
-  },
   pillRow: {
     minHeight: 46,
     flexDirection: 'row',
@@ -1005,7 +1027,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
   },
+  pillRowLarge: {
+    minHeight: 58,
+    paddingRight: 12,
+    borderRadius: 29,
+  },
   pillText: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  pillTextLarge: { fontSize: 17 },
   skeletonHero: {
     width: '100%',
     borderRadius: 0,
@@ -1016,23 +1044,14 @@ const styles = StyleSheet.create({
   skeletonSubtitle: { width: 220, height: 12, borderRadius: 6, marginTop: 12 },
   skeletonButton: { width: '100%', height: '100%', borderRadius: 18 },
   skeletonJomLabel: {
-    width: 110,
-    height: 20,
-    borderRadius: 10,
-    marginTop: JOM_TOP + 7,
+    width: 190,
+    height: 28,
+    borderRadius: 12,
+    marginTop: JOM_TOP + 6,
     marginLeft: JOM_INSET,
   },
-  skeletonJomAddress: { width: 130, marginTop: 12, marginLeft: JOM_INSET },
-  skeletonJomName: {
-    position: 'absolute',
-    top: JOM_TOP + 30,
-    right: JOM_INSET,
-    width: 110,
-    height: 30,
-    borderRadius: 10,
-  },
-  skeletonSection: { width: 150, height: 20, borderRadius: 10 },
-  skeletonPill: { height: 46, borderRadius: 23 },
+  skeletonJomAddress: { width: 210, marginTop: 12, marginLeft: JOM_INSET },
+  skeletonPill: { height: 58, borderRadius: 29 },
 
   // El marco, el asa y el arrastre son de BottomSheet; el menú tiene su fondo y su borde
   sheet: {
@@ -1100,6 +1119,7 @@ const styles = StyleSheet.create({
     color: C.text,
     marginBottom: 6,
   },
+  fieldSpacer: { marginTop: 14 },
   modalInput: {
     height: 44,
     paddingHorizontal: 18,

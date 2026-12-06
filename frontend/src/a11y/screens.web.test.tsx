@@ -8,6 +8,7 @@ import AvailabilityScreen from '@/app/availability';
 import Welcome from '@/app/index';
 import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import DocumentsScreen from '@/app/documents';
 import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
@@ -29,6 +30,7 @@ import {
   DEUDAS,
   diaDeHoy,
   DISPONIBILIDAD,
+  DOCUMENTOS,
   EVENTOS,
   gasto,
   hoy,
@@ -712,9 +714,9 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes de intercambio · 2',
+    esperar: 'Solicitudes recibidas · 1',
     pasos: async () => {
-      await screen.findByText('Cambio pendiente');
+      await screen.findByText('Solicitudes enviadas · 1');
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');
     },
@@ -777,9 +779,14 @@ const PANTALLAS: Pantalla[] = [
     respuestas: { '/tasks': TAREAS_DEL_PLAN },
     esperar: 'Regar las plantas',
     pasos: async () => {
-      await pulsar('Añadir tarea');
+      await pulsarEtiqueta('Añadir tarea');
       await esperarDialogo();
       await screen.findByText('Crear tarea');
+      await pulsarEtiqueta('Elegir icono');
+      await screen.findByLabelText('Bañera');
+      await pulsarEtiqueta('Bañera');
+      await pulsarEtiqueta('Categoría: Otras');
+      await screen.findByText('Limpieza');
     },
   },
   {
@@ -804,6 +811,39 @@ const PANTALLAS: Pantalla[] = [
       '/tasks/preferences': PREFERENCIAS_TAREAS,
     },
     esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Documentos',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: { '/documents': DOCUMENTOS },
+    esperar: 'Factura de luz',
+  },
+  {
+    nombre: 'Documentos · opciones',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: { '/documents': DOCUMENTOS },
+    esperar: 'Factura de luz',
+    pasos: async () => {
+      await pulsarEtiqueta('Opciones de Factura de luz');
+      await esperarDialogo();
+      await screen.findByText('Descargar');
+      await screen.findByText('Modificar');
+      await screen.findByText('Eliminar');
+    },
+  },
+  {
+    nombre: 'Documentos · nuevo documento',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: { '/documents': DOCUMENTOS },
+    esperar: 'Factura de luz',
+    pasos: async () => {
+      await pulsarEtiqueta('Añadir documento');
+      await esperarDialogo();
+      await screen.findByText('Nuevo documento');
+    },
   },
   {
     nombre: 'Preferencias · guardar',

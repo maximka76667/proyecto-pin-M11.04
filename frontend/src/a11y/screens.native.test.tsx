@@ -22,6 +22,7 @@ import type { TestInstance } from 'test-renderer';
 import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import DocumentsScreen from '@/app/documents';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
@@ -46,6 +47,7 @@ import {
   SOLICITUDES_INTERCAMBIO,
   TAREAS_RESPUESTAS,
   DEUDAS,
+  DOCUMENTOS,
   EVENTOS,
   MI_BALANCE,
   MIEMBROS,
@@ -236,6 +238,13 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Regar las plantas',
   },
   {
+    nombre: 'Documentos',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: { '/documents': DOCUMENTOS },
+    esperar: 'Factura de luz',
+  },
+  {
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
@@ -375,7 +384,7 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes de intercambio · 2',
+    esperar: 'Solicitudes recibidas · 1',
     pasos: async () => {
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');

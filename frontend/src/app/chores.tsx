@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
+  LayoutAnimation,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,15 +24,6 @@ import { SwapModal, formatSwapSlot } from '@/components/swap-modal';
 import { SwipeRow } from '@/components/swipe-row';
 import { WeekPicker } from '@/components/week-picker';
 import { CONFIRM_TRAIL, GREEN_TRAIL, REJECT_TRAIL } from '@/components/trail-fill';
-import {
-  TaskSheet,
-  sheetAssignments,
-  type SheetAction,
-  type SheetAssignment,
-  type SheetRow,
-} from '@/components/chore-sheet';
-import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
-import { TaskFormSheet, type ChoreCategory, type TaskFormTarget } from '@/components/chore-form';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
@@ -94,9 +86,6 @@ type Task = {
   title: string;
   description?: string | null;
   points?: number;
-  frequency?: string;
-  category?: ChoreCategory;
-  duration_minutes?: number;
   assignments: Assignment[];
 };
 type Row = { task: Task; assignment: Assignment };
@@ -185,41 +174,8 @@ export default function ChoresScreen() {
   const [showCompleted, setShowCompleted] = useState(false);
   // Al recargar arrastrando hacia abajo
   const [refreshing, setRefreshing] = useState(false);
-  // La hoja abierta: el id de la asignación, o «swap-<id>» para una solicitud de intercambio
-  const [sheetId, setSheetId] = useState<string | null>(null);
-  // Eliminar la tarea entera o solo una de sus asignaciones (desde la hoja)
-  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-  const [assignmentToDelete, setAssignmentToDelete] = useState<Row | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-
-  const confirmDelete = async () => {
-    if (deleting) return;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      if (assignmentToDelete) {
-        await api(
-          'DELETE',
-          `/tasks/assignments/${encodeURIComponent(assignmentToDelete.assignment.id)}`,
-        );
-        setAssignmentToDelete(null);
-        toast.show('Asignación eliminada. La tarea se conserva.');
-      } else if (taskToDelete) {
-        await api('DELETE', `/tasks/${encodeURIComponent(taskToDelete.id)}`);
-        setTaskToDelete(null);
-        toast.show('Tarea eliminada correctamente.');
-      }
-      await reloadTasks();
-    } catch (e) {
-      setDeleteError(errorMessage(e));
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  // Hoja de editar tarea (desde el detalle)
-  const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
+  // La tarjeta (tarea o solicitud) desplegada, de una en una
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Tras una acción o al recargar arrastrando: solo las tareas, sin tapar la lista con la carga
   const reloadTasks = async () => {
@@ -387,15 +343,9 @@ export default function ChoresScreen() {
   );
   const receivedSwaps = pendingSwaps.filter((request) => request.to_user_id === USER_ID);
   const sentSwaps = pendingSwaps.filter((request) => request.from_user_id === USER_ID);
-  // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes de intercambio»
+  // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes enviadas»
   // y no se repite en «Te toca a ti»
   const sentSwapAssignmentIds = new Set(sentSwaps.map((request) => request.from_assignment.id));
-  // En la lista, cada solicitud sale solo el día de MI tarea: la que me piden si la he recibido,
-  // la que ofrezco si la he enviado. El número del botón «Intercambios» sigue contándolas todas
-  const onSelectedDay = (assignment: SwapAssignment) =>
-    dateKey(assignment.due_date) === selectedDay;
-  const dayReceivedSwaps = receivedSwaps.filter((request) => onSelectedDay(request.to_assignment));
-  const daySentSwaps = sentSwaps.filter((request) => onSelectedDay(request.from_assignment));
 
   // Las tareas del día, agrupadas por quién tiene que hacer algo ahora
   const withKind = dayRows.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
@@ -415,21 +365,59 @@ export default function ChoresScreen() {
     .filter(({ kind }) => kind === 'mineDone' || kind === 'otherDone')
     .map(({ row }) => row);
 
+  // Al llegar desde un aviso de una tarea, la asignación que más te importa de esa tarea empieza
+  // desplegada: la que te toca verificar, luego la tuya pendiente, luego cualquiera sin terminar
+  const linkedId = (() => {
+    if (!taskId || expandedId) return null;
+    const ofTask = rows.filter(({ task }) => task.id === taskId);
+    const kinds = ofTask.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
+    const pick =
+      kinds.find(({ kind }) => kind === 'toVerify') ??
+      kinds.find(({ kind }) => kind === 'mine') ??
+      kinds.find(({ kind }) => kind !== 'mineDone' && kind !== 'otherDone') ??
+      kinds[0];
+    return pick?.row.assignment.id ?? null;
+  })();
+  const openId = expandedId ?? linkedId;
+
+  // Abre o cierra una tarjeta en su sitio, con una transición suave
+  const toggleExpanded = (id: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (taskId) router.setParams({ taskId: undefined });
+    setExpandedId((current) => (current === id || (!current && linkedId === id) ? null : id));
+  };
+
   // Una fila de la lista. Las mías por hacer se marcan como hechas deslizando a la derecha y se
   // piden cambiar a la izquierda (si no hay ya una solicitud), y las que me toca verificar se
   // confirman a la derecha y se rechazan a la izquierda
   const renderRow = (row: Row, hint = false) => {
     const kind = taskKind(row.assignment, USER_ID);
-    // Tocarla abre su hoja, con las mismas acciones que los gestos (RNF-02, hallazgo 18; WCAG
-    // 2.5.1). Deslizar sigue funcionando igual
+    // Lo mismo que los gestos, con botones: verificar sin deslizar (RNF-02, hallazgo 18;
+    // WCAG 2.5.1). Deslizar sigue funcionando igual
+    const actions: PillAction[] | undefined =
+      kind === 'toVerify'
+        ? [
+            { label: 'Confirmar', onPress: () => void approve(row) },
+            {
+              label: 'Rechazar',
+              secondary: true,
+              onPress: () => {
+                setRejectError('');
+                setRejecting(row);
+              },
+            },
+          ]
+        : undefined;
     const pill = (
       <TaskPill
         assignment={row.assignment}
         task={row.task}
         names={names}
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
-        swapPending={sentSwapAssignmentIds.has(row.assignment.id)}
-        onOpen={() => setSheetId(row.assignment.id)}
+        expanded={openId === row.assignment.id}
+        onToggle={() => toggleExpanded(row.assignment.id)}
+        actions={actions}
+        disabled={busy}
       />
     );
     if (kind === 'mine') {
@@ -485,72 +473,6 @@ export default function ChoresScreen() {
     return <View key={row.assignment.id}>{pill}</View>;
   };
 
-  // Lo que enseña la hoja abierta. Cada acción cierra la hoja y hace lo mismo que su gesto
-  // Al llegar desde un aviso de una tarea, la asignación que más te importa de esa tarea: la que
-  // te toca verificar, luego la tuya pendiente, luego cualquiera sin terminar
-  const linkedId = (() => {
-    if (!taskId || sheetId) return null;
-    const ofTask = rows.filter(({ task }) => task.id === taskId);
-    const kinds = ofTask.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
-    const pick =
-      kinds.find(({ kind }) => kind === 'toVerify') ??
-      kinds.find(({ kind }) => kind === 'mine') ??
-      kinds.find(({ kind }) => kind !== 'mineDone' && kind !== 'otherDone') ??
-      kinds[0];
-    return pick?.row.assignment.id ?? null;
-  })();
-  const openId = sheetId ?? linkedId;
-  const sheetRow = rows.find(({ assignment }) => assignment.id === openId) ?? null;
-  // Si tengo una solicitud de intercambio pendiente para esta tarea, se puede cancelar desde aquí
-  const sheetSentSwap = sheetRow
-    ? sentSwaps.find((request) => request.from_assignment.id === sheetRow.assignment.id)
-    : undefined;
-  const sheetSwap = sheetId?.startsWith('swap-')
-    ? (pendingSwaps.find((request) => `swap-${request.id}` === sheetId) ?? null)
-    : null;
-  const closeSheet = () => {
-    setSheetId(null);
-    if (taskId) router.setParams({ taskId: undefined });
-  };
-  const then = (action: () => void) => () => {
-    closeSheet();
-    action();
-  };
-  const sheet = sheetRow
-    ? taskSheet(sheetRow, names, {
-        markDone: then(() => void markDone(sheetRow)),
-        requestSwap: then(() => setSwapTarget(sheetRow)),
-        approve: then(() => void approve(sheetRow)),
-        reject: then(() => {
-          setRejectError('');
-          setRejecting(sheetRow);
-        }),
-        edit: then(() => setFormTarget({ mode: 'edit', taskId: sheetRow.task.id })),
-        deleteTask: then(() => {
-          setDeleteError('');
-          setTaskToDelete(sheetRow.task);
-        }),
-        deleteAssignment: (assignmentId) => {
-          const assignment = sheetRow.task.assignments.find(({ id }) => id === assignmentId);
-          if (!assignment) return;
-          closeSheet();
-          setDeleteError('');
-          setAssignmentToDelete({ task: sheetRow.task, assignment });
-        },
-        cancelSwap: sheetSentSwap
-          ? then(() => void respondSwap(sheetSentSwap, 'cancel'))
-          : undefined,
-        busy,
-      })
-    : sheetSwap
-      ? swapSheet(sheetSwap, {
-          accept: then(() => void respondSwap(sheetSwap, 'accept')),
-          reject: then(() => void respondSwap(sheetSwap, 'reject')),
-          cancel: then(() => void respondSwap(sheetSwap, 'cancel')),
-          busy,
-        })
-      : null;
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -566,31 +488,7 @@ export default function ChoresScreen() {
           />
         }>
         <View style={styles.header}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>TAREAS</Text>
-            {/* Las solicitudes y el historial de intercambios; el número, las que esperan respuesta */}
-            <HoverPressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                receivedSwaps.length > 0
-                  ? `Intercambios, ${receivedSwaps.length} por responder`
-                  : 'Intercambios'
-              }
-              onPress={() => router.push('/chores/swaps')}
-              style={({ pressed, hovered }) => [
-                styles.swapsButton,
-                hovered && styles.swapsButtonHover,
-                pressed && styles.pressed,
-              ]}>
-              <MaterialCommunityIcons name="swap-horizontal" size={18} color={C.text} />
-              <Text style={styles.swapsButtonText}>Intercambios</Text>
-              {receivedSwaps.length > 0 ? (
-                <View style={styles.swapsBadge}>
-                  <Text style={styles.swapsBadgeText}>{receivedSwaps.length}</Text>
-                </View>
-              ) : null}
-            </HoverPressable>
-          </View>
+          <Text style={styles.title}>TAREAS</Text>
           <Text style={styles.subtitle}>Revisa las labores pendientes</Text>
         </View>
 
@@ -609,16 +507,12 @@ export default function ChoresScreen() {
               {toDo.map((row, index) => renderRow(row, index === 0))}
             </TaskSection>
           ) : null}
-          {/* Las recibidas (por confirmar) y las enviadas (pendientes), en un solo bloque;
-              primero las que esperan mi respuesta */}
-          {dayReceivedSwaps.length + daySentSwaps.length > 0 ? (
-            <TaskSection
-              title="Solicitudes de intercambio"
-              count={dayReceivedSwaps.length + daySentSwaps.length}>
-              {/* Se deslizan como las tareas: la recibida se acepta a la derecha y se rechaza a
-                  la izquierda; la enviada se cancela a la izquierda. Tocarla abre su hoja con
-                  los mismos botones */}
-              {dayReceivedSwaps.map((request) => (
+          {/* Solicitudes recibidas (por responder) y enviadas (pendientes). Se deslizan como las
+              tareas: la recibida se acepta a la derecha y se rechaza a la izquierda; la enviada se
+              cancela a la izquierda. Tocarla despliega el detalle con los mismos botones */}
+          {receivedSwaps.length > 0 ? (
+            <TaskSection title="Solicitudes recibidas" count={receivedSwaps.length}>
+              {receivedSwaps.map((request) => (
                 <SwipeRow
                   key={request.id}
                   disabled={busy}
@@ -638,11 +532,19 @@ export default function ChoresScreen() {
                   <SwapPill
                     direction="received"
                     request={request}
-                    onOpen={() => setSheetId(`swap-${request.id}`)}
+                    expanded={openId === `swap-${request.id}`}
+                    onToggle={() => toggleExpanded(`swap-${request.id}`)}
+                    onAccept={() => void respondSwap(request, 'accept')}
+                    onReject={() => void respondSwap(request, 'reject')}
+                    disabled={busy}
                   />
                 </SwipeRow>
               ))}
-              {daySentSwaps.map((request) => (
+            </TaskSection>
+          ) : null}
+          {sentSwaps.length > 0 ? (
+            <TaskSection title="Solicitudes enviadas" count={sentSwaps.length}>
+              {sentSwaps.map((request) => (
                 <SwipeRow
                   key={request.id}
                   disabled={busy}
@@ -655,7 +557,8 @@ export default function ChoresScreen() {
                   <SwapPill
                     direction="sent"
                     request={request}
-                    onOpen={() => setSheetId(`swap-${request.id}`)}
+                    expanded={openId === `swap-${request.id}`}
+                    onToggle={() => toggleExpanded(`swap-${request.id}`)}
                   />
                 </SwipeRow>
               ))}
@@ -717,41 +620,6 @@ export default function ChoresScreen() {
         {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 28) */}
         <BottomNavSpacer overlap={50} />
       </ScrollView>
-      <TaskSheet
-        visible={sheet !== null}
-        onClose={closeSheet}
-        label={sheet?.label ?? 'Tarea'}
-        eyebrow={sheet?.eyebrow ?? ''}
-        title={sheet?.title ?? ''}
-        meta={sheet?.meta}
-        points={sheet?.points}
-        category={sheet?.category}
-        icon={sheet?.icon}
-        rows={sheet?.rows ?? []}
-        assignments={sheet?.assignments}
-        actions={sheet?.actions ?? []}
-      />
-      <DeleteChoreDialog
-        visible={taskToDelete !== null || assignmentToDelete !== null}
-        chore={assignmentToDelete?.task ?? taskToDelete}
-        assignmentDescription={
-          assignmentToDelete
-            ? `${assignmentToDelete.assignment.user.full_name} · ${formatDay(assignmentToDelete.assignment.due_date)}${
-                assignmentToDelete.assignment.due_time
-                  ? ` · ${assignmentToDelete.assignment.due_time.slice(0, 5)}`
-                  : ''
-              }`
-            : undefined
-        }
-        deleting={deleting}
-        error={deleteError}
-        onCancel={() => {
-          if (deleting) return;
-          setTaskToDelete(null);
-          setAssignmentToDelete(null);
-        }}
-        onConfirm={() => void confirmDelete()}
-      />
       <RejectModal
         // Una por tarea, para que el motivo empiece vacío cada vez (prefijo propio para no
         // compartir la clave 'closed' con SwapModal cuando ambos están cerrados)
@@ -776,15 +644,6 @@ export default function ChoresScreen() {
         onRequested={(recipientName) => {
           setSwapTarget(null);
           toast.show(`El cambio se ha solicitado correctamente a ${recipientName}.`);
-          void reloadTasks();
-        }}
-      />
-      <TaskFormSheet
-        target={formTarget}
-        onClose={() => setFormTarget(null)}
-        onSaved={() => {
-          setFormTarget(null);
-          toast.show('Tarea actualizada correctamente.');
           void reloadTasks();
         }}
       />
@@ -954,30 +813,28 @@ function taskKind(assignment: Assignment, me: string): TaskKind {
 
 const firstName = (fullName: string) => fullName.split(' ')[0];
 
-const FREQUENCY_LABELS: Record<string, string> = {
-  none: 'Una vez',
-  daily: 'Diaria',
-  weekly: 'Semanal',
-  biweekly: 'Cada 2 semanas',
-  monthly: 'Mensual',
-};
+// Un botón de la tarjeta abierta que hace lo mismo que un gesto
+type PillAction = { label: string; onPress: () => void; secondary?: boolean };
 
-// Una tarea de la lista: tocarla abre su hoja con los detalles y las acciones
+// Una tarea de la lista: tocarla despliega en pequeño la descripción, la hora y los puntos
 function TaskPill({
   assignment,
   task,
   names,
   dueToday,
-  swapPending,
-  onOpen,
+  expanded,
+  onToggle,
+  actions,
+  disabled,
 }: {
   assignment: Assignment;
   task: Task;
   names: Map<string, string>;
   dueToday: boolean;
-  // Ya pedí cambiarla y nadie ha respondido
-  swapPending?: boolean;
-  onOpen: () => void;
+  expanded: boolean;
+  onToggle: () => void;
+  actions?: PillAction[];
+  disabled?: boolean;
 }) {
   const kind = taskKind(assignment, USER_ID);
   const owner = firstName(assignment.user.full_name);
@@ -1035,27 +892,36 @@ function TaskPill({
       labelText: owner,
     },
   };
-  const look =
-    kind === 'mine' && swapPending
-      ? { ...looks.mine, labelText: 'Cambio pendiente', chip: styles.chipOther }
-      : looks[kind];
+  const look = looks[kind];
   const done = kind === 'mineDone' || kind === 'otherDone';
+  const description = task.description?.trim();
+  const facts = [
+    assignment.due_time ? assignment.due_time.slice(0, 5) : null,
+    typeof task.points === 'number' ? `${task.points} pts` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 
+  // El marco de la tarjeta no es un botón: solo lo es la cabecera. Los detalles (y sus botones)
+  // van al lado, dentro del mismo marco, y no dentro del botón (RNF-02, hallazgo 17)
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onOpen}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.taskPill,
         look.pill,
         look.chip && styles.taskPillWithChip,
         look.dim && styles.taskPillDim,
+        expanded && styles.taskPillExpanded,
         // Brillan mis tareas de hoy que aún no he hecho
         kind === 'mine' && dueToday && LIME_GLOW,
-        pressed && styles.pressed,
       ]}>
-      <View style={styles.taskTop}>
-        <Text numberOfLines={1} style={[styles.taskText, look.text]}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={expanded}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.taskTop, pressed && styles.pressed]}>
+        <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, look.text]}>
           {task.title}
         </Text>
         {/* La etiqueta y la flecha, juntas y centradas entre sí */}
@@ -1071,16 +937,46 @@ function TaskPill({
               {look.labelText}
             </Text>
           )}
-          {/* Indica que al tocarla se abre su hoja */}
+          {/* Indica que la tarea se puede desplegar (y plegar) tocándola */}
           <MaterialCommunityIcons
-            name="chevron-right"
+            name={expanded ? 'chevron-up' : 'chevron-down'}
             size={20}
             color={done ? C.secondary : C.onPrimary}
             style={styles.taskChevron}
           />
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.taskDetails}>
+          {description ? <Text style={[styles.detailText, detailColor]}>{description}</Text> : null}
+          {facts ? <Text style={[styles.detailText, detailColor]}>{facts}</Text> : null}
+          {actions?.length ? (
+            <View style={styles.detailActions}>
+              {actions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={action.onPress}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    action.secondary && styles.detailButtonSecondary,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.detailButtonText,
+                      action.secondary && styles.detailButtonTextSecondary,
+                    ]}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -1107,255 +1003,98 @@ function TasksSkeleton() {
 }
 
 // Solicitud de intercambio pendiente (recibida o enviada), con el mismo aspecto de píldora
+// desplegable: enviada en azul con el nombre en coral; recibida al revés, coral con nombre en azul
 function SwapPill({
   direction,
   request,
-  onOpen,
+  expanded,
+  onToggle,
+  onAccept,
+  onReject,
+  disabled,
 }: {
   direction: 'received' | 'sent';
   request: SwapRequest;
-  onOpen: () => void;
+  expanded: boolean;
+  onToggle: () => void;
+  onAccept?: () => void;
+  onReject?: () => void;
+  disabled?: boolean;
 }) {
   const received = direction === 'received';
+  const otherName = firstName(received ? request.from_user.full_name : request.to_user.full_name);
+  const summary = received
+    ? `${request.from_user.full_name} te ofrece ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de tu ${request.to_assignment.task.title} (${formatSwapSlot(request.to_assignment)}).`
+    : `Ofreces ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de ${request.to_assignment.task.title} de ${request.to_user.full_name} (${formatSwapSlot(request.to_assignment)}).`;
+
+  const actions: PillAction[] = received
+    ? [
+        ...(onAccept ? [{ label: 'Aceptar cambio', onPress: onAccept }] : []),
+        ...(onReject ? [{ label: 'Rechazar cambio', secondary: true, onPress: onReject }] : []),
+      ]
+    : [];
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onOpen}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.taskPill,
-        received ? styles.taskPillOther : styles.taskPillPending,
+        received ? styles.taskPillSwapReceived : styles.taskPillSwapSent,
         styles.taskPillWithChip,
-        pressed && styles.pressed,
+        expanded && styles.taskPillExpanded,
       ]}>
-      <View style={styles.taskTop}>
-        <Text numberOfLines={1} style={[styles.taskText, styles.taskTextPending]}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={expanded}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.taskTop, pressed && styles.pressed]}>
+        <Text numberOfLines={expanded ? 2 : 1} style={[styles.taskText, styles.taskTextPending]}>
           {`${request.from_assignment.task.title} ⇄ ${request.to_assignment.task.title}`}
         </Text>
         <View style={styles.taskTrailing}>
-          <View style={[styles.chip, received ? styles.chipMine : styles.chipOther]}>
+          <View style={[styles.chip, received ? styles.chipSwapReceived : styles.chipSwapSent]}>
             <Text style={styles.chipText} numberOfLines={1}>
-              {received ? 'Confirmar cambio' : 'Cambio pendiente'}
+              {otherName}
             </Text>
           </View>
           <MaterialCommunityIcons
-            name="chevron-right"
+            name={expanded ? 'chevron-up' : 'chevron-down'}
             size={20}
             color={C.onPrimary}
             style={styles.taskChevron}
           />
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.taskDetails}>
+          <Text style={[styles.detailText, styles.detailOnColor]}>{summary}</Text>
+          {actions.length ? (
+            <View style={styles.detailActions}>
+              {actions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={action.onPress}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    action.secondary && styles.detailButtonSecondary,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.detailButtonText,
+                      action.secondary && styles.detailButtonTextSecondary,
+                    ]}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
-}
-
-// Lo que enseña la hoja abierta (ver TaskSheet)
-type SheetContent = {
-  label: string;
-  eyebrow: string;
-  title: string;
-  meta?: string;
-  points?: number;
-  category?: ChoreCategory;
-  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
-  rows: SheetRow[];
-  assignments?: SheetAssignment[];
-  actions: SheetAction[];
-};
-
-// "lunes 8 de diciembre", sin que la zona horaria cambie el día
-function formatDay(dueDate: string) {
-  const [year, month, day] = dueDate.slice(0, 10).split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-}
-
-// "09:30 a 10:00", o solo la hora si no se sabe cuánto dura
-function formatSlot(dueTime: string | null, minutes?: number) {
-  if (!dueTime) return null;
-  const start = dueTime.slice(0, 5);
-  if (!minutes) return start;
-  const [hours, mins] = start.split(':').map(Number);
-  const end = hours * 60 + mins + minutes;
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${start} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
-}
-
-function taskSheet(
-  { task, assignment }: Row,
-  names: Map<string, string>,
-  on: {
-    markDone: () => void;
-    requestSwap: () => void;
-    approve: () => void;
-    reject: () => void;
-    edit: () => void;
-    deleteTask: () => void;
-    deleteAssignment: (assignmentId: string) => void;
-    // Solo si hay una solicitud de intercambio pendiente para esta tarea
-    cancelSwap?: () => void;
-    busy: boolean;
-  },
-): SheetContent {
-  const kind = taskKind(assignment, USER_ID);
-  const owner = assignment.user.full_name;
-  const verifierName = assignment.verifier_id ? names.get(assignment.verifier_id) : undefined;
-  const verifier = verifierName ?? 'otra persona';
-  const states: Record<TaskKind, string> = {
-    mine: 'Te toca hacerla. También puedes deslizarla a la derecha en la lista.',
-    other: `Le toca a ${firstName(owner)}.`,
-    mineVerifying: `Hecha. Esperando a que la verifique ${verifier}.`,
-    toVerify: `${firstName(owner)} la ha hecho y te toca verificarla.`,
-    otherVerifying: `${firstName(owner)} la ha hecho y la verifica ${verifier}.`,
-    mineDone: 'Completada.',
-    otherDone: `La completó ${firstName(owner)}.`,
-  };
-  const slot = formatSlot(assignment.due_time, task.duration_minutes);
-  const points = typeof task.points === 'number' ? task.points : undefined;
-
-  // Lo que tienen todas las tareas, sea de quien sea
-  const common: SheetAction[] = [
-    { icon: 'pencil-outline', label: 'Editar tarea', onPress: on.edit },
-    {
-      icon: 'trash-can-outline',
-      label: 'Eliminar tarea',
-      destructive: true,
-      onPress: on.deleteTask,
-    },
-  ];
-  const own: SheetAction[] =
-    kind === 'mine'
-      ? [
-          {
-            icon: 'check-circle-outline',
-            label:
-              points !== undefined ? `Marcar como hecha (+${points} pts)` : 'Marcar como hecha',
-            onPress: on.markDone,
-            disabled: on.busy,
-          },
-          on.cancelSwap
-            ? {
-                icon: 'close-circle-outline',
-                label: 'Cancelar solicitud de intercambio',
-                destructive: true,
-                onPress: on.cancelSwap,
-                disabled: on.busy,
-              }
-            : { icon: 'swap-horizontal', label: 'Solicitar cambio', onPress: on.requestSwap },
-        ]
-      : kind === 'toVerify'
-        ? [
-            {
-              icon: 'check-circle-outline',
-              label: 'Confirmar',
-              onPress: on.approve,
-              disabled: on.busy,
-            },
-            {
-              icon: 'close-circle-outline',
-              label: 'Rechazar',
-              destructive: true,
-              onPress: on.reject,
-              disabled: on.busy,
-            },
-          ]
-        : [];
-  const actions = [...own, ...common];
-
-  return {
-    label: 'Resumen de la tarea',
-    eyebrow: kind === 'toVerify' ? 'TAREA · POR VERIFICAR' : 'TAREA',
-    title: task.title,
-    meta: [
-      task.frequency ? FREQUENCY_LABELS[task.frequency] : null,
-      task.duration_minutes ? `${task.duration_minutes} min` : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    points,
-    category: task.category,
-    rows: [
-      { label: 'Quién', value: assignment.user_id === USER_ID ? 'Tú' : owner },
-      {
-        label: 'Cuándo',
-        value: slot ? `${formatDay(assignment.due_date)}, ${slot}` : formatDay(assignment.due_date),
-      },
-      { label: 'Estado', value: states[kind] },
-      // Te la devolvieron al verificarla: el motivo, para saber qué rehacer
-      ...(kind === 'mine' && assignment.rejection_reason
-        ? [{ label: 'Motivo del rechazo', value: assignment.rejection_reason, error: true }]
-        : []),
-      {
-        label: 'Descripción',
-        value: task.description?.trim() ? task.description : 'Sin descripción',
-      },
-    ],
-    // Todas las asignaciones de la tarea (no solo esta), cada una con su papelera
-    assignments: sheetAssignments(task.assignments, task.duration_minutes, (item) =>
-      on.deleteAssignment(item.id),
-    ),
-    actions,
-  };
-}
-
-function swapSheet(
-  request: SwapRequest,
-  on: { accept: () => void; reject: () => void; cancel: () => void; busy: boolean },
-): SheetContent {
-  const received = request.to_user_id === USER_ID;
-  const offered = `${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)})`;
-  const wanted = `${request.to_assignment.task.title} (${formatSwapSlot(request.to_assignment)})`;
-  return {
-    label: 'Solicitud de intercambio',
-    eyebrow: received ? 'INTERCAMBIO · RECIBIDO' : 'INTERCAMBIO · ENVIADO',
-    title: `${request.from_assignment.task.title} ⇄ ${request.to_assignment.task.title}`,
-    meta: received
-      ? `Te lo pide ${request.from_user.full_name}`
-      : `Se lo has pedido a ${request.to_user.full_name}`,
-    icon: 'swap-horizontal',
-    rows: [
-      ...(received
-        ? [
-            { label: `${firstName(request.from_user.full_name)} te ofrece`, value: offered },
-            { label: 'A cambio de tu', value: wanted },
-          ]
-        : [
-            { label: 'Ofreces', value: offered },
-            { label: `A cambio de la de ${firstName(request.to_user.full_name)}`, value: wanted },
-          ]),
-      ...(request.ignore_calendar
-        ? [{ label: 'Calendario', value: 'Ignorado: no se mira si estáis ocupados' }]
-        : []),
-    ],
-    actions: received
-      ? [
-          {
-            icon: 'check-circle-outline',
-            label: 'Aceptar cambio',
-            onPress: on.accept,
-            disabled: on.busy,
-          },
-          {
-            icon: 'close-circle-outline',
-            label: 'Rechazar cambio',
-            destructive: true,
-            onPress: on.reject,
-            disabled: on.busy,
-          },
-        ]
-      : [
-          {
-            icon: 'close-circle-outline',
-            label: 'Cancelar solicitud',
-            destructive: true,
-            onPress: on.cancel,
-            disabled: on.busy,
-          },
-        ],
-  };
 }
 
 // Enlace a otra pantalla. Al pasar el ratón por encima (o al pulsarlo, en el móvil) la tarjeta se
@@ -1432,45 +1171,6 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { minHeight: 85, justifyContent: 'center' },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  swapsButton: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.surface,
-  },
-  swapsButtonHover: { borderColor: C.text },
-  swapsButtonText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.text },
-  swapsBadge: {
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
-    backgroundColor: C.accent,
-  },
-  // El número ocupa toda la altura del círculo (línea de 20 = alto del círculo) y se centra en
-  // ella: con Aspekta, una línea más baja que el círculo dejaba el número desplazado
-  swapsBadgeText: {
-    height: 20,
-    fontFamily: FONT,
-    fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 20,
-    includeFontPadding: false,
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    color: C.onPrimary,
-  },
   title: {
     fontFamily: FONT,
     fontSize: 50,
@@ -1532,15 +1232,41 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  taskPillExpanded: { paddingBottom: 14 },
   // La etiqueta y la flecha: una fila con las dos centradas
   taskTrailing: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
   taskChevron: { opacity: 0.7 },
+  // Lo que se ve al desplegar la tarea
+  taskDetails: { gap: 6 },
+  // Botones de la tarjeta desplegada. 44 de alto: zona táctil mínima
+  detailActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  detailButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: C.background,
+  },
+  detailButtonSecondary: {
+    borderWidth: 1,
+    borderColor: C.background,
+    backgroundColor: 'transparent',
+  },
+  detailButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '600', color: C.text },
+  detailButtonTextSecondary: { color: TextOnColor.strong },
+  detailText: { fontFamily: FONT, fontSize: 13, fontWeight: '300', lineHeight: 18 },
+  detailOnColor: { color: TextOnColor.strong },
+  detailOnDone: { color: C.secondary },
   // Mía: verde
   taskPillPending: { backgroundColor: C.accent },
   // Ya completada: solo el contorno gris, sin relleno, como en el diseño
   taskPillDone: { backgroundColor: 'transparent', borderColor: C.border },
   // De otra persona: rosa
   taskPillOther: { backgroundColor: OTHER_FILL },
+  // Solicitudes de intercambio: enviada en azul, recibida en coral
+  taskPillSwapSent: { backgroundColor: ChoreColors.swapSent },
+  taskPillSwapReceived: { backgroundColor: ChoreColors.swapReceived },
   // Con una etiqueta de estado dentro: menos relleno a la derecha, para que quede equilibrada
   // Esperando verificación de otra persona y sin que me toque a mí: más apagada
   taskPillDim: { opacity: 0.7 },
@@ -1558,6 +1284,9 @@ const styles = StyleSheet.create({
   chipOther: { backgroundColor: OTHER_FILL },
   chipMine: { backgroundColor: C.accent },
   chipOtherDeep: { backgroundColor: OTHER_DEEP },
+  // Etiqueta del nombre en los intercambios: color contrario al de la píldora
+  chipSwapSent: { backgroundColor: ChoreColors.swapReceived },
+  chipSwapReceived: { backgroundColor: ChoreColors.swapSent },
   taskText: { flex: 1, fontFamily: FONT, fontSize: 16, fontWeight: '400' },
   taskTextPending: { color: C.onPrimary },
   // Hecha pero sin verificar todavía: tachada, pero con el texto oscuro (no gris) y con su color

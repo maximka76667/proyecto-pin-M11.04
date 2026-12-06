@@ -4,19 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, BACK_IN_ROW } from '@/components/back-button';
+import { AssignModal, type ManualAssignmentPick } from '@/components/assign-modal';
+import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
-import { TimeField } from '@/components/time-field';
 import { Toast, useToast } from '@/components/toast';
+import { WeekBar } from '@/components/week-picker';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Theme, ToastColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
-import { normalizeTime, toMinutes } from '@/lib/availability';
+import { toMinutes } from '@/lib/availability';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -42,13 +43,8 @@ type WeekPlan = {
   points: { user_id: string; user_name: string; before: number; after: number }[];
 };
 
-// Una fila de la propuesta con la hora tal como se está escribiendo
-type EditableItem = PlannedItem & { timeText: string };
-
 // POST /tasks/plan/validate: los problemas de cada asignación, en el mismo orden que se envían
 type ValidationResponse = { valid: boolean; items: { index: number; issues: string[] }[] };
-
-const TIME_FORMAT_ERROR = 'Usa el formato HH:mm (por ejemplo 09:30)';
 
 function toDate(date: string) {
   const [year, month, day] = date.split('-').map(Number);
@@ -61,28 +57,11 @@ function dayTitle(date: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// "Del lunes 16 al domingo 22 de noviembre"
-function weekLabel(from: string, to: string) {
-  const start = toDate(from).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
-  const end = toDate(to).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  return `Del ${start} al ${end}`;
-}
-
-function endTime(item: EditableItem, time: string) {
-  const end = toMinutes(time) + item.duration_minutes;
+function endTime(item: PlannedItem) {
+  const end = toMinutes(item.time) + item.duration_minutes;
   const hours = String(Math.floor(end / 60)).padStart(2, '0');
   const minutes = String(end % 60).padStart(2, '0');
   return `${hours}:${minutes}`;
-}
-
-// La hora normalizada, o null si no es una hora válida para una tarea ("24:00" no lo es)
-function validTime(text: string) {
-  const time = normalizeTime(text);
-  return time && time !== '24:00' ? time : null;
 }
 
 function initialOf(name: string) {
@@ -110,8 +89,8 @@ function mondayOf(key: string) {
   return startOfWeek(new Date(year, month - 1, day));
 }
 
-// Encima del reparto: la semana que se reparte, con flechas para cambiarla. No se puede ir a
-// una semana que ya ha pasado
+// Encima del reparto: la misma barra de semana que en Tareas y Calendario, con el subtítulo
+// de la semana debajo. No se puede ir a una semana que ya ha pasado
 function WeekStepper({
   weekStart,
   onChange,
@@ -130,39 +109,15 @@ function WeekStepper({
       : weeksAhead === 1
         ? 'Semana que viene'
         : `Dentro de ${weeksAhead} semanas`;
-  const arrow = (amount: -1 | 1) => {
-    const enabled = !disabled && (amount === 1 || canGoBack);
-    return (
-      <HoverPressable
-        accessibilityRole="button"
-        accessibilityLabel={amount === 1 ? 'Semana siguiente' : 'Semana anterior'}
-        disabled={!enabled}
-        hitSlop={6}
-        onPress={() => onChange(amount)}
-        style={({ pressed, hovered }) => [
-          styles.weekArrow,
-          hovered && enabled && styles.weekArrowHover,
-          !enabled && styles.weekArrowDisabled,
-          pressed && styles.pressed,
-        ]}>
-        <MaterialCommunityIcons
-          name={amount === 1 ? 'chevron-right' : 'chevron-left'}
-          size={22}
-          color={C.text}
-        />
-      </HoverPressable>
-    );
-  };
   return (
     <View style={styles.weekStepper}>
-      {arrow(-1)}
-      <View style={styles.weekText}>
-        <Text style={[styles.subtitle, styles.centered]} numberOfLines={2}>
-          {weekLabel(dateKey(weekStart), dateKey(addDays(weekStart, 6)))}
-        </Text>
-        <Text style={[styles.hint, styles.centered]}>{caption}</Text>
-      </View>
-      {arrow(1)}
+      <WeekBar
+        weekStart={weekStart}
+        onChangeWeek={onChange}
+        canGoBack={canGoBack}
+        disabled={disabled}
+      />
+      <Text style={[styles.hint, styles.centered]}>{caption}</Text>
     </View>
   );
 }
@@ -177,7 +132,9 @@ export default function PlanScreen() {
   });
   const weekKey = dateKey(weekStart);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
-  const [items, setItems] = useState<EditableItem[]>([]);
+  const [items, setItems] = useState<PlannedItem[]>([]);
+  // Índice de la asignación que se está editando en el modal manual
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [validated, setValidated] = useState<{
     signature: string;
     result: ValidationResponse;
@@ -192,6 +149,8 @@ export default function PlanScreen() {
   // «Repartir ignorando el calendario»: no mira la disponibilidad ni Google Calendar, pero
   // el servidor sigue sin dejar solapar tareas ya asignadas
   const [ignoreCalendar, setIgnoreCalendar] = useState(false);
+  // Si al editar manualmente una asignación se activó «Ignorar el calendario»
+  const [manualIgnoreCalendar, setManualIgnoreCalendar] = useState(false);
   const toast = useToast();
 
   useFocusEffect(
@@ -202,12 +161,13 @@ export default function PlanScreen() {
       setRefreshing(true);
       setError('');
       setValidated(null);
+      setManualIgnoreCalendar(false);
       const query = `apartment_id=${encodeURIComponent(APARTMENT_ID)}&week_start=${weekKey}${ignoreCalendar ? '&ignore_calendar=true' : ''}`;
       void (api('GET', `/tasks/plan/preview?${query}`) as Promise<WeekPlan>)
         .then((result) => {
           if (!active) return;
           setPlan(result);
-          setItems(result.assignments.map((item) => ({ ...item, timeText: item.time })));
+          setItems(result.assignments);
         })
         .catch((e) => {
           if (active) setError(errorMessage(e));
@@ -226,26 +186,21 @@ export default function PlanScreen() {
     }, [ignoreCalendar, reloadKey, weekKey]),
   );
 
-  // Errores de formato que se ven sin preguntar al servidor
-  const localErrors = items.map((item) => (validTime(item.timeText) ? null : TIME_FORMAT_ERROR));
-  const allFormatsValid = localErrors.every((message) => message === null);
+  const effectiveIgnoreCalendar = ignoreCalendar || manualIgnoreCalendar;
 
   // Lo que se envía al servidor; cambia cada vez que se edita algo
-  const signature = allFormatsValid
-    ? JSON.stringify(
-        items.map((item) => ({
-          task_id: item.task_id,
-          user_id: item.user_id,
-          date: item.date,
-          time: validTime(item.timeText),
-        })),
-      )
-    : null;
+  const signature = JSON.stringify(
+    items.map((item) => ({
+      task_id: item.task_id,
+      user_id: item.user_id,
+      date: item.date,
+      time: item.time,
+    })),
+  );
 
-  // Valida lo editado en el servidor (solapes con otras tareas, calendarios...) un momento
-  // después de dejar de escribir
+  // Valida lo editado en el servidor (solapes con otras tareas, calendarios...)
   useEffect(() => {
-    if (!signature) return;
+    if (items.length === 0) return;
     // Si se edita otra vez, esta comprobación queda obsoleta: se cancela el temporizador y
     // se ignora la respuesta si ya había salido, para que una respuesta lenta no pise la nueva
     let stale = false;
@@ -257,7 +212,7 @@ export default function PlanScreen() {
           apartment_id: APARTMENT_ID,
           assignments,
           week_start: weekKey,
-          ...(ignoreCalendar ? { ignore_calendar: true } : {}),
+          ...(effectiveIgnoreCalendar ? { ignore_calendar: true } : {}),
         }) as Promise<ValidationResponse>
       )
         .then((result) => {
@@ -271,26 +226,38 @@ export default function PlanScreen() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [signature, ignoreCalendar, weekKey]);
+  }, [signature, effectiveIgnoreCalendar, weekKey, items.length]);
 
-  const serverChecked = signature !== null && validated?.signature === signature;
+  const serverChecked = validated?.signature === signature;
   const serverIssues = (index: number) =>
     serverChecked ? (validated?.result.items[index]?.issues ?? []) : [];
-  const hasProblems = !allFormatsValid || (serverChecked && validated?.result.valid === false);
-  const checking = allFormatsValid && !serverChecked && items.length > 0;
+  const hasProblems = serverChecked && validated?.result.valid === false;
+  const checking = !serverChecked && items.length > 0;
   const canApply = !applying && !refreshing && !hasProblems && serverChecked && items.length > 0;
 
-  const setTime = (index: number, timeText: string) => {
+  const updateAssignment = (index: number, pick: ManualAssignmentPick) => {
     setError('');
     setItems((current) =>
-      current.map((item, position) => (position === index ? { ...item, timeText } : item)),
+      current.map((item, position) =>
+        position === index
+          ? {
+              ...item,
+              date: pick.date,
+              time: pick.time,
+              user_id: pick.user.id,
+              user_name: pick.user.full_name,
+            }
+          : item,
+      ),
     );
+    if (pick.ignoreCalendar) setManualIgnoreCalendar(true);
+    setEditingIndex(null);
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/chores'));
 
   const apply = async () => {
-    if (!signature) return;
+    if (items.length === 0) return;
     setApplying(true);
     try {
       const assignments = JSON.parse(signature) as unknown[];
@@ -298,7 +265,7 @@ export default function PlanScreen() {
         apartment_id: APARTMENT_ID,
         assignments,
         week_start: weekKey,
-        ...(ignoreCalendar ? { ignore_calendar: true } : {}),
+        ...(effectiveIgnoreCalendar ? { ignore_calendar: true } : {}),
       });
       // Tareas lo confirma con un aviso
       router.dismissTo({ pathname: '/chores', params: { planned: String(assignments.length) } });
@@ -313,17 +280,27 @@ export default function PlanScreen() {
   items.forEach((item, index) => {
     byDate.set(item.date, [...(byDate.get(item.date) ?? []), index]);
   });
+  const sortedByDate = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+
+  // Puntos tras el reparto recalculados a partir de los puntos previos y las asignaciones actuales
+  const pointsAfter = (plan?.points ?? []).map((person) => {
+    const added = items
+      .filter((item) => item.user_id === person.user_id)
+      .reduce((sum, item) => sum + item.points, 0);
+    return { ...person, after: person.before + added };
+  });
+  const editingItem = editingIndex !== null ? (items[editingIndex] ?? null) : null;
+  const applyLabel =
+    items.length === 1 ? 'Aplicar reparto (1 tarea)' : `Aplicar reparto (${items.length} tareas)`;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.topBar}>
-            <Text style={styles.title} accessibilityRole="header">
-              Reparto de la semana
-            </Text>
-            <BackButton glyph="close" label="Cerrar" onPress={close} style={BACK_IN_ROW} />
-          </View>
+          <BackButton onPress={close} />
+          <Text style={styles.title} accessibilityRole="header">
+            Reparto de la semana
+          </Text>
           <WeekStepper
             weekStart={weekStart}
             disabled={applying}
@@ -332,17 +309,10 @@ export default function PlanScreen() {
               setLoading(true);
               setPlan(null);
               setItems([]);
+              setEditingIndex(null);
               setWeekStart((current) => addDays(current, amount * 7));
             }}
           />
-          {plan ? (
-            <>
-              <Text style={styles.hint}>
-                Se reparte según los puntos de cada persona y su disponibilidad. Toca una hora para
-                cambiarla antes de aplicar.
-              </Text>
-            </>
-          ) : null}
         </View>
 
         {/* Primera carga: esqueleto con la forma de la pantalla */}
@@ -441,16 +411,12 @@ export default function PlanScreen() {
             ) : null}
 
             {/* Cada tarea como en Tareas: verde si es mía, rosa si es de otra persona */}
-            {[...byDate.entries()].map(([date, indexes]) => (
+            {sortedByDate.map(([date, indexes]) => (
               <View key={date} style={styles.section}>
                 <Text style={styles.sectionTitle}>{dayTitle(date)}</Text>
                 {indexes.map((index) => {
                   const item = items[index];
-                  const issues = [
-                    ...(localErrors[index] ? [localErrors[index] as string] : []),
-                    ...serverIssues(index),
-                  ];
-                  const time = validTime(item.timeText);
+                  const issues = serverIssues(index);
                   const mine = item.user_id === USER_ID;
                   return (
                     <View key={`${item.task_id}-${date}-${index}`} style={styles.rowWrap}>
@@ -460,26 +426,30 @@ export default function PlanScreen() {
                           mine ? styles.rowMine : styles.rowOther,
                           issues.length > 0 && styles.rowInvalid,
                         ]}>
-                        <TimeField
-                          value={item.timeText}
-                          label={`Hora de ${item.task_title}`}
-                          invalid={issues.length > 0}
-                          onChangeText={(text) => setTime(index, text)}
-                          onBlur={() => {
-                            const normalized = validTime(item.timeText);
-                            if (normalized) setTime(index, normalized);
-                          }}
-                        />
                         <View style={styles.rowText}>
                           <Text style={styles.rowTitle} numberOfLines={1}>
                             {item.task_title}
                           </Text>
                           <Text style={styles.rowMeta} numberOfLines={1}>
-                            {mine ? 'Tú' : item.user_name}
-                            {time ? ` · hasta las ${endTime(item, time)}` : ''}
+                            {`${mine ? 'Tú' : item.user_name} · ${item.time}-${endTime(item)} · +${item.points} pts`}
                           </Text>
                         </View>
-                        <Text style={styles.rowPoints}>+{item.points} pts</Text>
+                        <HoverPressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Editar asignación de ${item.task_title}`}
+                          disabled={applying}
+                          onPress={() => setEditingIndex(index)}
+                          style={({ pressed, hovered }) => [
+                            styles.editButton,
+                            hovered && styles.editButtonHover,
+                            pressed && styles.pressed,
+                          ]}>
+                          <MaterialCommunityIcons
+                            name="pencil-outline"
+                            size={20}
+                            color={C.onPrimary}
+                          />
+                        </HoverPressable>
                       </View>
                       {issues.map((issue) => (
                         <Text key={issue} style={styles.issue}>
@@ -495,7 +465,10 @@ export default function PlanScreen() {
             {items.length > 0 ? (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Puntos tras el reparto</Text>
-                {plan.points.map((person) => (
+                <Text style={styles.hint}>
+                  Se reparte según los puntos de cada persona y su disponibilidad.
+                </Text>
+                {pointsAfter.map((person) => (
                   <View key={person.user_id} style={styles.pointsRow}>
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>{initialOf(person.user_name)}</Text>
@@ -513,7 +486,7 @@ export default function PlanScreen() {
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {hasProblems ? (
               <Text style={styles.error}>
-                Corrige las horas marcadas en rojo para poder aplicar el reparto.
+                Corrige las asignaciones marcadas en rojo para poder aplicar el reparto.
               </Text>
             ) : null}
 
@@ -521,7 +494,7 @@ export default function PlanScreen() {
               {items.length > 0 ? (
                 <HoverPressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Aplicar reparto (${items.length} tareas)`}
+                  accessibilityLabel={applyLabel}
                   onPress={() => void apply()}
                   disabled={!canApply}
                   style={({ pressed, hovered }) => [
@@ -534,7 +507,7 @@ export default function PlanScreen() {
                     <LoadingIndicator size="small" />
                   ) : (
                     <Text style={styles.primaryButtonText}>
-                      {checking ? 'Comprobando…' : `Aplicar reparto (${items.length} tareas)`}
+                      {checking ? 'Comprobando…' : applyLabel}
                     </Text>
                   )}
                 </HoverPressable>
@@ -553,6 +526,36 @@ export default function PlanScreen() {
         {/* contenedor ya deja debajo (gap + paddingBottom: 22 + 28) */}
         <BottomNavSpacer overlap={50} />
       </ScrollView>
+      <AssignModal
+        key={editingItem ? `plan-edit-${editingIndex}-${editingItem.task_id}` : 'plan-edit-closed'}
+        task={
+          editingItem
+            ? {
+                id: editingItem.task_id,
+                title: editingItem.task_title,
+                duration_minutes: editingItem.duration_minutes,
+              }
+            : null
+        }
+        initial={
+          editingItem
+            ? {
+                date: editingItem.date,
+                time: editingItem.time,
+                userId: editingItem.user_id,
+                ignoreCalendar: effectiveIgnoreCalendar,
+              }
+            : undefined
+        }
+        singleSelect
+        lockedWeek={weekStart}
+        title="Editar asignación"
+        confirmLabel="Guardar cambios"
+        onClose={() => setEditingIndex(null)}
+        onSelect={(pick) => {
+          if (editingIndex !== null) updateAssignment(editingIndex, pick);
+        }}
+      />
       <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide}>
         {toast.text}
       </Toast>
@@ -573,10 +576,8 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 22,
   },
-  header: { gap: 6 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  header: { gap: 10 },
   title: {
-    flex: 1,
     fontFamily: FONT,
     fontSize: 36,
     lineHeight: 42,
@@ -584,21 +585,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     color: C.text,
   },
-  subtitle: { fontFamily: FONT, fontSize: 18, fontWeight: '400', lineHeight: 22, color: C.text },
-  weekStepper: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  weekText: { flex: 1, alignItems: 'center', gap: 2 },
-  weekArrow: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.surface,
-  },
-  weekArrowHover: { borderColor: C.text },
-  weekArrowDisabled: { opacity: 0.35 },
+  weekStepper: { gap: 6, marginTop: 4 },
   centered: { textAlign: 'center' },
   hint: { fontFamily: FONT, fontSize: 12, fontWeight: '300', lineHeight: 18, color: C.secondary },
   content: { gap: 22 },
@@ -614,15 +601,15 @@ const styles = StyleSheet.create({
   skeletonTitle: { width: '40%', height: 22, borderRadius: 8 },
   skeletonRow: { height: 58, borderColor: 'transparent', backgroundColor: C.segment },
   rowWrap: { gap: 6 },
-  // La píldora de Tareas, con la hora a la izquierda
+  // La píldora de Tareas: nombre y detalles a la izquierda, lápiz de editar a la derecha
   row: {
     minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 8,
-    paddingLeft: 8,
-    paddingRight: 18,
+    paddingLeft: 20,
+    paddingRight: 8,
     borderRadius: 22,
     borderWidth: 1.5,
     borderColor: 'transparent',
@@ -639,7 +626,14 @@ const styles = StyleSheet.create({
     color: C.onPrimary,
     opacity: 0.65,
   },
-  rowPoints: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.onPrimary },
+  editButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButtonHover: { opacity: 0.7 },
   issue: {
     paddingHorizontal: 12,
     fontFamily: FONT,

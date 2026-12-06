@@ -27,6 +27,7 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
+import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import { useCachedQuery } from '@/lib/query-cache';
 import {
   ExpenseListEntry,
@@ -149,6 +150,7 @@ export default function Transactions() {
   const toast = useToast();
   // Lo usan también los pagos pendientes (SettleUpCard) para recargarse tras un cambio
   const [refreshKey, setRefreshKey] = useState(0);
+  const customIcons = useExpenseIcons();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Al llegar desde un aviso de un gasto (expenseId) se abre ese gasto
   const linkedId = expenseId
@@ -197,6 +199,7 @@ export default function Transactions() {
         'DELETE',
         `/${kind === 'receipt' ? 'receipts' : 'expenses'}/${id}?version=${version}`,
       );
+      if (kind === 'expense') removeExpenseIcon(id);
       setTransactionToDelete(null);
       toast.show('Gasto eliminado correctamente.');
       reloadAfterChange();
@@ -345,7 +348,11 @@ export default function Transactions() {
                   <View style={styles.movementTop}>
                     <View style={[styles.movementIcon, { backgroundColor: tone.iconBackground }]}>
                       <MaterialCommunityIcons
-                        name={expenseIcon(category)}
+                        name={
+                          entry.kind === 'expense'
+                            ? (customIcons[entry.id] ?? expenseIcon(category))
+                            : expenseIcon(category)
+                        }
                         size={20}
                         color={tone.border}
                       />

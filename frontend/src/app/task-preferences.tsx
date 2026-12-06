@@ -13,6 +13,7 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Theme } from '@/constants/theme';
 import { api, errorMessage, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { useChoreIcons } from '@/lib/chore-icons';
 
 const FONT = 'Aspekta';
 
@@ -64,6 +65,7 @@ export function TaskPreferencesView({
   onBack,
   showBackButton = true,
 }: TaskPreferencesViewProps) {
+  const customIcons = useChoreIcons();
   const [apartmentId, setApartmentId] = useState<string | null>(propApartmentId ?? null);
   const [tasks, setTasks] = useState<TaskWithPreference[]>([]);
   const [preferences, setPreferences] = useState<Record<string, PreferenceType>>({});
@@ -203,7 +205,7 @@ export function TaskPreferencesView({
           <View style={styles.tasksList}>
             {tasks.map((task) => {
               const currentPref = preferences[task.id] ?? 'indifferent';
-              const iconName = getChoreIcon(task.title, task.category);
+              const iconName = customIcons[task.id] ?? getChoreIcon(task.title, task.category);
 
               return (
                 <View key={task.id} style={styles.taskCard}>
