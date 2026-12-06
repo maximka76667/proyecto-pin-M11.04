@@ -32,6 +32,7 @@ import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
 import { BottomNav } from '@/components/bottom-nav';
+import { SwapModal } from '@/components/swap-modal';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
 
@@ -159,6 +160,20 @@ async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
   await pulsar(fila);
   await pulsar(boton);
   await screen.findByText(titulo);
+}
+
+// El intercambio de tareas se abre deslizando la fila hacia la izquierda: se monta el diálogo
+// directamente para seguir revisando su accesibilidad con los candidatos cargados
+function SolicitarCambioModal() {
+  return (
+    <SwapModal
+      visible
+      taskTitle={TAREAS[0].title}
+      assignment={TAREAS[0].assignments[0]}
+      onClose={() => {}}
+      onRequested={() => {}}
+    />
+  );
 }
 
 // Cada pantalla rediseñada, cargada, con los mismos datos que en el Método 1. Una pantalla nueva
@@ -363,18 +378,13 @@ const PANTALLAS: Pantalla[] = [
   },
   {
     nombre: 'Tareas · solicitar cambio',
-    Componente: ChoresScreen,
+    Componente: SolicitarCambioModal,
     ruta: '/chores',
     respuestas: {
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
     },
-    esperar: 'Fregar los platos',
-    pasos: async () => {
-      await pulsar('Fregar los platos');
-      await pulsar('Solicitar cambio');
-      await screen.findByText(/Beto García.*18:00/);
-    },
+    esperar: () => screen.findByText(/Beto García.*18:00/),
   },
   {
     nombre: 'Tareas · solicitudes pendientes',
