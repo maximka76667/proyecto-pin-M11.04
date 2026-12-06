@@ -9,12 +9,22 @@ import {
   FieldLabel,
   FormError,
   FormHeader,
+  IconCategoryPicker,
   PrimaryButton,
 } from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
+import {
+  defaultIconForCategory,
+  getChoreIcon,
+  hasCustomChoreIcon,
+  saveChoreIcon,
+  type ChoreIconName,
+} from '@/lib/chore-icons';
+
+const FONT = 'Aspekta';
 
 export type ChoreCategory = 'cleaning' | 'maintenance' | 'shopping' | 'other';
 export type ChoreFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
@@ -27,6 +37,7 @@ export type ChoreFormValues = {
   points: number | null;
   category: ChoreCategory;
   frequency: ChoreFrequency;
+  icon?: ChoreIconName;
 };
 
 // Los valores son los del backend: 'none' es una tarea que se hace una sola vez
@@ -40,8 +51,25 @@ export const choreCategories = [
   { value: 'cleaning', label: 'Limpieza', icon: 'broom' },
   { value: 'maintenance', label: 'Mantenimiento', icon: 'tools' },
   { value: 'shopping', label: 'Compras', icon: 'cart-outline' },
-  { value: 'other', label: 'Otra', icon: 'dots-horizontal' },
+  { value: 'other', label: 'Otras', icon: 'dots-horizontal' },
 ] as const;
+
+export const CHORE_ICON_OPTIONS: {
+  icon: ChoreIconName;
+  label: string;
+}[] = [
+  { icon: 'broom', label: 'Escoba' },
+  { icon: 'tools', label: 'Herramientas' },
+  { icon: 'cart-outline', label: 'Carrito de supermercado' },
+  { icon: 'car-outline', label: 'Coche' },
+  { icon: 'silverware-fork-knife', label: 'Cubiertos' },
+  { icon: 'food', label: 'Comida rápida' },
+  { icon: 'trash-can-outline', label: 'Basura' },
+  { icon: 'fridge-outline', label: 'Cocina' },
+  { icon: 'table-furniture', label: 'Mesa' },
+  { icon: 'bathtub-outline', label: 'Bañera' },
+  { icon: 'dots-horizontal', label: 'Otros' },
+];
 
 const emptyValues: ChoreFormValues = {
   title: '',
@@ -129,6 +157,7 @@ function TaskFormBody({
           points: task.points,
           category: task.category,
           frequency: task.frequency,
+          icon: hasCustomChoreIcon(taskId) ? getChoreIcon(taskId, task.category) : undefined,
         });
       } catch (e) {
         setLoadError(errorMessage(e));
@@ -173,9 +202,10 @@ function TaskFormBody({
             category: v.category,
             frequency: v.frequency,
           });
+          saveChoreIcon(taskId, v.icon ?? defaultIconForCategory(v.category));
           onSaved('updated');
         } else {
-          await api('POST', '/tasks', {
+          const created = (await api('POST', '/tasks', {
             apartment_id: APARTMENT_ID,
             title: v.title,
             description: v.description || undefined,
@@ -183,7 +213,10 @@ function TaskFormBody({
             points: v.points ?? undefined,
             frequency: v.frequency,
             category: v.category,
-          });
+          })) as { id?: string } | undefined;
+          if (created?.id) {
+            saveChoreIcon(created.id, v.icon ?? defaultIconForCategory(v.category));
+          }
           onSaved('created');
         }
       }}
@@ -214,6 +247,10 @@ function TaskFields({
     initialValues.points === null ? '' : String(initialValues.points),
   );
   const [category, setCategory] = useState(initialValues.category);
+  const [selectedIcon, setSelectedIcon] = useState<ChoreIconName>(
+    () => initialValues.icon ?? defaultIconForCategory(initialValues.category),
+  );
+  const [customIconPicked, setCustomIconPicked] = useState(Boolean(initialValues.icon));
   const [frequency, setFrequency] = useState(initialValues.frequency);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -247,6 +284,7 @@ function TaskFields({
         points: parsedPoints,
         category,
         frequency,
+        icon: selectedIcon,
       });
     } catch (e) {
       setError(errorMessage(e));
@@ -275,17 +313,22 @@ function TaskFields({
       />
 
       <FieldLabel>Categoría</FieldLabel>
-      <ChipGroup>
-        {choreCategories.map((item) => (
-          <ChoiceChip
-            key={item.value}
-            label={item.label}
-            icon={item.icon}
-            selected={category === item.value}
-            onPress={() => setCategory(item.value)}
-          />
-        ))}
-      </ChipGroup>
+      <IconCategoryPicker
+        icon={selectedIcon}
+        category={category}
+        icons={CHORE_ICON_OPTIONS}
+        categories={choreCategories}
+        onSelectIcon={(nextIcon) => {
+          setSelectedIcon(nextIcon);
+          setCustomIconPicked(true);
+        }}
+        onSelectCategory={(nextCategory) => {
+          setCategory(nextCategory);
+          if (!customIconPicked) {
+            setSelectedIcon(defaultIconForCategory(nextCategory));
+          }
+        }}
+      />
 
       <FieldLabel>¿Con qué frecuencia?</FieldLabel>
       <ChipGroup>
@@ -340,5 +383,5 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '92%' },
   content: { gap: 16, paddingHorizontal: 22, paddingTop: 4, paddingBottom: 28 },
   locked: { opacity: 0.55 },
-  hint: { fontFamily: 'Aspekta', fontSize: 12, lineHeight: 17, color: C.textSecondary },
+  hint: { fontFamily: FONT, fontSize: 12, lineHeight: 17, color: C.textSecondary },
 });

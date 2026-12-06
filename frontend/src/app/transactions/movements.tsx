@@ -12,6 +12,7 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { removeExpenseIcon } from '@/lib/expense-icons';
 import {
   ExpenseListEntry,
   expenseCategory,
@@ -71,6 +72,7 @@ export default function Movements() {
         'DELETE',
         `/${deleteTarget.kind === 'receipt' ? 'receipts' : 'expenses'}/${deleteTarget.id}?version=${deleteTarget.version}`,
       );
+      if (deleteTarget.kind === 'expense') removeExpenseIcon(deleteTarget.id);
       setRefreshKey((key) => key + 1);
       setDeleteTarget(null);
     } catch (e) {

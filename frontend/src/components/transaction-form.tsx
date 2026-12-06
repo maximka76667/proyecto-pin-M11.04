@@ -8,14 +8,17 @@ import {
   FieldLabel,
   FormError,
   FormHeader,
+  IconCategoryPicker,
   PrimaryButton,
+  type IconOption,
 } from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExpensePalette as Palette, expenseIcon } from '@/constants/expense-palette';
+import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
+import { defaultExpenseIcon, type ExpenseIconName } from '@/lib/expense-icons';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
@@ -27,6 +30,7 @@ export type TransactionFormValues = {
   category: TransactionCategory;
   date: string;
   debtorIds: string[];
+  icon?: ExpenseIconName;
 };
 
 type Props = {
@@ -52,6 +56,21 @@ const categories: {
   { value: 'other', label: 'Otro' },
 ];
 
+export const EXPENSE_ICON_OPTIONS: readonly IconOption[] = [
+  { icon: 'cart-outline', label: 'Compra' },
+  { icon: 'flash-outline', label: 'Suministros' },
+  { icon: 'home-outline', label: 'Hogar' },
+  { icon: 'movie-outline', label: 'Ocio' },
+  { icon: 'silverware-fork-knife', label: 'Comida' },
+  { icon: 'food', label: 'Comida rápida' },
+  { icon: 'car-outline', label: 'Transporte' },
+  { icon: 'wifi', label: 'Internet' },
+  { icon: 'water-outline', label: 'Agua' },
+  { icon: 'shopping-outline', label: 'Tiendas' },
+  { icon: 'medical-bag', label: 'Farmacia' },
+  { icon: 'dots-horizontal', label: 'Otro' },
+];
+
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -69,9 +88,12 @@ export function TransactionForm({
 }: Props) {
   const [amount, setAmount] = useState(initialValues?.amount ?? '');
   const [concept, setConcept] = useState(initialValues?.concept ?? '');
-  const [category, setCategory] = useState<TransactionCategory>(
-    initialValues?.category ?? 'supplies',
+  const initialCategory: TransactionCategory = initialValues?.category ?? 'supplies';
+  const [category, setCategory] = useState<TransactionCategory>(initialCategory);
+  const [selectedIcon, setSelectedIcon] = useState<ExpenseIconName>(
+    () => initialValues?.icon ?? defaultExpenseIcon(initialCategory),
   );
+  const [customIconPicked, setCustomIconPicked] = useState(Boolean(initialValues?.icon));
   const [date, setDate] = useState(initialValues?.date ?? today());
   const [selectedDebtorIds, setSelectedDebtorIds] = useState<string[]>(
     initialValues?.debtorIds ?? [],
@@ -144,6 +166,7 @@ export function TransactionForm({
         category,
         date,
         debtorIds: selectedDebtorIds,
+        icon: selectedIcon,
       });
     } catch (e) {
       setError(errorMessage(e));
@@ -184,17 +207,22 @@ export function TransactionForm({
       <FieldInput value={date} onChangeText={setDate} placeholder="AAAA-MM-DD" />
 
       <FieldLabel>Categoría</FieldLabel>
-      <ChipGroup>
-        {categories.map((item) => (
-          <ChoiceChip
-            key={item.value}
-            label={item.label}
-            icon={expenseIcon(item.value)}
-            selected={category === item.value}
-            onPress={() => setCategory(item.value)}
-          />
-        ))}
-      </ChipGroup>
+      <IconCategoryPicker
+        icon={selectedIcon}
+        category={category}
+        icons={EXPENSE_ICON_OPTIONS}
+        categories={categories}
+        onSelectIcon={(nextIcon) => {
+          setSelectedIcon(nextIcon);
+          setCustomIconPicked(true);
+        }}
+        onSelectCategory={(nextCategory) => {
+          setCategory(nextCategory);
+          if (!customIconPicked) {
+            setSelectedIcon(defaultExpenseIcon(nextCategory));
+          }
+        }}
+      />
 
       <View style={styles.debtorHeaderRow}>
         <FieldLabel>¿Quién comparte el gasto?</FieldLabel>

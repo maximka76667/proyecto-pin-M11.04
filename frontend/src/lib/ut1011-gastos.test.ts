@@ -82,7 +82,7 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   });
 
   it('cada tarjeta lleva icono, fecha y concepto', () => {
-    expect(gastos).toMatch(/name=\{expenseIcon\(category\)\}/);
+    expect(gastos).toMatch(/name=\{[^}]*expenseIcon\(category\)[^}]*\}/);
     expect(gastos).toMatch(/\{shortDate\(entry\.date\)\}/);
     expect(gastos).toMatch(/\{entryTitle\(entry\)\}/);
   });

@@ -22,6 +22,7 @@ import type { TestInstance } from 'test-renderer';
 import AvailabilityScreen from '@/app/availability';
 import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import DocumentsScreen from '@/app/documents';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
@@ -31,6 +32,7 @@ import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
 import { BottomNav } from '@/components/bottom-nav';
+import { SwapModal } from '@/components/swap-modal';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
 
@@ -46,6 +48,7 @@ import {
   SOLICITUDES_INTERCAMBIO,
   TAREAS_RESPUESTAS,
   DEUDAS,
+  DOCUMENTOS,
   EVENTOS,
   MI_BALANCE,
   MIEMBROS,
@@ -159,6 +162,20 @@ async function abrirConfirmacion(fila: string, boton: string, titulo: string) {
   await screen.findByText(titulo);
 }
 
+// El intercambio de tareas se abre deslizando la fila hacia la izquierda: se monta el diálogo
+// directamente para seguir revisando su accesibilidad con los candidatos cargados
+function SolicitarCambioModal() {
+  return (
+    <SwapModal
+      visible
+      taskTitle={TAREAS[0].title}
+      assignment={TAREAS[0].assignments[0]}
+      onClose={() => {}}
+      onRequested={() => {}}
+    />
+  );
+}
+
 // Cada pantalla rediseñada, cargada, con los mismos datos que en el Método 1. Una pantalla nueva
 // es una entrada más
 const PANTALLAS: Pantalla[] = [
@@ -234,6 +251,13 @@ const PANTALLAS: Pantalla[] = [
       '/tasks/preferences': PREFERENCIAS_TAREAS,
     },
     esperar: 'Regar las plantas',
+  },
+  {
+    nombre: 'Documentos',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: { '/documents': DOCUMENTOS },
+    esperar: 'Factura de luz',
   },
   {
     nombre: 'Dinero',
@@ -354,18 +378,13 @@ const PANTALLAS: Pantalla[] = [
   },
   {
     nombre: 'Tareas · solicitar cambio',
-    Componente: ChoresScreen,
+    Componente: SolicitarCambioModal,
     ruta: '/chores',
     respuestas: {
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests/candidates': CANDIDATOS_INTERCAMBIO,
     },
-    esperar: 'Fregar los platos',
-    pasos: async () => {
-      await pulsar('Fregar los platos');
-      await pulsar('Solicitar cambio');
-      await screen.findByText(/Beto García.*18:00/);
-    },
+    esperar: () => screen.findByText(/Beto García.*18:00/),
   },
   {
     nombre: 'Tareas · solicitudes pendientes',
@@ -375,7 +394,7 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes de intercambio · 2',
+    esperar: 'Solicitudes recibidas · 1',
     pasos: async () => {
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');

@@ -1,12 +1,21 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AssignModal } from '@/components/assign-modal';
 import { TaskFormSheet, type TaskFormTarget } from '@/components/chore-form';
-import { DeleteChoreDialog } from '@/components/delete-chore-dialog';
+import { GlassCircle } from '@/components/glass-circle';
 import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -14,17 +23,16 @@ import {
   ChoreSheet,
   FREQUENCY_LABELS,
   choreCategoryInfo,
-  formatAssignmentWhen,
-  type ChoreAssignment,
   type HouseChore,
 } from '@/components/chore-sheet';
 import { HoverPressable } from '@/components/hover-pressable';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { LIME_GLOW } from '@/constants/glow';
+import { LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, Theme } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { removeChoreIcon, useChoreIcons } from '@/lib/chore-icons';
 
 const FONT = 'Aspekta';
 
@@ -34,6 +42,7 @@ const savedNotices = {
 };
 
 export default function HouseChoresScreen() {
+  const customIcons = useChoreIcons();
   const [tasks, setTasks] = useState<HouseChore[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -45,34 +54,15 @@ export default function HouseChoresScreen() {
   const [message, setMessage] = useState('');
   // Hoja de crear o editar tarea
   const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
-  // La tarea que se está asignando a mano (desde su hoja)
-  const [assigning, setAssigning] = useState<HouseChore | null>(null);
-  // Quitar una asignación (la tarea se conserva)
-  const [assignmentToDelete, setAssignmentToDelete] = useState<{
-    chore: HouseChore;
-    assignment: ChoreAssignment;
-  } | null>(null);
-  const [assignmentDeleting, setAssignmentDeleting] = useState(false);
-  const [assignmentDeleteError, setAssignmentDeleteError] = useState('');
-
-  const confirmAssignmentDelete = async () => {
-    if (!assignmentToDelete || assignmentDeleting) return;
-    setAssignmentDeleting(true);
-    setAssignmentDeleteError('');
-    try {
-      await api(
-        'DELETE',
-        `/tasks/assignments/${encodeURIComponent(assignmentToDelete.assignment.id)}`,
-      );
-      setAssignmentToDelete(null);
-      setMessage('Asignación eliminada. La tarea se conserva.');
-      await loadTasks(true);
-    } catch (e) {
-      setAssignmentDeleteError(errorMessage(e));
-    } finally {
-      setAssignmentDeleting(false);
-    }
-  };
+  // 0 en reposo, 1 con el ratón encima o pulsado (el botón «+» de añadir tarea, como en Gastos)
+  const [addActive] = useState(() => new Animated.Value(0));
+  const animateAdd = (value: number) =>
+    Animated.timing(addActive, {
+      toValue: value,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
 
   const loadTasks = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -115,6 +105,7 @@ export default function HouseChoresScreen() {
     setDeleteError('');
     try {
       await api('DELETE', `/tasks/${encodeURIComponent(taskToDelete.id)}`);
+      removeChoreIcon(taskToDelete.id);
       setTaskToDelete(null);
       setMessage('Tarea eliminada correctamente.');
       await loadTasks(true);
@@ -141,10 +132,32 @@ export default function HouseChoresScreen() {
         }>
         <View style={styles.header}>
           <BackButton onPress={goBack} />
-          <Text accessibilityRole="header" style={styles.title}>
-            TAREAS
-          </Text>
-          <Text style={styles.subtitle}>Personaliza las tareas necesarias en el hogar</Text>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text accessibilityRole="header" style={styles.title}>
+                TAREAS
+              </Text>
+              <Text style={styles.subtitle}>Personaliza las tareas necesarias en el hogar</Text>
+            </View>
+            <HoverPressable
+              accessibilityRole="button"
+              accessibilityLabel="Añadir tarea"
+              onPress={() => setFormTarget({ mode: 'create' })}
+              onHoverIn={() => animateAdd(1)}
+              onHoverOut={() => animateAdd(0)}
+              onPressIn={() => animateAdd(1)}
+              onPressOut={() => animateAdd(0)}
+              style={styles.addButton}>
+              {({ hovered }) => (
+                <GlassCircle
+                  glyph="plus"
+                  size={42}
+                  active={addActive}
+                  style={hovered ? LIME_GLOW_HOVER : undefined}
+                />
+              )}
+            </HoverPressable>
+          </View>
         </View>
 
         {loading ? (
@@ -177,6 +190,7 @@ export default function HouseChoresScreen() {
           <View style={styles.list}>
             {tasks.map((task) => {
               const category = choreCategoryInfo(task.category);
+              const iconName = customIcons[task.id] ?? category.icon;
               const frequency = FREQUENCY_LABELS[task.frequency] ?? task.frequency;
               return (
                 <HoverPressable
@@ -189,7 +203,7 @@ export default function HouseChoresScreen() {
                     pressed && styles.pressed,
                   ]}>
                   <View style={styles.rowIcon}>
-                    <MaterialCommunityIcons name={category.icon} size={18} color={C.accent} />
+                    <MaterialCommunityIcons name={iconName} size={18} color={C.accent} />
                   </View>
                   <Text numberOfLines={1} style={styles.rowTitle}>
                     {task.title}
@@ -200,17 +214,6 @@ export default function HouseChoresScreen() {
             })}
           </View>
         )}
-
-        <HoverPressable
-          accessibilityRole="button"
-          onPress={() => setFormTarget({ mode: 'create' })}
-          style={({ pressed, hovered }) => [
-            styles.addButton,
-            hovered && styles.addButtonHover,
-            pressed && styles.pressed,
-          ]}>
-          <Text style={styles.addButtonText}>Añadir tarea</Text>
-        </HoverPressable>
 
         <HoverPressable
           accessibilityRole="link"
@@ -238,54 +241,7 @@ export default function HouseChoresScreen() {
           setDeleteError('');
           setTaskToDelete(chore);
         }}
-        onAssign={(chore) => {
-          setSelectedId(null);
-          setAssigning(chore);
-        }}
-        onDeleteAssignment={(assignment) => {
-          if (!selectedTask) return;
-          setSelectedId(null);
-          setAssignmentDeleteError('');
-          setAssignmentToDelete({ chore: selectedTask, assignment });
-        }}
       />
-      <DeleteChoreDialog
-        visible={assignmentToDelete !== null}
-        chore={
-          assignmentToDelete
-            ? {
-                title: assignmentToDelete.chore.title,
-                assignments: assignmentToDelete.chore.assignments ?? [],
-              }
-            : null
-        }
-        assignmentDescription={
-          assignmentToDelete
-            ? `${assignmentToDelete.assignment.user?.full_name ?? 'Sin nombre'} · ${formatAssignmentWhen(
-                assignmentToDelete.assignment.due_date,
-                assignmentToDelete.assignment.due_time,
-              )}`
-            : undefined
-        }
-        deleting={assignmentDeleting}
-        error={assignmentDeleteError}
-        onCancel={() => {
-          if (!assignmentDeleting) setAssignmentToDelete(null);
-        }}
-        onConfirm={() => void confirmAssignmentDelete()}
-      />
-      {assigning ? (
-        <AssignModal
-          key={assigning.id}
-          task={assigning}
-          onClose={() => setAssigning(null)}
-          onAssigned={(count) => {
-            setAssigning(null);
-            setMessage(`Tarea asignada a ${count} ${count === 1 ? 'persona' : 'personas'}.`);
-            void loadTasks(true);
-          }}
-        />
-      ) : null}
 
       <Modal
         visible={taskToDelete !== null}
@@ -369,6 +325,13 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { gap: 6 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerText: { flex: 1, gap: 4 },
   title: {
     fontFamily: FONT,
     fontSize: 40,
@@ -436,15 +399,9 @@ const styles = StyleSheet.create({
     color: C.secondary,
   },
   addButton: {
-    alignSelf: 'center',
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    backgroundColor: C.accent,
+    // Zona táctil de 44 alrededor del círculo de 42 (como en Gastos)
+    padding: 1,
   },
-  addButtonHover: { transform: [{ scale: 1.04 }], ...LIME_GLOW },
-  addButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
   link: {
     fontFamily: FONT,
     fontSize: 13,

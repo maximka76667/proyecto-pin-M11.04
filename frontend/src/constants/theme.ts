@@ -291,10 +291,13 @@ export const NoteColors = [
   { background: B.cocoa, border: PersonColors.orange, icon: B.orangeLight },
 ] as const;
 
-// Tareas: la etiqueta «la verifica otra persona», un rosa lila más oscuro que el de las tareas
-// de otras personas
+// Tareas: la etiqueta «la verifica otra persona» (un rosa lila más oscuro que las tareas de otras
+// personas) y los colores de las solicitudes de intercambio (azul para enviadas y coral para
+// recibidas; la etiqueta del nombre va en el color contrario)
 export const ChoreColors = {
   otherDeep: B.plum,
+  swapSent: PersonColors.blue,
+  swapReceived: PersonColors.orange,
 } as const;
 
 // Ranking de la casa: colores de las tarjetas escalonadas, sobre los que va texto oscuro (onLime)

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet, SheetActionRow, SheetCloseButton } from '@/components/bottom-sheet';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { useExpenseIcons } from '@/lib/expense-icons';
 import {
   balanceText,
   categoryLabel,
@@ -101,18 +102,17 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
 
 // La cabecera: el icono, qué es, quién pagó y el importe. Se arrastra junto con el asa
 function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
+  const customIcons = useExpenseIcons();
   const isReceipt = entry.kind === 'receipt';
   const settlement = !isReceipt && entry.type === 'SETTLEMENT';
   const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
-  const tone = expenseTone(expenseCategory(entry));
+  const category = expenseCategory(entry);
+  const tone = expenseTone(category);
+  const iconName = !isReceipt ? (customIcons[entry.id] ?? expenseIcon(category)) : expenseIcon(category);
   return (
     <View style={styles.header}>
       <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-        <MaterialCommunityIcons
-          name={expenseIcon(expenseCategory(entry))}
-          size={23}
-          color={tone.border}
-        />
+        <MaterialCommunityIcons name={iconName} size={23} color={tone.border} />
       </View>
       <View style={styles.headerText}>
         <Text style={styles.eyebrow}>{isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}</Text>

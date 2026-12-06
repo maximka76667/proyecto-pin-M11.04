@@ -22,6 +22,19 @@ const DEFAULT_TIME = '09:30';
 // La tarea que se asigna: con su duración se calcula la franja que ocupa
 export type AssignableTask = { id: string; title: string; duration_minutes?: number };
 
+// Lo que devuelve el modal en modo edición (antes de aplicar el reparto)
+export type ManualAssignmentPick = {
+  date: string;
+  time: string;
+  user: { id: string; full_name: string };
+  ignoreCalendar: boolean;
+};
+
+function toDate(date: string) {
+  const [year, month, day] = date.slice(0, 10).split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 type HouseMember = {
   id: string;
   full_name: string;
@@ -61,24 +74,42 @@ export function AssignModal({
   task,
   onClose,
   onAssigned,
+  initial,
+  singleSelect = false,
+  lockedWeek,
+  title = 'Asignar tarea',
+  confirmLabel = 'Confirmar asignación',
+  onSelect,
 }: {
   task: AssignableTask | null;
   onClose: () => void;
-  // Cuántas asignaciones se han creado
-  onAssigned: (count: number) => void;
+  // Cuántas asignaciones se han creado (modo normal, que guarda directamente en el servidor)
+  onAssigned?: (count: number) => void;
+  // Valores iniciales al editar una asignación propuesta en «Reparto de la semana»
+  initial?: { date: string; time: string; userId: string; ignoreCalendar?: boolean };
+  // Solo una persona elegida a la vez (para editar una asignación concreta)
+  singleSelect?: boolean;
+  // Bloquea la semana en el selector para no salirse de la semana que se está repartiendo
+  lockedWeek?: Date;
+  title?: string;
+  confirmLabel?: string;
+  // Modo edición: devuelve la nueva asignación al padre sin guardarla todavía en el servidor
+  onSelect?: (pick: ManualAssignmentPick) => void;
 }) {
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
-  const [day, setDay] = useState(() => dateKey(new Date()));
-  const [timeText, setTimeText] = useState(DEFAULT_TIME);
+  const [weekStart, setWeekStart] = useState(() =>
+    lockedWeek ? startOfWeek(lockedWeek) : startOfWeek(initial ? toDate(initial.date) : new Date()),
+  );
+  const [day, setDay] = useState(() => initial?.date ?? dateKey(new Date()));
+  const [timeText, setTimeText] = useState(() => initial?.time ?? DEFAULT_TIME);
   const [members, setMembers] = useState<HouseMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [membersError, setMembersError] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => (initial ? [initial.userId] : []));
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null);
   const [warning, setWarning] = useState('');
   const [saving, setSaving] = useState(false);
   // «Ignorar el calendario», como en el reparto: se puede elegir a quien tiene la franja ocupada
-  const [ignoreCalendar, setIgnoreCalendar] = useState(false);
+  const [ignoreCalendar, setIgnoreCalendar] = useState(() => initial?.ignoreCalendar ?? false);
   const [error, setError] = useState('');
 
   const taskId = task?.id;
@@ -165,6 +196,10 @@ export function AssignModal({
       return;
     }
     setWarning('');
+    if (singleSelect) {
+      setSelectedIds([member.id]);
+      return;
+    }
     setSelectedIds((ids) =>
       selected ? ids.filter((id) => id !== member.id) : [...ids, member.id],
     );
@@ -180,6 +215,17 @@ export function AssignModal({
         unavailableMessage(selectedBusy[0].full_name, busyById.get(selectedBusy[0].id) ?? null),
       );
     }
+    if (onSelect) {
+      const pickedMember = members.find((member) => member.id === selectedIds[0]);
+      if (!pickedMember) return setError('Elige a una persona.');
+      onSelect({
+        date: day,
+        time,
+        user: { id: pickedMember.id, full_name: pickedMember.full_name },
+        ignoreCalendar,
+      });
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -189,7 +235,7 @@ export function AssignModal({
         due_time: time,
         ...(ignoreCalendar ? { ignore_calendar: true } : {}),
       })) as unknown[];
-      onAssigned(Array.isArray(created) ? created.length : selectedIds.length);
+      onAssigned?.(Array.isArray(created) ? created.length : selectedIds.length);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -209,7 +255,7 @@ export function AssignModal({
       transparent
       animationType="fade"
       onRequestClose={close}
-      aria-label="Asignar tarea">
+      aria-label={title}>
       <View style={styles.backdrop}>
         <Pressable
           accessibilityRole="button"
@@ -225,7 +271,7 @@ export function AssignModal({
             <View style={styles.header}>
               <View style={styles.headerText}>
                 <Text style={styles.title} accessibilityRole="header">
-                  Asignar tarea
+                  {title}
                 </Text>
                 <Text style={styles.subtitle} numberOfLines={2}>
                   {task?.title ?? ''}
@@ -238,6 +284,8 @@ export function AssignModal({
               weekStart={weekStart}
               selectedDay={day}
               onChangeWeek={changeWeek}
+              canGoBack={!lockedWeek}
+              canGoForward={!lockedWeek}
               onSelectDay={(key) => {
                 setDay(key);
                 setWarning('');
@@ -322,7 +370,7 @@ export function AssignModal({
                     <Pressable
                       key={member.id}
                       onPress={() => toggle(member)}
-                      accessibilityRole="checkbox"
+                      accessibilityRole={singleSelect ? 'radio' : 'checkbox'}
                       accessibilityLabel={
                         unavailable
                           ? `${member.full_name}, no disponible en esa franja`
@@ -389,7 +437,7 @@ export function AssignModal({
 
             <HoverPressable
               accessibilityRole="button"
-              accessibilityLabel="Confirmar asignación"
+              accessibilityLabel={confirmLabel}
               onPress={() => void assign()}
               disabled={!canAssign}
               style={({ pressed, hovered }) => [
@@ -401,7 +449,7 @@ export function AssignModal({
               {saving ? (
                 <LoadingIndicator size="small" />
               ) : (
-                <Text style={styles.primaryButtonText}>Confirmar asignación</Text>
+                <Text style={styles.primaryButtonText}>{confirmLabel}</Text>
               )}
             </HoverPressable>
           </ScrollView>

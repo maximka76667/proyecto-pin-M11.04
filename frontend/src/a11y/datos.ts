@@ -457,3 +457,35 @@ export const PREFERENCIAS_TAREAS = [
   },
 ];
 
+// Documentos de la casa: un PDF, una imagen y un enlace de Google
+export const DOCUMENTOS = [
+  {
+    id: 'doc-1',
+    apartment_id: APARTMENT_ID,
+    name: 'Factura de luz',
+    kind: 'file',
+    mime_type: 'application/pdf',
+    size_bytes: 783 * 1024,
+    original_filename: 'factura-luz.pdf',
+    url: null,
+    created_at: '2026-11-23T10:00:00.000Z',
+    updated_at: '2026-11-23T10:00:00.000Z',
+    creator: { id: BETO, full_name: 'Beto García' },
+    editor: null,
+  },
+  {
+    id: 'doc-2',
+    apartment_id: APARTMENT_ID,
+    name: 'Contrato de alquiler',
+    kind: 'link',
+    mime_type: null,
+    size_bytes: null,
+    original_filename: null,
+    url: 'https://docs.google.com/document/d/abc123/edit',
+    created_at: '2026-11-21T10:00:00.000Z',
+    updated_at: '2026-11-21T10:00:00.000Z',
+    creator: { id: USER_ID, full_name: 'Ana López' },
+    editor: null,
+  },
+];
+

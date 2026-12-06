@@ -703,7 +703,7 @@ function Home({
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Bienvenido a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Bienvenido/a  a tu JOM</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}

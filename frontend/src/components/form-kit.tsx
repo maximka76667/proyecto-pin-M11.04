@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
@@ -7,6 +7,7 @@ import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
+import { Theme } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 
@@ -89,6 +90,149 @@ export function ChoiceChip({
       ) : null}
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </Pressable>
+  );
+}
+
+export type IconOption = {
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  label: string;
+};
+
+export type CategoryOption<T extends string> = {
+  value: T;
+  label: string;
+};
+
+// Selector separado de icono (cuadrícula desplegable) y categoría (solo nombres en lista desplegable),
+// compartido por los formularios de tareas y gastos
+export function IconCategoryPicker<T extends string>({
+  icon,
+  category,
+  icons,
+  categories,
+  onSelectIcon,
+  onSelectCategory,
+}: {
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  category: T;
+  icons: readonly IconOption[];
+  categories: readonly CategoryOption<T>[];
+  onSelectIcon: (next: ComponentProps<typeof MaterialCommunityIcons>['name']) => void;
+  onSelectCategory: (next: T) => void;
+}) {
+  const [iconMenuOpen, setIconMenuOpen] = useState(false);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const selectedCategory =
+    categories.find((item) => item.value === category) ?? categories[categories.length - 1];
+
+  return (
+    <>
+      <View style={styles.categoryRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Elegir icono"
+          aria-expanded={iconMenuOpen}
+          onPress={() => {
+            setIconMenuOpen((open) => !open);
+            setCategoryMenuOpen(false);
+          }}
+          style={({ pressed }) => [
+            styles.iconDropdownButton,
+            iconMenuOpen && styles.dropdownOpen,
+            pressed && styles.pressed,
+          ]}>
+          <MaterialCommunityIcons name={icon} size={20} color={C.accent} />
+          <MaterialCommunityIcons
+            name={iconMenuOpen ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={C.secondary}
+          />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Categoría: ${selectedCategory.label}`}
+          aria-expanded={categoryMenuOpen}
+          onPress={() => {
+            setCategoryMenuOpen((open) => !open);
+            setIconMenuOpen(false);
+          }}
+          style={({ pressed }) => [
+            styles.categoryDropdownButton,
+            categoryMenuOpen && styles.dropdownOpen,
+            pressed && styles.pressed,
+          ]}>
+          <Text style={styles.categoryDropdownText}>{selectedCategory.label}</Text>
+          <MaterialCommunityIcons
+            name={categoryMenuOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={C.secondary}
+          />
+        </Pressable>
+      </View>
+
+      {iconMenuOpen ? (
+        <View style={styles.dropdownPanel}>
+          <View style={styles.iconGrid}>
+            {icons.map((opt) => {
+              const active = icon === opt.icon;
+              return (
+                <Pressable
+                  key={opt.icon}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.label}
+                  aria-pressed={active}
+                  onPress={() => {
+                    onSelectIcon(opt.icon);
+                    setIconMenuOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.iconOption,
+                    active && styles.iconOptionActive,
+                    pressed && styles.pressed,
+                  ]}>
+                  <MaterialCommunityIcons
+                    name={opt.icon}
+                    size={20}
+                    color={active ? C.onPrimary : C.text}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {categoryMenuOpen ? (
+        <View style={styles.dropdownPanel}>
+          {categories.map((item) => {
+            const active = category === item.value;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="button"
+                aria-pressed={active}
+                onPress={() => {
+                  onSelectCategory(item.value);
+                  setCategoryMenuOpen(false);
+                }}
+                style={({ pressed }) => [
+                  styles.categoryOption,
+                  active && styles.categoryOptionActive,
+                  pressed && styles.pressed,
+                ]}>
+                <Text style={[styles.categoryOptionText, active && styles.categoryOptionTextActive]}>
+                  {item.label}
+                </Text>
+                {active ? (
+                  <MaterialCommunityIcons name="check" size={16} color={C.onPrimary} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -187,4 +331,82 @@ const styles = StyleSheet.create({
     backgroundColor: C.primary,
   },
   primaryText: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.onPrimary },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconDropdownButton: {
+    height: 50,
+    paddingHorizontal: 14,
+    borderRadius: 25,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  categoryDropdownButton: {
+    flex: 1,
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dropdownOpen: { borderColor: C.accent },
+  categoryDropdownText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '600',
+    color: C.text,
+  },
+  dropdownPanel: {
+    gap: 6,
+    padding: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
+  iconGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  iconOption: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.surfaceBehind,
+  },
+  iconOptionActive: {
+    backgroundColor: C.accent,
+  },
+  categoryOption: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Theme.surfaceBehind,
+  },
+  categoryOptionActive: {
+    backgroundColor: C.accent,
+  },
+  categoryOptionText: {
+    flex: 1,
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: C.text,
+  },
+  categoryOptionTextActive: {
+    fontWeight: '700',
+    color: C.onPrimary,
+  },
 });

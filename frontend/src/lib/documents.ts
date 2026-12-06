@@ -73,3 +73,29 @@ export function formatDate(iso: string) {
     year: 'numeric',
   });
 }
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  'application/pdf': '.pdf',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
+// Nombre de archivo limpio al descargar un documento guardado en Storage
+export function documentDownloadName(doc: ApartmentDocument): string {
+  if (doc.original_filename?.trim()) return doc.original_filename.trim();
+  const ext = doc.mime_type ? (MIME_EXTENSIONS[doc.mime_type] ?? '') : '';
+  const base = doc.name.trim() || 'documento';
+  return ext && !base.toLowerCase().endsWith(ext) ? `${base}${ext}` : base;
+}
+
+// Añade ?download=<nombre> al enlace firmado de Supabase Storage para forzar Content-Disposition: attachment
+export function withDownloadParam(signedUrl: string, filename: string): string {
+  try {
+    const parsed = new URL(signedUrl);
+    parsed.searchParams.set('download', filename);
+    return parsed.toString();
+  } catch {
+    return signedUrl;
+  }
+}

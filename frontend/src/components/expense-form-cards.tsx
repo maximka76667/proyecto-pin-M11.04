@@ -8,6 +8,12 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
+import {
+  defaultExpenseIcon,
+  getExpenseIcon,
+  hasCustomExpenseIcon,
+  saveExpenseIcon,
+} from '@/lib/expense-icons';
 
 import { TransactionForm, TransactionFormValues } from './transaction-form';
 
@@ -43,8 +49,8 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
           title="Nuevo gasto"
           submitLabel="Guardar gasto"
           onCancel={onClose}
-          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
-            await api('POST', '/transactions', {
+          onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
+            const created = (await api('POST', '/transactions', {
               apartment_id: APARTMENT_ID,
               from_user_id: USER_ID,
               to_user_ids: debtorIds,
@@ -52,7 +58,11 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
               concept,
               category,
               date,
-            });
+            })) as { expense_id?: string } | { expense_id?: string }[] | undefined;
+            const expenseId = Array.isArray(created) ? created[0]?.expense_id : created?.expense_id;
+            if (expenseId) {
+              saveExpenseIcon(expenseId, icon ?? defaultExpenseIcon(category));
+            }
             onSaved();
           }}
         />
@@ -121,6 +131,9 @@ function EditExpenseCardContent({
         category: expense.category as TransactionCategory,
         date: expense.date.slice(0, 10),
         debtorIds: sharingIds(expense),
+        icon: hasCustomExpenseIcon(expense.id)
+          ? getExpenseIcon(expense.id, expense.category)
+          : undefined,
       }
     : undefined;
 
@@ -145,7 +158,7 @@ function EditExpenseCardContent({
           submitLabel="Guardar cambios"
           initialValues={initialValues}
           onCancel={onClose}
-          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
+          onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
             // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
             await api('PATCH', `/expenses/${expense.id}`, {
               version: expense.version,
@@ -155,6 +168,7 @@ function EditExpenseCardContent({
               date,
               participant_ids: debtorIds,
             });
+            saveExpenseIcon(expense.id, icon ?? defaultExpenseIcon(category));
             onSaved();
           }}
         />
