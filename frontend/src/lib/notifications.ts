@@ -1,5 +1,4 @@
 import type { Href } from 'expo-router';
-import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
 
@@ -74,48 +73,26 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
   return { pathname: '/chores', params: { taskId: item.reference_id } };
 }
 
-// Donde el perfil guarda el interruptor «Recordatorios de tareas» (UT1020)
-export const CHORE_REMINDERS_KEY = 'room8_chore_reminders';
-
-// El interruptor solo se guarda en el navegador; en el móvil los recordatorios están encendidos
-export function choreRemindersEnabled() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-      if (saved !== null) return saved === 'true';
-    } catch {
-      // Almacenamiento bloqueado: se quedan encendidos
-    }
-  }
-  return true;
-}
-
-// Con los recordatorios apagados, el backend ni crea ni devuelve los avisos de vencimiento
-function query(apartmentId: string, reminders: boolean, category: NotificationCategory = 'all') {
+function query(apartmentId: string, category: NotificationCategory = 'all') {
   return (
     `apartment_id=${encodeURIComponent(apartmentId)}` +
-    (reminders ? '' : '&reminders=false') +
     (category === 'all' ? '' : `&category=${category}`)
   );
 }
 
 export function fetchNotifications(
   apartmentId: string,
-  {
-    category = 'all',
-    reminders = choreRemindersEnabled(),
-  }: { category?: NotificationCategory; reminders?: boolean } = {},
+  { category = 'all' }: { category?: NotificationCategory } = {},
 ) {
-  return api('GET', `/notifications?${query(apartmentId, reminders, category)}`) as Promise<
+  return api('GET', `/notifications?${query(apartmentId, category)}`) as Promise<
     AppNotification[]
   >;
 }
 
-export async function fetchUnreadCount(apartmentId: string, reminders = choreRemindersEnabled()) {
-  const { count } = (await api(
-    'GET',
-    `/notifications/unread-count?${query(apartmentId, reminders)}`,
-  )) as { count: number };
+export async function fetchUnreadCount(apartmentId: string) {
+  const { count } = (await api('GET', `/notifications/unread-count?${query(apartmentId)}`)) as {
+    count: number;
+  };
   return count;
 }
 

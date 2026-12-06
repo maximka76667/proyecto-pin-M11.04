@@ -14,7 +14,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -38,7 +37,6 @@ import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
 import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
-import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { useCachedQuery } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
@@ -80,26 +78,11 @@ type Profile = {
   }[];
 };
 
-// Respuesta de GET /points/me
-type MyPoints = { month: string; points: number; total_points: number; rank: number | null };
-
 // Avisos que llegan al volver de otra pantalla
 const notices: Record<string, string> = {
   'password-updated': PASSWORD_UPDATED,
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
-
-function readReminders() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-      if (saved !== null) return saved === 'true';
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return true;
-}
 
 // Datos del perfil en la caché (lib/query-cache.ts): Inicio los precarga para que al pulsar la
 // pestaña ya estén
@@ -107,37 +90,30 @@ export type ProfileData = {
   profile: Profile;
   household: HouseholdInfo | null;
   members: Member[];
-  myPoints: MyPoints | null;
 };
 export const profileKey = () => `profile:${APARTMENT_ID}`;
 
-// Todo a la vez: antes se esperaba a /users/me y /apartments para pedir después miembros y puntos.
-// Se piden ya los de la casa de la sesión (APARTMENT_ID). Miembros (para su color) y puntos van
+// Todo a la vez: antes se esperaba a /users/me y /apartments para pedir después los miembros.
+// Se piden ya los de la casa de la sesión (APARTMENT_ID). Los miembros (para su color) van
 // aparte: si fallan, el perfil se muestra igual
 export async function loadProfileData(): Promise<ProfileData> {
   const membersOf = (id: string) =>
     (api('GET', `/apartments/${encodeURIComponent(id)}/members`) as Promise<Member[]>).catch(
       () => [] as Member[],
     );
-  const pointsOf = (id: string) =>
-    (api('GET', `/points/me?apartment_id=${encodeURIComponent(id)}`) as Promise<MyPoints>).catch(
-      () => null,
-    );
-  const [profile, households, sessionMembers, sessionPoints] = await Promise.all([
+  const [profile, households, sessionMembers] = await Promise.all([
     api('GET', '/users/me') as Promise<Profile>,
     (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => [] as HouseholdInfo[]),
     membersOf(APARTMENT_ID),
-    pointsOf(APARTMENT_ID),
   ]);
   // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
   const household = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
-  if (!household) return { profile, household: null, members: [], myPoints: null };
+  if (!household) return { profile, household: null, members: [] };
   if (household.id === APARTMENT_ID) {
-    return { profile, household, members: sessionMembers, myPoints: sessionPoints };
+    return { profile, household, members: sessionMembers };
   }
   // La sesión apuntaba a otra casa (poco habitual): se piden los de la suya
-  const [members, myPoints] = await Promise.all([membersOf(household.id), pointsOf(household.id)]);
-  return { profile, household, members, myPoints };
+  return { profile, household, members: await membersOf(household.id) };
 }
 
 export default function ProfileScreen() {
@@ -151,7 +127,6 @@ export default function ProfileScreen() {
   // Su casa con su rol y quién la administra, de GET /apartments (UT1017 y UT1701)
   const household = profileQuery.data?.household ?? null;
   const members = profileQuery.data?.members ?? [];
-  const myPoints = profileQuery.data?.myPoints ?? null;
   const error = profileQuery.error ? 'No se ha podido conectar. Inténtalo de nuevo' : '';
   const loadProfile = profileQuery.reload;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -163,9 +138,6 @@ export default function ProfileScreen() {
     setNoticeTone(tone);
     setSuccessNotice(text);
   };
-
-  // Preferencia local de recordatorios (UT1020, persistencia local)
-  const [choreReminders, setChoreReminders] = useState(readReminders);
 
   // Modal para editar nombre y foto (UT1016)
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -197,17 +169,6 @@ export default function ProfileScreen() {
     setLastNotice(noticeText ?? '');
     setSuccessNotice('');
     router.setParams({ notice: undefined });
-  };
-
-  const handleToggleReminders = (val: boolean) => {
-    setChoreReminders(val);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(val));
-      } catch {
-        // ignore storage errors
-      }
-    }
   };
 
   const handlePickPhoto = async () => {
@@ -330,7 +291,6 @@ export default function ProfileScreen() {
         profileQuery.setData((current) => ({
           household: null,
           members: [],
-          myPoints: null,
           ...current,
           profile: saved,
         }));
@@ -421,11 +381,6 @@ export default function ProfileScreen() {
   const inviteCode = profile.apartments.find(({ id }) => id === household?.id)?.invite_code;
   // Proporción vertical con tope fijo para que mantenga siempre la forma sin comerse la pantalla
   const heroHeight = Math.min(Math.min(windowWidth, 430) * HERO_ASPECT, HERO_MAX_HEIGHT);
-
-  const goTo = (href: string) => {
-    setMenuOpen(false);
-    router.push(href as Href);
-  };
 
   return (
     <View style={styles.screen}>
@@ -591,39 +546,6 @@ export default function ProfileScreen() {
               }}
             />
           ) : null}
-          {myPoints ? (
-            <PillRow
-              label={`${myPoints.points} ${myPoints.points === 1 ? 'punto' : 'puntos'} este mes${
-                myPoints.rank ? ` · puesto ${myPoints.rank}` : ''
-              }`}
-              onPress={() => goTo('/ranking')}
-            />
-          ) : null}
-          {household && inviteCode ? (
-            <PillRow
-              label="Balance del piso"
-              onPress={() =>
-                router.push({
-                  pathname: '/shared-balance',
-                  params: { inviteCode },
-                })
-              }
-            />
-          ) : null}
-          <View style={styles.pillRow}>
-            <Text style={styles.pillText} numberOfLines={1}>
-              Recordatorios de tareas
-            </Text>
-            <Switch
-              value={choreReminders}
-              onValueChange={handleToggleReminders}
-              accessibilityLabel="Recordatorios de tareas"
-              trackColor={{ false: C.segment, true: C.accent }}
-              thumbColor={choreReminders ? C.onPrimary : C.text}
-              // En la web el círculo encendido usa activeThumbColor y no thumbColor
-              {...({ activeThumbColor: C.onPrimary } as object)}
-            />
-          </View>
           {profile.has_password ? (
             <PillRow
               label="Cambiar contraseña"
