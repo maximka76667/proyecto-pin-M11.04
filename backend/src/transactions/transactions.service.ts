@@ -12,8 +12,6 @@ import { ExpenseType, Prisma, Transaction, TransactionCategory } from '@prisma/c
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import {
-  GASTO_CREADO,
-  GastoCreado,
   PAGO_CONFIRMADO,
   PAGO_MARCADO,
   PAGO_RECHAZADO,
@@ -26,6 +24,7 @@ import {
 } from './expense.events';
 import { buildExpenseRows, MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
 import { centsToAmount } from './expense-split';
+import { createManualExpense } from './expense-creation';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { SettleDebtDto } from './dto/settle-debt.dto';
 import {
@@ -93,63 +92,16 @@ export class TransactionsService {
 
   // `currentUserId` es quien crea el gasto: no recibe aviso de su propio gasto aunque sea deudor
   async create(createTransactionDto: CreateTransactionDto, currentUserId: string) {
-    const hasMultipleDebtors = Boolean(
-      createTransactionDto.to_user_ids?.length,
-    );
-    const debtorIds = hasMultipleDebtors
-      ? Array.from(new Set(createTransactionDto.to_user_ids))
-      : createTransactionDto.to_user_id
-        ? [createTransactionDto.to_user_id]
-        : [];
-
-    // RNF-01: antes de nada, quien llama tiene que vivir en el piso. Va primero para que a
-    // alguien de fuera no le cambie la respuesta según lo que mande (ni siquiera un 400)
-    await this.asegurarMiembro(createTransactionDto.apartment_id, currentUserId);
-
-    if (debtorIds.length === 0) {
-      throw new BadRequestException('At least one debtor must be specified');
-    }
-
-    const payerId = createTransactionDto.from_user_id;
-    // El pagador lo elige quien llama (puede registrar que pagó un compañero), pero tanto él
-    // como los deudores tienen que ser del mismo piso
-    await this.asegurarParticipantes(createTransactionDto.apartment_id, [
-      payerId,
-      ...debtorIds,
-    ]);
-    if (debtorIds.every((id) => id === payerId)) {
-      return [];
-    }
-
-    // Un gasto manual es un Expense sin ticket (receipt_id vacío) con una deuda por persona.
-    // Si el que paga está entre los elegidos, también reparte el gasto pero no se debe a sí mismo
-    const { expense, transactions } = buildExpenseRows({
-      apartmentId: createTransactionDto.apartment_id,
-      payerId,
-      totalCents: Math.round(Number(createTransactionDto.amount) * 100),
-      concept: createTransactionDto.concept,
-      category: createTransactionDto.category,
-      date: createTransactionDto.date
-        ? new Date(createTransactionDto.date)
-        : undefined,
-      participantIds: debtorIds,
-    });
-
     try {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.expense.create({ data: expense });
-        await tx.transaction.createMany({ data: transactions });
-      });
+      return await createManualExpense(
+        this.prisma,
+        this.events,
+        createTransactionDto,
+        currentUserId,
+      );
     } catch (error) {
       this.handlePrismaError(error);
     }
-
-    // Evento de dominio: NotificationsListener manda el «Aviso de cobro» a cada deudor (UT1018)
-    await this.events?.emitAsync(
-      GASTO_CREADO,
-      new GastoCreado(transactions, currentUserId),
-    );
-    return hasMultipleDebtors ? transactions : transactions[0];
   }
 
   async createFromReceipt(dto: CreateReceiptTransactionDto, payerId: string) {
@@ -724,21 +676,6 @@ export class TransactionsService {
 
     if (!miembro) {
       throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
-
-  // Todos los ids tienen que ser miembros del piso, si no es un 400 (como en createFromReceipt)
-  private async asegurarParticipantes(apartmentId: string, userIds: string[]) {
-    const esperados = new Set(userIds);
-    const miembros = await this.prisma.userApartment.findMany({
-      where: { apartment_id: apartmentId, user_id: { in: [...esperados] } },
-      select: { user_id: true },
-    });
-
-    if (miembros.length !== esperados.size) {
-      throw new BadRequestException(
-        'All participants must belong to the apartment',
-      );
     }
   }
 

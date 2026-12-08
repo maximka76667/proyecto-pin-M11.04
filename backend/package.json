@@ -19,7 +19,7 @@
     "lint": "oxlint --type-aware src/ test/",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:memoria": "node ./scripts/test-memoria.js",
-    "test:rf:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage --coverageDirectory=./coverage/requisitos-funcionales --collectCoverageFrom=src/transactions/*.functional.ts --runTestsByPath src/transactions/rf-01-pa.spec.ts src/transactions/rf-02-balance-calculator.spec.ts src/transactions/rf-01-expense-split.property.spec.ts src/transactions/rf-02-balance-calculator.property.spec.ts",
+    "test:rf:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage --coverageDirectory=./coverage/requisitos-funcionales --collectCoverageFrom=src/transactions/{expense-creation.ts,expense-rows.ts,expense-split.functional.ts,balance-calculator.functional.ts} --runTestsByPath src/transactions/rf-01-pa.spec.ts src/transactions/rf-01-expense-create.spec.ts src/transactions/rf-01-expense-split.property.spec.ts src/transactions/rf-02-balance-calculator.spec.ts src/transactions/rf-02-balance-calculator.property.spec.ts",
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
