@@ -118,6 +118,50 @@ export class MailService implements OnModuleInit {
     );
   }
 
+  // Enlace para confirmar el correo nuevo desde "Mi cuenta". Va a la dirección nueva: pulsarlo
+  // demuestra que es de quien la ha escrito
+  async sendEmailChangeLink(to: string, link: string) {
+    if (!this.transporter) {
+      if (IS_DEV_ENV) {
+        this.logger.warn(`Gmail no está configurado. Enlace de cambio de correo para ${to}: ${link}`);
+      } else {
+        this.logger.error('Gmail no está configurado: no se ha enviado el enlace de cambio de correo');
+      }
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Confirma tu nuevo correo en JOMIS',
+      emailChangeText(link),
+      emailChangeHtml(link),
+      'el enlace de cambio de correo',
+    );
+  }
+
+  // Aviso a la dirección antigua de que el correo ha cambiado, con la dirección nueva enmascarada.
+  // Si no ha sido la persona, su único enlace ("No he sido yo") deshace el cambio: es la única
+  // forma de recuperar la cuenta, porque desde ese momento la recuperación va al correo nuevo
+  async sendEmailChangedNotice(to: string, newEmail: string, revertLink: string) {
+    if (!this.transporter) {
+      // El enlace deja la cuenta sin contraseña y sin sesiones: solo se escribe en desarrollo
+      if (IS_DEV_ENV) {
+        this.logger.warn(`Gmail no está configurado. Enlace para deshacer el cambio de correo: ${revertLink}`);
+      } else {
+        this.logger.error('Gmail no está configurado: no se ha avisado del cambio de correo');
+      }
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Se ha cambiado el correo de tu cuenta de JOMIS',
+      emailChangedText(maskEmail(newEmail), revertLink),
+      emailChangedHtml(maskEmail(newEmail), revertLink),
+      'el aviso de cambio de correo',
+    );
+  }
+
   private async send(to: string, subject: string, text: string, html: string, what: string) {
     try {
       await this.transporter!.sendMail({ from: this.from, to, subject, text, html });
@@ -257,5 +301,66 @@ function changedHtml(reason: 'cambio' | 'recuperación') {
         ${paragraph('Si has sido tú, no tienes que hacer nada.')}
         ${paragraph('Si no has sido tú, entra en JOMIS, pulsa «¿Has olvidado tu contraseña?» y recupera tu cuenta cuanto antes.', `font-weight:700;color:${COLOR.textError}`)}
         ${note('Por seguridad, se ha cerrado la sesión en todos los dispositivos.')}`,
+  );
+}
+
+function emailChangeText(link: string) {
+  return [
+    'Confirma tu nuevo correo en JOMIS',
+    '',
+    `Pulsa este enlace para usar este correo en tu cuenta de JOMIS: ${link}`,
+    '',
+    'El enlace caduca en 24 horas. Hasta que lo pulses, tu cuenta sigue con el correo de antes.',
+    'Si no has pedido este cambio, ignora este email.',
+  ].join('\n');
+}
+
+function emailChangeHtml(link: string) {
+  return layout(
+    'Confirma tu nuevo correo',
+    `${paragraph('Pulsa el botón para usar este correo en tu cuenta de JOMIS.')}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
+          <tr><td style="background:${COLOR.lime};border:1px solid ${COLOR.limeBorder};border-radius:999px">
+            <a href="${link}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:600;color:${COLOR.onLime};text-decoration:none;border-radius:999px">Confirmar mi nuevo correo</a>
+          </td></tr>
+        </table>
+        ${paragraph('El enlace caduca en 24 horas. Hasta que lo pulses, tu cuenta sigue con el correo de antes.')}
+        ${note('Si no has pedido este cambio, ignora este email.')}`,
+  );
+}
+
+// "nuevo@ejemplo.com" -> "n••••@ejemplo.com": se reconoce sin dárselo entero a quien lea el
+// correo antiguo
+function maskEmail(email: string) {
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, 1)}${'•'.repeat(Math.max(local.length - 1, 1))}@${domain ?? ''}`;
+}
+
+// Aviso tras el cambio, con un solo enlace: el de deshacerlo
+const REVERT_EXPLANATION =
+  'Devolveremos tu correo, cerraremos la sesión en todos los dispositivos y tendrás que elegir una contraseña nueva con «¿Has olvidado tu contraseña?». El enlace vale 7 días.';
+
+function emailChangedText(masked: string, revertLink: string) {
+  return [
+    `El correo de tu cuenta de JOMIS ha cambiado a ${masked}.`,
+    '',
+    'Si has sido tú, no tienes que hacer nada. A partir de ahora entras con el correo nuevo.',
+    `Si no has sido tú, alguien conoce tu contraseña. Deshaz el cambio con este enlace: ${revertLink}`,
+    REVERT_EXPLANATION,
+  ].join('\n');
+}
+
+function emailChangedHtml(masked: string, revertLink: string) {
+  return layout(
+    'Se ha cambiado tu correo',
+    `${paragraph(`El correo de tu cuenta de JOMIS ha cambiado a <strong>${masked}</strong>.`)}
+        ${paragraph('Si has sido tú, no tienes que hacer nada. A partir de ahora entras con el correo nuevo.')}
+        ${paragraph('Si no has sido tú, alguien conoce tu contraseña. Deshaz el cambio cuanto antes:', `font-weight:700;color:${COLOR.textError}`)}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
+          <tr><td style="background:${COLOR.lime};border:1px solid ${COLOR.limeBorder};border-radius:999px">
+            <a href="${revertLink}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:600;color:${COLOR.onLime};text-decoration:none;border-radius:999px">No he sido yo: deshacer el cambio</a>
+          </td></tr>
+        </table>
+        ${note(REVERT_EXPLANATION)}`,
   );
 }

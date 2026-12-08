@@ -276,35 +276,4 @@ describe('PA-1016.02 y PA-1016.03 · PATCH /users/me (nombre)', () => {
       expect(mensajes(response.body)).toEqual([LARGO]);
     });
   });
-
-  describe('cambiar el correo electrónico', () => {
-    it('actualiza el correo normalizado en minúsculas y sin espacios', async () => {
-      const response = await request(app.getHttpServer())
-        .patch('/users/me')
-        .send({ email: '  Nuevo@Ejemplo.COM  ' })
-        .expect(200);
-
-      expect(response.body.email).toBe('nuevo@ejemplo.com');
-      expect(usuarios[0].email).toBe('nuevo@ejemplo.com');
-    });
-
-    it('rechaza un correo con formato inválido con 400', async () => {
-      await request(app.getHttpServer())
-        .patch('/users/me')
-        .send({ email: 'no-es-un-correo' })
-        .expect(400);
-
-      expect(prisma.user.update).not.toHaveBeenCalled();
-    });
-
-    it('rechaza con 409 si el correo ya está en uso por otra persona', async () => {
-      const response = await request(app.getHttpServer())
-        .patch('/users/me')
-        .send({ email: 'bea@ejemplo.com' })
-        .expect(409);
-
-      expect(mensajes(response.body)).toEqual(['Este correo electrónico ya está en uso']);
-      expect(prisma.user.update).not.toHaveBeenCalled();
-    });
-  });
 });

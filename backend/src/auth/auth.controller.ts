@@ -7,18 +7,27 @@ import {
   Query,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { PasswordThrottlerGuard } from './password/password-throttler.guard';
+
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // Registrar un correo sin verificar ya no da «en uso» y manda otro enlace: 5 por correo cada
+  // 15 min, para que nadie pueda llenar la bandeja de otra persona
   @Post('register')
+  @UseGuards(PasswordThrottlerGuard)
+  @Throttle({ account: { limit: 5, ttl: FIFTEEN_MINUTES } })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
@@ -101,8 +110,13 @@ export class AuthController {
 }
 
 // Página que se abre al pulsar el enlace del correo, con el diseño oscuro y lima de la app (los
-// mismos colores que los correos de mail.service.ts)
-function verificationPage(message: string) {
+// mismos colores que los correos de mail.service.ts). `detail` y `extra` (p. ej. un formulario)
+// los escribe siempre el servidor: nunca llevan texto de la petición
+export function verificationPage(
+  message: string,
+  detail = 'Ya puedes volver a la aplicación de JOMIS.',
+  extra = '',
+) {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>JOMIS</title></head>
@@ -111,7 +125,8 @@ function verificationPage(message: string) {
 <p style="margin:0 0 24px;font-size:28px;font-weight:700;letter-spacing:4px;color:#E7FE54">JOMIS</p>
 <div style="padding:32px 24px;background:#363636;border:1px solid #888888;border-radius:24px">
 <h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:600">${message}</h1>
-<p style="margin:0;font-size:15px;line-height:22px;color:#C5C5C5">Ya puedes volver a la aplicación de JOMIS.</p>
+<p style="margin:0;font-size:15px;line-height:22px;color:#C5C5C5">${detail}</p>
+${extra}
 </div>
 </main>
 </body></html>`;

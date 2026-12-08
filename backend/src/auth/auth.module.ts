@@ -3,6 +3,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailChangeController } from './email-change/email-change.controller';
+import { EmailChangeService } from './email-change/email-change.service';
 import { PasswordController } from './password/password.controller';
 import { TOO_MANY_ATTEMPTS } from './password/password-policy';
 import { PasswordService } from './password/password.service';
@@ -30,8 +32,8 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
     }),
     MailModule,
   ],
-  controllers: [AuthController, PasswordController],
-  providers: [AuthService, PasswordService],
+  controllers: [AuthController, PasswordController, EmailChangeController],
+  providers: [AuthService, PasswordService, EmailChangeService],
   exports: [AuthService],
 })
 export class AuthModule {}

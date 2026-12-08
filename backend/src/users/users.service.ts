@@ -1,7 +1,6 @@
 import {
   BadGatewayException,
   BadRequestException,
-  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -16,10 +15,7 @@ import {
   tipoDeImagen,
 } from './avatar-image';
 import { CreateUserDto } from './dto/create-user.dto';
-import { EMAIL_INVALIDO, EMAIL_LARGO, UpdateUserDto } from './dto/update-user.dto';
-
-const EMAIL_IN_USE = 'Este correo electrónico ya está en uso';
-const SIMPLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
@@ -111,30 +107,9 @@ export class UsersService {
       updateUserDto.full_name = trimmed;
     }
 
-    if (updateUserDto.email !== undefined) {
-      const normalized = updateUserDto.email.trim().toLowerCase();
-      if (!normalized || !SIMPLE_EMAIL.test(normalized)) {
-        throw new BadRequestException(EMAIL_INVALIDO);
-      }
-      if (normalized.length > 254) {
-        throw new BadRequestException(EMAIL_LARGO);
-      }
-      const existing = await this.prisma.user.findUnique({
-        where: { email: normalized },
-        select: { id: true },
-      });
-      if (existing && existing.id !== userId) {
-        throw new ConflictException(EMAIL_IN_USE);
-      }
-      updateUserDto.email = normalized;
-    }
-
     const data: Prisma.UserUpdateInput = {
       ...(updateUserDto.full_name !== undefined && {
         full_name: updateUserDto.full_name,
-      }),
-      ...(updateUserDto.email !== undefined && {
-        email: updateUserDto.email,
       }),
     };
 
@@ -152,13 +127,6 @@ export class UsersService {
       ) {
         throw new NotFoundException('Usuario no encontrado');
       }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(EMAIL_IN_USE);
-      }
-
       throw error;
     }
   }

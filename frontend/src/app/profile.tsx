@@ -81,6 +81,7 @@ type Profile = {
 // Avisos que llegan al volver de otra pantalla
 const notices: Record<string, string> = {
   'password-updated': PASSWORD_UPDATED,
+  'email-change-sent': 'Te hemos enviado un enlace al correo nuevo. Pulsa en él para confirmar el cambio',
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
 
@@ -152,10 +153,9 @@ export default function ProfileScreen() {
   // Preferencia local de recordatorios (UT1020, persistencia local)
   const [choreReminders, setChoreReminders] = useState(readReminders);
 
-  // Modal para editar nombre y foto (UT1016)
+  // Modal para editar nombre y foto (UT1016). El correo va aparte, en "Cambiar correo"
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -264,20 +264,6 @@ export default function ProfileScreen() {
       return;
     }
 
-    const currentEmail = (profile.email ?? '').trim().toLowerCase();
-    const trimmedEmail = newEmail.trim().toLowerCase();
-    const emailChanged = trimmedEmail !== currentEmail;
-    if (emailChanged || Boolean(currentEmail)) {
-      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-        setEditError('Introduce un correo electrónico válido');
-        return;
-      }
-      if (trimmedEmail.length > 254) {
-        setEditError('El correo electrónico no puede superar los 254 caracteres');
-        return;
-      }
-    }
-
     setSaving(true);
     setEditError('');
     try {
@@ -302,12 +288,9 @@ export default function ProfileScreen() {
         )) as Profile;
       }
 
-      // 3. Guardar el nombre y/o correo actualizados si cambiaron o si no tenemos perfil actualizado
-      if (trimmed !== profile.full_name || emailChanged || !updatedProfile) {
-        updatedProfile = (await api('PATCH', '/users/me', {
-          full_name: trimmed,
-          ...(emailChanged ? { email: trimmedEmail } : {}),
-        })) as Profile;
+      // 3. Guardar el nombre si cambió o si no tenemos perfil actualizado
+      if (trimmed !== profile.full_name || !updatedProfile) {
+        updatedProfile = (await api('PATCH', '/users/me', { full_name: trimmed })) as Profile;
       }
 
       if (updatedProfile) {
@@ -324,8 +307,8 @@ export default function ProfileScreen() {
       // La foto y el nombre también salen en la lista de miembros
       void loadProfile();
     } catch (e) {
-      // Un 400 o 409 es el backend rechazando lo enviado (nombre, correo o imagen no válidos, o
-      // correo ya en uso): se muestra su mensaje. Cualquier otro fallo es «no se han podido
+      // Un 400 o 409 es el backend rechazando lo enviado (nombre o imagen no válidos): se
+      // muestra su mensaje. Cualquier otro fallo es «no se han podido
       // guardar», y lo escrito se mantiene para volver a intentarlo (PA-1016.04)
       if (e instanceof ApiError && (e.status === 400 || e.status === 409)) {
         setEditError(e.message);
@@ -526,7 +509,6 @@ export default function ProfileScreen() {
                 label="Editar perfil"
                 onPress={() => {
                   setNewName(profile.full_name);
-                  setNewEmail(profile.email ?? '');
                   setSelectedPhoto(null);
                   setRemovePhoto(false);
                   setEditError('');
@@ -534,11 +516,19 @@ export default function ProfileScreen() {
                 }}
               />
               {profile.has_password ? (
-                <PillRow
-                  icon="key-outline"
-                  label="Cambiar contraseña"
-                  onPress={() => router.push('/change-password' as Href)}
-                />
+                <>
+                  {/* Solo con contraseña: en las cuentas de Google el correo es el de Google */}
+                  <PillRow
+                    icon="email-outline"
+                    label="Cambiar correo"
+                    onPress={() => router.push('/change-email' as Href)}
+                  />
+                  <PillRow
+                    icon="key-outline"
+                    label="Cambiar contraseña"
+                    onPress={() => router.push('/change-password' as Href)}
+                  />
+                </>
               ) : (
                 <View style={styles.pillRow}>
                   <MaterialCommunityIcons name="google" size={20} color={C.textSecondary} />
@@ -598,7 +588,7 @@ export default function ProfileScreen() {
         <BottomNavSpacer overlap={120} />
       </ScrollView>
 
-      {/* Modal para editar perfil (UT1016: Foto, Nombre y Correo) */}
+      {/* Modal para editar perfil (UT1016: Foto y Nombre) */}
       <Modal
         visible={editModalVisible}
         transparent
@@ -659,21 +649,6 @@ export default function ProfileScreen() {
               accessibilityLabel="Nombre"
               maxLength={50}
               autoFocus
-            />
-
-            {/* Campo de correo electrónico */}
-            <Text style={[styles.inputLabel, styles.fieldSpacer]}>Correo electrónico</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={newEmail}
-              onChangeText={setNewEmail}
-              placeholder="Introduce tu correo electrónico"
-              placeholderTextColor={C.border}
-              accessibilityLabel="Correo electrónico"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={254}
             />
 
             {editError ? <Text style={styles.modalError}>{editError}</Text> : null}
@@ -1032,7 +1007,6 @@ const styles = StyleSheet.create({
     color: C.text,
     marginBottom: 6,
   },
-  fieldSpacer: { marginTop: 14 },
   modalInput: {
     height: 44,
     paddingHorizontal: 18,

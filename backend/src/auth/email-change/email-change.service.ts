@@ -1,0 +1,239 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { SESSION_EXPIRED } from '../../common/current-user.decorator';
+import { MailService } from '../../mail/mail.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AuthService } from '../auth.service';
+import { PASSWORD_MESSAGES } from '../password/password-policy';
+import type { ChangeEmailDto } from './dto/change-email.dto';
+
+const EMAIL_CHANGE_HOURS = 24;
+// Lo que dura el enlace "No he sido yo" del aviso al correo antiguo
+export const EMAIL_REVERT_DAYS = 7;
+const EMAIL_IN_USE = 'Este correo electrónico ya está en uso';
+const SAME_EMAIL = 'Ese ya es tu correo';
+const GOOGLE_ACCOUNT = 'Tu cuenta inicia sesión con Google: tu correo es el de Google';
+export const EMAIL_CHANGE_SENT =
+  'Te hemos enviado un enlace al correo nuevo. Pulsa en él para confirmar el cambio';
+
+export type EmailChangeResult = 'confirmed' | 'invalid' | 'used' | 'taken';
+export type EmailRevertResult = 'reverted' | 'invalid' | 'used' | 'taken';
+
+// Cambio de correo desde "Mi cuenta". El correo no cambia al pedirlo, sino al pulsar el enlace
+// que llega a la dirección nueva. Así nadie puede poner un correo que no es suyo (que luego le
+// abriría la cuenta de otra persona al entrar con Google) y una errata no deja a nadie fuera
+@Injectable()
+export class EmailChangeService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService,
+  ) {}
+
+  async requestChange(userId: string, dto: ChangeEmailDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, password_hash: true },
+    });
+    if (!user) throw new UnauthorizedException(SESSION_EXPIRED);
+    // El login con Google busca la cuenta por el correo: si se cambiase, al volver a entrar
+    // con Google se crearía otra cuenta vacía
+    if (!user.password_hash) throw new BadRequestException(GOOGLE_ACCOUNT);
+
+    // 400 y no 401: la app trata el 401 como sesión caducada y cerraría la sesión
+    if (!(await this.auth.verifyPassword(dto.current_password, user.password_hash))) {
+      throw new BadRequestException(PASSWORD_MESSAGES.currentIncorrect);
+    }
+
+    const newEmail = dto.new_email;
+    if (newEmail === user.email) throw new BadRequestException(SAME_EMAIL);
+    const taken = await this.prisma.user.findUnique({
+      where: { email: newEmail },
+      select: { id: true },
+    });
+    if (taken) throw new ConflictException(EMAIL_IN_USE);
+    // Un correo que otra cuenta acaba de dejar y todavía puede recuperar con "No he sido yo".
+    // El propio usuario sí puede volver a su correo de antes
+    const reserved = await this.reservedBy(newEmail);
+    if (reserved && reserved !== user.id) throw new ConflictException(EMAIL_IN_USE);
+
+    // Un solo enlace pendiente: pedir otro cambio anula el anterior
+    const rawToken = randomBytes(32).toString('hex');
+    await this.prisma.$transaction([
+      this.prisma.emailChangeToken.deleteMany({ where: { user_id: user.id } }),
+      this.prisma.emailChangeToken.create({
+        data: {
+          id: randomUUID(),
+          user_id: user.id,
+          new_email: newEmail,
+          token_hash: this.auth.tokenHash(rawToken),
+          expires_at: new Date(Date.now() + EMAIL_CHANGE_HOURS * 60 * 60 * 1000),
+        },
+      }),
+    ]);
+
+    // Sin esperar: que Gmail tarde o falle no bloquea la respuesta
+    void this.mail.sendEmailChangeLink(
+      newEmail,
+      `${this.backendUrl()}/auth/confirm-email-change?token=${encodeURIComponent(rawToken)}`,
+    );
+    return { message: EMAIL_CHANGE_SENT };
+  }
+
+  async confirmChange(token: string): Promise<EmailChangeResult> {
+    const change = await this.prisma.emailChangeToken.findUnique({
+      where: { token_hash: this.auth.tokenHash(token) },
+      include: { user: { select: { email: true } } },
+    });
+    if (!change) return 'invalid';
+    if (change.consumed_at) return 'used';
+    if (change.expires_at <= new Date()) return 'invalid';
+
+    // Alguien ha podido registrar o confirmar ese correo mientras tanto
+    const taken = await this.prisma.user.findUnique({
+      where: { email: change.new_email },
+      select: { id: true },
+    });
+    if (taken && taken.id !== change.user_id) return 'taken';
+    const reserved = await this.reservedBy(change.new_email);
+    if (reserved && reserved !== change.user_id) return 'taken';
+
+    const oldEmail = change.user.email;
+    const revertToken = randomBytes(32).toString('hex');
+    try {
+      await this.prisma.$transaction([
+        // Pulsar el enlace demuestra que el correo nuevo es suyo
+        this.prisma.user.update({
+          where: { id: change.user_id },
+          data: { email: change.new_email, email_verified_at: new Date() },
+        }),
+        this.prisma.emailChangeToken.update({
+          where: { id: change.id },
+          data: { consumed_at: new Date() },
+        }),
+        this.prisma.emailChangeToken.deleteMany({
+          where: { user_id: change.user_id, id: { not: change.id } },
+        }),
+        // El enlace "No he sido yo" para el correo antiguo
+        ...(oldEmail
+          ? [
+              this.prisma.emailRevertToken.create({
+                data: {
+                  id: randomUUID(),
+                  user_id: change.user_id,
+                  old_email: oldEmail,
+                  token_hash: this.auth.tokenHash(revertToken),
+                  expires_at: new Date(Date.now() + EMAIL_REVERT_DAYS * 24 * 60 * 60 * 1000),
+                },
+              }),
+            ]
+          : []),
+        // Los códigos de recuperación se mandaron al correo antiguo
+        this.prisma.passwordResetCode.deleteMany({ where: { user_id: change.user_id } }),
+      ]);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return 'taken';
+      }
+      throw error;
+    }
+
+    // Si no lo ha pedido la persona (sesión robada o contraseña conocida), este aviso es como se
+    // entera, y su enlace es como lo deshace
+    if (oldEmail) {
+      void this.mail.sendEmailChangedNotice(
+        oldEmail,
+        change.new_email,
+        `${this.backendUrl()}/auth/revert-email-change?token=${encodeURIComponent(revertToken)}`,
+      );
+    }
+    return 'confirmed';
+  }
+
+  // Lo que enseña la página del enlace "No he sido yo" antes de pulsar el botón. No cambia nada:
+  // los escáneres de los correos abren los enlaces solos y desharían cambios legítimos
+  async revertStatus(token: string): Promise<'valid' | 'invalid' | 'used'> {
+    const revert = await this.prisma.emailRevertToken.findUnique({
+      where: { token_hash: this.auth.tokenHash(token) },
+      select: { consumed_at: true, expires_at: true },
+    });
+    if (!revert) return 'invalid';
+    if (revert.consumed_at) return 'used';
+    if (revert.expires_at <= new Date()) return 'invalid';
+    return 'valid';
+  }
+
+  // "No he sido yo". Quien cambió el correo sabía la contraseña, así que no basta con devolver el
+  // correo: se cierran todas las sesiones y la contraseña deja de valer. Para volver a entrar, la
+  // persona pide un código con "¿Has olvidado tu contraseña?", que ya le llega a su correo
+  async revertChange(token: string): Promise<EmailRevertResult> {
+    const revert = await this.prisma.emailRevertToken.findUnique({
+      where: { token_hash: this.auth.tokenHash(token) },
+    });
+    if (!revert) return 'invalid';
+    if (revert.consumed_at) return 'used';
+    if (revert.expires_at <= new Date()) return 'invalid';
+
+    const taken = await this.prisma.user.findUnique({
+      where: { email: revert.old_email },
+      select: { id: true },
+    });
+    if (taken && taken.id !== revert.user_id) return 'taken';
+
+    // Una contraseña aleatoria que nadie conoce. No null: con null la recuperación no manda código
+    const unusablePassword = await this.auth.hashPassword(randomBytes(32).toString('hex'));
+    const userId = revert.user_id;
+    try {
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: userId },
+          data: {
+            email: revert.old_email,
+            email_verified_at: new Date(),
+            password_hash: unusablePassword,
+          },
+        }),
+        this.prisma.emailRevertToken.update({
+          where: { id: revert.id },
+          data: { consumed_at: new Date() },
+        }),
+        // Los enlaces de cambios POSTERIORES a este (los que haya encadenado quien entró) dejan de
+        // valer. Los anteriores se quedan: así el enlace más antiguo, el del dueño, siempre gana
+        this.prisma.emailRevertToken.deleteMany({
+          where: { user_id: userId, created_at: { gt: revert.created_at } },
+        }),
+        this.prisma.emailChangeToken.deleteMany({ where: { user_id: userId } }),
+        this.prisma.passwordResetCode.deleteMany({ where: { user_id: userId } }),
+        this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
+      ]);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return 'taken';
+      }
+      throw error;
+    }
+    return 'reverted';
+  }
+
+  // De quién es la reserva de un correo, si la hay: el usuario que lo dejó hace menos de
+  // EMAIL_REVERT_DAYS días y todavía puede recuperarlo
+  private async reservedBy(email: string) {
+    const reservation = await this.prisma.emailRevertToken.findFirst({
+      where: { old_email: email, consumed_at: null, expires_at: { gt: new Date() } },
+      select: { user_id: true },
+    });
+    return reservation?.user_id ?? null;
+  }
+
+  private backendUrl() {
+    return this.config.get<string>('BACKEND_URL') ?? 'http://localhost:3000';
+  }
+}

@@ -8,7 +8,8 @@ import type { NavigationIconName } from '@/components/navigation-icon';
 // Sin sesión solo se puede estar en el login o recuperando la contraseña
 export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
 
-// Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña también, para poder cerrar sesión
+// Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña y el correo también, para poder
+// cerrar sesión y cuidar la cuenta
 export const NO_HOUSEHOLD_PATHS = [
   '/auth',
   '/',
@@ -16,6 +17,7 @@ export const NO_HOUSEHOLD_PATHS = [
   '/household-created',
   '/profile',
   '/change-password',
+  '/change-email',
   '/tutorial',
 ];
 
