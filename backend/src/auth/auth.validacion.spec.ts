@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
@@ -8,6 +9,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 // Si la validación funciona, ninguna de estas peticiones llega a la base de datos
 const prisma = {
@@ -27,9 +29,12 @@ describe('PA-1014.05 · validación de campos en el backend', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      // El registro tiene límite de intentos; aquí no se prueba, así que el limitador se salta
+      imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 900000, limit: 5 }], skipIf: () => true })],
       controllers: [AuthController],
       providers: [
         AuthService,
+        PasswordThrottlerGuard,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: config },
         { provide: MailService, useValue: {} },

@@ -77,7 +77,18 @@ export const MENSAJES = {
 // `respuestaDelCorreo` (false simula que Gmail ha fallado)
 export const correos: { metodo: string; args: unknown[] }[] = [];
 export const estadoCorreo = { respuesta: true };
-const NO_SON_METODOS = new Set(['then', 'constructor', 'toJSON', 'onModuleInit', 'onModuleDestroy']);
+// Propiedades que Nest o Jest consultan en cualquier objeto: si devolviesen una función, Nest
+// la llamaría al arrancar (onApplicationBootstrap…) y contaría como un correo enviado
+const NO_SON_METODOS = new Set([
+  'then',
+  'constructor',
+  'toJSON',
+  'onModuleInit',
+  'onModuleDestroy',
+  'onApplicationBootstrap',
+  'beforeApplicationShutdown',
+  'onApplicationShutdown',
+]);
 const mail = new Proxy(
   {},
   {
