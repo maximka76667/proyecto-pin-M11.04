@@ -15,6 +15,8 @@ import {
 import { UsersService } from '../users/users.service';
 import { ScannerController } from './scanner.controller';
 import { ProductoEscaneado, ScannerService } from './scanner.service';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
 
 // UT1004: en la pantalla de confirmación el usuario revisa lo que ha leído el escáner,
 // elige qué productos comparte, añade o corrige productos a mano y guarda el gasto.
@@ -266,9 +268,12 @@ beforeEach(async () => {
   base = crearBaseFalsa();
 
   const module = await Test.createTestingModule({
+    // El límite de lecturas por persona se monta, pero no cuenta en estos tests
+    imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 3600000, limit: 20 }], skipIf: () => true })],
     controllers: [ScannerController, TransactionsController],
     providers: [
       ScannerService,
+      PasswordThrottlerGuard,
       TransactionsService,
       {
         provide: ConfigService,

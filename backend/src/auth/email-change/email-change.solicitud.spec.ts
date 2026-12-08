@@ -191,9 +191,10 @@ describe('peticiones rechazadas: no se guarda nada ni se manda ningún correo', 
     },
   );
 
+  // Una cuenta registrada SIN verificar no cuenta como «en uso» (igual que en el registro): si
+  // no, quien registrase un correo ajeno impediría a su dueño ponérselo
   it.each([
     ['de una cuenta verificada', CORREO.bea],
-    ['de una cuenta registrada sin verificar', CORREO.hugo],
     ['de una cuenta de Google', CORREO.gael],
     ['de otra cuenta, escrito en mayúsculas', 'BEA@EJEMPLO.COM'],
   ])('un correo %s: 409 «en uso»', async (_caso, ocupado) => {
@@ -204,6 +205,15 @@ describe('peticiones rechazadas: no se guarda nada ni se manda ningún correo', 
 
     expect(mensajes(respuesta.body)).toEqual([MENSAJES.enUso]);
     nadaHaCambiado();
+  });
+
+  it('un correo de una cuenta registrada sin verificar sí se puede pedir: 200', async () => {
+    await pedirCambio(contexto, tokenAlex, {
+      new_email: CORREO.hugo,
+      current_password: CONTRASENA,
+    }).expect(200);
+
+    expect(tokensDeCambio()).toEqual([expect.objectContaining({ user_id: ALEX, new_email: CORREO.hugo })]);
   });
 
   it('con contraseña incorrecta no se dice si el correo está ocupado', async () => {

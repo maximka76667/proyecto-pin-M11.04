@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -7,7 +8,13 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
-import { createHash, randomBytes, randomUUID, createHmac } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { MailService } from '../mail/mail.service';
@@ -19,6 +26,30 @@ const EMAIL_IN_USE = 'Este correo electrónico ya está en uso';
 const INVALID_CREDENTIALS = 'Correo o contraseña incorrectos';
 const EMAIL_NOT_VERIFIED = 'Tienes que confirmar tu email antes de entrar';
 const EMAIL_VERIFICATION_HOURS = 24;
+// La misma respuesta para un correo nuevo, uno ya registrado o uno reservado: el registro no
+// revela qué correos tienen cuenta (decisión de 2026-12-09, aunque la PA-1014.02 pedía el 409)
+export const REGISTER_SENT = 'Te hemos enviado un correo para confirmar tu cuenta';
+// Hash bcrypt (coste 12) de una contraseña aleatoria que nadie conoce. El login lo compara cuando
+// el correo no existe o no tiene contraseña, para tardar lo mismo que con un correo registrado
+const NO_ACCOUNT_HASH = '$2b$12$1T5TMQ3eZd1TWVXeo58Gr.t0V6i5FHNYtqnUsJGsXKiIcbFmERKZ.';
+// Vida del código que la app canjea por una sesión y del state del login con Google
+const EXCHANGE_MINUTES = 2;
+const GOOGLE_STATE_MINUTES = 10;
+export const EXCHANGE_INVALID = 'El inicio de sesión ha caducado. Vuelve a intentarlo';
+export const CALLBACK_NOT_ALLOWED = 'Dirección de vuelta no permitida';
+
+// Código de un solo destino que la app canjea por una sesión (POST /auth/exchange). Viaja en la
+// URL en lugar del token, y solo vale junto al `verifier` que la app guardó al empezar: `c` es su
+// sha256. u = usuario, e = caducidad, h = el hogar creado al verificar el email
+type ExchangePayload = {
+  u: string;
+  c: string;
+  e: number;
+  h?: { apartmentId?: string; failed?: boolean };
+};
+// State del login con Google: r = redirect_uri de Google, cb = adónde vuelve la app, c = sha256
+// del verifier, n = nonce, e = caducidad
+type GoogleState = { r: string; cb: string; c: string; n: string; e: number };
 
 @Injectable()
 export class AuthService {
@@ -42,15 +73,25 @@ export class AuthService {
     }
     const email = dto.email.trim().toLowerCase();
     const fullName = dto.full_name.trim();
+    // El hash se calcula siempre, también cuando no se va a usar: así la respuesta tarda lo mismo
+    // con un correo nuevo que con uno registrado
+    const passwordHash = await this.hashPassword(dto.password);
+    // La app guarda este valor y con él canjea el enlace del correo por una sesión (exchange): un
+    // enlace robado no sirve sin él. Se devuelve siempre, también cuando no se crea nada
+    const verifier = randomBytes(32).toString('hex');
+    const sent = { message: REGISTER_SENT, verifier };
+
     const existing = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true, email: true, email_verified_at: true, google_subject: true },
     });
-    // Solo está «en uso» una cuenta que alguien ha demostrado que es suya (verificada o de
-    // Google). Una sin verificar no bloquea: si no, cualquiera podría registrar un correo
-    // ajeno y dejar a su dueño sin poder registrarse
+    // Correo de una cuenta que alguien ya ha demostrado que es suya (verificada o de Google): no
+    // se crea nada y se responde igual que con un correo nuevo. Quien se entera es el dueño, por
+    // correo. Una cuenta SIN verificar no cuenta como «en uso»: si no, cualquiera podría registrar
+    // un correo ajeno y dejar a su dueño sin poder registrarse
     if (existing && (existing.email_verified_at || existing.google_subject)) {
-      throw new ConflictException(EMAIL_IN_USE);
+      await this.mail.sendRegistrationAttemptNotice(email);
+      return sent;
     }
     // Un correo que alguien acaba de dejar al cambiarlo y que todavía puede recuperar con el
     // enlace "No he sido yo": si otro lo ocupase, el dueño ya no podría volver a él
@@ -59,18 +100,17 @@ export class AuthService {
         where: { old_email: email, consumed_at: null, expires_at: { gt: new Date() } },
         select: { id: true },
       });
-      if (reserved) throw new ConflictException(EMAIL_IN_USE);
+      if (reserved) return sent;
     }
 
-    const passwordHash = await this.hashPassword(dto.password);
-    let user: { id: string; email: string | null; full_name: string };
+    let userId: string;
     if (existing) {
       // La fila no se toca: la contraseña y el nombre van en el token y solo se aplican al
       // pulsar su enlace (ver verifyEmail)
-      user = { id: existing.id, email: existing.email, full_name: fullName };
+      userId = existing.id;
     } else {
       try {
-        user = await this.prisma.user.create({
+        const created = await this.prisma.user.create({
           data: {
             email,
             full_name: fullName,
@@ -79,22 +119,23 @@ export class AuthService {
             email_verified_at: null,
             availability_free_slots: { create: defaultFreeWeek() },
           },
-          select: { id: true, email: true, full_name: true },
+          select: { id: true },
         });
+        userId = created.id;
       } catch (error) {
-        // Dos registros a la vez con el mismo email pasan los dos la comprobación de arriba;
-        // el @unique de la base de datos para al segundo (PA-1014.02)
+        // Dos registros a la vez con el mismo email pasan los dos la comprobación de arriba; el
+        // @unique de la base de datos para al segundo, que recibe la misma respuesta de siempre
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === 'P2002'
         ) {
-          throw new ConflictException(EMAIL_IN_USE);
+          return sent;
         }
         throw error;
       }
     }
     const tokenStore = this.prisma.emailVerificationToken;
-    if (!tokenStore) return { user };
+    if (!tokenStore) return sent;
 
     if (existing) {
       // Los enlaces pendientes se quedan: cada uno lleva su contraseña y gana el que se pulse
@@ -110,10 +151,11 @@ export class AuthService {
     await tokenStore.create({
       data: {
         id: randomUUID(),
-        user_id: user.id,
+        user_id: userId,
         token_hash: this.tokenHash(rawToken),
         password_hash: passwordHash,
         full_name: fullName,
+        exchange_challenge: this.tokenHash(verifier),
         expires_at: new Date(
           Date.now() + EMAIL_VERIFICATION_HOURS * 60 * 60 * 1000,
         ),
@@ -138,7 +180,7 @@ export class AuthService {
         appRedirect ? `&redirect_uri=${encodeURIComponent(appRedirect)}` : ''
       }`,
     );
-    return { user };
+    return sent;
   }
 
   async login(dto: LoginDto) {
@@ -146,11 +188,13 @@ export class AuthService {
       where: { email: dto.email.trim().toLowerCase() },
     });
     // El mismo mensaje si el email no existe, la contraseña es mala o la cuenta es de Google,
-    // para no revelar qué emails están registrados (PA-1014.04)
-    if (
-      !user?.password_hash ||
-      !(await this.verifyPassword(dto.password, user.password_hash))
-    ) {
+    // para no revelar qué emails están registrados (PA-1014.04). Sin contraseña guardada se
+    // compara igualmente con un hash fijo: si no, la respuesta rápida delataría que no hay cuenta
+    const passwordMatches = await this.verifyPassword(
+      dto.password,
+      user?.password_hash ?? NO_ACCOUNT_HASH,
+    );
+    if (!user?.password_hash || !passwordMatches) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
     if (!user.email_verified_at && !user.google_subject) {
@@ -184,12 +228,14 @@ export class AuthService {
     let householdSetupFailed = false;
     const createdApartment = await this.prisma.$transaction(
       async (transaction) => {
-        let apartmentResult: {
-          id: string;
-          name: string;
-          address: string;
-          invite_code: string;
-        } | null = null;
+        let apartmentResult: { id: string } | null = null;
+        // Se marca como usado solo si nadie lo ha usado mientras tanto. Con dos pulsaciones a
+        // la vez, la segunda espera a que acabe la primera y aquí ya no encuentra la fila
+        const consumed = await transaction.emailVerificationToken.updateMany({
+          where: { id: verification.id, consumed_at: null },
+          data: { consumed_at: new Date() },
+        });
+        if (consumed.count === 0) return 'used' as const;
         // La contraseña y el nombre son los del registro de ESTE enlace, que solo ha podido
         // abrir el dueño del correo. Los demás enlaces pendientes (los de quien registró el
         // correo sin ser suyo) dejan de valer
@@ -202,10 +248,6 @@ export class AuthService {
             }),
             ...(verification.full_name && { full_name: verification.full_name }),
           },
-        });
-        await transaction.emailVerificationToken.update({
-          where: { id: verification.id },
-          data: { consumed_at: new Date() },
         });
         await transaction.emailVerificationToken.deleteMany({
           where: {
@@ -222,7 +264,7 @@ export class AuthService {
               landlord_id: verification.user_id,
               user_apartments: { create: { user_id: verification.user_id } },
             },
-            select: { id: true, name: true, address: true, invite_code: true },
+            select: { id: true },
           });
         } else if (setup?.mode === 'join') {
           const apartment = await transaction.apartment.findUnique({
@@ -250,18 +292,57 @@ export class AuthService {
         return apartmentResult;
       },
     );
+    if (createdApartment === 'used') return 'used';
+    // La sesión no se crea aquí ni viaja en la URL: la app la pide canjeando este código con el
+    // verifier que guardó al registrarse. Los enlaces anteriores a este cambio no tienen verifier:
+    // confirman el email y la app pide iniciar sesión
+    const code = verification.exchange_challenge
+      ? this.signExchange({
+          u: verification.user_id,
+          c: verification.exchange_challenge,
+          e: Date.now() + EXCHANGE_MINUTES * 60 * 1000,
+          ...(createdApartment
+            ? { h: { apartmentId: createdApartment.id } }
+            : householdSetupFailed
+              ? { h: { failed: true } }
+              : {}),
+        })
+      : null;
+    return { status: 'confirmed' as const, code };
+  }
+
+  // POST /auth/exchange: el código de la URL (verificación de email o login con Google) más el
+  // verifier que la app guardó al empezar. Quien solo tiene el código (lo ha visto en un registro,
+  // otra app con el mismo esquema, un enlace reenviado…) no puede entrar
+  async exchange(code: string, verifier: string) {
+    const payload = this.readExchange(code);
+    if (!payload || !this.sameText(this.tokenHash(verifier), payload.c)) {
+      throw new UnauthorizedException(EXCHANGE_INVALID);
+    }
     const user = await this.prisma.user.findUnique({
-      where: { id: verification.user_id },
+      where: { id: payload.u },
       select: { id: true, email: true, full_name: true },
     });
-    if (!user) return 'invalid';
+    if (!user) throw new UnauthorizedException(EXCHANGE_INVALID);
     const session = await this.withToken(user);
-    return {
-      status: 'confirmed' as const,
-      token: session.token,
-      apartment: createdApartment,
-      householdSetupFailed,
-    };
+
+    let household:
+      | { status: 'created'; apartment: { id: string; name: string; address: string; invite_code: string } }
+      | { status: 'failed' }
+      | null = null;
+    if (payload.h?.apartmentId) {
+      const apartment = await this.prisma.apartment.findFirst({
+        where: {
+          id: payload.h.apartmentId,
+          user_apartments: { some: { user_id: user.id } },
+        },
+        select: { id: true, name: true, address: true, invite_code: true },
+      });
+      if (apartment) household = { status: 'created', apartment };
+    } else if (payload.h?.failed) {
+      household = { status: 'failed' };
+    }
+    return { ...session, household };
   }
 
   emailVerificationRedirectUri() {
@@ -333,14 +414,22 @@ export class AuthService {
     return { success: true };
   }
 
+  // Devuelve la URL de Google y un `verifier` que la app guarda: al volver, canjea con él el código
+  // de la URL (exchange). Así un flujo que no empezó esa app (un enlace que manda un atacante, un
+  // código capturado por otra app) no le da a nadie una sesión
   googleAuthorizationUrl(callbackUri?: string) {
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
     const redirectUri = this.config.get<string>('GOOGLE_AUTH_REDIRECT_URI');
     if (!clientId || !redirectUri)
       throw new ConflictException('Google no está configurado');
-    const state = this.signState(
-      `${redirectUri}|${callbackUri ?? ''}|${Date.now()}`,
-    );
+    const verifier = randomBytes(32).toString('hex');
+    const state = this.signState({
+      r: redirectUri,
+      cb: this.allowedCallbackUri(callbackUri),
+      c: this.tokenHash(verifier),
+      n: randomBytes(16).toString('hex'),
+      e: Date.now() + GOOGLE_STATE_MINUTES * 60 * 1000,
+    });
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
@@ -350,11 +439,18 @@ export class AuthService {
       access_type: 'offline',
       prompt: 'select_account',
     });
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params}` };
+    return {
+      url: `https://accounts.google.com/o/oauth2/v2/auth?${params}`,
+      verifier,
+    };
   }
 
   async googleCallback(code: string, state: string) {
-    const [redirectUri, callbackUri] = this.verifyState(state).split('|');
+    const {
+      r: redirectUri,
+      cb: callbackUri,
+      c: challenge,
+    } = this.verifyState(state);
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
     const clientSecret = this.config.get<string>('GOOGLE_CLIENT_SECRET');
     if (!clientId || !clientSecret || !redirectUri)
@@ -395,7 +491,67 @@ export class AuthService {
       email: profile.email.toLowerCase(),
       name: profile.name?.trim() || profile.email.split('@')[0],
     });
-    return { ...(await this.withToken(user)), callbackUri };
+    // A la URL de vuelta va un código que solo vale con el verifier de la app, nunca el token
+    return {
+      callbackUri,
+      code: this.signExchange({
+        u: user.id,
+        c: challenge,
+        e: Date.now() + EXCHANGE_MINUTES * 60 * 1000,
+      }),
+    };
+  }
+
+  // Adónde volver si el login con Google falla: al destino del state solo si es nuestro y sigue
+  // vigente (ya se comprobó que estaba permitido); si no, a la pantalla de entrada de la web
+  googleErrorRedirect(state?: string) {
+    if (state) {
+      try {
+        return this.verifyState(state).cb;
+      } catch {
+        // state falso o caducado: no se usa nada de lo que trae
+      }
+    }
+    return `${this.frontendUrl()}/auth`;
+  }
+
+  // Los únicos sitios a los que vuelve el login con Google: la pantalla de entrada de la web
+  // (FRONTEND_URL) y la de la app (su esquema). Fuera de producción, también la web en localhost y
+  // Expo Go (exp://…). Cualquier otro destino podría ser de un atacante
+  private allowedCallbackUri(callbackUri?: string) {
+    const web = `${this.frontendUrl()}/auth`;
+    if (!callbackUri) return web;
+    const app = `${this.config.get<string>('APP_SCHEME') ?? 'frontend'}://auth/google/callback`;
+    if (callbackUri === web || callbackUri === app) return callbackUri;
+
+    if (process.env.NODE_ENV !== 'production') {
+      let url: URL | null = null;
+      try {
+        url = new URL(callbackUri);
+      } catch {
+        url = null;
+      }
+      const localWeb =
+        url?.protocol === 'http:' &&
+        (url.hostname === 'localhost' || url.hostname === '127.0.0.1') &&
+        url.pathname === '/auth' &&
+        !url.search &&
+        !url.hash;
+      const expoGo =
+        url?.protocol === 'exp:' &&
+        url.pathname.endsWith('/--/auth/google/callback') &&
+        !url.search &&
+        !url.hash;
+      if (localWeb || expoGo) return callbackUri;
+    }
+    throw new BadRequestException(CALLBACK_NOT_ALLOWED);
+  }
+
+  private frontendUrl() {
+    return (this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:8081').replace(
+      /\/+$/,
+      '',
+    );
   }
 
   // Cuenta en la que entra quien inicia sesión con Google:
@@ -484,25 +640,62 @@ export class AuthService {
     }
   }
 
-  private signState(value: string) {
+  private signState(state: GoogleState) {
     const secret = this.config.get<string>('GOOGLE_CLIENT_SECRET');
     if (!secret) throw new ConflictException('Google no está configurado');
-    const encoded = Buffer.from(value).toString('base64url');
-    return `${encoded}.${createHmac('sha256', secret).update(encoded).digest('base64url')}`;
+    return this.signPayload(state, secret);
   }
 
-  private verifyState(state: string) {
-    const [encoded, signature] = state.split('.');
+  private verifyState(state: string): GoogleState {
     const secret = this.config.get<string>('GOOGLE_CLIENT_SECRET');
-    if (
-      !encoded ||
-      !signature ||
-      !secret ||
-      createHmac('sha256', secret).update(encoded).digest('base64url') !==
-        signature
-    )
+    const data = secret ? this.readPayload<GoogleState>(state, secret) : null;
+    if (!data || !data.r || !data.cb || !data.c || !(data.e > Date.now())) {
       throw new UnauthorizedException('Estado OAuth no válido');
-    return Buffer.from(encoded, 'base64url').toString();
+    }
+    return data;
+  }
+
+  // El código de canje se firma con una clave derivada del JWT_SECRET, distinta de la del token
+  private exchangeKey() {
+    return createHmac('sha256', this.config.getOrThrow<string>('JWT_SECRET'))
+      .update('jomis-auth-exchange')
+      .digest();
+  }
+
+  private signExchange(payload: ExchangePayload) {
+    return this.signPayload(payload, this.exchangeKey());
+  }
+
+  private readExchange(code: string) {
+    const data = this.readPayload<ExchangePayload>(code, this.exchangeKey());
+    if (!data || typeof data.u !== 'string' || typeof data.c !== 'string') return null;
+    return data.e > Date.now() ? data : null;
+  }
+
+  // "<json en base64url>.<HMAC-SHA256 en base64url>"
+  private signPayload(payload: object, key: string | Buffer) {
+    const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const signature = createHmac('sha256', key).update(encoded).digest('base64url');
+    return `${encoded}.${signature}`;
+  }
+
+  private readPayload<T>(value: string, key: string | Buffer): T | null {
+    const [encoded, signature, ...rest] = String(value).split('.');
+    if (!encoded || !signature || rest.length > 0) return null;
+    const expected = createHmac('sha256', key).update(encoded).digest('base64url');
+    if (!this.sameText(expected, signature)) return null;
+    try {
+      return JSON.parse(Buffer.from(encoded, 'base64url').toString()) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  // Compara dos textos sin que el tiempo delate cuántos caracteres coinciden
+  private sameText(a: string, b: string) {
+    const left = Buffer.from(a);
+    const right = Buffer.from(b);
+    return left.length === right.length && timingSafeEqual(left, right);
   }
 
   // Públicos para la UT1015: el cambio y la recuperación de contraseña reutilizan

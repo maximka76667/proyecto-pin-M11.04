@@ -41,6 +41,7 @@ import {
 
 // Un aviso de pago no cuenta en el balance hasta que el acreedor lo confirma
 const SOLO_CONFIRMADAS = { not: TransactionCategory.pending };
+export const PAYER_MUST_BE_YOU = 'Solo puedes apuntar gastos que hayas pagado tú';
 
 interface AvisoPago {
   id: string;
@@ -110,9 +111,14 @@ export class TransactionsService {
       throw new BadRequestException('At least one debtor must be specified');
     }
 
-    const payerId = createTransactionDto.from_user_id;
-    // El pagador lo elige quien llama (puede registrar que pagó un compañero), pero tanto él
-    // como los deudores tienen que ser del mismo piso
+    // El pagador es siempre quien apunta el gasto: la app solo deja repartir lo que has pagado tú.
+    // Aceptar otro dejaba a cualquiera cargar deudas a nombre de un compañero, que no podía
+    // borrarlas (solo las edita quien pagó) ni salir del piso con ellas pendientes
+    if (createTransactionDto.from_user_id !== currentUserId) {
+      throw new ForbiddenException(PAYER_MUST_BE_YOU);
+    }
+    const payerId = currentUserId;
+    // Los deudores tienen que ser del mismo piso
     await this.asegurarParticipantes(createTransactionDto.apartment_id, [
       payerId,
       ...debtorIds,
@@ -281,10 +287,12 @@ export class TransactionsService {
 
     const transactions = await this.prisma.transaction.findMany({
       where: this.userTransactionsFilter(apartmentId, userId),
+      // Solo lo que se puede enseñar de cada persona y del piso. Con `fromUser: true` salían la
+      // fila entera del usuario (password_hash, correo, google_subject) y el código de invitación
       include: {
-        apartment: true,
-        fromUser: true,
-        toUser: true,
+        apartment: { select: { id: true, name: true } },
+        fromUser: { select: { id: true, full_name: true } },
+        toUser: { select: { id: true, full_name: true } },
       },
       // lo más reciente primero; created_at desempata dos gastos del mismo día
       orderBy: [{ date: 'desc' }, { created_at: 'desc' }],

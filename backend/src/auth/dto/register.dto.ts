@@ -12,10 +12,12 @@ import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MESSAGES,
   PASSWORD_PATTERN,
+  SAFE_EMAIL_PATTERN,
 } from '../password/password-policy';
 
 export class RegisterDto {
   @IsEmail({}, { message: PASSWORD_MESSAGES.invalidEmail })
+  @Matches(SAFE_EMAIL_PATTERN, { message: PASSWORD_MESSAGES.invalidEmail })
   email!: string;
 
   @IsString()

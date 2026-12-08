@@ -1,8 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, MaxLength } from 'class-validator';
+import { IsEmail, Matches, MaxLength } from 'class-validator';
 import { MaxBytes } from '../../../common/validators/max-bytes.validator';
 import { IsRequiredText } from '../../../common/validators/required-text.validator';
-import { CURRENT_PASSWORD_MAX_BYTES, PASSWORD_MESSAGES } from '../../password/password-policy';
+import {
+  CURRENT_PASSWORD_MAX_BYTES,
+  PASSWORD_MESSAGES,
+  SAFE_EMAIL_PATTERN,
+} from '../../password/password-policy';
 
 export const EMAIL_INVALIDO = 'Introduce un correo electrónico válido';
 export const EMAIL_LARGO = 'El correo electrónico no puede superar los 254 caracteres';
@@ -19,6 +23,7 @@ export class ChangeEmailDto {
   @Transform(normalizarEmail)
   @IsRequiredText({ message: PASSWORD_MESSAGES.required })
   @IsEmail({}, { message: EMAIL_INVALIDO })
+  @Matches(SAFE_EMAIL_PATTERN, { message: EMAIL_INVALIDO })
   @MaxLength(254, { message: EMAIL_LARGO })
   new_email!: string;
 

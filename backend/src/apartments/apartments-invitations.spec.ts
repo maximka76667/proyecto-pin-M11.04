@@ -15,7 +15,7 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
-    userApartment: { findUnique: jest.fn() },
+    userApartment: { findUnique: jest.fn(), findFirst: jest.fn(), upsert: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -86,7 +86,7 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/apartments/join')
-      .send({ invite_code: inviteCode, full_name: 'Alex' })
+      .send({ invite_code: inviteCode })
       .expect(404);
 
     expect(response.body.message).toBe(
@@ -96,7 +96,7 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
       where: { invite_code: inviteCode },
       select: { id: true, name: true, address: true },
     });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.userApartment.upsert).not.toHaveBeenCalled();
   });
 
   it('devuelve 404 para un UUID mal escrito después de consultar la base de datos', async () => {
@@ -104,10 +104,7 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/apartments/join')
-      .send({
-        invite_code: '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e01',
-        full_name: 'Alex',
-      })
+      .send({ invite_code: '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e01' })
       .expect(404);
 
     expect(response.body.message).toBe(
@@ -117,47 +114,27 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
       where: { invite_code: '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e01' },
       select: { id: true, name: true, address: true },
     });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.userApartment.upsert).not.toHaveBeenCalled();
   });
 
-  it('añade un usuario invitado al apartamento cuando el código es válido', async () => {
-    const user = {
-      id: '6c5d4e3f-2a19-4876-9b0c-1d2e3f4a5b6c',
-      full_name: 'Alex',
-    };
-    const createUser = jest.fn().mockResolvedValue(user);
-    const createMembership = jest.fn().mockResolvedValue({
-      user_id: user.id,
-      apartment_id: apartment.id,
-    });
-
+  // Se une quien tiene la sesión (en los tests, el usuario de desarrollo). Antes, con full_name,
+  // se creaba un usuario sin correo ni contraseña: ya no se acepta
+  it('añade al usuario de la sesión al apartamento cuando el código es válido', async () => {
+    const user = { id: '22222222-2222-2222-2222-222222222222', full_name: 'Alex' };
     prisma.apartment.findUnique.mockResolvedValue(apartment);
-    prisma.$transaction.mockImplementation((callback) =>
-      callback({
-        user: { create: createUser },
-        userApartment: { create: createMembership },
-      }),
-    );
+    prisma.userApartment.findFirst.mockResolvedValue(null);
+    prisma.userApartment.upsert.mockResolvedValue({ user });
 
     const response = await request(app.getHttpServer())
       .post('/apartments/join')
-      .send({ invite_code: inviteCode, full_name: 'Alex' })
+      .send({ invite_code: inviteCode })
       .expect(201);
 
-    expect(createUser).toHaveBeenCalledWith({
-      data: {
-        full_name: 'Alex',
-        email: null,
-        is_landlord: false,
-        // Semana entera libre, creada junto al usuario en la misma transacción
-        availability_free_slots: { create: expect.arrayContaining([
-          { day_of_week: 'sunday', start_minute: 0, end_minute: 1440 },
-        ]) },
-      },
-      select: { id: true, full_name: true },
-    });
-    expect(createMembership).toHaveBeenCalledWith({
-      data: { user_id: user.id, apartment_id: apartment.id },
+    expect(prisma.userApartment.upsert).toHaveBeenCalledWith({
+      where: { user_id_apartment_id: { user_id: user.id, apartment_id: apartment.id } },
+      create: { user_id: user.id, apartment_id: apartment.id },
+      update: {},
+      include: { user: { select: { id: true, full_name: true } } },
     });
     expect(response.body).toEqual({ apartment, user });
   });

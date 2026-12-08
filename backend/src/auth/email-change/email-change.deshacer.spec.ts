@@ -23,6 +23,7 @@ import {
   sha256,
   type Contexto,
 } from '../../../test/cambio-correo';
+import { REGISTER_SENT } from '../auth.service';
 
 // "No he sido yo". Eva sabe la contraseña de Alex: entra, le cambia el correo al suyo y lo
 // confirma desde su bandeja. A Alex le llega al correo antiguo un aviso con un enlace que:
@@ -428,15 +429,17 @@ describe('mientras el enlace vale, el correo de Alex queda reservado para él', 
     expect(mensajes(respuesta.body)).toEqual([MENSAJES.enUso]);
   });
 
-  it('nadie puede registrarse con él: 409', async () => {
+  // El registro responde lo mismo que con cualquier correo (no revela cuáles tienen cuenta),
+  // pero no crea la cuenta
+  it('nadie puede registrarse con él: no se crea ninguna cuenta', async () => {
     await evaCambiaElCorreo();
 
     const respuesta = await request(contexto.app.getHttpServer())
       .post('/auth/register')
       .send({ full_name: 'Otra Persona', email: CORREO.alex, password: 'OtraClave99' })
-      .expect(409);
+      .expect(201);
 
-    expect(mensajes(respuesta.body)).toEqual([MENSAJES.enUso]);
+    expect(respuesta.body.message).toBe(REGISTER_SENT);
     expect(db.filasDe('User').filter((u) => u.email === CORREO.alex)).toHaveLength(0);
   });
 

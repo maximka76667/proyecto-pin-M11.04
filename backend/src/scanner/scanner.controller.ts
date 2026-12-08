@@ -1,12 +1,32 @@
 import {
+  BadRequestException,
   Controller,
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { PESO_MAXIMO_IMAGEN, ScannerService } from './scanner.service';
+import { Throttle } from '@nestjs/throttler';
+import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
+import { CurrentUser } from '../common/current-user.decorator';
+import { tipoDeImagen } from '../users/avatar-image';
+import { PESO_MAXIMO_IMAGEN, ScannerService, TIPOS_DE_IMAGEN } from './scanner.service';
+
+const UNA_HORA = 60 * 60 * 1000;
+// HEIC/HEIF (fotos del iPhone): «ftyp» en el byte 4 y una de estas marcas detrás
+const MARCAS_HEIF = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'];
+
+// El tipo real de la foto por sus primeros bytes, no por el mimetype que declara el cliente
+function tipoDeTicket(buffer: Buffer | undefined) {
+  const tipo = tipoDeImagen(buffer);
+  if (tipo || !buffer || buffer.length < 12) return tipo;
+  if (buffer.toString('latin1', 4, 8) !== 'ftyp') return null;
+  const marca = buffer.toString('latin1', 8, 12);
+  if (!MARCAS_HEIF.includes(marca)) return null;
+  return marca.startsWith('he') ? 'image/heic' : 'image/heif';
+}
 
 @Controller('scanner')
 export class ScannerController {
@@ -15,14 +35,25 @@ export class ScannerController {
   // Lee una foto de un ticket (multipart, campo "image") y devuelve los datos para
   // rellenar el formulario. No crea la transacción: eso lo hace el usuario al confirmar.
   // ?provider=gemini|openrouter fuerza un solo lector, sin respaldo automático.
+  // Cada lectura cuesta dinero (Gemini / OpenRouter): solo con sesión y 20 por hora por persona
   @Post('ticket')
+  @UseGuards(PasswordThrottlerGuard)
+  @Throttle({ account: { limit: 20, ttl: UNA_HORA } })
   @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_IMAGEN } }),
+    FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_IMAGEN, files: 1 } }),
   )
   escanearTicket(
+    @CurrentUser() _userId: string,
     @UploadedFile() imagen: Express.Multer.File | undefined,
     @Query('provider') proveedor?: string,
   ) {
+    if (imagen) {
+      const tipo = tipoDeTicket(imagen.buffer);
+      if (!tipo) {
+        throw new BadRequestException(`image must be one of: ${TIPOS_DE_IMAGEN.join(', ')}`);
+      }
+      imagen.mimetype = tipo;
+    }
     return this.scannerService.escanearTicket(imagen, proveedor);
   }
 }

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Post,
   Query,
   Res,
@@ -13,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
 import { AuthService } from './auth.service';
+import { ExchangeDto } from './dto/exchange.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { PasswordThrottlerGuard } from './password/password-throttler.guard';
@@ -43,13 +45,10 @@ export class AuthController {
       typeof result === 'object' &&
       redirectUri === this.auth.emailVerificationRedirectUri()
     ) {
-      const householdParams = result.apartment
-        ? `&household_created=1&id=${encodeURIComponent(result.apartment.id)}&name=${encodeURIComponent(result.apartment.name)}&address=${encodeURIComponent(result.apartment.address)}&invite_code=${encodeURIComponent(result.apartment.invite_code)}`
-        : result.householdSetupFailed
-          ? '&household_setup_failed=1'
-          : '';
+      // Ni la sesión ni los datos del hogar van en la URL: la app canjea `code` con el verifier
+      // que guardó al registrarse (POST /auth/exchange). Sin código, solo avisa de que inicie sesión
       return response.redirect(
-        `${redirectUri}?token=${encodeURIComponent(result.token)}&verified=1${householdParams}`,
+        `${redirectUri}?${result.code ? `code=${encodeURIComponent(result.code)}&` : ''}verified=1`,
       );
     }
     response
@@ -64,9 +63,23 @@ export class AuthController {
       );
   }
 
+  // 10 intentos por correo cada 15 min (y el límite general por IP): sin esto se podían probar
+  // contraseñas sin fin contra cualquier cuenta
   @Post('login')
+  @UseGuards(PasswordThrottlerGuard)
+  @Throttle({ account: { limit: 10, ttl: FIFTEEN_MINUTES } })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  // Canjea el código de la URL (email verificado o login con Google) por una sesión. Sin correo en
+  // el cuerpo, el límite es por IP
+  @Post('exchange')
+  @HttpCode(200)
+  @UseGuards(PasswordThrottlerGuard)
+  @Throttle({ account: { limit: 20, ttl: FIFTEEN_MINUTES } })
+  exchange(@Body() dto: ExchangeDto) {
+    return this.auth.exchange(dto.code, dto.verifier);
   }
 
   @Get('me')
@@ -95,16 +108,14 @@ export class AuthController {
   ) {
     try {
       const result = await this.auth.googleCallback(code, state);
-      const callbackUri =
-        result.callbackUri ||
-        `${process.env.FRONTEND_URL ?? 'http://localhost:8081'}/auth`;
-      const separator = callbackUri.includes('?') ? '&' : '?';
+      // callbackUri ya se comprobó contra la lista de destinos permitidos al empezar
+      const separator = result.callbackUri.includes('?') ? '&' : '?';
       response.redirect(
-        `${callbackUri}${separator}token=${encodeURIComponent(result.token)}`,
+        `${result.callbackUri}${separator}code=${encodeURIComponent(result.code)}`,
       );
     } catch {
-      const frontend = process.env.FRONTEND_URL ?? 'http://localhost:8081';
-      response.redirect(`${frontend}/auth?google_error=1`);
+      const back = this.auth.googleErrorRedirect(state);
+      response.redirect(`${back}${back.includes('?') ? '&' : '?'}google_error=1`);
     }
   }
 }

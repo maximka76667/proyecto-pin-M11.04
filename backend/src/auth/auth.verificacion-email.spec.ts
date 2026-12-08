@@ -442,10 +442,13 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       ) as typeof fetch;
     }
 
+    // El callback no da la sesión: vuelve a la app con un código que solo canjea quien empezó el
+    // login, con el verifier que recibió al pedir la URL de Google
     async function entrarConGoogle() {
-      const { url } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
+      const { url, verifier } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
       const state = new URL(url).searchParams.get('state')!;
-      return auth.googleCallback('codigo-de-google', state);
+      const { code } = await auth.googleCallback('codigo-de-google', state);
+      return auth.exchange(code, verifier);
     }
 
     it('no pasan por la verificación: entran directamente y no se manda ningún enlace', async () => {

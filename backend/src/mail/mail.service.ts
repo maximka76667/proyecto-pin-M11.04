@@ -162,6 +162,24 @@ export class MailService implements OnModuleInit {
     );
   }
 
+  // Alguien ha intentado crear una cuenta con un correo que ya tiene una. El registro responde
+  // igual que con un correo nuevo (para no revelar qué correos están registrados), así que es este
+  // aviso el que le dice al dueño qué ha pasado. Sin enlaces ni datos de quien lo intentó
+  async sendRegistrationAttemptNotice(to: string) {
+    if (!this.transporter) {
+      this.logger.warn('Gmail no está configurado: no se ha avisado del intento de registro');
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Ya tienes una cuenta en JOMIS',
+      registrationAttemptText(),
+      registrationAttemptHtml(),
+      'el aviso de intento de registro',
+    );
+  }
+
   private async send(to: string, subject: string, text: string, html: string, what: string) {
     try {
       await this.transporter!.sendMail({ from: this.from, to, subject, text, html });
@@ -329,11 +347,24 @@ function emailChangeHtml(link: string) {
   );
 }
 
+// Todo texto que no escribe el servidor se escapa antes de meterlo en el HTML de un correo
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // "nuevo@ejemplo.com" -> "n••••@ejemplo.com": se reconoce sin dárselo entero a quien lea el
-// correo antiguo
+// correo antiguo. El dominio va tras la ÚLTIMA arroba: una parte local entre comillas puede
+// llevar otra ("a@b"@dominio.com)
 function maskEmail(email: string) {
-  const [local, domain] = email.split('@');
-  return `${local.slice(0, 1)}${'•'.repeat(Math.max(local.length - 1, 1))}@${domain ?? ''}`;
+  const at = email.lastIndexOf('@');
+  const local = at >= 0 ? email.slice(0, at) : email;
+  const domain = at >= 0 ? email.slice(at + 1) : '';
+  return `${local.slice(0, 1)}${'•'.repeat(Math.max(local.length - 1, 1))}@${domain}`;
 }
 
 // Aviso tras el cambio, con un solo enlace: el de deshacerlo
@@ -353,7 +384,7 @@ function emailChangedText(masked: string, revertLink: string) {
 function emailChangedHtml(masked: string, revertLink: string) {
   return layout(
     'Se ha cambiado tu correo',
-    `${paragraph(`El correo de tu cuenta de JOMIS ha cambiado a <strong>${masked}</strong>.`)}
+    `${paragraph(`El correo de tu cuenta de JOMIS ha cambiado a <strong>${escapeHtml(masked)}</strong>.`)}
         ${paragraph('Si has sido tú, no tienes que hacer nada. A partir de ahora entras con el correo nuevo.')}
         ${paragraph('Si no has sido tú, alguien conoce tu contraseña. Deshaz el cambio cuanto antes:', `font-weight:700;color:${COLOR.textError}`)}
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
@@ -362,5 +393,23 @@ function emailChangedHtml(masked: string, revertLink: string) {
           </td></tr>
         </table>
         ${note(REVERT_EXPLANATION)}`,
+  );
+}
+
+const REGISTRATION_ATTEMPT = [
+  'Alguien ha intentado crear una cuenta en JOMIS con este correo, pero ya tienes una.',
+  'Si has sido tú, entra con tu correo y tu contraseña, o con Google si la creaste así. Si no la recuerdas, pulsa «¿Has olvidado tu contraseña?».',
+];
+const REGISTRATION_ATTEMPT_NOTE = 'Si no has sido tú, no tienes que hacer nada: nadie ha entrado en tu cuenta.';
+
+function registrationAttemptText() {
+  return [...REGISTRATION_ATTEMPT, '', REGISTRATION_ATTEMPT_NOTE].join('\n');
+}
+
+function registrationAttemptHtml() {
+  return layout(
+    'Ya tienes una cuenta',
+    `${REGISTRATION_ATTEMPT.map((text) => paragraph(text)).join('\n        ')}
+        ${note(REGISTRATION_ATTEMPT_NOTE)}`,
   );
 }

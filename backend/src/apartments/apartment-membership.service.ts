@@ -5,6 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import { todayKey } from '../tasks/planner/calendar-time';
@@ -137,6 +138,12 @@ export class ApartmentMembershipService {
       });
       await tx.userApartment.deleteMany({
         where: { user_id: userId, apartment_id: apartmentId },
+      });
+      // Código de invitación nuevo: quien sale (o a quien se expulsa) lo conoce y con el viejo
+      // podría volver a entrar, o seguir viendo el balance público de la casa
+      await tx.apartment.update({
+        where: { id: apartmentId },
+        data: { invite_code: randomUUID() },
       });
     });
   }

@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Put, Query, Post, De
 import type { Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
 import { AvailabilityService } from './availability.service';
+import { CompleteGoogleDto } from './dto/complete-google.dto';
 import { ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 import { GoogleCalendarService } from './google-calendar.service';
 
@@ -51,8 +52,11 @@ export class AvailabilityController {
         const callbackUri = this.googleCalendar.callbackUriFromState(state);
         try {
             if (oauthError || !code) throw new BadRequestException(oauthError ?? 'Google did not return an authorization code');
-            await this.googleCalendar.completeAuthorization(code, state);
-            response.redirect(this.googleCallbackUrl(callbackUri, '1'));
+            // Aún no se guarda nada: la app termina la conexión con su sesión (google/complete)
+            const { calendarCode } = await this.googleCalendar.completeAuthorization(code, state);
+            const callback = new URL(callbackUri);
+            callback.searchParams.set('calendar_code', calendarCode);
+            response.redirect(callback.toString());
         } catch (error) {
             this.logger.warn(`Google Calendar authorization failed: ${error instanceof Error ? error.message : 'unknown error'}`);
             response.redirect(this.googleCallbackUrl(callbackUri, '0'));
@@ -63,6 +67,11 @@ export class AvailabilityController {
         const callback = new URL(callbackUri);
         callback.searchParams.set('connected', connected);
         return callback.toString();
+    }
+
+    @Post('google/complete')
+    completeGoogle(@CurrentUser() userId: string, @Body() dto: CompleteGoogleDto) {
+        return this.googleCalendar.finishConnection(userId, dto.calendar_code, dto.nonce);
     }
 
     @Post('google/sync')

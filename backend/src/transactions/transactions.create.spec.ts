@@ -23,8 +23,9 @@ describe('POST /transactions (UT998)', () => {
     $transaction: jest.fn(),
   };
 
-  // Por orden de id: payer < debtor < debtor2
-  const payer = '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e0f';
+  // Por orden de id: payer < debtor < debtor2. El pagador es quien hace la petición: el usuario
+  // que devuelve @CurrentUser() en los tests (solo se pueden apuntar gastos pagados por uno mismo)
+  const payer = '22222222-2222-2222-2222-222222222222';
   const debtor = '8b7c6d5e-4f3a-4210-9b8c-7d6e5f4a3210';
   const debtor2 = '9c6c7f97-5938-4d4f-8920-9921a9f873fc';
   const apartment = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';

@@ -7,7 +7,6 @@ import {
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
-import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
@@ -63,7 +62,7 @@ export class ApartmentsService {
     }
   }
 
-  async join({ invite_code, full_name }: JoinApartmentDto, currentUserId: string) {
+  async join({ invite_code }: JoinApartmentDto, currentUserId: string) {
     if (typeof invite_code !== 'string') {
       throw new NotFoundException(
         'El código introducido no es válido o ha caducado',
@@ -90,23 +89,6 @@ export class ApartmentsService {
       throw new NotFoundException(
         'El código introducido no es válido o ha caducado',
       );
-    }
-
-    if (full_name?.trim()) {
-      const legacyGuest = await this.prisma.$transaction(async (transaction) => {
-        const user = await transaction.user.create({
-          data: {
-            full_name: full_name.trim(),
-            email: null,
-            is_landlord: false,
-            availability_free_slots: { create: defaultFreeWeek() },
-          },
-          select: { id: true, full_name: true },
-        });
-        await transaction.userApartment.create({ data: { user_id: user.id, apartment_id: apartment.id } });
-        return user;
-      });
-      return { apartment, user: legacyGuest };
     }
 
     // Volver a unirse a su propio piso no hace nada; a otro, solo después de salir del suyo

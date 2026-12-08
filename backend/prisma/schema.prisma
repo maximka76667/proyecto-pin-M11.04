@@ -95,6 +95,9 @@ model EmailVerificationToken {
   // y solo cuenta el enlace que se pulsa, que solo le llega a él
   password_hash String?
   full_name  String?
+  // sha256 del verifier que recibió la app al registrarse: al pulsar el enlace, la app canjea con
+  // él el código de la URL por una sesión (POST /auth/exchange). El token nunca va en la URL
+  exchange_challenge String?
   created_at DateTime @default(now())
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 

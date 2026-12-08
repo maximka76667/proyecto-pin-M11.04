@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -22,7 +23,13 @@ class GoogleRequestError extends Error {
 }
 
 type GoogleEvent = { id?: string; calendarId?: string; summary?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string } };
-type OAuthState = { userId: string; expires: number; callbackUri: string };
+type OAuthState = { userId: string; expires: number; callbackUri: string; challenge: string };
+// Lo que lleva cifrado el código que vuelve a la app tras dar permiso en Google: de quién empezó
+// la conexión, el refresh token, el sha256 del nonce que recibió la app y la caducidad
+type CalendarCode = { u: string; t: string; c: string; e: number };
+const CALENDAR_CODE_MINUTES = 5;
+export const CALENDAR_CODE_INVALID = 'La conexión con Google Calendar ha caducado. Vuelve a intentarlo';
+export const CALENDAR_CODE_OTHER_USER = 'Esta conexión con Google Calendar la empezó otra cuenta';
 
 @Injectable()
 export class GoogleCalendarService {
@@ -39,9 +46,13 @@ export class GoogleCalendarService {
       .then((connection) => ({ configured: this.isConfigured(), connected: Boolean(connection), connected_at: connection?.connected_at ?? null }));
   }
 
+  // Devuelve también un nonce que la app guarda: al volver de Google lo manda junto al código para
+  // terminar la conexión (finishConnection). El token solo se guarda en la cuenta que tiene la
+  // sesión abierta, y solo si esa misma app empezó la conexión
   authorizationUrl(userId: string, origin?: string) {
     this.requireConfig();
-    const state = this.signState(userId, this.resolveCallbackUri(origin));
+    const nonce = randomBytes(32).toString('hex');
+    const state = this.signState(userId, this.resolveCallbackUri(origin), this.hash(nonce));
     const params = new URLSearchParams({
       client_id: this.config.getOrThrow('GOOGLE_CLIENT_ID'),
       redirect_uri: this.config.getOrThrow('GOOGLE_REDIRECT_URI'),
@@ -51,12 +62,16 @@ export class GoogleCalendarService {
       prompt: 'consent',
       state,
     });
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };
+    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, nonce };
   }
 
+  // El callback de Google no tiene sesión: aquí no se guarda nada. Se canjea el código de Google y
+  // el refresh token vuelve cifrado a la app, que con su sesión llama a finishConnection. Si un
+  // atacante manda su enlace de conexión a otra persona, el código vuelve al navegador de esa
+  // persona, su sesión no es la del atacante y no se guarda nada
   async completeAuthorization(code: string, state: string) {
     this.requireConfig();
-    const { userId, callbackUri } = this.verifyState(state);
+    const { userId, callbackUri, challenge } = this.verifyState(state);
     const body = new URLSearchParams({
       code,
       client_id: this.config.getOrThrow('GOOGLE_CLIENT_ID'),
@@ -67,12 +82,34 @@ export class GoogleCalendarService {
     const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15_000) });
     const token = await response.json() as { refresh_token?: string; error?: string };
     if (!response.ok || !token.refresh_token) throw new BadRequestException(token.error ?? 'Google did not return offline access');
+    const calendarCode: CalendarCode = {
+      u: userId,
+      t: token.refresh_token,
+      c: challenge,
+      e: Date.now() + CALENDAR_CODE_MINUTES * 60_000,
+    };
+    return { callbackUri, calendarCode: this.encrypt(JSON.stringify(calendarCode)) };
+  }
+
+  // POST /availability/google/complete: la app, con su sesión, termina la conexión
+  async finishConnection(userId: string, calendarCode: string, nonce: string) {
+    this.requireConfig();
+    let data: CalendarCode;
+    try {
+      data = JSON.parse(this.decrypt(calendarCode)) as CalendarCode;
+    } catch {
+      throw new BadRequestException(CALENDAR_CODE_INVALID);
+    }
+    if (!data?.u || !data.t || !data.c || !(data.e > Date.now()) || !this.sameText(this.hash(nonce), data.c)) {
+      throw new BadRequestException(CALENDAR_CODE_INVALID);
+    }
+    if (data.u !== userId) throw new ForbiddenException(CALENDAR_CODE_OTHER_USER);
     await this.prisma.googleCalendarConnection.upsert({
       where: { user_id: userId },
-      create: { user_id: userId, refresh_token: this.encrypt(token.refresh_token) },
-      update: { refresh_token: this.encrypt(token.refresh_token), connected_at: new Date() },
+      create: { user_id: userId, refresh_token: this.encrypt(data.t) },
+      update: { refresh_token: this.encrypt(data.t), connected_at: new Date() },
     });
-    return { callbackUri };
+    return { connected: true };
   }
 
   callbackUriFromState(state: string) {
@@ -314,8 +351,14 @@ export class GoogleCalendarService {
   }
 
   private signingKey() { return this.config.getOrThrow('GOOGLE_TOKEN_ENCRYPTION_KEY'); }
-  private signState(userId: string, callbackUri: string) {
-    const payload = Buffer.from(JSON.stringify({ userId, expires: Date.now() + 10 * 60_000, nonce: randomBytes(16).toString('hex'), callbackUri })).toString('base64url');
+  private hash(value: string) { return createHash('sha256').update(value).digest('hex'); }
+  private sameText(a: string, b: string) {
+    const left = Buffer.from(a);
+    const right = Buffer.from(b);
+    return left.length === right.length && timingSafeEqual(left, right);
+  }
+  private signState(userId: string, callbackUri: string, challenge: string) {
+    const payload = Buffer.from(JSON.stringify({ userId, expires: Date.now() + 10 * 60_000, nonce: randomBytes(16).toString('hex'), callbackUri, challenge })).toString('base64url');
     const signature = createHmac('sha256', this.signingKey()).update(payload).digest('base64url');
     return `${payload}.${signature}`;
   }
@@ -332,7 +375,7 @@ export class GoogleCalendarService {
     } catch {
       throw new BadRequestException('Invalid OAuth state');
     }
-    if (data.expires < Date.now() || !data.userId || !data.callbackUri) throw new BadRequestException('OAuth state expired');
+    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('OAuth state expired');
     return data;
   }
   private encrypt(value: string) {

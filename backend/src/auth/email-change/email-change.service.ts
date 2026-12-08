@@ -55,11 +55,16 @@ export class EmailChangeService {
 
     const newEmail = dto.new_email;
     if (newEmail === user.email) throw new BadRequestException(SAME_EMAIL);
+    // Solo bloquea una cuenta que alguien ha demostrado que es suya (verificada o de Google), igual
+    // que en el registro. Una sin verificar no: si no, quien registrase un correo ajeno impediría a
+    // su dueño ponérselo. Al confirmar, esa cuenta sin verificar se borra
     const taken = await this.prisma.user.findUnique({
       where: { email: newEmail },
-      select: { id: true },
+      select: { id: true, email_verified_at: true, google_subject: true },
     });
-    if (taken) throw new ConflictException(EMAIL_IN_USE);
+    if (taken && (taken.email_verified_at || taken.google_subject)) {
+      throw new ConflictException(EMAIL_IN_USE);
+    }
     // Un correo que otra cuenta acaba de dejar y todavía puede recuperar con "No he sido yo".
     // El propio usuario sí puede volver a su correo de antes
     const reserved = await this.reservedBy(newEmail);
@@ -97,54 +102,68 @@ export class EmailChangeService {
     if (change.consumed_at) return 'used';
     if (change.expires_at <= new Date()) return 'invalid';
 
-    // Alguien ha podido registrar o confirmar ese correo mientras tanto
+    // Alguien ha podido registrar, verificar o confirmar ese correo mientras tanto. Una cuenta sin
+    // verificar no cuenta: no puede haber entrado nunca, así que no tiene datos, y se borra
     const taken = await this.prisma.user.findUnique({
       where: { email: change.new_email },
-      select: { id: true },
+      select: { id: true, email_verified_at: true, google_subject: true },
     });
-    if (taken && taken.id !== change.user_id) return 'taken';
+    const takenByOther = taken && taken.id !== change.user_id ? taken : null;
+    if (takenByOther && (takenByOther.email_verified_at || takenByOther.google_subject)) {
+      return 'taken';
+    }
     const reserved = await this.reservedBy(change.new_email);
     if (reserved && reserved !== change.user_id) return 'taken';
 
     const oldEmail = change.user.email;
     const revertToken = randomBytes(32).toString('hex');
+    let result: 'confirmed' | 'used';
     try {
-      await this.prisma.$transaction([
+      result = await this.prisma.$transaction(async (transaction) => {
+        // Se marca como usado solo si nadie lo ha usado mientras tanto: con dos pulsaciones a la
+        // vez, la segunda espera a la primera y aquí ya no encuentra la fila
+        const consumed = await transaction.emailChangeToken.updateMany({
+          where: { id: change.id, consumed_at: null },
+          data: { consumed_at: new Date() },
+        });
+        if (consumed.count === 0) return 'used' as const;
+        // Si entre medias se ha verificado, no se borra (count 0) y el update de abajo da P2002
+        if (takenByOther) {
+          await transaction.user.deleteMany({
+            where: { id: takenByOther.id, email_verified_at: null, google_subject: null },
+          });
+        }
         // Pulsar el enlace demuestra que el correo nuevo es suyo
-        this.prisma.user.update({
+        await transaction.user.update({
           where: { id: change.user_id },
           data: { email: change.new_email, email_verified_at: new Date() },
-        }),
-        this.prisma.emailChangeToken.update({
-          where: { id: change.id },
-          data: { consumed_at: new Date() },
-        }),
-        this.prisma.emailChangeToken.deleteMany({
+        });
+        await transaction.emailChangeToken.deleteMany({
           where: { user_id: change.user_id, id: { not: change.id } },
-        }),
+        });
         // El enlace "No he sido yo" para el correo antiguo
-        ...(oldEmail
-          ? [
-              this.prisma.emailRevertToken.create({
-                data: {
-                  id: randomUUID(),
-                  user_id: change.user_id,
-                  old_email: oldEmail,
-                  token_hash: this.auth.tokenHash(revertToken),
-                  expires_at: new Date(Date.now() + EMAIL_REVERT_DAYS * 24 * 60 * 60 * 1000),
-                },
-              }),
-            ]
-          : []),
+        if (oldEmail) {
+          await transaction.emailRevertToken.create({
+            data: {
+              id: randomUUID(),
+              user_id: change.user_id,
+              old_email: oldEmail,
+              token_hash: this.auth.tokenHash(revertToken),
+              expires_at: new Date(Date.now() + EMAIL_REVERT_DAYS * 24 * 60 * 60 * 1000),
+            },
+          });
+        }
         // Los códigos de recuperación se mandaron al correo antiguo
-        this.prisma.passwordResetCode.deleteMany({ where: { user_id: change.user_id } }),
-      ]);
+        await transaction.passwordResetCode.deleteMany({ where: { user_id: change.user_id } });
+        return 'confirmed' as const;
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return 'taken';
       }
       throw error;
     }
+    if (result === 'used') return 'used';
 
     // Si no lo ha pedido la persona (sesión robada o contraseña conocida), este aviso es como se
     // entera, y su enlace es como lo deshace
@@ -192,35 +211,37 @@ export class EmailChangeService {
     const unusablePassword = await this.auth.hashPassword(randomBytes(32).toString('hex'));
     const userId = revert.user_id;
     try {
-      await this.prisma.$transaction([
-        this.prisma.user.update({
+      return await this.prisma.$transaction(async (transaction) => {
+        // Solo si nadie lo ha usado mientras tanto (dos pulsaciones a la vez)
+        const consumed = await transaction.emailRevertToken.updateMany({
+          where: { id: revert.id, consumed_at: null },
+          data: { consumed_at: new Date() },
+        });
+        if (consumed.count === 0) return 'used' as const;
+        await transaction.user.update({
           where: { id: userId },
           data: {
             email: revert.old_email,
             email_verified_at: new Date(),
             password_hash: unusablePassword,
           },
-        }),
-        this.prisma.emailRevertToken.update({
-          where: { id: revert.id },
-          data: { consumed_at: new Date() },
-        }),
+        });
         // Los enlaces de cambios POSTERIORES a este (los que haya encadenado quien entró) dejan de
         // valer. Los anteriores se quedan: así el enlace más antiguo, el del dueño, siempre gana
-        this.prisma.emailRevertToken.deleteMany({
+        await transaction.emailRevertToken.deleteMany({
           where: { user_id: userId, created_at: { gt: revert.created_at } },
-        }),
-        this.prisma.emailChangeToken.deleteMany({ where: { user_id: userId } }),
-        this.prisma.passwordResetCode.deleteMany({ where: { user_id: userId } }),
-        this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
-      ]);
+        });
+        await transaction.emailChangeToken.deleteMany({ where: { user_id: userId } });
+        await transaction.passwordResetCode.deleteMany({ where: { user_id: userId } });
+        await transaction.authSession.deleteMany({ where: { user_id: userId } });
+        return 'reverted' as const;
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return 'taken';
       }
       throw error;
     }
-    return 'reverted';
   }
 
   // De quién es la reserva de un correo, si la hay: el usuario que lo dejó hace menos de
