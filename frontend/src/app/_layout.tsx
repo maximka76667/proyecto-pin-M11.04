@@ -48,8 +48,12 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
-  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx)
-  const { token: urlToken } = useGlobalSearchParams<{ token?: string }>();
+  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx), y
+  // código del enlace de invitación (/household?mode=join&inviteCode=…)
+  const { token: urlToken, inviteCode: urlInviteCode } = useGlobalSearchParams<{
+    token?: string;
+    inviteCode?: string;
+  }>();
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
@@ -82,7 +86,11 @@ export default function RootLayout() {
 
     if (!hasAuthToken()) {
       const target = routeWithoutSession(pathname);
-      if (target) {
+      if (target && pathname === '/household' && urlInviteCode) {
+        // Enlace de invitación sin sesión: el login se lleva el código para registrarse (o entrar)
+        // y unirse a esa casa
+        router.replace({ pathname: '/auth', params: { inviteCode: urlInviteCode } });
+      } else if (target) {
         router.replace(target as Href);
       } else {
         // Diferido para no actualizar el estado dentro del propio efecto
@@ -137,7 +145,7 @@ export default function RootLayout() {
     };
     // routeChecked solo sirve para no decidir dos veces con el usuario guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, tokenLoaded, urlToken]);
+  }, [pathname, tokenLoaded, urlToken, urlInviteCode]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar

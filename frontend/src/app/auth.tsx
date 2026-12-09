@@ -19,6 +19,7 @@ import * as Linking from 'expo-linking';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, setAuthToken } from '@/lib/api';
+import { extractInviteCode } from '@/lib/invite-code';
 import {
   PASSWORD_HINT,
   PASSWORD_MESSAGES,
@@ -76,25 +77,24 @@ function validateAuthForm(
 export default function Auth() {
   const params = useLocalSearchParams<{
     token?: string;
-    household_created?: string;
-    id?: string;
-    name?: string;
-    address?: string;
-    invite_code?: string;
     household_setup_failed?: string;
     google_error?: string;
     expired?: string;
     reset?: string;
     verified?: string;
+    // Enlace de invitación abierto sin sesión (_layout.tsx lo trae aquí con su código)
+    inviteCode?: string;
   }>();
-  const [mode, setMode] = useState<Mode>('login');
+  const invitedCode = params.inviteCode ? extractInviteCode(params.inviteCode) : '';
+  // Con un enlace de invitación lo normal es no tener cuenta: se abre el registro para unirse
+  const [mode, setMode] = useState<Mode>(invitedCode ? 'register' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [houseMode, setHouseMode] = useState<HouseMode>('create');
+  const [houseMode, setHouseMode] = useState<HouseMode>(invitedCode ? 'join' : 'create');
   const [householdName, setHouseholdName] = useState('');
   const [address, setAddress] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(invitedCode);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<AuthErrors>({});
   const [loading, setLoading] = useState(false);
@@ -116,41 +116,22 @@ export default function Auth() {
   useEffect(() => {
     if (params.token) {
       setAuthToken(params.token);
-      if (params.household_created === '1') {
+      if (params.household_setup_failed === '1') {
+        // Se registró para unirse, pero el código ya no lleva a ninguna casa: directo a unirse con
+        // el aviso. Si fuera a Inicio, el tutorial se pondría delante y el aviso se perdería, y
+        // acabaría en «Crear» sin saber por qué. El tutorial sale después, al entrar en la casa
         router.replace({
-          pathname: '/household-created',
-          params: {
-            id: params.id,
-            name: params.name,
-            address: params.address,
-            inviteCode: params.invite_code,
-          },
+          pathname: '/household',
+          params: { mode: 'join', householdSetupFailed: '1' },
         });
       } else {
-        router.replace(
-          params.verified
-            ? {
-                pathname: '/',
-                params: { verified: '1', householdSetupFailed: params.household_setup_failed },
-              }
-            : '/',
-        );
+        router.replace('/');
       }
     } else if (params.google_error) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacciona a un parámetro de la URL
       setError('No se pudo conectar con Google.');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 'verified' solo se lee junto al token
-  }, [
-    params.google_error,
-    params.token,
-    params.household_created,
-    params.id,
-    params.name,
-    params.address,
-    params.invite_code,
-    params.household_setup_failed,
-  ]);
+  }, [params.google_error, params.token, params.household_setup_failed]);
 
   const submit = async () => {
     const errors = validateAuthForm(mode, houseMode, {
@@ -178,7 +159,8 @@ export default function Auth() {
                     household_name: householdName.trim().replace(/\s+/g, ''),
                     household_address: address.trim(),
                   }
-                : { invite_code: inviteCode.trim() }),
+                : // Vale pegar el enlace de invitación entero: se envía solo su código
+                  { invite_code: extractInviteCode(inviteCode) }),
             }
           : {}),
       });
@@ -186,7 +168,13 @@ export default function Auth() {
         setVerificationPending(true);
       } else {
         setAuthToken(result.token);
-        router.replace('/');
+        // Llegó con un enlace de invitación pero ya tenía cuenta: a unirse con el código puesto.
+        // Si ya vive en una casa, el layout le lleva a Inicio
+        router.replace(
+          invitedCode
+            ? { pathname: '/household', params: { mode: 'join', inviteCode: invitedCode } }
+            : '/',
+        );
       }
     } catch (e) {
       setError(errorMessage(e));

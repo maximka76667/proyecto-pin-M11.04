@@ -1,10 +1,12 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import { INVALID_INVITE_CODE, isInviteCode } from '../apartments/invite-code';
 import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import { createHash, randomBytes, randomUUID, createHmac } from 'node:crypto';
@@ -37,8 +39,20 @@ export class AuthService {
         'Indica el nombre y la dirección de tu hogar',
       );
     }
-    if (dto.household_mode === 'join' && !dto.invite_code?.trim()) {
-      throw new ConflictException('Introduce el código de invitación');
+    if (dto.household_mode === 'join') {
+      const inviteCode = dto.invite_code?.trim();
+      if (!inviteCode) {
+        throw new ConflictException('Introduce el código de invitación');
+      }
+      // Se comprueba ya, no al confirmar el correo: así el error sale en el formulario y no
+      // después de abrir el enlace
+      const apartment = isInviteCode(inviteCode)
+        ? await this.prisma.apartment.findUnique({
+            where: { invite_code: inviteCode },
+            select: { id: true },
+          })
+        : null;
+      if (!apartment) throw new NotFoundException(INVALID_INVITE_CODE);
     }
     const email = dto.email.trim().toLowerCase();
     const fullName = dto.full_name.trim();
@@ -182,14 +196,8 @@ export class AuthService {
       | { mode: 'join'; invite_code: string }
       | null;
     let householdSetupFailed = false;
-    const createdApartment = await this.prisma.$transaction(
+    await this.prisma.$transaction(
       async (transaction) => {
-        let apartmentResult: {
-          id: string;
-          name: string;
-          address: string;
-          invite_code: string;
-        } | null = null;
         // La contraseña y el nombre son los del registro de ESTE enlace, que solo ha podido
         // abrir el dueño del correo. Los demás enlaces pendientes (los de quien registró el
         // correo sin ser suyo) dejan de valer
@@ -215,20 +223,22 @@ export class AuthService {
           },
         });
         if (setup?.mode === 'create') {
-          apartmentResult = await transaction.apartment.create({
+          await transaction.apartment.create({
             data: {
               name: setup.name,
               address: setup.address,
               landlord_id: verification.user_id,
               user_apartments: { create: { user_id: verification.user_id } },
             },
-            select: { id: true, name: true, address: true, invite_code: true },
           });
         } else if (setup?.mode === 'join') {
-          const apartment = await transaction.apartment.findUnique({
-            where: { invite_code: setup.invite_code },
-            select: { id: true },
-          });
+          // Un código que no es UUID haría fallar la consulta y deshacer la verificación entera
+          const apartment = isInviteCode(setup.invite_code)
+            ? await transaction.apartment.findUnique({
+                where: { invite_code: setup.invite_code },
+                select: { id: true },
+              })
+            : null;
           if (apartment) {
             await transaction.userApartment.upsert({
               where: {
@@ -247,7 +257,6 @@ export class AuthService {
             householdSetupFailed = true;
           }
         }
-        return apartmentResult;
       },
     );
     const user = await this.prisma.user.findUnique({
@@ -259,7 +268,6 @@ export class AuthService {
     return {
       status: 'confirmed' as const,
       token: session.token,
-      apartment: createdApartment,
       householdSetupFailed,
     };
   }

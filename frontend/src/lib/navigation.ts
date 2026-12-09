@@ -14,16 +14,14 @@ export const NO_HOUSEHOLD_PATHS = [
   '/auth',
   '/',
   '/household',
-  '/household-created',
   '/profile',
   '/change-password',
   '/change-email',
   '/tutorial',
 ];
 
-// Pantallas del tutorial de bienvenida (UT1148): crear o unirse al hogar forma parte de él, y
-// quien creó la casa al registrarse ve antes su código de invitación
-export const TUTORIAL_PATHS = ['/tutorial', '/household', '/household-created'];
+// Pantallas del tutorial de bienvenida (UT1148): crear o unirse al hogar forma parte de él
+export const TUTORIAL_PATHS = ['/tutorial', '/household'];
 
 // Sin sesión: a dónde llevar al usuario, o null si puede quedarse
 export function routeWithoutSession(pathname: string): string | null {
@@ -47,9 +45,7 @@ export function routeForUser(pathname: string, user: RouteUserState): string | n
   if (user.showWelcome && !TUTORIAL_PATHS.includes(pathname)) return '/tutorial';
   // Ya lo ha terminado u omitido: no se puede volver a él
   if (pathname === '/tutorial' && !user.tutorialPending) return '/';
-  if (user.hasHousehold && (pathname === '/household' || pathname === '/household-created')) {
-    return '/';
-  }
+  if (user.hasHousehold && pathname === '/household') return '/';
   if (!user.hasHousehold && !NO_HOUSEHOLD_PATHS.includes(pathname)) return '/';
   return null;
 }

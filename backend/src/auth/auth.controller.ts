@@ -43,11 +43,10 @@ export class AuthController {
       typeof result === 'object' &&
       redirectUri === this.auth.emailVerificationRedirectUri()
     ) {
-      const householdParams = result.apartment
-        ? `&household_created=1&id=${encodeURIComponent(result.apartment.id)}&name=${encodeURIComponent(result.apartment.name)}&address=${encodeURIComponent(result.apartment.address)}&invite_code=${encodeURIComponent(result.apartment.invite_code)}`
-        : result.householdSetupFailed
-          ? '&household_setup_failed=1'
-          : '';
+      // La app solo necesita saber si no pudo unirle a la casa del código, para enseñárselo
+      const householdParams = result.householdSetupFailed
+        ? '&household_setup_failed=1'
+        : '';
       return response.redirect(
         `${redirectUri}?token=${encodeURIComponent(result.token)}&verified=1${householdParams}`,
       );
