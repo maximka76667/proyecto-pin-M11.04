@@ -36,6 +36,9 @@ const tablas = new Map<string, Fila[]>();
 const OPERADORES = ['gt', 'gte', 'lt', 'lte', 'not', 'equals', 'in'];
 
 function mismoValor(a: unknown, b: unknown) {
+  // Como no conoce el esquema, las filas solo tienen los campos que se crearon. Un campo que falta
+  // es NULL en la base de datos real, y `where: { campo: null }` lo encuentra
+  if (b === null) return a == null;
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   return a === b;
 }
