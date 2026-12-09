@@ -257,7 +257,7 @@ export class NotificationsService {
       if (!tarea) return;
 
       const nombre = quienAsigna?.full_name ?? 'Un compañero';
-      const avisos = destinatarios.map((asignacion) => ({
+      const avisos = await this.soloMiembros(destinatarios.map((asignacion) => ({
         user_id: asignacion.user_id,
         apartment_id: aviso.apartmentId,
         type: NotificationType.task_assigned,
@@ -265,7 +265,8 @@ export class NotificationsService {
         body: `${nombre} te ha asignado «${tarea.title}» para el ${diaCorto(aviso.dueDate)} a las ${aviso.dueTime}.`,
         reference_id: aviso.taskId,
         assignment_id: asignacion.id,
-      }));
+      })));
+      if (avisos.length === 0) return;
       await this.prisma.notification.createMany({ data: avisos });
       this.anunciar(avisos);
     });
@@ -283,8 +284,7 @@ export class NotificationsService {
         body: `${ofrecida.user.full_name} te propone cambiar su «${ofrecida.task.title}» (${franja(ofrecida)}) por tu «${pedida.task.title}» (${franja(pedida)}).`,
         reference_id: swap.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -302,8 +302,9 @@ export class NotificationsService {
         body: `${pedida.user.full_name} ha aceptado el intercambio: ahora te toca «${pedida.task.title}» (${franja(pedida)}) en lugar de «${ofrecida.task.title}».`,
         reference_id: swap.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.solicitudAtendida(swap),
         this.prisma.notification.deleteMany({
           where: {
@@ -312,7 +313,7 @@ export class NotificationsService {
           },
         }),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
@@ -329,11 +330,12 @@ export class NotificationsService {
         body: `${pedida.user.full_name} ha rechazado cambiar su «${pedida.task.title}» por tu «${ofrecida.task.title}». Tu tarea sigue siendo tuya.`,
         reference_id: ofrecida.task.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.solicitudAtendida(swap),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
@@ -367,8 +369,7 @@ export class NotificationsService {
           : `${nombre} ha marcado «${aviso.taskTitle}» como hecha. Te toca confirmarla o rechazarla.`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      await this.crear(nuevo);
     });
   }
 
@@ -388,8 +389,7 @@ export class NotificationsService {
             : `${nombre} ha confirmado «${aviso.taskTitle}».`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      await this.crear(nuevo);
     });
   }
 
@@ -405,8 +405,7 @@ export class NotificationsService {
         body: `${nombre} ha rechazado «${aviso.taskTitle}»: ${aviso.reason ?? 'sin motivo'}. Cuando esté lista, vuelve a marcarla como hecha.`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      await this.crear(nuevo);
     });
   }
 
@@ -423,14 +422,15 @@ export class NotificationsService {
 
     await this.sinInterrumpir('avisar del gasto nuevo', async () => {
       const nombre = await this.nombreDe(destinatarios[0].from_user_id);
-      const avisos = destinatarios.map((movimiento) => ({
+      const avisos = await this.soloMiembros(destinatarios.map((movimiento) => ({
         user_id: movimiento.to_user_id,
         apartment_id: movimiento.apartment_id,
         type: NotificationType.expense_added,
         title: 'Aviso de cobro',
         body: `${nombre} solicita ${euros(movimiento.amount)} por ${queGasto(movimiento)}.`,
         reference_id: movimiento.id,
-      }));
+      })));
+      if (avisos.length === 0) return;
       await this.prisma.notification.createMany({ data: avisos });
       this.anunciar(avisos);
     });
@@ -476,8 +476,7 @@ export class NotificationsService {
         body: `${nombre} ha cambiado ${queGasto(despues)}: ahora te toca pagar ${euros(despues.amount)}.`,
         reference_id: despues.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -493,8 +492,7 @@ export class NotificationsService {
         body: `${nombre} ha eliminado ${queGasto(borrado)} (${euros(borrado.amount)}). Ya no le debes ese importe.`,
         reference_id: borrado.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -523,8 +521,7 @@ export class NotificationsService {
         body: `${nombre} dice que te ha pagado ${euros(pago.amount)}. Confírmalo en Saldar deudas.`,
         reference_id: pago.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -541,11 +538,12 @@ export class NotificationsService {
         body: `${nombre} ha confirmado tu pago de ${euros(pago.amount)}.`,
         reference_id: pago.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.pagoAtendido(pago),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
@@ -561,15 +559,42 @@ export class NotificationsService {
         body: `${nombre} dice que no le ha llegado tu pago de ${euros(pago.amount)}. La deuda sigue pendiente.`,
         reference_id: pago.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.pagoAtendido(pago),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
   // ─── helpers ────────────────────────────────────────────────────────────────────────────
+
+  // Solo reciben avisos (en la app y en el móvil) quienes siguen viviendo en la casa del aviso.
+  // Quien ha salido o ha sido expulsado puede seguir apareciendo en gastos, turnos o intercambios
+  // de antes, y sin este filtro le llegaban push con nombres, conceptos e importes de su antigua
+  // casa. Se mira la pertenencia justo antes de guardar, no la del momento en que pasó la acción
+  private async soloMiembros<T extends { user_id: string; apartment_id: string }>(
+    avisos: T[],
+  ): Promise<T[]> {
+    if (avisos.length === 0) return avisos;
+    const miembros = await this.prisma.userApartment.findMany({
+      where: {
+        OR: avisos.map(({ user_id, apartment_id }) => ({ user_id, apartment_id })),
+      },
+      select: { user_id: true, apartment_id: true },
+    });
+    const dentro = new Set(miembros.map((m) => `${m.user_id}:${m.apartment_id}`));
+    return avisos.filter((aviso) => dentro.has(`${aviso.user_id}:${aviso.apartment_id}`));
+  }
+
+  // Guarda y anuncia un aviso, si su destinatario sigue en la casa
+  private async crear(aviso: AvisoCreado & { apartment_id: string }) {
+    const [paraMiembro] = await this.soloMiembros([aviso]);
+    if (!paraMiembro) return;
+    await this.prisma.notification.create({ data: paraMiembro });
+    this.anunciar([paraMiembro]);
+  }
 
   // Anuncia los avisos recién guardados para que PushListener los mande al móvil. Va siempre
   // después de guardar, nunca antes: no sale ninguna push de un aviso que no existe

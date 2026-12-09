@@ -30,6 +30,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { busyIntervals } from '../availability/busy-time';
 import { TAREA_ASIGNADA, TareaAsignada } from './task.events';
 import { defaultTaskPoints } from './task-points';
+import { todayKey } from './planner/calendar-time';
 
 // Integrante con la franja ocupada; solo la hora, nunca el título del evento
 type BusyMember = { id: string; full_name: string; busy: { start: string; end: string } };
@@ -329,6 +330,12 @@ export class TasksService {
     if (updateTaskDto.points !== undefined) {
       await this.assertPointsNotLockedByVerification(id, updateTaskDto.points);
     }
+    if (
+      typeof updateTaskDto.duration_minutes === 'number' &&
+      updateTaskDto.duration_minutes !== task.duration_minutes
+    ) {
+      await this.assertNewDurationFits(id, updateTaskDto.duration_minutes);
+    }
 
     try {
       return await this.prisma.task.update({
@@ -347,11 +354,11 @@ export class TasksService {
   }
 
   async removeAssignment(id: string, userId: string) {
-    let assignment: { task: { apartment_id: string } } | null;
+    let assignment: { status: AssignmentStatus; task: { apartment_id: string } } | null;
     try {
       assignment = await this.prisma.taskAssignment.findUnique({
         where: { id },
-        select: { task: { select: { apartment_id: true } } },
+        select: { status: true, task: { select: { apartment_id: true } } },
       });
     } catch (error) {
       if (
@@ -368,6 +375,11 @@ export class TasksService {
     }
 
     await this.asegurarMiembro(assignment.task.apartment_id, userId);
+    // Un turno ya hecho es historial: quitarlo borraría de la lista el trabajo de otro. Sus
+    // puntos ya no dependen de él (TaskPoints.assignment_id es ON DELETE SET NULL)
+    if (assignment.status === AssignmentStatus.completed) {
+      throw new ConflictException('No se puede quitar un turno que ya está hecho');
+    }
     // PA-1010.01: una asignación con un intercambio pendiente no se puede quitar.
     await this.assertNoPendingSwapForAssignments([id]);
 
@@ -385,7 +397,8 @@ export class TasksService {
   }
 
   // La FK de TaskAssignment es ON DELETE RESTRICT: las asignaciones se borran antes
-  // y en la misma transacción, para que no pueda quedar la tarea a medio borrar
+  // y en la misma transacción, para que no pueda quedar la tarea a medio borrar. Los puntos
+  // ganados con ella se quedan (TaskPoints.assignment_id pasa a NULL)
   async remove(id: string, userId: string) {
     const task = await this.buscarTarea(id);
     await this.asegurarMiembro(task.apartment_id, userId);
@@ -486,6 +499,39 @@ export class TasksService {
     if (current && current.points !== newPoints) {
       throw new ConflictException(
         'No se pueden cambiar los puntos de una tarea mientras está esperando verificación',
+      );
+    }
+  }
+
+  // Al cambiar la duración, cada turno que aún no se ha hecho (de hoy en adelante) tiene que
+  // seguir cabiendo: sin pasar de medianoche y sin solaparse con otra tarea de la misma persona.
+  // Son las reglas de asignar, salvo el calendario: alargar una tarea no depende de sincronizar
+  // Google, y lo que ya estaba asignado se respeta
+  private async assertNewDurationFits(taskId: string, durationMinutes: number) {
+    if (typeof this.prisma.taskAssignment.findMany !== 'function') return;
+    const turnos = await this.prisma.taskAssignment.findMany({
+      where: {
+        task_id: taskId,
+        status: { notIn: [AssignmentStatus.completed, AssignmentStatus.rejected] },
+        due_date: { gte: new Date(`${todayKey()}T00:00:00.000Z`) },
+      },
+      select: { id: true, user_id: true, due_date: true, due_time: true, start_minute: true },
+    });
+
+    for (const turno of turnos) {
+      const inicio = this.assignmentStartMinute(turno.due_time, turno.start_minute);
+      if (inicio + durationMinutes > 24 * 60) {
+        throw new BadRequestException(
+          `Con esa duración, el turno del ${turno.due_date.toISOString().slice(0, 10)} terminaría después de medianoche`,
+        );
+      }
+      await this.assertUserFreeAt(
+        turno.user_id,
+        turno.due_date,
+        inicio,
+        durationMinutes,
+        turno.id,
+        true,
       );
     }
   }

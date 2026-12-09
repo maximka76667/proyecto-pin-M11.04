@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignmentStatus, Prisma } from '@prisma/client';
+import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -32,7 +32,7 @@ export class PointsService {
         id: true,
         user_id: true,
         status: true,
-        task: { select: { apartment_id: true, points: true } },
+        task: { select: { apartment_id: true, points: true, status: true } },
       },
     });
     if (!assignment) {
@@ -53,6 +53,11 @@ export class PointsService {
     }
     if (assignment.status === AssignmentStatus.waiting_verification) {
       throw new ConflictException('Esta tarea está esperando que otro miembro la verifique');
+    }
+    // La misma regla que al marcarla como hecha (TaskVerificationsService.submit): una tarea
+    // anulada ya no se hace y no puede dar puntos
+    if (assignment.task.status === TaskStatus.cancelled) {
+      throw new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha');
     }
     const otherMembers = await this.prisma.userApartment.count({
       where: { apartment_id: assignment.task.apartment_id, user_id: { not: userId } },

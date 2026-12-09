@@ -159,6 +159,8 @@ model Apartment {
   @@index([landlord_id])
 }
 
+// Cada persona vive en una sola casa: el índice único de user_id lo garantiza también con dos
+// uniones a la vez (antes solo lo comprobaba el código y las dos podían pasar la comprobación)
 model UserApartment {
   user_id      String    @db.Uuid
   apartment_id String    @db.Uuid
@@ -167,6 +169,7 @@ model UserApartment {
   apartment    Apartment @relation(fields: [apartment_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, apartment_id])
+  @@unique([user_id])
   @@index([apartment_id])
 }
 
@@ -280,17 +283,19 @@ model TaskAssignment {
 // Ledger de reputación: una fila por asignación que dio puntos. Los puntos de un usuario son
 // la suma de sus filas. `points` es una copia del valor de la tarea en el momento de ganarlos,
 // así que editar `Task.points` después no cambia lo ya ganado. `month` es "YYYY-MM".
+// Borrar el turno o la tarea no borra los puntos: `assignment_id` pasa a NULL y la fila sigue
+// contando en el ranking de quien los ganó.
 model TaskPoints {
   id            String         @id @default(uuid()) @db.Uuid
   user_id       String         @db.Uuid
   apartment_id  String         @db.Uuid
-  assignment_id String         @unique @db.Uuid
+  assignment_id String?        @unique @db.Uuid
   points        Int
   month         String         @db.VarChar(7)
   created_at    DateTime       @default(now())
   user          User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
   apartment     Apartment      @relation(fields: [apartment_id], references: [id], onDelete: Cascade)
-  assignment    TaskAssignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  assignment    TaskAssignment? @relation(fields: [assignment_id], references: [id], onDelete: SetNull)
 
   @@index([apartment_id, month])
   @@index([user_id, month])

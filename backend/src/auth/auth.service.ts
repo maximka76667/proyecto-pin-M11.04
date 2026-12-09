@@ -256,19 +256,30 @@ export class AuthService {
             consumed_at: null,
           },
         });
-        if (setup?.mode === 'create') {
+        // Cada persona vive en una sola casa (índice único de UserApartment.user_id): si ya vive
+        // en una (entró con Google y se unió antes de pulsar el enlace), se queda en la suya. Sin
+        // esta comprobación, el P2002 desharía toda la verificación
+        const casa =
+          setup &&
+          !(await transaction.userApartment.findFirst({
+            where: { user_id: verification.user_id },
+            select: { apartment_id: true },
+          }))
+            ? setup
+            : null;
+        if (casa?.mode === 'create') {
           apartmentResult = await transaction.apartment.create({
             data: {
-              name: setup.name,
-              address: setup.address,
+              name: casa.name,
+              address: casa.address,
               landlord_id: verification.user_id,
               user_apartments: { create: { user_id: verification.user_id } },
             },
             select: { id: true },
           });
-        } else if (setup?.mode === 'join') {
+        } else if (casa?.mode === 'join') {
           const apartment = await transaction.apartment.findUnique({
-            where: { invite_code: setup.invite_code },
+            where: { invite_code: casa.invite_code },
             select: { id: true },
           });
           if (apartment) {

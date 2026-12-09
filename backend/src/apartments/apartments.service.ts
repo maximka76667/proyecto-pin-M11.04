@@ -17,6 +17,19 @@ export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 export const SAL_ANTES_DE_CREAR = 'Sal de tu piso antes de crear otro';
 export const SAL_ANTES_DE_UNIRTE = 'Sal de tu piso antes de unirte a otro';
 
+// P2002 al guardar la pertenencia: el índice único de UserApartment.user_id (o su clave
+// primaria) ya tiene esa persona. Pasa cuando dos peticiones a la vez pasan las dos la
+// comprobación de pisoDe(); la base de datos deja entrar solo a una
+function pertenenciaRepetida(error: unknown) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = error.meta?.target;
+  return Array.isArray(target)
+    ? target.includes('user_id')
+    : typeof target === 'string' && target.startsWith('UserApartment_');
+}
+
 @Injectable()
 export class ApartmentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -44,6 +57,9 @@ export class ApartmentsService {
         return apartment;
       });
     } catch (error) {
+      if (pertenenciaRepetida(error)) {
+        throw new ConflictException(SAL_ANTES_DE_CREAR);
+      }
       this.handlePrismaError(error);
     }
   }
@@ -97,14 +113,27 @@ export class ApartmentsService {
       throw new ConflictException(SAL_ANTES_DE_UNIRTE);
     }
 
-    const membership = await this.prisma.userApartment.upsert({
-      where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartment.id } },
-      create: { user_id: currentUserId, apartment_id: apartment.id },
-      update: {},
-      include: { user: { select: { id: true, full_name: true } } },
-    });
+    let user: { id: string; full_name: string };
+    try {
+      ({ user } = await this.prisma.userApartment.upsert({
+        where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartment.id } },
+        create: { user_id: currentUserId, apartment_id: apartment.id },
+        update: {},
+        include: { user: { select: { id: true, full_name: true } } },
+      }));
+    } catch (error) {
+      if (!pertenenciaRepetida(error)) throw error;
+      // Otra petición le ha metido en una casa mientras tanto: si es esta, ya está dentro
+      if ((await this.pisoDe(currentUserId)) !== apartment.id) {
+        throw new ConflictException(SAL_ANTES_DE_UNIRTE);
+      }
+      user = await this.prisma.user.findUniqueOrThrow({
+        where: { id: currentUserId },
+        select: { id: true, full_name: true },
+      });
+    }
 
-    return { apartment, user: membership.user };
+    return { apartment, user };
   }
 
   // UT1017: la casa del usuario, con cuántas personas viven en ella y si la administra. El

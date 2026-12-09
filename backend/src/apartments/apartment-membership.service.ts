@@ -57,7 +57,13 @@ export class ApartmentMembershipService {
       throw new ConflictException(CON_DEUDAS);
     }
 
-    await this.sacarDeLaCasa(apartmentId, userId);
+    // Si mientras tanto le han dado el rol de administrador, no sale: tendría que darlo antes
+    await this.sacarDeLaCasa(
+      apartmentId,
+      userId,
+      { OR: [{ landlord_id: null }, { landlord_id: { not: userId } }] },
+      ANTES_DA_EL_ROL,
+    );
     return { apartment_id: apartmentId };
   }
 
@@ -91,16 +97,43 @@ export class ApartmentMembershipService {
       );
     }
 
-    await this.sacarDeLaCasa(apartmentId, targetId);
+    // Solo si quien elimina sigue siendo el administrador (no ha dado el rol mientras tanto)
+    await this.sacarDeLaCasa(
+      apartmentId,
+      targetId,
+      { landlord_id: adminId },
+      SOLO_ADMIN_ELIMINA,
+    );
     return { apartment_id: apartmentId, user_id: targetId };
   }
 
   // Lo que tenía pendiente en la casa se va con él; el historial (tareas hechas, puntos y
-  // gastos) se queda. Lo usan salir de la casa y eliminar a un miembro
-  private async sacarDeLaCasa(apartmentId: string, userId: string) {
+  // gastos) se queda. Lo usan salir de la casa y eliminar a un miembro.
+  //
+  // Lo primero es escribir en la fila de la casa (código de invitación nuevo) con la condición
+  // `casaSigue`. giveAdminRole también escribe primero en esa fila, así que Postgres hace esperar
+  // a la segunda y, cuando le toca, vuelve a evaluar la condición con el administrador que haya
+  // entonces. Antes, salir y recibir el rol a la vez dejaba landlord_id en alguien que ya no era
+  // miembro y la casa sin nadie que pudiera administrarla
+  private async sacarDeLaCasa(
+    apartmentId: string,
+    userId: string,
+    casaSigue: Prisma.ApartmentWhereInput,
+    siHaCambiado: string,
+  ) {
     const hoy = new Date(`${todayKey()}T00:00:00.000Z`);
     const ahora = new Date();
     await this.prisma.$transaction(async (tx) => {
+      // Código de invitación nuevo: quien sale (o a quien se expulsa) lo conoce y con el viejo
+      // podría volver a entrar, o seguir viendo el balance público de la casa
+      const { count } = await tx.apartment.updateMany({
+        where: { AND: [{ id: apartmentId }, casaSigue] },
+        data: { invite_code: randomUUID() },
+      });
+      if (count === 0) {
+        throw new ConflictException(siHaCambiado);
+      }
+
       const tareas = await tx.task.findMany({
         where: { apartment_id: apartmentId },
         select: { id: true },
@@ -114,7 +147,9 @@ export class ApartmentMembershipService {
           OR: [{ from_user_id: userId }, { to_user_id: userId }],
         },
       });
-      // Sus turnos sin hacer de hoy en adelante: las tareas quedan libres para reasignarlas
+      // Sus turnos sin hacer de hoy en adelante: las tareas quedan libres para reasignarlas.
+      // Los que esperan verificación se quedan: el trabajo ya está hecho y el verificador lo
+      // puede confirmar aunque se haya ido (los puntos van a su historial)
       await tx.taskAssignment.deleteMany({
         where: {
           user_id: userId,
@@ -139,18 +174,12 @@ export class ApartmentMembershipService {
       await tx.userApartment.deleteMany({
         where: { user_id: userId, apartment_id: apartmentId },
       });
-      // Código de invitación nuevo: quien sale (o a quien se expulsa) lo conoce y con el viejo
-      // podría volver a entrar, o seguir viendo el balance público de la casa
-      await tx.apartment.update({
-        where: { id: apartmentId },
-        data: { invite_code: randomUUID() },
-      });
     });
   }
 
   // La última persona sale de la casa: se borra entera. Lo que el esquema no borra en cascada
   // (gastos, tickets, tareas y sus turnos) va antes, en este orden; al borrar los turnos caen sus
-  // puntos, avisos e intercambios, y al borrar la casa, los miembros, notas y documentos
+  // avisos e intercambios, y al borrar la casa, los miembros, puntos, notas y documentos
   private async eliminarCasa(apartmentId: string) {
     await this.prisma.$transaction(async (tx) => {
       await tx.transaction.deleteMany({ where: { apartment_id: apartmentId } });
@@ -182,13 +211,28 @@ export class ApartmentMembershipService {
       throw new BadRequestException(NO_ES_MIEMBRO);
     }
 
-    let cambiadas: number;
     try {
-      // La condición va en la escritura: si otra petición ya le quitó el rol, no cambia nada
-      ({ count: cambiadas } = await this.prisma.apartment.updateMany({
-        where: { id: apartmentId, landlord_id: userId },
-        data: { landlord_id: newAdminId },
-      }));
+      await this.prisma.$transaction(async (tx) => {
+        // La condición va en la escritura: si otra petición ya le quitó el rol, no cambia nada
+        const { count } = await tx.apartment.updateMany({
+          where: { id: apartmentId, landlord_id: userId },
+          data: { landlord_id: newAdminId },
+        });
+        if (count === 0) {
+          throw new ForbiddenException(SOLO_ADMIN_DA_EL_ROL);
+        }
+        // Con la fila de la casa ya bloqueada, se vuelve a mirar que el elegido siga dentro: si
+        // ha salido mientras tanto (sacarDeLaCasa), la transacción se deshace
+        const sigue = await tx.userApartment.findUnique({
+          where: {
+            user_id_apartment_id: { user_id: newAdminId, apartment_id: apartmentId },
+          },
+          select: { user_id: true },
+        });
+        if (!sigue) {
+          throw new BadRequestException(NO_ES_MIEMBRO);
+        }
+      });
     } catch (error) {
       // Regla única (landlord_id, name): ya administra otra casa que se llama igual
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -197,9 +241,6 @@ export class ApartmentMembershipService {
         );
       }
       throw error;
-    }
-    if (cambiadas === 0) {
-      throw new ForbiddenException(SOLO_ADMIN_DA_EL_ROL);
     }
 
     return { apartment_id: apartmentId, admin: elegido.user };
