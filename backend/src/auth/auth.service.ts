@@ -40,11 +40,13 @@ export const CALLBACK_NOT_ALLOWED = 'Dirección de vuelta no permitida';
 
 // Código de un solo destino que la app canjea por una sesión (POST /auth/exchange). Viaja en la
 // URL en lugar del token, y solo vale junto al `verifier` que la app guardó al empezar: `c` es su
-// sha256. u = usuario, e = caducidad, h = el hogar creado al verificar el email
+// sha256. u = usuario, e = caducidad, h = el hogar creado al verificar el email, j = id único del
+// código, que se apunta al canjearlo para que no valga una segunda vez
 type ExchangePayload = {
   u: string;
   c: string;
   e: number;
+  j: string;
   h?: { apartmentId?: string; failed?: boolean };
 };
 // State del login con Google: r = redirect_uri de Google, cb = adónde vuelve la app, c = sha256
@@ -368,6 +370,7 @@ export class AuthService {
     if (!payload || !this.sameText(this.tokenHash(verifier), payload.c)) {
       throw new UnauthorizedException(EXCHANGE_INVALID);
     }
+    await this.consumeExchange(payload);
     const user = await this.prisma.user.findUnique({
       where: { id: payload.u },
       select: { id: true, email: true, full_name: true },
@@ -566,7 +569,8 @@ export class AuthService {
 
   // Los únicos sitios a los que vuelve el login con Google: la pantalla de entrada de la web
   // (FRONTEND_URL) y la de la app (su esquema). Fuera de producción, también la web en localhost y
-  // Expo Go (exp://…). Cualquier otro destino podría ser de un atacante
+  // Expo Go (exp://…) servido desde este ordenador o la red local (ver expoGoHostAllowed).
+  // Cualquier otro destino podría ser de un atacante
   private allowedCallbackUri(callbackUri?: string) {
     const web = `${this.frontendUrl()}/auth`;
     if (!callbackUri) return web;
@@ -588,12 +592,40 @@ export class AuthService {
         !url.hash;
       const expoGo =
         url?.protocol === 'exp:' &&
-        url.pathname.endsWith('/--/auth/google/callback') &&
+        this.expoGoHostAllowed(url.hostname) &&
+        !url.username &&
+        !url.password &&
+        url.pathname === '/--/auth/google/callback' &&
         !url.search &&
         !url.hash;
       if (localWeb || expoGo) return callbackUri;
     }
     throw new BadRequestException(CALLBACK_NOT_ALLOWED);
+  }
+
+  // Desde dónde puede servir Expo Go la app a la que vuelve el login. Expo Go abre el exp:// y
+  // carga el JavaScript de ese host, que recibe el código: si valiera cualquier host, un atacante
+  // con su propio servidor de Expo (o un túnel *.exp.direct) se llevaría el código de otro.
+  // Valen localhost y las IP privadas (`npm start` usa --offline, en la red local) y los hosts
+  // de EXPO_GO_HOSTS separados por comas, p. ej. un túnel concreto
+  private expoGoHostAllowed(hostname: string) {
+    const host = hostname.toLowerCase();
+    const extra = (this.config.get<string>('EXPO_GO_HOSTS') ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    if (host === 'localhost' || extra.includes(host)) return true;
+    const octets = host.split('.');
+    if (octets.length !== 4 || !octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255)) {
+      return false;
+    }
+    const [a, b] = octets.map(Number);
+    return (
+      a === 127 ||
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
   }
 
   private frontendUrl() {
@@ -711,14 +743,42 @@ export class AuthService {
       .digest();
   }
 
-  private signExchange(payload: ExchangePayload) {
-    return this.signPayload(payload, this.exchangeKey());
+  private signExchange(payload: Omit<ExchangePayload, 'j'>) {
+    return this.signPayload({ ...payload, j: randomUUID() }, this.exchangeKey());
   }
 
   private readExchange(code: string) {
     const data = this.readPayload<ExchangePayload>(code, this.exchangeKey());
-    if (!data || typeof data.u !== 'string' || typeof data.c !== 'string') return null;
+    if (
+      !data ||
+      typeof data.u !== 'string' ||
+      typeof data.c !== 'string' ||
+      typeof data.j !== 'string' ||
+      typeof data.e !== 'number'
+    ) {
+      return null;
+    }
     return data.e > Date.now() ? data : null;
+  }
+
+  // Cada código vale una sola vez. Ya hacía falta el verifier para canjearlo, así que esto es
+  // defensa en profundidad: si alguien consiguiera los dos (un registro, una app con el mismo
+  // esquema que reenvía la URL), no podría abrir una segunda sesión con ellos. La clave primaria
+  // decide entre dos canjes a la vez, también con varias instancias del backend.
+  // Coste: si la respuesta del primer canje se pierde por la red, reintentar da 401 y hay que
+  // volver a empezar el login (el código solo vive EXCHANGE_MINUTES)
+  private async consumeExchange(payload: ExchangePayload) {
+    await this.prisma.authExchangeUse.deleteMany({ where: { expires_at: { lt: new Date() } } });
+    try {
+      await this.prisma.authExchangeUse.create({
+        data: { id: payload.j, expires_at: new Date(payload.e) },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new UnauthorizedException(EXCHANGE_INVALID);
+      }
+      throw error;
+    }
   }
 
   // "<json en base64url>.<HMAC-SHA256 en base64url>"

@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 
 // Desde qué webs se puede llamar a la API con el navegador: la web de la app (FRONTEND_URL), las
 // que se añadan en CORS_ORIGINS separadas por comas (p. ej. previews de Vercel) y, fuera de
@@ -15,6 +16,26 @@ export function allowedOrigins(): (string | RegExp)[] {
 
 // Shared by main.ts and the tests so both validate requests the same way
 export function configureApp(app: INestApplication) {
+  // Cabeceras de seguridad (nosniff, HSTS, frame-ancestors, sin X-Powered-By…). Endurecimiento:
+  // la API responde JSON y las únicas páginas HTML (verificar email, cambio de correo) son texto
+  // con estilos en línea y un formulario que se envía a sí mismo. Por eso la CSP no permite nada
+  // más; si alguna vez llevan script, imagen o fuente externa, hay que añadirlo aquí.
+  // Cross-Origin-Resource-Policy se queda en same-origin: la web llama con fetch (CORS, al que no
+  // afecta) y las fotos y documentos se sirven desde Supabase, no desde aquí
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          styleSrc: ["'unsafe-inline'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+        },
+      },
+    }),
+  );
   app.enableCors({ origin: allowedOrigins() });
   app.useGlobalPipes(
     new ValidationPipe({

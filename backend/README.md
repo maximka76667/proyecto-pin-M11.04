@@ -38,7 +38,15 @@ con una duración de 30 días. Define también una clave secreta aleatoria y est
 en `backend/.env`:
 
 ```env
+# Mínimo 32 caracteres: con NODE_ENV=production el backend no arranca con una más corta
+# (en desarrollo solo avisa). Lo mismo vale para PASSWORD_RESET_SECRET si se define.
+# Genérala con: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 JWT_SECRET=<secreto-largo-aleatorio>
+# Solo desarrollo: hosts extra desde los que Expo Go puede recibir la vuelta del login con
+# Google (exp://<host>/--/auth/google/callback), separados por comas. Sin ella valen
+# localhost y las IP privadas (10.x, 172.16-31.x, 192.168.x); un túnel *.exp.direct hay que
+# ponerlo aquí con su nombre exacto. En producción nunca se acepta exp://
+EXPO_GO_HOSTS=
 ```
 
 El cliente debe enviar el JWT en cada petición autenticada mediante

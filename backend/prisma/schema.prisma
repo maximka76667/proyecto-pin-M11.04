@@ -137,6 +137,15 @@ model EmailRevertToken {
   @@index([old_email])
 }
 
+// Códigos de canje ya usados (POST /auth/exchange): id = el `j` del código. Cada código sirve una
+// sola vez; un segundo canje choca con la clave primaria. Las filas caducadas se borran al canjear
+model AuthExchangeUse {
+  id         String   @id @db.Uuid
+  expires_at DateTime
+
+  @@index([expires_at])
+}
+
 model Apartment {
   id              String            @id @default(uuid()) @db.Uuid
   address         String
