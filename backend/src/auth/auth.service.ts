@@ -1,10 +1,12 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import { INVALID_INVITE_CODE, isInviteCode } from '../apartments/invite-code';
 import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import { createHash, randomBytes, randomUUID, createHmac } from 'node:crypto';
@@ -37,40 +39,86 @@ export class AuthService {
         'Indica el nombre y la dirección de tu hogar',
       );
     }
-    if (dto.household_mode === 'join' && !dto.invite_code?.trim()) {
-      throw new ConflictException('Introduce el código de invitación');
+    if (dto.household_mode === 'join') {
+      const inviteCode = dto.invite_code?.trim();
+      if (!inviteCode) {
+        throw new ConflictException('Introduce el código de invitación');
+      }
+      // Se comprueba ya, no al confirmar el correo: así el error sale en el formulario y no
+      // después de abrir el enlace
+      const apartment = isInviteCode(inviteCode)
+        ? await this.prisma.apartment.findUnique({
+            where: { invite_code: inviteCode },
+            select: { id: true },
+          })
+        : null;
+      if (!apartment) throw new NotFoundException(INVALID_INVITE_CODE);
     }
     const email = dto.email.trim().toLowerCase();
-    const existing = await this.prisma.user.findUnique({ where: { email } });
-    if (existing) throw new ConflictException(EMAIL_IN_USE);
+    const fullName = dto.full_name.trim();
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, email_verified_at: true, google_subject: true },
+    });
+    // Solo está «en uso» una cuenta que alguien ha demostrado que es suya (verificada o de
+    // Google). Una sin verificar no bloquea: si no, cualquiera podría registrar un correo
+    // ajeno y dejar a su dueño sin poder registrarse
+    if (existing && (existing.email_verified_at || existing.google_subject)) {
+      throw new ConflictException(EMAIL_IN_USE);
+    }
+    // Un correo que alguien acaba de dejar al cambiarlo y que todavía puede recuperar con el
+    // enlace "No he sido yo": si otro lo ocupase, el dueño ya no podría volver a él
+    if (!existing) {
+      const reserved = await this.prisma.emailRevertToken?.findFirst({
+        where: { old_email: email, consumed_at: null, expires_at: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (reserved) throw new ConflictException(EMAIL_IN_USE);
+    }
 
     const passwordHash = await this.hashPassword(dto.password);
     let user: { id: string; email: string | null; full_name: string };
-    try {
-      user = await this.prisma.user.create({
-        data: {
-          email,
-          full_name: dto.full_name.trim(),
-          is_landlord: false,
-          password_hash: passwordHash,
-          email_verified_at: null,
-          availability_free_slots: { create: defaultFreeWeek() },
-        },
-        select: { id: true, email: true, full_name: true },
-      });
-    } catch (error) {
-      // Dos registros a la vez con el mismo email pasan los dos la comprobación de arriba;
-      // el @unique de la base de datos para al segundo (PA-1014.02)
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(EMAIL_IN_USE);
+    if (existing) {
+      // La fila no se toca: la contraseña y el nombre van en el token y solo se aplican al
+      // pulsar su enlace (ver verifyEmail)
+      user = { id: existing.id, email: existing.email, full_name: fullName };
+    } else {
+      try {
+        user = await this.prisma.user.create({
+          data: {
+            email,
+            full_name: fullName,
+            is_landlord: false,
+            password_hash: passwordHash,
+            email_verified_at: null,
+            availability_free_slots: { create: defaultFreeWeek() },
+          },
+          select: { id: true, email: true, full_name: true },
+        });
+      } catch (error) {
+        // Dos registros a la vez con el mismo email pasan los dos la comprobación de arriba;
+        // el @unique de la base de datos para al segundo (PA-1014.02)
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(EMAIL_IN_USE);
+        }
+        throw error;
       }
-      throw error;
     }
     const tokenStore = this.prisma.emailVerificationToken;
     if (!tokenStore) return { user };
+
+    if (existing) {
+      // Los enlaces pendientes se quedan: cada uno lleva su contraseña y gana el que se pulse
+      await tokenStore.deleteMany({
+        where: {
+          user_id: existing.id,
+          OR: [{ consumed_at: { not: null } }, { expires_at: { lte: new Date() } }],
+        },
+      });
+    }
 
     const rawToken = randomBytes(32).toString('hex');
     await tokenStore.create({
@@ -78,6 +126,8 @@ export class AuthService {
         id: randomUUID(),
         user_id: user.id,
         token_hash: this.tokenHash(rawToken),
+        password_hash: passwordHash,
+        full_name: fullName,
         expires_at: new Date(
           Date.now() + EMAIL_VERIFICATION_HOURS * 60 * 60 * 1000,
         ),
@@ -146,37 +196,49 @@ export class AuthService {
       | { mode: 'join'; invite_code: string }
       | null;
     let householdSetupFailed = false;
-    const createdApartment = await this.prisma.$transaction(
+    await this.prisma.$transaction(
       async (transaction) => {
-        let apartmentResult: {
-          id: string;
-          name: string;
-          address: string;
-          invite_code: string;
-        } | null = null;
+        // La contraseña y el nombre son los del registro de ESTE enlace, que solo ha podido
+        // abrir el dueño del correo. Los demás enlaces pendientes (los de quien registró el
+        // correo sin ser suyo) dejan de valer
         await transaction.user.update({
           where: { id: verification.user_id },
-          data: { email_verified_at: new Date() },
+          data: {
+            email_verified_at: new Date(),
+            ...(verification.password_hash && {
+              password_hash: verification.password_hash,
+            }),
+            ...(verification.full_name && { full_name: verification.full_name }),
+          },
         });
         await transaction.emailVerificationToken.update({
           where: { id: verification.id },
           data: { consumed_at: new Date() },
         });
+        await transaction.emailVerificationToken.deleteMany({
+          where: {
+            user_id: verification.user_id,
+            id: { not: verification.id },
+            consumed_at: null,
+          },
+        });
         if (setup?.mode === 'create') {
-          apartmentResult = await transaction.apartment.create({
+          await transaction.apartment.create({
             data: {
               name: setup.name,
               address: setup.address,
               landlord_id: verification.user_id,
               user_apartments: { create: { user_id: verification.user_id } },
             },
-            select: { id: true, name: true, address: true, invite_code: true },
           });
         } else if (setup?.mode === 'join') {
-          const apartment = await transaction.apartment.findUnique({
-            where: { invite_code: setup.invite_code },
-            select: { id: true },
-          });
+          // Un código que no es UUID haría fallar la consulta y deshacer la verificación entera
+          const apartment = isInviteCode(setup.invite_code)
+            ? await transaction.apartment.findUnique({
+                where: { invite_code: setup.invite_code },
+                select: { id: true },
+              })
+            : null;
           if (apartment) {
             await transaction.userApartment.upsert({
               where: {
@@ -195,7 +257,6 @@ export class AuthService {
             householdSetupFailed = true;
           }
         }
-        return apartmentResult;
       },
     );
     const user = await this.prisma.user.findUnique({
@@ -207,7 +268,6 @@ export class AuthService {
     return {
       status: 'confirmed' as const,
       token: session.token,
-      apartment: createdApartment,
       householdSetupFailed,
     };
   }
@@ -329,24 +389,107 @@ export class AuthService {
     const profile = (await profileResponse.json()) as {
       sub?: string;
       email?: string;
+      email_verified?: boolean;
       name?: string;
     };
     if (!profileResponse.ok || !profile.sub || !profile.email)
       throw new UnauthorizedException('Google no devolvió un perfil válido');
-    const user = await this.prisma.user.upsert({
-      where: { email: profile.email.toLowerCase() },
-      create: {
-        email: profile.email.toLowerCase(),
-        full_name: profile.name?.trim() || profile.email.split('@')[0],
-        is_landlord: false,
-        google_subject: profile.sub,
-        // Solo al crear la cuenta: quien ya existe conserva su disponibilidad
-        availability_free_slots: { create: defaultFreeWeek() },
-      },
-      update: { google_subject: profile.sub },
-      select: { id: true, email: true, full_name: true },
+    // Sin esto, Google no garantiza que el correo sea de quien entra, y se buscaría la cuenta
+    // por un correo que nadie ha demostrado tener
+    if (profile.email_verified !== true)
+      throw new UnauthorizedException('Tu correo de Google no está verificado');
+    const user = await this.googleUser({
+      sub: profile.sub,
+      email: profile.email.toLowerCase(),
+      name: profile.name?.trim() || profile.email.split('@')[0],
     });
     return { ...(await this.withToken(user)), callbackUri };
+  }
+
+  // Cuenta en la que entra quien inicia sesión con Google:
+  //  1. la que ya tiene vinculada esa identidad de Google;
+  //  2. la verificada con ese correo, a la que se vincula (los dos han demostrado el correo);
+  //  3. la SIN verificar con ese correo: su contraseña la puso alguien que nunca demostró que
+  //     el correo fuera suyo, así que se le quita y la cuenta pasa al dueño real. Sin esto, quien
+  //     registrase un correo ajeno entraría luego con su contraseña en la cuenta de la víctima.
+  //     Una cuenta sin verificar no tiene datos que perder: no puede entrar y la casa se crea al
+  //     verificar;
+  //  4. si no hay ninguna, una nueva.
+  private async googleUser(google: {
+    sub: string;
+    email: string;
+    name: string;
+  }): Promise<{ id: string; email: string | null; full_name: string }> {
+    const select = { id: true, email: true, full_name: true } as const;
+    const linked = await this.prisma.user.findUnique({
+      where: { google_subject: google.sub },
+      select,
+    });
+    if (linked) return linked;
+
+    const byEmail = await this.prisma.user.findUnique({
+      where: { email: google.email },
+      select: { id: true, email_verified_at: true },
+    });
+    if (byEmail?.email_verified_at) {
+      return this.prisma.user.update({
+        where: { id: byEmail.id },
+        data: { google_subject: google.sub },
+        select,
+      });
+    }
+    if (byEmail) {
+      const userId = byEmail.id;
+      const [user] = await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: userId },
+          data: {
+            google_subject: google.sub,
+            password_hash: null,
+            email_verified_at: new Date(),
+            full_name: google.name,
+          },
+          select,
+        }),
+        this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
+        this.prisma.emailVerificationToken.deleteMany({ where: { user_id: userId } }),
+        this.prisma.passwordResetCode.deleteMany({ where: { user_id: userId } }),
+        this.prisma.emailChangeToken.deleteMany({ where: { user_id: userId } }),
+      ]);
+      return user;
+    }
+
+    // Correo que otra cuenta acaba de dejar y aún puede recuperar ("No he sido yo"): una cuenta
+    // nueva lo ocuparía y el dueño ya no podría volver a él
+    const reserved = await this.prisma.emailRevertToken.findFirst({
+      where: { old_email: google.email, consumed_at: null, expires_at: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (reserved) throw new ConflictException(EMAIL_IN_USE);
+
+    try {
+      return await this.prisma.user.create({
+        data: {
+          email: google.email,
+          full_name: google.name,
+          is_landlord: false,
+          google_subject: google.sub,
+          email_verified_at: new Date(),
+          availability_free_slots: { create: defaultFreeWeek() },
+        },
+        select,
+      });
+    } catch (error) {
+      // Dos entradas a la vez (o un registro justo entonces): la fila ya existe, se repite la
+      // búsqueda y entra por el caso que toque
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return this.googleUser(google);
+      }
+      throw error;
+    }
   }
 
   private signState(value: string) {
@@ -401,7 +544,8 @@ export class AuthService {
     return bcrypt.compare(password, stored);
   }
 
-  private tokenHash(token: string) {
+  // Público para el cambio de correo, que guarda sus enlaces con el mismo hash
+  tokenHash(token: string) {
     return createHash('sha256').update(token).digest('hex');
   }
 }

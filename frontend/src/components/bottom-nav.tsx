@@ -1,34 +1,53 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router, usePathname, type Href } from 'expo-router';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { NavigationIcon, type NavigationIconName } from '@/components/navigation-icon';
+import { HoverPressable } from '@/components/hover-pressable';
+import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { getCurrentUser, hasAuthToken } from '@/lib/api';
-import { isTabActive, showsBottomNav } from '@/lib/navigation';
+import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { getCached } from '@/lib/query-cache';
+import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
-type Tab = {
-  label: string;
-  icon: NavigationIconName;
-  href: Extract<Href, string>;
-};
+// Pestañas, destinos y páginas que enseñan la barra: lib/navigation.ts (UT1698). Una sola lista,
+// la misma que prueba lib/navigation.test.ts
+const tabs = NAV_TABS;
 
-// Página a la que lleva cada botón: para cambiar un destino basta con cambiar su href.
-// La barra solo aparece en estas páginas, así que se mueve sola con el destino.
-const tabs: Tab[] = [
-  { label: 'Inicio', icon: 'inicio', href: '/' },
-  { label: 'Calendario', icon: 'calendario', href: '/chores' },
-  { label: 'Dinero', icon: 'gastos', href: '/transactions' },
-  { label: 'Tú', icon: 'usuario', href: '/profile' },
-];
+// Barra a todo el ancho, pegada abajo, como la de Instagram: opaca, con una línea fina arriba, y
+// por debajo cubre también el área segura del móvil (la barra de gestos)
+const BAR_HEIGHT = 56;
+
+// La barra queda por encima del final de las pantallas, así que cada pantalla que la enseña deja
+// este hueco al final de su contenido desplazable para que lo último no quede tapado (más 16 de
+// aire). El área segura se suma aparte (BottomNavSpacer)
+export const BOTTOM_NAV_SPACE = BAR_HEIGHT + 16;
+
+// En el ordenador (web con la ventana ancha) la barra pasa a ser una columna a la izquierda, con
+// el nombre de la app arriba e icono y nombre en cada pestaña. Las pantallas tienen como mucho
+// 560 de ancho y van centradas, así que desde este ancho la columna cabe en el margen sin tapar nada
+export const DESKTOP_MIN_WIDTH = 1000;
+export const RAIL_WIDTH = 200;
+
+// Hueco al final del contenido de las pantallas con barra (ver BOTTOM_NAV_SPACE). `overlap` es lo
+// que la pantalla ya deja debajo de lo último (el gap de su contenedor más su paddingBottom): se
+// descuenta para que siempre queden los mismos 16 de aire entre lo último y la barra
+export function BottomNavSpacer({ overlap = 0 }: { overlap?: number }) {
+  const insets = useSafeAreaInsets();
+  return <View style={{ height: Math.max(0, BOTTOM_NAV_SPACE + insets.bottom - overlap) }} />;
+}
 
 export function BottomNav() {
   const pathname = usePathname();
   const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
-  const [hasHousehold, setHasHousehold] = useState(false);
+  // Con el último usuario conocido (lib/query-cache.ts) la barra sale a la vez que la pantalla, sin
+  // esperar a /auth/me; luego se confirma con la respuesta
+  const [hasHousehold, setHasHousehold] = useState(
+    () =>
+      hasAuthToken() && (getCached<CurrentUser>(CURRENT_USER_KEY)?.user_apartments.length ?? 0) > 0,
+  );
   // El recorrido del tutorial (UT1148) necesita saber dónde está cada pestaña para señalarla
   const tabRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const measureTab = (index: number) => {
@@ -77,68 +96,151 @@ export function BottomNav() {
 
   if (!hasHousehold || !onTabPage) return null;
 
-  return (
-    <View
-      accessibilityRole="tablist"
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.tabs}>
-      {tabs.map((tab, index) => {
+  if (Platform.OS === 'web' && windowWidth >= DESKTOP_MIN_WIDTH) {
+    return (
+      <View accessibilityRole="tablist" style={styles.rail}>
+        <Text style={styles.railBrand}>JOM</Text>
+        {tabs.map((tab, index) => {
           const active = isTabActive(tab.href, pathname);
-          const color = active ? C.onPrimary : C.text;
           return (
-            <Pressable
+            <HoverPressable
               key={tab.label}
               ref={(node) => {
                 tabRefs.current[index] = node;
               }}
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
-              // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
               accessibilityLabel={tab.label}
               aria-selected={active}
-              // cambiar de pestaña no apila historial
               onPress={() => {
-                if (tab.href !== pathname) router.replace(tab.href);
+                if (tab.href === pathname) return;
+                router.replace(tab.href);
               }}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-              <View style={active ? styles.expenseActiveIcon : undefined}>
-                <NavigationIcon name={tab.icon} color={color} />
-              </View>
-            </Pressable>
+              style={({ pressed, hovered }) => [
+                styles.railTab,
+                hovered && !active && styles.railTabHovered,
+                pressed && styles.pressed,
+              ]}>
+              {({ hovered }) => (
+                <>
+                  {/* Marca lima a la izquierda de la pestaña en la que estás */}
+                  <View style={[styles.railMarker, active && styles.railMarkerActive]} />
+                  <View
+                    style={[
+                      styles.railTabContent,
+                      styles.tabIcon,
+                      hovered && styles.railContentHovered,
+                      active ? styles.expenseActiveIcon : null,
+                    ]}>
+                    <NavigationIcon name={tab.icon} color={C.text} size={1.1} />
+                    <Text style={styles.railLabel}>{tab.label}</Text>
+                  </View>
+                </>
+              )}
+            </HoverPressable>
           );
         })}
       </View>
+    );
+  }
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }]}>
+      {tabs.map((tab, index) => {
+        // La regla probada en lib/navigation.test.ts: las tareas iluminan Calendario
+        const active = isTabActive(tab.href, pathname);
+        return (
+          <Pressable
+            key={tab.label}
+            ref={(node) => {
+              tabRefs.current[index] = node;
+            }}
+            onLayout={() => measureTab(index)}
+            accessibilityRole="tab"
+            // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
+            accessibilityLabel={tab.label}
+            aria-selected={active}
+            // cambiar de pestaña no apila historial
+            onPress={() => {
+              if (tab.href === pathname) return;
+              router.replace(tab.href);
+            }}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+            {/* La pestaña en la que estás, en blanco del todo; las demás, muy apagadas, para que se
+                vea de un vistazo dónde estás */}
+            <View style={[styles.tabIcon, active ? styles.expenseActiveIcon : null]}>
+              <NavigationIcon name={tab.icon} color={C.text} size={1.2} />
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    paddingTop: 0,
-    borderTopWidth: 0,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
     backgroundColor: C.background,
   },
-  tabs: {
-    flexDirection: 'row',
-    width: '100%',
-    maxWidth: 210,
-    height: 39,
-    alignSelf: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 2,
-    gap: 2,
-    borderRadius: 30,
-    backgroundColor: C.navBackground,
-  },
-  // Zona táctil mínima de 48×48 (Material; iOS pide 44×44) (PA-1698.03)
-  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 0 },
-  expenseActiveIcon: {
-    width: 50,
-    height: 35,
+  // Cada pestaña ocupa su parte del ancho y todo el alto de la barra (56): zona táctil de al
+  // menos 48 px (Material; iOS pide 44) (PA-1698.03)
+  tab: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: C.text,
   },
+  // Las pestañas que no son la actual, apagadas
+  tabIcon: { opacity: 0.3 },
+  // La pestaña activa, del todo visible
+  expenseActiveIcon: { opacity: 1 },
   pressed: { opacity: 0.6 },
+  // ─── Ordenador: columna a la izquierda ───
+  rail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_WIDTH,
+    paddingTop: 32,
+    paddingHorizontal: 14,
+    gap: 6,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: C.border,
+    backgroundColor: C.background,
+  },
+  railBrand: {
+    marginBottom: 28,
+    paddingHorizontal: 14,
+    fontFamily: 'Aspekta',
+    fontSize: 30,
+    fontWeight: '600',
+    color: C.text,
+  },
+  railTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    borderRadius: 14,
+  },
+  railTabHovered: { backgroundColor: C.surface },
+  railMarker: { width: 3, height: 22, borderRadius: 2 },
+  railMarkerActive: { backgroundColor: C.accent },
+  railTabContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 11,
+  },
+  // Con el ratón encima, una pestaña apagada se aclara un poco
+  railContentHovered: { opacity: 0.7 },
+  railLabel: { fontFamily: 'Aspekta', fontSize: 16, color: C.text },
 });

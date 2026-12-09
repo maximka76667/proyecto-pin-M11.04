@@ -11,13 +11,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
+import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
   DAYS,
@@ -64,13 +66,17 @@ export default function AvailabilityScreen() {
   const [loaded, setLoaded] = useState(false);
   // Mientras se leen las horas guardadas (para enseñar una carga y no una cuadrícula vacía)
   const [loadingHours, setLoadingHours] = useState(true);
-  const [message, setMessage] = useState(
+  const toast = useToast(
     googleCallback === '1'
-      ? 'Google Calendar conectado.'
+      ? { text: 'Google Calendar conectado.' }
       : googleCallback === '0'
-        ? 'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.'
-        : '',
+        ? {
+            text: 'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.',
+            tone: 'error',
+          }
+        : undefined,
   );
+  const showToast = toast.show;
   const [googleConnected, setGoogleConnected] = useState(googleCallback === '1');
   const [googleConfigured, setGoogleConfigured] = useState(false);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
@@ -88,11 +94,11 @@ export default function AvailabilityScreen() {
       setSelection(selectionFrom(mine.blocks));
       setLoaded(true);
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setLoadingHours(false);
     }
-  }, []);
+  }, [showToast]);
 
   // Que falle lo de Google no debe impedir editar las horas
   const loadGoogle = useCallback(async () => {
@@ -134,7 +140,7 @@ export default function AvailabilityScreen() {
 
   async function save() {
     if (!loaded) {
-      setMessage('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.');
+      showToast('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.', 'info');
       return;
     }
     // Se guarda la semana entera: lo que se ve marcado, más lo de la madrugada que ya había
@@ -152,9 +158,9 @@ export default function AvailabilityScreen() {
       });
       setSaved(result.blocks);
       setSelection(selectionFrom(result.blocks));
-      setMessage('Disponibilidad guardada');
+      showToast('Disponibilidad guardada');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setSaving(false);
     }
@@ -179,11 +185,10 @@ export default function AvailabilityScreen() {
       if (result.type !== 'success') return;
       const status = await api('GET', '/availability/google/status');
       setGoogleConnected(status.connected);
-      setMessage(
-        status.connected ? 'Google Calendar conectado.' : 'No se pudo conectar Google Calendar',
-      );
+      if (status.connected) showToast('Google Calendar conectado.');
+      else showToast('No se pudo conectar Google Calendar', 'error');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     } finally {
       setConnectingGoogle(false);
     }
@@ -193,9 +198,9 @@ export default function AvailabilityScreen() {
     try {
       await api('DELETE', '/availability/google');
       setGoogleConnected(false);
-      setMessage('Google Calendar desconectado');
+      showToast('Google Calendar desconectado', 'info');
     } catch (e) {
-      setMessage(errorMessage(e));
+      showToast(errorMessage(e), 'error');
     }
   }
 
@@ -218,16 +223,7 @@ export default function AvailabilityScreen() {
           />
         }>
         <View style={styles.header}>
-          <HoverPressable
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed, hovered }) => [
-              styles.back,
-              hovered && styles.backHover,
-              pressed && styles.pressed,
-            ]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </HoverPressable>
+          <BackButton onPress={goBack} />
           <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>
             DISPONIBILIDAD
           </Text>
@@ -243,7 +239,11 @@ export default function AvailabilityScreen() {
               <HoverPressable
                 key={d.key}
                 accessibilityLabel={d.long}
-                accessibilityState={{ selected: active }}
+                // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web
+                // ya no lee accessibilityState y el lector no sabría qué día se está editando
+                // (RNF-02, hallazgo 11). No se usa radio ni tab: piden moverse con las flechas
+                accessibilityRole="button"
+                aria-pressed={active}
                 onPress={() => setDay(d.key)}>
                 {({ progress }) => (
                   <Animated.View
@@ -329,7 +329,10 @@ export default function AvailabilityScreen() {
                         key={hour}
                         accessibilityRole="checkbox"
                         accessibilityLabel={`Libre a las ${hourLabel(hour)}`}
-                        accessibilityState={{ checked: on }}
+                        // aria-checked y no accessibilityState: en la web, react-native-web 0.21 ya
+                        // no lee accessibilityState y el lector de pantalla no sabría si está
+                        // marcada (RNF-02). En el móvil funciona igual
+                        aria-checked={on}
                         disabled={!loaded}
                         onPress={() => toggle(hour)}
                         style={({ pressed, hovered }) => [
@@ -358,7 +361,7 @@ export default function AvailabilityScreen() {
           ))
         ) : loadingHours ? (
           <View style={styles.loading}>
-            <LoadingIndicator color={C.accent} />
+            <LoadingIndicator size="large" color={C.accent} />
           </View>
         ) : (
           <View style={styles.retry}>
@@ -393,9 +396,9 @@ export default function AvailabilityScreen() {
           )}
         </HoverPressable>
       </ScrollView>
-      <Snackbar visible={!!message} onDismiss={() => setMessage('')} duration={3500}>
-        {message}
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -413,16 +416,8 @@ const styles = StyleSheet.create({
   },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   // 44×44: zona táctil mínima (PA-1698.03)
-    
+
   header: { gap: 6 },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
   title: {
     fontFamily: FONT,
     fontSize: 40,
@@ -435,7 +430,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
@@ -468,7 +462,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    backgroundColor: Overlay.tint,
   },
   googleNote: {
     flexDirection: 'row',
@@ -513,8 +507,6 @@ const styles = StyleSheet.create({
   loading: { alignItems: 'center', paddingVertical: 48 },
   retry: { alignItems: 'center', gap: 10, paddingVertical: 32 },
   retryText: { fontFamily: FONT, fontSize: 14, fontWeight: '300', color: C.secondary },
-  // Con el ratón encima
-  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
   hoverScaleSmall: { transform: [{ scale: 1.05 }] },
   googleHover: { transform: [{ scale: 1.02 }], ...LIME_GLOW },
   chipHover: { borderColor: C.secondary },

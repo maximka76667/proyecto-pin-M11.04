@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
@@ -9,6 +10,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 // Se sustituye el SMTP de Gmail para comprobar el correo sin mandarlo
 const sendMail = jest.fn(async () => ({ messageId: 'id-de-prueba' }));
@@ -224,9 +226,12 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      // El registro tiene límite de intentos; aquí no se prueba, así que el limitador se salta
+      imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 900000, limit: 5 }], skipIf: () => true })],
       controllers: [AuthController],
       providers: [
         AuthService,
+        PasswordThrottlerGuard,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: config },
         { provide: MailService, useValue: mail },
@@ -351,14 +356,14 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
   });
 
   describe('paso 5: pulsar «Confirmar mi email»', () => {
-    it('abre una página «Email confirmado. Ya puedes volver a Room8»', async () => {
+    it('abre una página «Email confirmado. Ya puedes volver a JOMIS»', async () => {
       await registrar().expect(201);
 
       const pagina = await abrir(enlaceRecibido());
 
       expect(pagina.status).toBe(200);
       expect(pagina.headers['content-type']).toMatch(/text\/html/);
-      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a Room8');
+      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a JOMIS');
     });
   });
 
@@ -416,7 +421,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       jest.setSystemTime(new Date('2026-11-11T08:59:00.000Z'));
       const pagina = await abrir(enlace);
 
-      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a Room8');
+      expect(pagina.text).toContain('Email confirmado. Ya puedes volver a JOMIS');
     });
   });
 
@@ -427,17 +432,26 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       global.fetch = fetchOriginal;
     });
 
-    it('no pasan por la verificación: entran directamente y no se manda ningún enlace', async () => {
-      // AuthService llama a fetch con la URL como texto
+    // Google responde con esta persona; AuthService llama a fetch con la URL como texto.
+    // Google confirma que el correo es suyo (email_verified), si no, no se entra
+    function googleDevuelve(perfil: { sub: string; email: string; name: string }) {
       global.fetch = jest.fn(async (url: string) =>
         url.includes('oauth2.googleapis.com/token')
           ? new Response(JSON.stringify({ access_token: 'acceso-google' }), { status: 200 })
-          : new Response(JSON.stringify({ sub: 'google-sub-1', email: 'alumno@gmail.com', name: 'Alumno' }), { status: 200 }),
+          : new Response(JSON.stringify({ ...perfil, email_verified: true }), { status: 200 }),
       ) as typeof fetch;
+    }
+
+    async function entrarConGoogle() {
       const { url } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
       const state = new URL(url).searchParams.get('state')!;
+      return auth.googleCallback('codigo-de-google', state);
+    }
 
-      const result = await auth.googleCallback('codigo-de-google', state);
+    it('no pasan por la verificación: entran directamente y no se manda ningún enlace', async () => {
+      googleDevuelve({ sub: 'google-sub-1', email: 'alumno@gmail.com', name: 'Alumno' });
+
+      const result = await entrarConGoogle();
 
       expect(result.token).toEqual(expect.any(String));
       expect(await auth.userIdForToken(result.token)).toEqual(expect.any(String));
@@ -445,27 +459,44 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
     });
 
     it('la cuenta nueva nace con la semana libre, pero quien ya existe no pierde su disponibilidad', async () => {
-      global.fetch = jest.fn(async (url: string) =>
-        url.includes('oauth2.googleapis.com/token')
-          ? new Response(JSON.stringify({ access_token: 'acceso-google' }), { status: 200 })
-          : new Response(JSON.stringify({ sub: 'google-sub-2', email: 'nueva@gmail.com', name: 'Nueva' }), { status: 200 }),
-      ) as typeof fetch;
-      const { url } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
-      const state = new URL(url).searchParams.get('state')!;
+      const usuarios = prisma.user as { create: jest.Mock; update: jest.Mock };
 
-      await auth.googleCallback('codigo-de-google', state);
+      // Cuenta nueva: se crea con las 7 franjas, en la misma escritura que el usuario
+      googleDevuelve({ sub: 'google-sub-2', email: 'nueva@gmail.com', name: 'Nueva' });
+      await entrarConGoogle();
 
-      const upsert = (prisma.user as { upsert: jest.Mock }).upsert;
-      const { create, update } = upsert.mock.calls[upsert.mock.calls.length - 1][0];
-      // Solo en `create`: si el usuario ya existía, `update` no toca sus franjas
-      expect(create.availability_free_slots.create).toHaveLength(7);
-      expect(update).not.toHaveProperty('availability_free_slots');
+      expect(usuarios.create).toHaveBeenCalledTimes(1);
+      expect(usuarios.create.mock.calls[0][0].data.availability_free_slots.create).toHaveLength(7);
+
+      // Cuenta verificada que ya existía con ese correo: solo se le enlaza Google, sin tocar
+      // sus franjas ni crear otra cuenta
+      usuarios.create.mockClear();
+      tablas.set('user', [
+        {
+          id: 'ya-existia',
+          email: 'existente@gmail.com',
+          full_name: 'Existente',
+          is_landlord: false,
+          password_hash: 'hash-de-su-contrasena',
+          google_subject: null,
+          email_verified_at: new Date('2026-11-01T00:00:00.000Z'),
+        },
+      ]);
+      googleDevuelve({ sub: 'google-sub-3', email: 'existente@gmail.com', name: 'Existente' });
+
+      await entrarConGoogle();
+
+      expect(usuarios.create).not.toHaveBeenCalled();
+      const { where, data } = usuarios.update.mock.calls[usuarios.update.mock.calls.length - 1][0];
+      expect(where).toEqual({ id: 'ya-existia' });
+      expect(data).not.toHaveProperty('availability_free_slots');
+      expect(tablas.get('user')).toEqual([expect.objectContaining({ id: 'ya-existia', google_subject: 'google-sub-3' })]);
     });
   });
 });
 
 // Paso 4 y observaciones: el contenido del correo, con el MailService real
-describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
+describe('PA-1014.06 · correo «Confirma tu email en JOMIS»', () => {
   const ENLACE = 'http://localhost:3000/auth/verify-email?token=0123456789abcdef0123456789abcdef';
   type ConEnvio = { sendEmailVerification?: (to: string, link: string) => Promise<boolean> };
 
@@ -475,7 +506,7 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
   const crearServicio = (gmail: boolean) =>
     new MailService({
       get: (clave: string) =>
-        gmail ? { GMAIL_USER: 'room8.app@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' }[clave] : undefined,
+        gmail ? { GMAIL_USER: 'jomis.hogar@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' }[clave] : undefined,
     } as unknown as ConfigService);
 
   // Todo lo que el servidor escribe en la consola mientras dura la prueba: la salida estándar
@@ -512,7 +543,7 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
     expect(typeof enviarCon(crearServicio(true))).toBe('function');
   });
 
-  it('asunto «Confirma tu email en Room8», botón «Confirmar mi email» con el enlace, caducidad de 24 horas y aviso', async () => {
+  it('asunto «Confirma tu email en JOMIS», botón «Confirmar mi email» con el enlace, caducidad de 24 horas y aviso', async () => {
     const servicio = crearServicio(true);
     const enviar = enviarCon(servicio);
     expect(enviar).toBeDefined();
@@ -524,14 +555,14 @@ describe('PA-1014.06 · correo «Confirma tu email en Room8»', () => {
       to: string; subject: string; html: string; text: string;
     };
     expect(correo.to).toBe('alex@ejemplo.com');
-    expect(correo.subject).toBe('Confirma tu email en Room8');
+    expect(correo.subject).toBe('Confirma tu email en JOMIS');
     // El botón es un enlace al backend con el texto «Confirmar mi email»
     const boton = correo.html.indexOf(`href="${ENLACE}"`);
     expect(boton).toBeGreaterThan(-1);
     expect(correo.html.indexOf('Confirmar mi email', boton)).toBeGreaterThan(boton);
     for (const cuerpo of [correo.html, correo.text]) {
       expect(cuerpo).toContain('24 horas');
-      expect(cuerpo).toContain('Si no has creado una cuenta en Room8, ignora este email');
+      expect(cuerpo).toContain('Si no has creado una cuenta en JOMIS, ignora este email');
     }
     expect(correo.text).toContain(ENLACE);
   });

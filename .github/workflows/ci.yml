@@ -71,3 +71,9 @@ jobs:
 
       - name: Tests
         run: npm test -- --ci
+
+      # RNF-02 · Método 1: las pantallas rediseñadas en su versión web, revisadas con axe
+      # (jest.web.config.js). Se ejecuta aunque falle el paso anterior
+      - name: Tests web (accesibilidad, RNF-02)
+        if: ${{ !cancelled() }}
+        run: npm run test:web -- --ci

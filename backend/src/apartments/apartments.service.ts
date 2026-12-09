@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
+import { INVALID_INVITE_CODE, isInviteCode } from './invite-code';
 
 export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 // Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
@@ -71,14 +72,8 @@ export class ApartmentsService {
     }
 
     const normalizedCode = invite_code.trim();
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        normalizedCode,
-      )
-    ) {
-      throw new NotFoundException(
-        'El código introducido no es válido o ha caducado',
-      );
+    if (!isInviteCode(normalizedCode)) {
+      throw new NotFoundException(INVALID_INVITE_CODE);
     }
 
     const apartment = await this.prisma.apartment.findUnique({
@@ -160,6 +155,8 @@ export class ApartmentsService {
       address: apartment.address,
       members_count: counts.get(apartment.id) ?? 0,
       is_admin: apartment.landlord_id === userId,
+      // Quién administra la casa, para que todos los miembros vean su rol (UT1701)
+      admin_id: apartment.landlord_id,
       joined_at,
     }));
   }

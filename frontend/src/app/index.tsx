@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -8,6 +8,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -17,12 +18,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Toast, useToast } from '@/components/toast';
+import { useSkeletonPulse } from '@/components/skeleton';
+import { HoverPressable } from '@/components/hover-pressable';
+import { GlassCircle } from '@/components/glass-circle';
+import { LIME_GLOW, LIME_GLOW_HOVER, PINK_GLOW, PINK_GLOW_HOVER } from '@/constants/glow';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { NoteColors, PersonColors } from '@/constants/theme';
+import { BottomNavSpacer } from '@/components/bottom-nav';
 import {
   ApiError,
   api,
+  CURRENT_USER_KEY,
   errorMessage,
   getCurrentUser,
   hasAuthToken,
@@ -35,18 +44,30 @@ import {
   type ApartmentNote,
 } from '@/lib/notes';
 import {
+  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
   type AppNotification,
   type NotificationType,
 } from '@/lib/notifications';
+import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 
 const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
 const MAX_VISIBLE_NOTIFICATIONS = 3;
 const WALLET_HEADER_STEP = 54;
+
+const NOTIF_CARD_RADIUS = 22;
+// Todas las notificaciones de la pila miden lo mismo que la de delante (que mide lo que ocupa su
+// texto) y ya tienen su contenido pintado: de las de detrás solo asoma la cabecera, y junto a las esquinas redondeadas de la de
+// delante se ven sus lados rectos, como en el diseño. Al pasar una delante solo se mueve, sin
+// cambiar de tamaño ni esperar a su contenido. Este es su alto hasta que se mide la de delante
+const NOTIF_CARD_ESTIMATED_HEIGHT = 170;
+// La «×» de las notificaciones, en el círculo de cristal de Tareas
+const NOTIF_CLOSE_SIZE = 32;
+const NOTE_STYLES_STORAGE_KEY = 'jomis_note_visual_prefs_v1';
 
 type NoteIconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -64,25 +85,25 @@ const NOTE_THEMES: NoteColorTheme[] = [
   {
     key: 'lavender',
     label: 'Lila',
-    background: '#403542',
-    border: '#DF9EE6',
-    icon: '#E8B3ED',
+    background: NoteColors[0].background,
+    border: NoteColors[0].border,
+    icon: NoteColors[0].icon,
     defaultIcon: 'egg-fried',
   },
   {
     key: 'blue',
     label: 'Azul',
-    background: '#35404A',
-    border: '#A1CAF4',
-    icon: '#C4E0FF',
+    background: NoteColors[1].background,
+    border: NoteColors[1].border,
+    icon: NoteColors[1].icon,
     defaultIcon: 'bed-outline',
   },
   {
     key: 'terracotta',
     label: 'Coral',
-    background: '#49342F',
-    border: '#E99070',
-    icon: '#F3B198',
+    background: NoteColors[2].background,
+    border: NoteColors[2].border,
+    icon: NoteColors[2].icon,
     defaultIcon: 'heart-broken-outline',
   },
   {
@@ -203,14 +224,43 @@ function formatTimeAgo(dateString?: string): string {
   }
 }
 
+// Último usuario conocido, solo si con él se queda en Inicio (tiene casa y no le toca la bienvenida)
+function knownHomeUser(): CurrentUser | null {
+  if (!hasAuthToken()) return null;
+  const known = getCached<CurrentUser>(CURRENT_USER_KEY);
+  return known && known.user_apartments.length > 0 && !shouldShowWelcome(known) ? known : null;
+}
+
+// Cuando Inicio ya se ve, se adelantan el código y los datos de las otras pestañas para que al
+// pulsarlas ya estén. import() mantiene cada pantalla en su propio trozo (asyncRoutes en la web)
+function prefetchTabs() {
+  void import('@/app/chores')
+    .then((screen) => prefetch(screen.tasksKey(), screen.loadTasks))
+    .catch(() => undefined);
+  void import('@/app/transactions')
+    .then((screen) => prefetch(screen.expensesKey(), screen.loadExpenses))
+    .catch(() => undefined);
+  void import('@/app/profile')
+    .then((screen) => prefetch(screen.profileKey(), screen.loadProfileData))
+    .catch(() => undefined);
+}
+
+// Avisos sin leer y notas de la casa, guardados en la caché (lib/query-cache.ts) para que Inicio
+// los enseñe al momento la próxima vez, mientras se vuelven a pedir
+const notificationsKey = (apartmentId: string) =>
+  `notifications:${apartmentId}:${choreRemindersEnabled()}`;
+const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
+
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
   }>();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [checked, setChecked] = useState(false);
+  // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
+  // detrás; si no, se espera a /auth/me como siempre
+  const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
+  const [checked, setChecked] = useState(() => knownHomeUser() !== null);
 
   useFocusEffect(
     useCallback(() => {
@@ -287,14 +337,19 @@ function Home({
   apartmentId: string;
 }) {
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
+  const [cachedNotifications] = useState(() =>
+    getCached<AppNotification[]>(notificationsKey(apartmentId)),
+  );
+  const [notifications, setNotifications] = useState<AppNotification[]>(cachedNotifications ?? []);
+  const [notificationsLoading, setNotificationsLoading] = useState(!cachedNotifications);
   const [notificationsError, setNotificationsError] = useState('');
   const [actingNotifId, setActingNotifId] = useState<string | null>(null);
 
   // Notas reales desde PostgreSQL (siempre ordenadas de más reciente a más antigua)
-  const [notes, setNotes] = useState<ApartmentNote[]>([]);
-  const [notesLoading, setNotesLoading] = useState(true);
+  const [cachedNotes] = useState(() => getCached<ApartmentNote[]>(notesKey(apartmentId)));
+  const [notes, setNotes] = useState<ApartmentNote[]>(cachedNotes ?? []);
+  const [notesLoading, setNotesLoading] = useState(!cachedNotes);
   const [notesError, setNotesError] = useState('');
   const [notesDeckOffset, setNotesDeckOffset] = useState(0);
   const [isHorizontalSwiping, setIsHorizontalSwiping] = useState(false);
@@ -313,57 +368,55 @@ function Home({
   const [noteToDelete, setNoteToDelete] = useState<ApartmentNote | null>(null);
   const [deletingNote, setDeletingNote] = useState(false);
 
-  // Toast flotante discreto para feedback inmediato
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [toastAnim] = useState(() => new Animated.Value(0));
+  // «+» de las notas: 0 en reposo, 1 con el ratón encima o pulsado
+  const [addNoteActive] = useState(() => new Animated.Value(0));
+  const animateAddNote = (value: number) =>
+    Animated.timing(addNoteActive, {
+      toValue: value,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
 
-  const showToast = useCallback(
-    (msg: string) => {
-      setToastMessage(msg);
-      toastAnim.setValue(0);
-      Animated.timing(toastAnim, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
-      setTimeout(() => {
-        Animated.timing(toastAnim, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: Platform.OS !== 'web',
-        }).start(() => {
-          setToastMessage((curr) => (curr === msg ? null : curr));
-        });
-      }, 2800);
+  // Aviso corto para lo que acaba de pasar (el Toast común: siempre por encima de la barra). El
+  // texto se guarda aparte para que no desaparezca mientras se oculta
+  const toast = useToast();
+  const showToast = toast.show;
+
+  // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
+  // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
+  // para que no parpadee (PA-1700.05 y PA-1700.07)
+  const loadNotifications = useCallback(
+    async (showSpinner = false) => {
+      setNotificationsError('');
+      if (showSpinner) setNotificationsLoading(true);
+      try {
+        const items = await fetchNotifications(apartmentId);
+        setNotifications((items ?? []).filter((item) => !item.is_read));
+      } catch (error) {
+        setNotificationsError(errorMessage(error));
+      } finally {
+        setNotificationsLoading(false);
+      }
     },
-    [toastAnim],
+    [apartmentId],
   );
 
-  const loadNotifications = useCallback(async () => {
-    setNotificationsError('');
-    setNotificationsLoading(true);
-    try {
-      const items = await fetchNotifications(apartmentId);
-      setNotifications((items ?? []).filter((item) => !item.is_read));
-    } catch (error) {
-      setNotificationsError(errorMessage(error));
-    } finally {
-      setNotificationsLoading(false);
-    }
-  }, [apartmentId]);
-
-  const loadNotes = useCallback(async () => {
-    setNotesError('');
-    setNotesLoading(true);
-    try {
-      const items = await fetchApartmentNotes(apartmentId);
-      setNotes(sortNotesByDateDesc(items ?? []));
-    } catch (error) {
-      setNotesError(errorMessage(error));
-    } finally {
-      setNotesLoading(false);
-    }
-  }, [apartmentId]);
+  const loadNotes = useCallback(
+    async (showSpinner = false) => {
+      setNotesError('');
+      if (showSpinner) setNotesLoading(true);
+      try {
+        const items = await fetchApartmentNotes(apartmentId);
+        setNotes(sortNotesByDateDesc(items ?? []));
+      } catch (error) {
+        setNotesError(errorMessage(error));
+      } finally {
+        setNotesLoading(false);
+      }
+    },
+    [apartmentId],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -371,6 +424,34 @@ function Home({
       void loadNotes();
     }, [loadNotes, loadNotifications]),
   );
+
+  // Lo que se ve (lo cargado y los cambios hechos aquí) queda guardado para la próxima vez. Con un
+  // error no se guarda: la próxima vez se volvería a ver la lista vacía como si fuera buena
+  useEffect(() => {
+    if (!notificationsLoading && !notificationsError) {
+      setCached(notificationsKey(apartmentId), () => notifications);
+    }
+  }, [apartmentId, notifications, notificationsError, notificationsLoading]);
+  useEffect(() => {
+    if (!notesLoading && !notesError) setCached(notesKey(apartmentId), () => notes);
+  }, [apartmentId, notes, notesError, notesLoading]);
+
+  // Con las notas ya en pantalla se precargan las otras pestañas (una vez por visita)
+  useEffect(() => {
+    if (!notesLoading) prefetchTabs();
+  }, [notesLoading]);
+
+  // Deslizar hacia abajo para recargar: notificaciones y notas a la vez. Lo que ya se ve se queda
+  // mientras tanto; el indicador de arriba es el que dice que está cargando
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadNotifications(), loadNotes()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadNotes, loadNotifications]);
 
   // ─── Acciones de NOTIFICACIONES (pila Apple Wallet) ──────────────────────────────────
 
@@ -398,7 +479,7 @@ function Home({
       try {
         await markNotificationRead(item.id);
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         void loadNotifications();
       }
     },
@@ -421,7 +502,7 @@ function Home({
         showToast(action === 'accept' ? 'Intercambio aceptado' : 'Solicitud rechazada');
         return true;
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         return false;
       } finally {
         setActingNotifId(null);
@@ -443,7 +524,7 @@ function Home({
         showToast(action === 'confirm' ? 'Pago confirmado' : 'Pago rechazado');
         return true;
       } catch (error) {
-        showToast(errorMessage(error));
+        showToast(errorMessage(error), 'error');
         return false;
       } finally {
         setActingNotifId(null);
@@ -542,18 +623,24 @@ function Home({
     }
   };
 
+  const cancelRemoveNote = () => setNoteToDelete(null);
+
   const confirmDeleteNote = async () => {
     if (!noteToDelete || deletingNote) return;
+    // Desaparece al momento; si el servidor falla, vuelve a su sitio con el aviso del error
+    const target = noteToDelete;
+    const before = notes;
     setDeletingNote(true);
+    setNotes((current) => current.filter((item) => item.id !== target.id));
+    setNotesDeckOffset(0);
+    setNoteToDelete(null);
+    setPreviewNote(null);
     try {
-      await deleteApartmentNote(noteToDelete.id);
-      setNotes((current) => current.filter((item) => item.id !== noteToDelete.id));
-      setNotesDeckOffset(0);
-      setNoteToDelete(null);
-      setPreviewNote(null);
+      await deleteApartmentNote(target.id);
       showToast('Nota eliminada');
     } catch (error) {
-      showToast(errorMessage(error));
+      setNotes(before);
+      showToast(errorMessage(error), 'error');
     } finally {
       setDeletingNote(false);
     }
@@ -568,12 +655,21 @@ function Home({
       <ScrollView
         scrollEnabled={!isHorizontalSwiping}
         contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
         <View style={styles.header}>
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Bienvenido a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Bienvenido/a  a tu JOM</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
@@ -583,19 +679,17 @@ function Home({
             onMore={() => router.push('/notifications')}
             moreLabel={
               notifications.length > MAX_VISIBLE_NOTIFICATIONS
-                ? `ver todas (${notifications.length}) >`
-                : 'ver todas >'
+                ? `ver más (${notifications.length}) >`
+                : 'ver más >'
             }
           />
 
           {notificationsLoading ? (
-            <View style={styles.statusPanel}>
-              <LoadingIndicator color={C.accent} size="small" />
-            </View>
+            <NotificationsLoadingSkeleton />
           ) : notificationsError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notificationsError}</Text>
-              <Pressable onPress={() => void loadNotifications()} hitSlop={8}>
+              <Pressable onPress={() => void loadNotifications(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -627,13 +721,11 @@ function Home({
           />
 
           {notesLoading ? (
-            <View style={styles.statusPanel}>
-              <LoadingIndicator color={C.accent} size="small" />
-            </View>
+            <NotesLoadingSkeleton />
           ) : notesError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable onPress={() => void loadNotes()} hitSlop={8}>
+              <Pressable onPress={() => void loadNotes(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -654,50 +746,51 @@ function Home({
             />
           )}
 
-          <Pressable
+          {/* El «+» en el mismo círculo de cristal que la «×» de las notificaciones; con el ratón
+              encima o al pulsarlo pasa a lima, como las flechas de Tareas */}
+          <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Añadir nota"
             onPress={openComposer}
-            style={({ pressed }) => [styles.addNoteButton, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="plus" size={22} color={C.text} />
-          </Pressable>
+            onHoverIn={() => animateAddNote(1)}
+            onHoverOut={() => animateAddNote(0)}
+            onPressIn={() => animateAddNote(1)}
+            onPressOut={() => animateAddNote(0)}
+            style={styles.addNoteButton}>
+            {({ hovered }) => (
+              <GlassCircle
+                glyph="plus"
+                size={36}
+                active={addNoteActive}
+                style={hovered ? LIME_GLOW_HOVER : undefined}
+              />
+            )}
+          </HoverPressable>
         </View>
+        {/* La barra flota encima: hueco para que lo último no quede debajo. overlap es lo que el */}
+        {/* contenedor ya deja debajo (gap + paddingBottom: 48 + 28) */}
+        <BottomNavSpacer overlap={76} />
       </ScrollView>
 
-      {/* Toast flotante discreto */}
-      {toastMessage ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.toastBar,
-            {
-              opacity: toastAnim,
-              transform: [
-                {
-                  translateY: toastAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [12, 0],
-                  }),
-                },
-              ],
-            },
-          ]}>
-          <MaterialCommunityIcons name="check-circle-outline" size={16} color={C.accent} />
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </Animated.View>
-      ) : null}
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide}>
+        {toast.text}
+      </Toast>
 
       {/* Modal para crear nueva nota (guardada en PostgreSQL) */}
       <Modal
         visible={composerVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setComposerVisible(false)}>
+        onRequestClose={() => setComposerVisible(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Nueva nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Nueva nota</Text>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
                 onPress={() => setComposerVisible(false)}
                 hitSlop={10}
                 style={styles.dismissButton}>
@@ -789,6 +882,7 @@ function Home({
             </View>
 
             <Pressable
+              accessibilityRole="button"
               disabled={!noteContent.trim() || savingNote}
               onPress={() => void saveNote()}
               style={[
@@ -810,7 +904,9 @@ function Home({
         visible={previewNote !== null}
         transparent
         animationType="none"
-        onRequestClose={() => closeNotePreview()}>
+        onRequestClose={() => closeNotePreview()}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label={`Nota de ${previewNote?.creator.full_name ?? ''}`}>
         {previewNote
           ? (() => {
               const { theme, icon } = resolveNoteVisual(previewNote);
@@ -922,12 +1018,16 @@ function Home({
         visible={showAllNotes}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowAllNotes(false)}>
+        onRequestClose={() => setShowAllNotes(false)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02)
+        aria-label="Todas las notas">
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, styles.allNotesModalCard]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Todas las notas</Text>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
                 onPress={() => setShowAllNotes(false)}
                 hitSlop={10}
                 style={styles.dismissButton}>
@@ -1025,19 +1125,23 @@ function Home({
         visible={noteToDelete !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setNoteToDelete(null)}>
+        onRequestClose={cancelRemoveNote}
+        // El nombre del diálogo para el lector de pantalla (RNF-02)
+        aria-label="Borrar nota">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
             <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
             <View style={styles.confirmActions}>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
-                onPress={() => setNoteToDelete(null)}
+                onPress={cancelRemoveNote}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 disabled={deletingNote}
                 onPress={() => void confirmDeleteNote()}
                 style={[styles.saveButton, styles.deleteConfirmButton]}>
@@ -1055,7 +1159,144 @@ function Home({
   );
 }
 
+// ─── Esqueletos de carga ─────────────────────────────────────────────────────────────────
+// Mientras llegan los datos se ve la forma de lo que va a aparecer (la pila de notificaciones y
+// las tres notas), con un pulso suave, en vez de un indicador girando en una caja vacía
+
+// Dos cabeceras de detrás y la notificación de delante entera: icono, título, «×», tres líneas
+// y los dos botones, con las mismas medidas que la pila de verdad
+function NotificationsLoadingSkeleton() {
+  const pulse = useSkeletonPulse();
+  const header = (
+    <View style={styles.notificationHeader}>
+      <View style={styles.notificationTitleButton}>
+        <View style={styles.skeletonIcon} />
+        <View style={[styles.skeletonBar, styles.skeletonTitle]} />
+      </View>
+      <View style={styles.skeletonClose} />
+    </View>
+  );
+  return (
+    <Animated.View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando notificaciones"
+      aria-busy
+      style={{ opacity: pulse }}>
+      {[0, 1].map((i) => (
+        <View
+          key={i}
+          style={[
+            styles.notifCard,
+            styles.notifCardBack,
+            i > 0 && { marginTop: -(NOTIF_CARD_ESTIMATED_HEIGHT - WALLET_HEADER_STEP) },
+            { height: NOTIF_CARD_ESTIMATED_HEIGHT },
+          ]}>
+          {header}
+        </View>
+      ))}
+      <View
+        style={[
+          styles.notifCard,
+          styles.notifCardBack,
+          { marginTop: -(NOTIF_CARD_ESTIMATED_HEIGHT - WALLET_HEADER_STEP) },
+        ]}>
+        {header}
+        <View style={styles.notifExpandedBody}>
+          <View style={styles.skeletonLines}>
+            <View style={styles.skeletonBar} />
+            <View style={styles.skeletonBar} />
+            <View style={[styles.skeletonBar, styles.skeletonBarShort]} />
+          </View>
+          <View style={styles.swapActions}>
+            <View style={[styles.swapButton, styles.skeletonFill]} />
+            <View style={[styles.swapButton, styles.skeletonFill]} />
+          </View>
+        </View>
+      </View>
+    </Animated.View>
+  );
+}
+
+// Tres notas solapadas como en la pila de verdad: texto, círculo del autor y su nombre
+function NotesLoadingSkeleton() {
+  const pulse = useSkeletonPulse();
+  return (
+    <Animated.View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando notas"
+      aria-busy
+      style={[styles.notesFanStage, { opacity: pulse }]}>
+      {[2, 1, 0].map((i) => (
+        <View
+          key={i}
+          style={[
+            styles.fanCardSlot,
+            styles.skeletonNoteSlot,
+            { left: `${i * 23}%`, zIndex: 3 - i },
+          ]}>
+          <View style={[styles.noteCard, styles.skeletonNoteCard]}>
+            <View style={styles.skeletonLines}>
+              <View style={styles.skeletonBar} />
+              <View style={styles.skeletonBar} />
+              <View style={[styles.skeletonBar, styles.skeletonBarShort]} />
+            </View>
+            <View style={styles.noteFooter}>
+              <View style={[styles.authorAvatar, styles.skeletonFill]} />
+              <View style={[styles.skeletonBar, styles.skeletonName]} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 // ─── 1. Pila vertical de NOTIFICACIONES (Apple Wallet + Swipe + Diseño Aspekta) ──────────
+
+// Textos de los dos botones de cada notificación (los mismos que pinta la de delante)
+function notificationActionLabels(type: NotificationType): [string, string] {
+  switch (type) {
+    case 'swap_requested':
+      return ['Aceptar cambio', 'Rechazar cambio'];
+    case 'payment_marked':
+      return ['Confirmar pago', 'Rechazar pago'];
+    case 'expense_added':
+    case 'expense_updated':
+      return ['Ver gastos', 'Saldar deudas'];
+    case 'verification_approved':
+    case 'payment_confirmed':
+    case 'swap_accepted':
+    case 'expense_deleted':
+      return [primaryLinkLabel(type), 'Entendido'];
+    default:
+      return [primaryLinkLabel(type), 'Marcar leída'];
+  }
+}
+
+// El cuerpo de una notificación de detrás, ya pintado (precargado) aunque casi no se vea: así, al
+// pasar delante, el contenido ya está. Es una copia sin botones de verdad: las acciones solo se
+// pueden usar en la de delante, y el lector de pantalla no la lee
+// `glow`: los botones brillan como los de delante. Solo mientras la tarjeta pasa delante: quieta
+// detrás, el brillo asomaría por los lados de la pila
+function NotificationBodyPreview({ item, glow }: { item: AppNotification; glow: boolean }) {
+  const body = item.body && item.body !== item.title ? item.body : '';
+  const [primary, secondary] = notificationActionLabels(item.type);
+  return (
+    <View pointerEvents="none" aria-hidden style={styles.notifExpandedBody}>
+      <Text numberOfLines={3} style={styles.notificationBody}>
+        {body || formatTimeAgo(item.created_at)}
+      </Text>
+      <View style={styles.swapActions}>
+        <View style={[styles.swapButton, styles.acceptButton, glow && PINK_GLOW]}>
+          <Text style={styles.acceptText}>{primary}</Text>
+        </View>
+        <View style={[styles.swapButton, styles.rejectButton, glow && LIME_GLOW]}>
+          <Text style={styles.rejectText}>{secondary}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 function NotificationsWalletStack({
   notifications,
@@ -1084,12 +1325,28 @@ function NotificationsWalletStack({
   const [backDismissX] = useState(() => new Animated.Value(0));
   const [backDismissOpacity] = useState(() => new Animated.Value(1));
   const [isDismissing, setIsDismissing] = useState(false);
+  // Alto de la notificación de delante, que es el de todas (ver NOTIF_CARD_ESTIMATED_HEIGHT)
+  const [cardHeight, setCardHeight] = useState(NOTIF_CARD_ESTIMATED_HEIGHT);
+  // Cada tarjeta se mete bajo la anterior todo menos su cabecera
+  const stackedStyle = { marginTop: -(cardHeight - WALLET_HEADER_STEP) };
 
   const isStackBusy = isDismissing || rotatingBackIdx !== null || dismissingBackId !== null;
 
   const visible = useMemo(() => notifications.slice(0, MAX_VISIBLE_NOTIFICATIONS), [notifications]);
   const backCards = useMemo(() => visible.slice(1).reverse(), [visible]);
   const activeCard = visible[0];
+
+  // Al quitar una notificación, lo animado (desplazamiento y opacidad) vuelve a su sitio justo
+  // después de que React pinte el nuevo orden, no antes: en el móvil esas animaciones van en el
+  // hilo nativo y un cambio de valor llega a la pantalla un fotograma antes que el nuevo orden,
+  // así que la tarjeta quitada reaparecía un instante. Igual que la pila de notas con deckKey
+  const visibleKey = visible.map((item) => item.id).join(',');
+  useLayoutEffect(() => {
+    swipeX.setValue(0);
+    activeOpacity.setValue(1);
+    backDismissX.setValue(0);
+    backDismissOpacity.setValue(1);
+  }, [visibleKey, swipeX, activeOpacity, backDismissX, backDismissOpacity]);
 
   const triggerFrontSlideIn = useCallback(() => {
     activeSlideY.setValue(-26);
@@ -1112,8 +1369,11 @@ function NotificationsWalletStack({
         easing: Easing.out(Easing.cubic),
         useNativeDriver: Platform.OS !== 'web',
       }).start(() => {
+        // Sin volver rotateAnim a 0 aquí: en el móvil la animación va en el hilo nativo y el 0 se
+        // aplicaba un fotograma antes que el nuevo orden, así que las tarjetas volvían un instante
+        // a su sitio de antes (la de delante parpadeaba encima). Al acabar, nada lee ya este
+        // valor, y la siguiente rotación lo pone a 0 al empezar
         onRotateToFront(item.id);
-        rotateAnim.setValue(0);
         setRotatingBackIdx(null);
       });
     },
@@ -1139,9 +1399,8 @@ function NotificationsWalletStack({
           useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start(() => {
+        // Los valores se vuelven a poner en su sitio tras el nuevo orden (ver el efecto de abajo)
         void onRemove(item);
-        backDismissX.setValue(0);
-        backDismissOpacity.setValue(1);
         setDismissingBackId(null);
       });
     },
@@ -1165,9 +1424,8 @@ function NotificationsWalletStack({
           useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start(() => {
+        // Los valores se vuelven a poner en su sitio tras el nuevo orden (ver el efecto de abajo)
         void onRemove(item);
-        swipeX.setValue(0);
-        activeOpacity.setValue(1);
         setIsDismissing(false);
         triggerFrontSlideIn();
       });
@@ -1246,15 +1504,16 @@ function NotificationsWalletStack({
     if (activeCard.type === 'swap_requested') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'accept');
               if (ok) dismissActiveWithAnimation(activeCard, 1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1262,20 +1521,21 @@ function NotificationsWalletStack({
             ) : (
               <Text style={styles.acceptText}>Aceptar cambio</Text>
             )}
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'reject');
               if (ok) dismissActiveWithAnimation(activeCard, -1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar cambio</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1283,15 +1543,16 @@ function NotificationsWalletStack({
     if (activeCard.type === 'payment_marked') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'confirm');
               if (ok) dismissActiveWithAnimation(activeCard, 1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             {actingNotifId === activeCard.id ? (
@@ -1299,20 +1560,21 @@ function NotificationsWalletStack({
             ) : (
               <Text style={styles.acceptText}>Confirmar pago</Text>
             )}
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'reject');
               if (ok) dismissActiveWithAnimation(activeCard, -1);
             }}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               (pressed || isBusy) && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Rechazar pago</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1320,24 +1582,26 @@ function NotificationsWalletStack({
     if (activeCard.type === 'expense_added' || activeCard.type === 'expense_updated') {
       return (
         <View style={styles.swapActions}>
-          <Pressable
+          <HoverPressable
             onPress={() => router.push(targetRoute)}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.acceptButton,
+              hovered ? PINK_GLOW_HOVER : PINK_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.acceptText}>Ver gastos</Text>
-          </Pressable>
-          <Pressable
+          </HoverPressable>
+          <HoverPressable
             onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }) => [
               styles.swapButton,
               styles.rejectButton,
+              hovered ? LIME_GLOW_HOVER : LIME_GLOW,
               pressed && styles.pressed,
             ]}>
             <Text style={styles.rejectText}>Saldar deudas</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       );
     }
@@ -1352,45 +1616,39 @@ function NotificationsWalletStack({
 
     return (
       <View style={styles.swapActions}>
-        <Pressable
+        <HoverPressable
           onPress={() => router.push(targetRoute)}
-          style={({ pressed }) => [
+          style={({ pressed, hovered }) => [
             styles.swapButton,
             styles.acceptButton,
+            hovered ? PINK_GLOW_HOVER : PINK_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
-        </Pressable>
-        <Pressable
+        </HoverPressable>
+        <HoverPressable
           disabled={isBusy}
           onPress={() => dismissActiveWithAnimation(activeCard, 1)}
-          style={({ pressed }) => [
+          style={({ pressed, hovered }) => [
             styles.swapButton,
             styles.rejectButton,
+            hovered ? LIME_GLOW_HOVER : LIME_GLOW,
             pressed && styles.pressed,
           ]}>
           <Text style={styles.rejectText}>{secondaryLabel}</Text>
-        </Pressable>
+        </HoverPressable>
       </View>
     );
   };
 
-  const activeTranslateY =
-    rotatingBackIdx !== null
-      ? rotateAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, -(backCards.length * WALLET_HEADER_STEP)],
-        })
-      : activeSlideY;
-
-  const activeBodyFade =
-    rotatingBackIdx !== null
-      ? rotateAnim.interpolate({
-          inputRange: [0, 0.55],
-          outputRange: [1, 0],
-          extrapolate: 'clamp',
-        })
-      : 1;
+  // Lo mismo para la de delante: su entrada (activeSlideY) más la subida al girar la pila
+  const activeTranslateY = Animated.add(
+    activeSlideY,
+    rotateAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, rotatingBackIdx !== null ? -(backCards.length * WALLET_HEADER_STEP) : 0],
+    }),
+  );
 
   return (
     <View
@@ -1412,13 +1670,13 @@ function NotificationsWalletStack({
             ? WALLET_HEADER_STEP
             : 0;
 
-        const backTranslateY =
-          rotatingBackIdx !== null && targetShiftY !== 0
-            ? rotateAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, targetShiftY],
-              })
-            : 0;
+        // Siempre ligado a la animación (sin moverse, de 0 a 0): en el móvil, pasar de un valor
+        // animado a un 0 fijo a veces no llega a la vista nativa y la tarjeta se quedaba desplazada,
+        // encima de la de al lado
+        const backTranslateY = rotateAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, rotatingBackIdx !== null ? targetShiftY : 0],
+        });
 
         const cardZIndex = isBeingPromoted ? 30 : idx + 2;
 
@@ -1428,7 +1686,10 @@ function NotificationsWalletStack({
             style={[
               styles.notifCard,
               styles.notifCardBack,
-              idx > 0 && styles.notifCardStacked,
+              idx > 0 && stackedStyle,
+              // Del alto de la de delante, sea cual sea su texto: así de cada una asoma justo la
+              // cabecera
+              { height: cardHeight, overflow: 'hidden' },
               {
                 zIndex: cardZIndex,
                 elevation: cardZIndex,
@@ -1447,7 +1708,7 @@ function NotificationsWalletStack({
                 <View style={styles.notificationTitleButton}>
                   <MaterialCommunityIcons
                     name={notificationIcons[item.type]}
-                    size={18}
+                    size={20}
                     color={C.text}
                   />
                   <Text numberOfLines={1} style={styles.notificationTitle}>
@@ -1461,22 +1722,32 @@ function NotificationsWalletStack({
                     dismissBackWithAnimation(item);
                   }}
                   hitSlop={8}
+                  accessibilityRole="button"
                   accessibilityLabel="Descartar notificación"
-                  style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
-                  <MaterialCommunityIcons name="close" size={14} color={C.text} />
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <GlassCircle glyph="close" size={NOTIF_CLOSE_SIZE} />
                 </Pressable>
               </View>
             </Pressable>
+            {/* Brilla la que pasa delante: la pulsada, o la siguiente mientras se quita la de delante */}
+            <NotificationBodyPreview
+              item={item}
+              glow={isBeingPromoted || (isDismissing && idx === backCards.length - 1)}
+            />
           </Animated.View>
         );
       })}
 
       <Animated.View
         {...panResponder.panHandlers}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          if (h > 0 && Math.abs(h - cardHeight) > 1) setCardHeight(h);
+        }}
         style={[
           styles.notifCard,
           styles.notifCardActive,
-          backCards.length > 0 && styles.notifCardStacked,
+          backCards.length > 0 && stackedStyle,
           {
             zIndex: rotatingBackIdx !== null ? 1 : backCards.length + 5,
             elevation: rotatingBackIdx !== null ? 1 : backCards.length + 5,
@@ -1490,7 +1761,7 @@ function NotificationsWalletStack({
             style={styles.notificationTitleButton}>
             <MaterialCommunityIcons
               name={notificationIcons[activeCard.type]}
-              size={18}
+              size={20}
               color={C.text}
             />
             <Text numberOfLines={1} style={styles.notificationTitle}>
@@ -1501,18 +1772,19 @@ function NotificationsWalletStack({
             disabled={isBusy}
             onPress={() => dismissActiveWithAnimation(activeCard, 1)}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Descartar notificación"
-            style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}>
-            <MaterialCommunityIcons name="close" size={14} color={C.text} />
+            style={({ pressed }) => pressed && styles.pressed}>
+            <GlassCircle glyph="close" size={NOTIF_CLOSE_SIZE} />
           </Pressable>
         </View>
 
-        <Animated.View style={[styles.notifExpandedBody, { opacity: activeBodyFade }]}>
+        <View style={styles.notifExpandedBody}>
           <Text numberOfLines={3} style={styles.notificationBody}>
             {activeBody || formatTimeAgo(activeCard.created_at)}
           </Text>
           {renderActions()}
-        </Animated.View>
+        </View>
       </Animated.View>
     </View>
   );
@@ -1968,6 +2240,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: C.text,
   },
+  // Esqueletos de carga: barras redondeadas del color de los controles apagados
+  skeletonBar: { height: 9, borderRadius: 5, backgroundColor: C.segment },
+  skeletonBarShort: { width: '55%' },
+  skeletonTitle: { flex: 0, width: '45%', height: 12, borderRadius: 6 },
+  skeletonName: { flex: 1, maxWidth: 80 },
+  skeletonFill: { backgroundColor: C.segment },
+  skeletonIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: C.segment },
+  skeletonClose: {
+    width: NOTIF_CLOSE_SIZE,
+    height: NOTIF_CLOSE_SIZE,
+    borderRadius: NOTIF_CLOSE_SIZE / 2,
+    backgroundColor: C.segment,
+  },
+  // Las tres líneas ocupan lo mismo que las tres de texto (17 cada una)
+  skeletonLines: { height: 17 * 3, justifyContent: 'space-around', gap: 0 },
+  skeletonNoteSlot: { width: '54%' },
+  skeletonNoteCard: { borderColor: C.border, backgroundColor: C.background },
   statusPanel: {
     minHeight: 68,
     borderWidth: 1,
@@ -2002,18 +2291,16 @@ const styles = StyleSheet.create({
   walletStackWrap: { width: '100%' },
   notifCard: {
     width: '100%',
-    borderRadius: 22,
+    borderRadius: NOTIF_CARD_RADIUS,
     borderWidth: 1,
     borderColor: C.border,
     paddingHorizontal: 14,
   },
-  notifCardStacked: {
-    marginTop: -22,
-  },
+  // Las de detrás, igual que la de delante (fondo y rellenos): al pasar delante no cambia nada
   notifCardBack: {
-    backgroundColor: '#242424',
-    height: 76,
-    paddingTop: 13,
+    backgroundColor: C.background,
+    paddingTop: 14,
+    paddingBottom: 15,
   },
   notifBackHitArea: {
     width: '100%',
@@ -2049,18 +2336,20 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   dismissButton: {
-    width: 26,
-    height: 26,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
+    borderRadius: 16,
     backgroundColor: C.segment,
   },
   notifExpandedBody: {
     marginTop: 10,
     gap: 12,
   },
+  // Entre dos y tres líneas: con poco texto no queda un hueco grande antes de los botones
   notificationBody: {
+    minHeight: 17 * 2,
     fontFamily: FONT,
     fontSize: 12,
     lineHeight: 17,
@@ -2078,7 +2367,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 10,
   },
-  acceptButton: { backgroundColor: '#DF9EE6' },
+  acceptButton: { backgroundColor: PersonColors.pink },
   rejectButton: { backgroundColor: C.accent },
   acceptText: {
     fontFamily: FONT,
@@ -2157,37 +2446,10 @@ const styles = StyleSheet.create({
     color: C.secondary,
   },
   addNoteButton: {
-    width: 40,
-    height: 40,
     alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: C.segment,
-  },
-  toastBar: {
-    position: 'absolute',
-    bottom: 18,
-    left: 24,
-    right: 24,
-    maxWidth: 460,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#2B2B2B',
-    borderColor: C.buttonBorder,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    elevation: 14,
-  },
-  toastText: {
-    fontFamily: FONT,
-    fontSize: 13,
-    color: C.text,
+    // Zona táctil de 44 alrededor del círculo de 36
+    padding: 4,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
   modalBackdrop: {
     flex: 1,

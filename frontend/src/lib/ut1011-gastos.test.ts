@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { signedAmount } from './expenses';
+import { isTabActive } from './navigation';
 
 // UT1011 Vista de Gastos. Solo cambia la interfaz, así que el test lee el código de las pantallas
 // y comprueba lo que piden PA-1011.01 (Gastos) y PA-1011.02 (Movimientos). Cómo se ve de verdad lo
@@ -15,6 +16,9 @@ const read = (relative: string) => fs.readFileSync(path.join(SRC, relative), 'ut
 const gastos = read('app/transactions/index.tsx');
 const movimientos = read('app/transactions/movements.tsx');
 const barra = read('components/bottom-nav.tsx');
+// Las pestañas de la barra y sus destinos viven en lib/navigation.ts (NAV_TABS, UT1698): la barra
+// las pinta desde ahí
+const pestañas = read('lib/navigation.ts');
 const iconos = read('components/navigation-icon.tsx');
 
 // Texto que se pinta dentro de un <Text>: «>GASTOS<»
@@ -33,12 +37,15 @@ const formatoPantalla = (cents: number) =>
 
 describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   it('se llega con el icono de la cartera de la barra inferior', () => {
-    expect(barra).toMatch(/icon: 'gastos', href: '\/transactions'/);
+    expect(pestañas).toMatch(/icon: 'gastos', href: '\/transactions'/);
+    expect(barra).toMatch(/const tabs = NAV_TABS/);
     expect(iconos).toMatch(/gastos: \{/);
   });
 
   it('la pestaña de la cartera sale marcada cuando se está en Gastos', () => {
+    // La regla de qué pestaña se ilumina está en lib/navigation.ts (isTabActive) y la barra la usa
     expect(barra).toMatch(/isTabActive\(tab\.href, pathname\)/);
+    expect(isTabActive('/transactions', '/transactions')).toBe(true);
     expect(barra).toMatch(/active \? styles\.expenseActiveIcon/);
   });
 
@@ -59,7 +66,8 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
 
   it('la tarjeta tiene el botón «Gestionar Pagos»', () => {
     // La PA lo escribe con mayúscula; se acepta igual sin distinguir mayúsculas
-    expect(gastos).toMatch(/>Gestionar pagos</i);
+    // Es el texto del botón deslizable de la tarjeta (SlideButton, el mismo que el de Tareas)
+    expect(gastos).toMatch(/label="Gestionar pagos"/i);
   });
 
   it('sección «MOVIMIENTOS» con el enlace «ver más» a Movimientos', () => {
@@ -74,7 +82,7 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   });
 
   it('cada tarjeta lleva icono, fecha y concepto', () => {
-    expect(gastos).toMatch(/name=\{expenseIcon\(category\)\}/);
+    expect(gastos).toMatch(/name=\{[^}]*expenseIcon\(category\)[^}]*\}/);
     expect(gastos).toMatch(/\{shortDate\(entry\.date\)\}/);
     expect(gastos).toMatch(/\{entryTitle\(entry\)\}/);
   });
@@ -121,7 +129,8 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
 
   it('la flecha de volver regresa a Gastos', () => {
     expect(movimientos).toMatch(/router\.replace\('\/transactions'\)/);
-    expect(movimientos).toMatch(/name="chevron-left"/);
+    // La flecha la pinta el botón de volver común (BackButton: el círculo de cristal con «‹»)
+    expect(movimientos).toMatch(/<BackButton\s+label="Volver a Gastos"/);
   });
 });
 

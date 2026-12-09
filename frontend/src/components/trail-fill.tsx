@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { Trails } from '@/constants/theme';
+
 // Colores de una estela: degradado de más oscuro (lejos de lo que la tira) a más claro (junto a
 // ello), y el de las rayas de velocidad. Siempre sólidos: lo que hay debajo no debe verse
 export type TrailColors = {
@@ -13,23 +15,13 @@ export type TrailColors = {
 };
 
 // El verde del botón «Reasignar»
-export const GREEN_TRAIL: TrailColors = { near: '#93A800', far: '#4C5700', streak: '#E7FE54' };
+export const GREEN_TRAIL: TrailColors = Trails.reassign;
 
 // Las estelas de las tareas deslizables: de neón, con el texto oscuro encima. Un verde menta vivo
 // para confirmar o marcar como hecha (más azulado que el lima de las tareas, para que no se
 // confundan) y un rojo rosado vivo para rechazar
-export const CONFIRM_TRAIL: TrailColors = {
-  near: '#5CFF9D',
-  far: '#00E676',
-  streak: '#E6FFF0',
-  label: '#1A1A1A',
-};
-export const REJECT_TRAIL: TrailColors = {
-  near: '#FF6B8B',
-  far: '#FF1744',
-  streak: '#FFE0E6',
-  label: '#1A1A1A',
-};
+export const CONFIRM_TRAIL: TrailColors = Trails.confirm;
+export const REJECT_TRAIL: TrailColors = Trails.reject;
 
 // Alto para el que están pensadas las alturas de las rayas
 const BASE_HEIGHT = 35;

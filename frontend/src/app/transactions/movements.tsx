@@ -2,14 +2,17 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { BackButton } from '@/components/back-button';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeleteTarget, ExpenseSheet } from '@/components/expense-sheet';
 import { EditExpenseCard } from '@/components/expense-form-cards';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { ExpensePalette, expenseTone } from '@/constants/expense-palette';
+import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import {
   ExpenseListEntry,
   expenseCategory,
@@ -52,6 +55,7 @@ function dateKey(date: string) {
 }
 
 export default function Movements() {
+  const customIcons = useExpenseIcons();
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -69,6 +73,7 @@ export default function Movements() {
         'DELETE',
         `/${deleteTarget.kind === 'receipt' ? 'receipts' : 'expenses'}/${deleteTarget.id}?version=${deleteTarget.version}`,
       );
+      if (deleteTarget.kind === 'expense') removeExpenseIcon(deleteTarget.id);
       setRefreshKey((key) => key + 1);
       setDeleteTarget(null);
     } catch (e) {
@@ -114,14 +119,30 @@ export default function Movements() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable onPress={() => router.replace('/transactions')} hitSlop={12} style={styles.back}>
-          <MaterialCommunityIcons name="chevron-left" size={18} color={C.text} />
-        </Pressable>
+        <BackButton label="Volver a Gastos" onPress={() => router.replace('/transactions')} />
         <View style={styles.header}>
           <Text style={styles.title}>MOVIMIENTOS</Text>
           <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
         </View>
-        {loading ? <LoadingIndicator color={C.accent} size="large" /> : null}
+        {loading && entries.length === 0 ? (
+          // Un día con tres filas, como la lista de verdad: concepto a la izquierda, cantidad y
+          // quién pagó a la derecha
+          <Skeleton label="Cargando movimientos" style={[styles.group, styles.firstGroup]}>
+            <SkeletonBlock style={styles.skeletonDate} />
+            <View style={styles.rows}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={[styles.row, styles.skeletonRow]}>
+                  <SkeletonBlock style={styles.skeletonIcon} />
+                  <SkeletonBlock style={styles.skeletonName} />
+                  <View style={styles.rowMeta}>
+                    <SkeletonBlock style={styles.skeletonAmount} />
+                    <SkeletonBlock style={styles.skeletonPaidBy} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Skeleton>
+        ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {!loading && entries.length === 0 && !error ? (
           <Text style={styles.empty}>Aún no hay movimientos.</Text>
@@ -132,9 +153,15 @@ export default function Movements() {
             <View style={styles.rows}>
               {group.entries.map((entry) => {
                 const balance = balanceFor(entry);
-                const tone = expenseTone(expenseCategory(entry));
+                const category = expenseCategory(entry);
+                const tone = expenseTone(category);
+                const iconName =
+                  entry.kind === 'receipt'
+                    ? 'receipt-text-outline'
+                    : (customIcons[entry.id] ?? expenseIcon(category));
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={entry.id}
                     onPress={() => setSelectedId(entry.id)}
                     style={({ pressed }) => [
@@ -145,6 +172,9 @@ export default function Movements() {
                       },
                       pressed && styles.pressed,
                     ]}>
+                    <View style={[styles.rowIcon, { backgroundColor: tone.iconBackground }]}>
+                      <MaterialCommunityIcons name={iconName} size={20} color={tone.border} />
+                    </View>
                     <View style={styles.rowCopy}>
                       <Text numberOfLines={1} style={styles.name}>
                         {titleFor(entry)}
@@ -194,7 +224,10 @@ export default function Movements() {
         visible={deleteTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}>
+        onRequestClose={() => setDeleteTarget(null)}
+        // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
+        // hallazgo 4)
+        aria-label="Eliminar movimiento">
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmation}>
             <MaterialCommunityIcons name="trash-can-outline" size={26} color={C.error} />
@@ -202,10 +235,16 @@ export default function Movements() {
             <Text style={styles.paidBy}>¿Quieres eliminar este gasto?</Text>
             {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
             <View style={styles.actions}>
-              <Pressable onPress={() => setDeleteTarget(null)} style={styles.cancelButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDeleteTarget(null)}
+                style={styles.cancelButton}>
                 <Text style={styles.name}>Cancelar</Text>
               </Pressable>
-              <Pressable onPress={() => void deleteMovement()} style={styles.deleteButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteMovement()}
+                style={styles.deleteButton}>
                 <Text style={styles.deleteButtonText}>Eliminar</Text>
               </Pressable>
             </View>
@@ -226,14 +265,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 21,
     paddingBottom: 78,
-  },
-  back: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: C.backButtonBackground,
   },
   header: { marginTop: 8 },
   title: {
@@ -272,10 +303,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 24,
+    gap: 12,
+    paddingLeft: 12,
+    paddingRight: 20,
     borderWidth: 1,
     borderRadius: 30,
+  },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   rowCopy: { flex: 1, minWidth: 0 },
   rowMeta: { flexShrink: 0, alignItems: 'flex-end' },
@@ -297,13 +337,19 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
+  skeletonDate: { width: 90, marginLeft: 1, marginTop: 7, marginBottom: 15 },
+  skeletonRow: { borderColor: C.segment },
+  skeletonIcon: { width: 38, height: 38, borderRadius: 19 },
+  skeletonName: { flex: 1, maxWidth: 130, height: 12, borderRadius: 6 },
+  skeletonAmount: { width: 60, height: 14, borderRadius: 7 },
+  skeletonPaidBy: { width: 80, marginTop: 7 },
   pressed: { opacity: 0.78 },
   error: { fontFamily: FONT, fontSize: 13, color: C.error },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   confirmation: {
     width: '100%',
@@ -321,7 +367,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#484848',
+    backgroundColor: ExpensePalette.segment,
   },
   deleteButton: {
     flex: 1,
@@ -329,7 +375,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: '#B3261E',
+    backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
 });

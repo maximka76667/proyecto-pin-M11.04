@@ -17,7 +17,7 @@ const ALEX = '22222222-2222-2222-2222-222222222222';
 const BEA = '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e0f';
 const PISO = '6c5d4e3f-2a19-4876-9b0c-1d2e3f4a5b6c';
 
-type Usuario = { id: string; full_name: string };
+type Usuario = { id: string; full_name: string; email: string };
 
 // PA-1016.02 y PA-1016.03: cambiar el nombre y validarlo.
 // El prisma de este archivo guarda a los usuarios en memoria: lo que escribe update lo lee
@@ -60,31 +60,34 @@ describe('PA-1016.02 y PA-1016.03 · PATCH /users/me (nombre)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     usuarios = [
-      { id: ALEX, full_name: 'Alex Morgan' },
-      { id: BEA, full_name: 'Bea Ruiz' },
+      { id: ALEX, full_name: 'Alex Morgan', email: 'alex@ejemplo.com' },
+      { id: BEA, full_name: 'Bea Ruiz', email: 'bea@ejemplo.com' },
     ];
 
-    prisma.user.findUnique.mockImplementation(({ where }: { where: { id: string } }) => {
-      const usuario = usuarios.find((u) => u.id === where.id);
-      return Promise.resolve(
-        usuario && {
-          ...usuario,
-          email: 'alex@ejemplo.com',
-          avatar_url: null,
-          password_hash: '$2b$12$hash',
-          user_apartments: [
-            {
-              apartment: {
-                id: PISO,
-                name: 'Maple House',
-                invite_code: 'codigo',
-                _count: { user_apartments: usuarios.length },
+    prisma.user.findUnique.mockImplementation(
+      ({ where }: { where: { id?: string; email?: string } }) => {
+        const usuario = where.id
+          ? usuarios.find((u) => u.id === where.id)
+          : usuarios.find((u) => u.email === where.email);
+        return Promise.resolve(
+          usuario && {
+            ...usuario,
+            avatar_url: null,
+            password_hash: '$2b$12$hash',
+            user_apartments: [
+              {
+                apartment: {
+                  id: PISO,
+                  name: 'Maple House',
+                  invite_code: 'codigo',
+                  _count: { user_apartments: usuarios.length },
+                },
               },
-            },
-          ],
-        },
-      );
-    });
+            ],
+          },
+        );
+      },
+    );
     prisma.user.update.mockImplementation(
       ({ where, data }: { where: { id: string }; data: Partial<Usuario> }) => {
         const usuario = usuarios.find((u) => u.id === where.id);

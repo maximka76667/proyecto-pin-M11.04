@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -12,6 +13,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 const NUEVO_USUARIO = '33333333-3333-3333-3333-333333333333';
 const ESTUDIANTE_EXISTENTE = '44444444-4444-4444-4444-444444444444';
@@ -22,6 +24,7 @@ type Usuario = {
   full_name: string;
   is_landlord: boolean;
   password_hash: string | null;
+  email_verified_at?: Date | null;
 };
 
 // Base de datos en memoria: solo la tabla de usuarios y la de sesiones
@@ -56,9 +59,14 @@ describe('UT1014 · Registro (POST /auth/register)', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      // El registro tiene límite de intentos; aquí no se prueba, así que el limitador se salta
+      imports: [
+        ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 900000, limit: 5 }], skipIf: () => true }),
+      ],
       controllers: [AuthController],
       providers: [
         AuthService,
+        PasswordThrottlerGuard,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: config },
         { provide: MailService, useValue: mail },
@@ -83,6 +91,9 @@ describe('UT1014 · Registro (POST /auth/register)', () => {
         full_name: 'Estudiante Existente',
         is_landlord: false,
         password_hash: await bcrypt.hash('Clave1234', 4),
+        // Cuenta ya confirmada: una sin verificar no bloquea el registro (cualquiera podría
+        // registrar un correo ajeno y dejar a su dueño fuera)
+        email_verified_at: new Date(),
       },
     ];
   });

@@ -1,24 +1,46 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BottomNav } from '@/components/bottom-nav';
 import { TabTour } from '@/components/tab-tour';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { ApiError, getCurrentUser, hasAuthToken, loadAuthToken } from '@/lib/api';
+import {
+  ApiError,
+  CURRENT_USER_KEY,
+  type CurrentUser,
+  getCurrentUser,
+  hasAuthToken,
+  loadAuthToken,
+} from '@/lib/api';
+import { demoSafeAreaTop } from '@/lib/demo-frame';
 import { routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
+import { getCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
+import { installAutofillStyle } from '@/lib/web-autofill';
 
 SplashScreen.preventAutoHideAsync();
+
+// Todas las pantallas son oscuras: el tema de navegación también, con el fondo de la app. Si
+// siguiera al móvil (tema claro), al cambiar de página se vería un fondo blanco detrás
+const NAV_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: ExpensePalette.background,
+    card: ExpensePalette.background,
+  },
+};
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -26,14 +48,23 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
-  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx)
-  const { token: urlToken } = useGlobalSearchParams<{ token?: string }>();
+  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx), y
+  // código del enlace de invitación (/household?mode=join&inviteCode=…)
+  const { token: urlToken, inviteCode: urlInviteCode } = useGlobalSearchParams<{
+    token?: string;
+    inviteCode?: string;
+  }>();
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
   // En el móvil el token se lee de SecureStore, que es asíncrono: hasta entonces no se sabe si hay sesión
   useEffect(() => {
     void loadAuthToken().then(() => setTokenLoaded(true));
+  }, []);
+
+  // En la web, que el autorrelleno del navegador no pinte los campos de azul (lib/web-autofill.ts)
+  useEffect(() => {
+    installAutofillStyle();
   }, []);
 
   useEffect(() => {
@@ -55,7 +86,11 @@ export default function RootLayout() {
 
     if (!hasAuthToken()) {
       const target = routeWithoutSession(pathname);
-      if (target) {
+      if (target && pathname === '/household' && urlInviteCode) {
+        // Enlace de invitación sin sesión: el login se lleva el código para registrarse (o entrar)
+        // y unirse a esa casa
+        router.replace({ pathname: '/auth', params: { inviteCode: urlInviteCode } });
+      } else if (target) {
         router.replace(target as Href);
       } else {
         // Diferido para no actualizar el estado dentro del propio efecto
@@ -68,26 +103,35 @@ export default function RootLayout() {
       };
     }
 
+    const decide = (user: CurrentUser, fresh: boolean) => {
+      if (!active) return;
+      // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
+      // vuelve a Inicio sin registrar el push, como antes
+      const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
+      // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
+      // las notificaciones push. Solo lo intenta una vez por sesión
+      if (fresh && !signedInOnAuth) void registrarPush();
+      const target = routeForUser(pathname, {
+        hasHousehold: user.user_apartments.length > 0,
+        showWelcome: shouldShowWelcome(user),
+        tutorialPending: isTutorialPending(user),
+      });
+      if (target) {
+        router.replace(target as Href);
+        return;
+      }
+      setRouteChecked(true);
+    };
+
+    // Al abrir la app con la sesión guardada no se espera al servidor: se decide con el último
+    // usuario conocido (lib/query-cache.ts) y se vuelve a decidir cuando responde /auth/me
+    const known = getCached<CurrentUser>(CURRENT_USER_KEY);
+    if (known && !routeChecked) {
+      void Promise.resolve().then(() => decide(known, false));
+    }
+
     void getCurrentUser()
-      .then((user) => {
-        if (!active) return;
-        // Las rutas de autenticación solo están disponibles sin sesión: con sesión activa se
-        // vuelve a Inicio sin registrar el push, como antes
-        const signedInOnAuth = pathname === '/auth' || pathname === '/forgot-password';
-        // Sesión válida (al abrir la app o recién iniciada): este móvil registra su token para
-        // las notificaciones push. Solo lo intenta una vez por sesión
-        if (!signedInOnAuth) void registrarPush();
-        const target = routeForUser(pathname, {
-          hasHousehold: user.user_apartments.length > 0,
-          showWelcome: shouldShowWelcome(user),
-          tutorialPending: isTutorialPending(user),
-        });
-        if (target) {
-          router.replace(target as Href);
-          return;
-        }
-        setRouteChecked(true);
-      })
+      .then((user) => decide(user, true))
       .catch((error: unknown) => {
         if (!active) return;
         // Un 401 ya lo gestiona api(): borra la sesión y lleva al login con el aviso de caducada.
@@ -99,7 +143,9 @@ export default function RootLayout() {
     return () => {
       active = false;
     };
-  }, [pathname, tokenLoaded, urlToken]);
+    // routeChecked solo sirve para no decidir dos veces con el usuario guardado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, tokenLoaded, urlToken, urlInviteCode]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar
@@ -110,22 +156,43 @@ export default function RootLayout() {
 
   return (
     <PaperProvider theme={colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={NAV_THEME}>
         <StatusBar style="light" />
         <AnimatedSplashOverlay />
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
-        <View style={styles.app}>
-          {routeChecked && (fontsLoaded || fontError) ? (
-            <Stack screenOptions={{ headerShown: false }} />
-          ) : (
-            <RouteLoading />
-          )}
-          {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
-          {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
-          {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
-        </View>
+        <DemoSafeArea>
+          <View style={styles.app}>
+            {routeChecked && (fontsLoaded || fontError) ? (
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: ExpensePalette.background },
+                }}
+              />
+            ) : (
+              <RouteLoading />
+            )}
+            {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
+            {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
+            {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
+          </View>
+        </DemoSafeArea>
       </ThemeProvider>
     </PaperProvider>
+  );
+}
+
+// Dentro de la demo de la exposición (public/demo.html) la app llega hasta arriba del móvil, detrás
+// de la isla: el área segura de arriba pasa a medir lo que dice la demo, y cada pantalla deja su
+// hueco sola (lib/demo-frame.ts). Fuera de la demo demoSafeAreaTop() es 0 y no cambia nada
+function DemoSafeArea({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const demoTop = demoSafeAreaTop();
+  if (demoTop <= insets.top) return children;
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, top: demoTop }}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
   );
 }
 
@@ -138,7 +205,7 @@ function RouteLoading() {
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1 },
+  app: { flex: 1, backgroundColor: ExpensePalette.background },
   loading: {
     flex: 1,
     alignItems: 'center',

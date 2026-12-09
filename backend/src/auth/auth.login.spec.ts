@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -18,6 +19,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthMiddleware } from './auth.middleware';
 import { AuthService } from './auth.service';
+import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 // Distinto del USER_ID de desarrollo: si /auth/me devuelve a esta persona, es por el token
 const ESTUDIANTE = '55555555-5555-5555-5555-555555555555';
@@ -65,10 +67,13 @@ const config = {
 // El mismo middleware que usa AppModule, para probar que las peticiones siguientes
 // se autentican con el JWT en la cabecera Authorization
 @Module({
+  // El registro tiene límite de intentos; aquí no se prueba, así que el limitador se salta
+  imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 900000, limit: 5 }], skipIf: () => true })],
   controllers: [AuthController],
   providers: [
     AuthService,
     AuthMiddleware,
+    PasswordThrottlerGuard,
     { provide: PrismaService, useValue: prisma },
     { provide: ConfigService, useValue: config },
     { provide: MailService, useValue: {} },

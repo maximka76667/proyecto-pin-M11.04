@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Param, Post } from '@nestjs/common';
 import { CurrentUser } from '../common/current-user.decorator';
 import { ParseUUIDPipe } from '../common/parse-uuid.pipe';
 import { ApartmentMembershipService } from './apartment-membership.service';
@@ -26,5 +26,16 @@ export class ApartmentMembershipController {
     @CurrentUser() userId: string,
   ) {
     return this.membership.giveAdminRole(id, userId, dto.user_id);
+  }
+
+  // El administrador elimina a otro miembro de la casa (UT1701)
+  @Delete(':id/members/:userId')
+  @HttpCode(200)
+  removeMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) memberId: string,
+    @CurrentUser() userId: string,
+  ) {
+    return this.membership.removeMember(id, userId, memberId);
   }
 }

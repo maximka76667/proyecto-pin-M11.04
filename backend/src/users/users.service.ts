@@ -107,14 +107,16 @@ export class UsersService {
       updateUserDto.full_name = trimmed;
     }
 
+    const data: Prisma.UserUpdateInput = {
+      ...(updateUserDto.full_name !== undefined && {
+        full_name: updateUserDto.full_name,
+      }),
+    };
+
     try {
       await this.prisma.user.update({
         where: { id: userId },
-        data: {
-          ...(updateUserDto.full_name !== undefined && {
-            full_name: updateUserDto.full_name,
-          }),
-        },
+        data,
       });
 
       return this.getProfile(userId);
@@ -125,20 +127,6 @@ export class UsersService {
       ) {
         throw new NotFoundException('Usuario no encontrado');
       }
-
-      // Si la columna avatar_url aún no existe en BD, intentamos actualizar al menos el nombre
-      if (updateUserDto.full_name !== undefined) {
-        try {
-          await this.prisma.user.update({
-            where: { id: userId },
-            data: { full_name: updateUserDto.full_name },
-          });
-          return this.getProfile(userId);
-        } catch {
-          // Si también falla, lanzamos el error original
-        }
-      }
-
       throw error;
     }
   }

@@ -61,12 +61,12 @@ Variables opcionales en `backend/.env`:
 # Envío del código con Gmail por SMTP (llega a cualquier dirección, sin dominio propio).
 # Sin estas dos, el código solo se escribe en la consola si NODE_ENV es development o test;
 # en cualquier otro caso no se escribe nunca, porque sería una credencial en los registros
-GMAIL_USER=room8.app@gmail.com
+GMAIL_USER=jomis.hogar@gmail.com
 # Contraseña de aplicación, no la normal: https://myaccount.google.com/apppasswords
 # (hay que activar antes la verificación en dos pasos de esa cuenta)
 GMAIL_APP_PASSWORD=<16-letras-de-la-contraseña-de-aplicación>
-# Opcional; por defecto "Room8 <GMAIL_USER>"
-MAIL_FROM=Room8 <room8.app@gmail.com>
+# Opcional; por defecto "JOMIS <GMAIL_USER>"
+MAIL_FROM=JOMIS <jomis.hogar@gmail.com>
 # Clave para el HMAC de los códigos; si falta se deriva de JWT_SECRET.
 # Genérala con: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 # Al ponerla o cambiarla, los códigos pendientes en ese momento dejan de valer

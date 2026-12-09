@@ -1,11 +1,10 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HoverPressable } from '@/components/hover-pressable';
+import { Toast, useToast } from '@/components/toast';
+import { BackButton } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { WeekPicker } from '@/components/week-picker';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -123,6 +122,11 @@ function MemberCard({ member, events }: { member: HouseMember; events: CalendarE
   );
 }
 
+// El servidor desconecta Google cuando el permiso ha caducado o se ha retirado (invalid_grant):
+// se dice, para que no parezca que Google ya no tiene eventos (PA-1703.05)
+export const GOOGLE_DESCONECTADO =
+  'Google Calendar se ha desconectado porque el permiso ha caducado o se ha retirado. Vuelve a conectarlo en Disponibilidad.';
+
 export default function HouseAvailabilityScreen() {
   const [members, setMembers] = useState<HouseMember[]>([]);
   const [events, setEvents] = useState<CalendarEntry[]>([]);
@@ -132,7 +136,8 @@ export default function HouseAvailabilityScreen() {
   const [loading, setLoading] = useState(true);
   // Al recargar arrastrando hacia abajo
   const [refreshing, setRefreshing] = useState(false);
-  const [message, setMessage] = useState('');
+  const toast = useToast();
+  const showToast = toast.show;
 
   // Con `silent` (al recargar arrastrando) no se tapa lo que ya se ve con el indicador de carga
   const load = useCallback(
@@ -142,9 +147,10 @@ export default function HouseAvailabilityScreen() {
       const to = dateKey(addDays(week, 7));
       // Que Google falle no debe esconder el calendario: se sigue con lo que ya hay guardado
       try {
-        await api('POST', '/availability/google/sync', { from, to });
+        const sync = await api('POST', '/availability/google/sync', { from, to });
+        if (sync?.connected === false) showToast(GOOGLE_DESCONECTADO, 'info');
       } catch (e) {
-        setMessage(errorMessage(e));
+        showToast(errorMessage(e), 'error');
       }
       try {
         const [house, calendar] = await Promise.all([
@@ -157,12 +163,12 @@ export default function HouseAvailabilityScreen() {
         setMembers(house.members);
         setEvents(calendar.events);
       } catch (e) {
-        setMessage(errorMessage(e));
+        showToast(errorMessage(e), 'error');
       } finally {
         setLoading(false);
       }
     },
-    [week],
+    [week, showToast],
   );
 
   useFocusEffect(
@@ -206,16 +212,7 @@ export default function HouseAvailabilityScreen() {
           />
         }>
         <View style={styles.header}>
-          <HoverPressable
-            accessibilityLabel="Volver"
-            onPress={goBack}
-            style={({ pressed, hovered }) => [
-              styles.back,
-              hovered && styles.backHover,
-              pressed && styles.pressed,
-            ]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={C.text} />
-          </HoverPressable>
+          <BackButton onPress={goBack} />
           <Text style={styles.title}>LA CASA</Text>
           <Text style={styles.subtitle}>Cuándo está libre cada persona</Text>
         </View>
@@ -229,7 +226,7 @@ export default function HouseAvailabilityScreen() {
 
         {loading ? (
           <View style={styles.loading}>
-            <LoadingIndicator color={C.accent} />
+            <LoadingIndicator size="large" color={C.accent} />
           </View>
         ) : members.length === 0 ? (
           <Text style={styles.empty}>Aún no hay nadie más en esta casa.</Text>
@@ -268,9 +265,9 @@ export default function HouseAvailabilityScreen() {
           </>
         )}
       </ScrollView>
-      <Snackbar visible={!!message} onDismiss={() => setMessage('')} duration={3500}>
-        {message}
-      </Snackbar>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
+        {toast.text}
+      </Toast>
     </SafeAreaView>
   );
 }
@@ -287,16 +284,6 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   header: { gap: 6 },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.surface,
-  },
-  backHover: { backgroundColor: C.segment, transform: [{ scale: 1.08 }] },
-  pressed: { opacity: 0.7 },
   title: {
     fontFamily: FONT,
     fontSize: 40,
@@ -309,7 +296,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 13,
     fontWeight: '300',
-    fontStyle: 'italic',
     color: C.text,
   },
   loading: { alignItems: 'center', paddingVertical: 32 },

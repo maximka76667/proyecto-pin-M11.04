@@ -1,9 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { APARTMENT_ID } from '@/constants/dev-session';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   ReceiptEditor,
@@ -12,44 +12,79 @@ import {
   receiptTotals,
   toReceiptItems,
 } from '@/components/receipt-editor';
+import { BackButton } from '@/components/back-button';
 import { receiptErrorMessage, ReceiptSplit } from '@/components/receipt-split';
 import { TicketScanner } from '@/components/ticket-scanner';
-import { Palette } from '@/constants/onboarding';
+import { APARTMENT_ID } from '@/constants/dev-session';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { LIME_GLOW } from '@/constants/glow';
+import { Theme as Jomis } from '@/constants/theme';
 import { errorMessage, ScannedTicket } from '@/lib/api';
 
-//const APARTMENT_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const FONT = 'Aspekta';
+type StepView = 'scan' | 'ticket' | 'edit';
 
 export default function ScanReceiptScreen() {
+  const insets = useSafeAreaInsets();
   const { items: encodedItems } = useLocalSearchParams<{ items?: string }>();
-  const [items, setItems] = useState<ReceiptItem[]>(() => parseItems(encodedItems));
-  // true when the user chose to add the products by hand instead of scanning
-  const [manual, setManual] = useState(false);
-  const [showSplit, setShowSplit] = useState(false);
+  const initialItems = parseItems(encodedItems);
+
+  const [items, setItems] = useState<ReceiptItem[]>(initialItems);
+  const [merchant, setMerchant] = useState<string | null>(null);
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [view, setView] = useState<StepView>(() => (initialItems.length > 0 ? 'ticket' : 'scan'));
+  const [openedEditFromTicket, setOpenedEditFromTicket] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState('');
-  // Shown above the products when the backup reader was used
+  // Shown when the backup OCR reader was used
   const [notice, setNotice] = useState('');
 
   const { sharedItems, total, missingPrices } = receiptTotals(items);
 
+  const goToExpenses = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/transactions');
+  };
+
   // A new scan replaces the list: it is a different (or retaken) photo of the ticket
-  const onScanned = (ticket: ScannedTicket) => {
+  const onScanned = (ticket: ScannedTicket, image: ImagePicker.ImagePickerAsset) => {
     if (ticket.items.length === 0) {
       setError('No hemos encontrado productos. Prueba con otra foto o añádelos a mano.');
       return;
     }
     setItems(toReceiptItems(ticket.items));
+    setMerchant(ticket.comercio?.trim() || null);
+    setImageUri(image.uri || null);
     setError('');
     setNotice(
       ticket.provider === 'openrouter'
         ? 'Hemos usado el lector de respaldo: revisa bien los nombres y los precios.'
         : '',
     );
+    setOpenedEditFromTicket(false);
+    setView('ticket');
   };
+
   const onScanError = (e: unknown) => setError(errorMessage(e));
   // Stable: ReceiptSplit reloads the members when its callbacks change
   const onSplitError = useCallback((e: unknown) => setError(receiptErrorMessage(e)), []);
 
-  const continueToSplit = () => {
+  const openManual = () => {
+    setError('');
+    setNotice('');
+    setImageUri(null);
+    setMerchant(null);
+    setOpenedEditFromTicket(false);
+    setView('edit');
+  };
+
+  const openEditFromTicket = () => {
+    setError('');
+    setOpenedEditFromTicket(true);
+    setView('edit');
+  };
+
+  const continueToTicket = () => {
     if (items.length === 0) {
       setError('Añade al menos un producto con un precio válido.');
       return;
@@ -63,77 +98,201 @@ export default function ScanReceiptScreen() {
       setError('Marca al menos un producto para compartir.');
       return;
     }
-    setShowSplit(true);
     setError('');
+    setOpenedEditFromTicket(false);
+    setView('ticket');
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <MaterialCommunityIcons name="arrow-left" size={24} color={Palette.text} />
+  const handleBackFromTicket = () => {
+    setError('');
+    if (imageUri) {
+      setItems([]);
+      setMerchant(null);
+      setImageUri(null);
+      setNotice('');
+      setView('scan');
+    } else {
+      setOpenedEditFromTicket(false);
+      setView('edit');
+    }
+  };
+
+  const handleBackFromEdit = () => {
+    setError('');
+    if (openedEditFromTicket && items.length > 0) {
+      setOpenedEditFromTicket(false);
+      setView('ticket');
+    } else {
+      setItems([]);
+      setMerchant(null);
+      setImageUri(null);
+      setNotice('');
+      setView('scan');
+    }
+  };
+
+  // --- TICKET VIEW (Bellas Artes mockup 2) ---
+  if (view === 'ticket') {
+    return (
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.ticketScroll,
+            { paddingBottom: Math.max(insets.bottom + 28, 36) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.ticketColumn}>
+            {imageUri ? (
+              <View style={[styles.receiptBanner, { height: 240 + insets.top }]}>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.receiptBannerImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.receiptBannerFade} />
+              </View>
+            ) : null}
+
+            <View
+              style={[
+                styles.ticketSheet,
+                imageUri
+                  ? styles.ticketSheetOverPhoto
+                  : { paddingTop: Math.max(insets.top + 14, 21) },
+              ]}>
+              <BackButton onPress={handleBackFromTicket} />
+
+              <View style={styles.header}>
+                <Text style={styles.title}>TICKET</Text>
+                <Text style={styles.subtitle}>Divide los gastos entre tus JOMIS y tú</Text>
+              </View>
+
+              {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+              <View style={styles.ticketBody}>
+                <ReceiptSplit
+                  apartmentId={APARTMENT_ID}
+                  items={items}
+                  title={merchant}
+                  missingPrices={missingPrices}
+                  onEditItems={openEditFromTicket}
+                  onCreated={() =>
+                    router.replace({ pathname: '/transactions', params: { notice: 'receipt' } })
+                  }
+                  onError={onSplitError}
+                />
+              </View>
+
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // --- EDIT / MANUAL PRODUCTS VIEW (dark JOMIS theme) ---
+  if (view === 'edit') {
+    return (
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.container,
+            {
+              paddingTop: Math.max(insets.top + 14, 21),
+              paddingBottom: Math.max(insets.bottom + 28, 36),
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <BackButton onPress={handleBackFromEdit} />
+
+          <View style={styles.header}>
+            <Text style={styles.title}>PRODUCTOS</Text>
+            <Text style={styles.subtitle}>
+              Añade lo que falte o toca un producto para modificarlo
+            </Text>
+          </View>
+
+          <TicketScanner compact onScanned={onScanned} onError={onScanError} />
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+          <ReceiptEditor items={items} onChange={setItems} />
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={continueToTicket}
+            style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}>
+            <Text style={styles.continueButtonText}>Continuar y repartir</Text>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={Jomis.onLime} />
           </Pressable>
-          <Text style={styles.screenTitle}>Añadir productos</Text>
-          <Text style={styles.step}>{showSplit ? '2 de 2' : '1 de 2'}</Text>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // --- ESCANER VIEW (Bellas Artes mockup 1) ---
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top + 14, 21),
+            paddingBottom: Math.max(insets.bottom + 28, 36),
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <BackButton onPress={goToExpenses} />
+
+        <View style={styles.header}>
+          <Text style={styles.title}>ESCANER</Text>
+          <Text style={styles.subtitle}>Digitaliza y divide tickets</Text>
         </View>
 
-        {!showSplit && items.length === 0 && !manual ? (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.eyebrow}>ESCANEAR TICKET</Text>
-              <Text style={styles.title}>Haz una foto del ticket</Text>
-              <Text style={styles.subtitle}>
-                Leeremos los productos y podrás revisarlos antes de repartir el gasto.
-              </Text>
-            </View>
-            <TicketScanner onScanned={onScanned} onError={onScanError} />
-            <Pressable onPress={() => setManual(true)} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Añadir productos a mano</Text>
+        <View style={styles.scannerActions}>
+          <TicketScanner
+            onScanned={onScanned}
+            onError={onScanError}
+            onScanningChange={setScanning}
+          />
+
+          {!scanning ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Añadir gastos a mano"
+              onPress={openManual}
+              style={({ pressed }) => [styles.manualButton, pressed && styles.pressed]}>
+              <Text style={styles.manualButtonText}>+ Añadir gastos a mano</Text>
             </Pressable>
-          </>
-        ) : !showSplit ? (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.eyebrow}>REVISAR TICKET</Text>
-              <Text style={styles.title}>¿Todo correcto?</Text>
-              <Text style={styles.subtitle}>
-                Añade lo que falte o toca un producto para modificarlo.
-              </Text>
-            </View>
-            <TicketScanner compact onScanned={onScanned} onError={onScanError} />
-            {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-            <ReceiptEditor items={items} onChange={setItems} />
-            <Pressable onPress={continueToSplit} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Continuar y repartir</Text>
-              <MaterialCommunityIcons name="arrow-right" size={20} color={Palette.onPrimary} />
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.eyebrow}>REPARTIR GASTO</Text>
-              <Text style={styles.title}>{total.toFixed(2)} €</Text>
-              <Text style={styles.subtitle}>
-                Marca, producto a producto, quién lo comparte. Lo que no marques queda a tu cuenta.
-              </Text>
-            </View>
-            <ReceiptSplit
-              apartmentId={APARTMENT_ID}
-              items={items}
-              onCreated={() =>
-                router.replace({ pathname: '/transactions', params: { notice: 'receipt' } })
-              }
-              onError={onSplitError}
-            />
-            <Pressable onPress={() => setShowSplit(false)} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Volver a productos</Text>
-            </Pressable>
-          </>
-        )}
+          ) : null}
+        </View>
+
         {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {!scanning ? (
+          <View style={styles.guideCard}>
+            <View style={styles.guideFrame}>
+              <View style={[styles.guideCorner, styles.guideCornerTL]} />
+              <View style={[styles.guideCorner, styles.guideCornerTR]} />
+              <View style={[styles.guideCorner, styles.guideCornerBL]} />
+              <View style={[styles.guideCorner, styles.guideCornerBR]} />
+              <MaterialCommunityIcons name="receipt-text-outline" size={24} color={Jomis.lime} />
+            </View>
+            <View style={styles.guideCopy}>
+              <Text style={styles.guideTitle}>Encuadra el ticket completo</Text>
+              <Text style={styles.guideText}>
+                Colócalo plano y con buena luz para leer todos los precios con precisión.
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -146,36 +305,185 @@ function parseItems(encodedItems?: string): ReceiptItem[] {
   }
 }
 
+const GUIDE_CORNER = 10;
+
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  screen: { flex: 1, backgroundColor: Jomis.background },
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
-    padding: 24,
-    gap: 14,
+    paddingHorizontal: 20,
+    gap: 16,
   },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  screenTitle: { fontSize: 18, fontWeight: '800', color: Palette.text },
-  step: { fontSize: 12, fontWeight: '700', color: Palette.primary },
-  header: { gap: 7, marginTop: 12 },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: Palette.primary },
-  title: { fontSize: 30, fontWeight: '800', color: Palette.text },
-  subtitle: { fontSize: 14, lineHeight: 21, color: Palette.textSecondary },
-  primaryButton: {
-    minHeight: 52,
+  header: { marginTop: 4 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 36,
+    lineHeight: 42,
+    fontWeight: '500',
+    letterSpacing: 0,
+    color: C.text,
+  },
+  subtitle: {
+    marginTop: 2,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 18,
+    color: C.secondary,
+  },
+  scannerActions: {
+    marginTop: 42,
+    gap: 20,
+  },
+  manualButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  manualButtonText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '400',
+    color: C.text,
+  },
+  guideCard: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+  },
+  guideFrame: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guideCorner: {
+    position: 'absolute',
+    width: GUIDE_CORNER,
+    height: GUIDE_CORNER,
+    borderColor: 'rgba(231, 254, 84, 0.7)',
+  },
+  guideCornerTL: { top: 0, left: 0, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 4 },
+  guideCornerTR: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderTopRightRadius: 4,
+  },
+  guideCornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
+    borderBottomLeftRadius: 4,
+  },
+  guideCornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
+    borderBottomRightRadius: 4,
+  },
+  guideCopy: { flex: 1, gap: 2 },
+  guideTitle: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '500',
+    color: C.text,
+  },
+  guideText: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.secondary,
+  },
+  // TICKET layout with top receipt photo + overlapping rounded dark sheet
+  ticketScroll: {
+    flexGrow: 1,
+    width: '100%',
+    alignItems: 'center',
+  },
+  ticketColumn: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 430,
+  },
+  receiptBanner: {
+    width: '100%',
+    backgroundColor: '#2B2B2B',
+    overflow: 'hidden',
+  },
+  receiptBannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  receiptBannerFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 48,
+    backgroundColor: 'rgba(26, 26, 26, 0.25)',
+  },
+  ticketSheet: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    gap: 14,
+    backgroundColor: Jomis.background,
+  },
+  ticketSheetOverPhoto: {
+    marginTop: -28,
+    paddingTop: 22,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+  },
+  ticketBody: {
+    marginTop: 14,
+  },
+  continueButton: {
+    alignSelf: 'center',
+    minWidth: 210,
+    height: 48,
+    paddingHorizontal: 24,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 8,
-    borderRadius: 16,
-    backgroundColor: Palette.primary,
+    gap: 8,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Jomis.limeBorder,
+    backgroundColor: Jomis.lime,
+    ...LIME_GLOW,
   },
-  primaryButtonText: { fontSize: 15, fontWeight: '800', color: Palette.onPrimary },
-  secondaryButton: { alignItems: 'center', padding: 12 },
-  secondaryButtonText: { fontSize: 14, fontWeight: '800', color: Palette.primary },
-  error: { fontSize: 13, color: Palette.error },
-  notice: { fontSize: 13, color: Palette.textSecondary },
+  continueButtonText: {
+    fontFamily: FONT,
+    fontSize: 14,
+    fontWeight: '500',
+    color: Jomis.onLime,
+  },
+  notice: {
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 18,
+    color: C.secondary,
+  },
+  error: {
+    fontFamily: FONT,
+    fontSize: 13,
+    lineHeight: 19,
+    color: C.error,
+  },
+  pressed: { opacity: 0.78 },
 });

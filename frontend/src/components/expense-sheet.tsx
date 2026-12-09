@@ -1,7 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { BottomSheet, SheetActionRow, SheetCloseButton } from '@/components/bottom-sheet';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
+import { useExpenseIcons } from '@/lib/expense-icons';
 import {
   balanceText,
   categoryLabel,
@@ -72,47 +75,59 @@ function Shares({ item, userId }: { item: ExpenseItem; userId: string }) {
   );
 }
 
-function Action({
-  icon,
-  label,
-  destructive,
-  onPress,
-}: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  label: string;
-  destructive?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={styles.item}>
-      <View style={[styles.itemIcon, destructive && styles.itemIconDelete]}>
-        <MaterialCommunityIcons name={icon} size={20} color={destructive ? C.error : C.accent} />
-      </View>
-      <Text style={destructive ? styles.itemDeleteText : styles.itemText}>{label}</Text>
-      <MaterialCommunityIcons name="chevron-right" size={21} color={C.secondary} />
-    </Pressable>
-  );
-}
-
 // The sliding sheet that opens when you tap an expense or a ticket: who owes what, and the
 // actions to edit or delete it. Only the person who paid gets the actions.
 export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props) {
   return (
-    <Modal visible={entry !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => undefined}>
-          {entry ? (
-            <SheetContent
-              entry={entry}
-              userId={userId}
-              onClose={onClose}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
-          ) : null}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    // aria-label: el nombre del diálogo para el lector de pantalla; sin él solo anuncia «diálogo»
+    // (RNF-02, hallazgo 3)
+    <BottomSheet
+      visible={entry !== null}
+      onClose={onClose}
+      label="Detalle del movimiento"
+      style={styles.sheet}
+      header={entry ? <ExpenseHeader entry={entry} /> : null}>
+      {entry ? (
+        <SheetContent
+          entry={entry}
+          userId={userId}
+          onClose={onClose}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+// La cabecera: el icono, qué es, quién pagó y el importe. Se arrastra junto con el asa
+function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
+  const customIcons = useExpenseIcons();
+  const isReceipt = entry.kind === 'receipt';
+  const settlement = !isReceipt && entry.type === 'SETTLEMENT';
+  const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
+  const category = expenseCategory(entry);
+  const tone = expenseTone(category);
+  const iconName = isReceipt
+    ? 'receipt-text-outline'
+    : (customIcons[entry.id] ?? expenseIcon(category));
+  return (
+    <View style={styles.header}>
+      <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
+        <MaterialCommunityIcons name={iconName} size={23} color={tone.border} />
+      </View>
+      <View style={styles.headerText}>
+        <Text style={styles.eyebrow}>{isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}</Text>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={styles.meta}>
+          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
+          {new Date(entry.date).toLocaleDateString('es-ES')}
+        </Text>
+      </View>
+      <Text style={styles.amount}>{money(entry.total_amount)}</Text>
+    </View>
   );
 }
 
@@ -124,36 +139,15 @@ function SheetContent({
   onDelete,
 }: Props & { entry: ExpenseListEntry }) {
   const isReceipt = entry.kind === 'receipt';
-  const settlement = !isReceipt && entry.type === 'SETTLEMENT';
-  const title = isReceipt ? 'Ticket' : entry.concept || categoryLabel(entry.category);
   const myCents = isReceipt ? myReceiptBalanceCents(entry, userId) : myBalanceCents(entry, userId);
   const tone = expenseTone(expenseCategory(entry));
 
   return (
     <>
-      <View style={styles.handle} />
-      <View style={styles.header}>
-        <View style={[styles.headerIcon, { backgroundColor: tone.iconBackground }]}>
-          <MaterialCommunityIcons
-            name={expenseIcon(expenseCategory(entry))}
-            size={23}
-            color={tone.border}
-          />
-        </View>
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow}>{isReceipt ? 'TICKET' : settlement ? 'PAGO' : 'GASTO'}</Text>
-          <Text style={styles.title} numberOfLines={2}>
-            {title}
-          </Text>
-          <Text style={styles.meta}>
-            {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
-            {new Date(entry.date).toLocaleDateString('es-ES')}
-          </Text>
-        </View>
-        <Text style={styles.amount}>{money(entry.total_amount)}</Text>
-      </View>
-
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}>
         <View style={[styles.mine, { backgroundColor: tone.background, borderColor: tone.border }]}>
           <Text style={styles.mineLabel}>PARA TI</Text>
           <Text style={styles.mineText}>{balanceText(myCents)}</Text>
@@ -204,7 +198,7 @@ function SheetContent({
 
       {entry.canEdit ? (
         entry.kind === 'receipt' ? (
-          <Action
+          <SheetActionRow
             icon="trash-can-outline"
             label="Eliminar ticket"
             destructive
@@ -221,8 +215,12 @@ function SheetContent({
           />
         ) : (
           <>
-            <Action icon="pencil-outline" label="Editar gasto" onPress={() => onEdit(entry.id)} />
-            <Action
+            <SheetActionRow
+              icon="pencil-outline"
+              label="Editar gasto"
+              onPress={() => onEdit(entry.id)}
+            />
+            <SheetActionRow
               icon="trash-can-outline"
               label="Eliminar gasto"
               destructive
@@ -231,39 +229,14 @@ function SheetContent({
           </>
         )
       ) : null}
-      <Pressable onPress={onClose} style={styles.close}>
-        <Text style={styles.closeText}>Cerrar</Text>
-      </Pressable>
+      <SheetCloseButton onPress={onClose} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.68)',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '90%',
-    gap: 6,
-    padding: 24,
-    paddingTop: 12,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: C.background,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    marginBottom: 20,
-    borderRadius: 999,
-    backgroundColor: '#656565',
-  },
+  // El marco, el asa y el arrastre son de BottomSheet; aquí solo el relleno
+  sheet: { gap: 6, paddingHorizontal: 24, paddingBottom: 24 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -336,45 +309,4 @@ const styles = StyleSheet.create({
   shareText: { fontFamily: FONT, flex: 1, fontSize: 14, color: C.text },
   sharePayerText: { fontFamily: FONT, flex: 1, fontSize: 14, color: C.secondary },
   muted: { fontFamily: FONT, fontSize: 13, color: C.secondary },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 58,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: C.surface,
-  },
-  itemIcon: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-    backgroundColor: '#484848',
-  },
-  itemIconDelete: { backgroundColor: '#49342F' },
-  itemText: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: FONT,
-    color: C.text,
-  },
-  itemDeleteText: {
-    fontFamily: FONT,
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: C.error,
-  },
-  close: {
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: 6,
-    borderRadius: 15,
-    backgroundColor: '#484848',
-  },
-  closeText: { fontFamily: FONT, fontSize: 15, fontWeight: '800', color: C.text },
 });

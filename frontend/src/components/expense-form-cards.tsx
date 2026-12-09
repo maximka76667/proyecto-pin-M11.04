@@ -1,4 +1,5 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -7,34 +8,49 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
+import {
+  defaultExpenseIcon,
+  getExpenseIcon,
+  hasCustomExpenseIcon,
+  saveExpenseIcon,
+} from '@/lib/expense-icons';
 
 import { TransactionForm, TransactionFormValues } from './transaction-form';
 
 type Props = { visible: boolean; onClose: () => void; onSaved: () => void };
 
-function CardModal({ visible, onClose, children }: Props & { children: ReactNode }) {
+// Hoja inferior para añadir o editar un gasto (BottomSheet). Se arrastra solo desde el asa: la
+// cabecera es del formulario, que se desplaza. Sube con el teclado en iOS
+function CardModal({
+  visible,
+  onClose,
+  label,
+  children,
+}: Props & { label: string; children: ReactNode }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.card} onPress={() => undefined}>
-          {children}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      label={label}
+      style={styles.sheet}
+      keyboard
+      animationType="slide">
+      {children}
+    </BottomSheet>
   );
 }
 
 export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
   return (
-    <CardModal visible={visible} onClose={onClose} onSaved={onSaved}>
+    <CardModal visible={visible} onClose={onClose} onSaved={onSaved} label="Nuevo gasto">
       {visible ? (
         <TransactionForm
           presentation="card"
           title="Nuevo gasto"
           submitLabel="Guardar gasto"
           onCancel={onClose}
-          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
-            await api('POST', '/transactions', {
+          onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
+            const created = (await api('POST', '/transactions', {
               apartment_id: APARTMENT_ID,
               from_user_id: USER_ID,
               to_user_ids: debtorIds,
@@ -42,7 +58,11 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
               concept,
               category,
               date,
-            });
+            })) as { expense_id?: string } | { expense_id?: string }[] | undefined;
+            const expenseId = Array.isArray(created) ? created[0]?.expense_id : created?.expense_id;
+            if (expenseId) {
+              saveExpenseIcon(expenseId, icon ?? defaultExpenseIcon(category));
+            }
             onSaved();
           }}
         />
@@ -53,14 +73,13 @@ export function NewExpenseCard({ visible, onClose, onSaved }: Props) {
 
 export function EditExpenseCard({ id, ...props }: Props & { id: string | null }) {
   return (
-    <CardModal visible={props.visible} onClose={props.onClose} onSaved={props.onSaved}>
+    <CardModal
+      visible={props.visible}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+      label="Editar gasto">
       {props.visible && id ? (
-        <EditExpenseCardContent
-          key={id}
-          id={id}
-          onClose={props.onClose}
-          onSaved={props.onSaved}
-        />
+        <EditExpenseCardContent key={id} id={id} onClose={props.onClose} onSaved={props.onSaved} />
       ) : null}
     </CardModal>
   );
@@ -112,6 +131,9 @@ function EditExpenseCardContent({
         category: expense.category as TransactionCategory,
         date: expense.date.slice(0, 10),
         debtorIds: sharingIds(expense),
+        icon: hasCustomExpenseIcon(expense.id)
+          ? getExpenseIcon(expense.id, expense.category)
+          : undefined,
       }
     : undefined;
 
@@ -119,13 +141,13 @@ function EditExpenseCardContent({
     <>
       {loading ? (
         <View style={styles.message}>
-          <LoadingIndicator color={C.accent} />
+          <LoadingIndicator size="medium" color={C.accent} />
           <Text style={styles.messageText}>Cargando gasto…</Text>
         </View>
       ) : error ? (
         <View style={styles.message}>
           <Text style={styles.error}>{error}</Text>
-          <Pressable onPress={onClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeText}>Cerrar</Text>
           </Pressable>
         </View>
@@ -136,7 +158,7 @@ function EditExpenseCardContent({
           submitLabel="Guardar cambios"
           initialValues={initialValues}
           onCancel={onClose}
-          onSubmit={async ({ amount, concept, category, date, debtorIds }) => {
+          onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
             // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
             await api('PATCH', `/expenses/${expense.id}`, {
               version: expense.version,
@@ -146,6 +168,7 @@ function EditExpenseCardContent({
               date,
               participant_ids: debtorIds,
             });
+            saveExpenseIcon(expense.id, icon ?? defaultExpenseIcon(category));
             onSaved();
           }}
         />
@@ -155,23 +178,9 @@ function EditExpenseCardContent({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: 'rgba(0,0,0,0.72)',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 520,
-    maxHeight: '92%',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 26,
-    backgroundColor: C.background,
-  },
+  // Como ExpenseSheet: pegada abajo, con las esquinas de arriba redondeadas y el asa
+  // El formulario es largo: algo más de alto que las otras hojas
+  sheet: { maxHeight: '92%' },
   message: { gap: 18, alignItems: 'center', padding: 28 },
   messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },
   error: { fontFamily: 'Aspekta', fontSize: 14, textAlign: 'center', color: C.error },

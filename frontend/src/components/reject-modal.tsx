@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Overlay } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 // Lo mismo que pide el servidor y la pantalla de verificación
@@ -38,7 +39,14 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
   const valid = reason.trim().length >= MIN_REASON;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    // aria-label: el nombre del diálogo para el lector de pantalla, el mismo que su título; sin él
+    // solo anuncia «diálogo» (RNF-02, hallazgo 19)
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      aria-label="Rechazar tarea">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}>
@@ -73,7 +81,8 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !valid || loading, busy: loading }}
+              accessibilityState={{ disabled: !valid || loading }}
+              aria-busy={loading}
               disabled={!valid || loading}
               onPress={() => onConfirm(reason.trim())}
               style={({ pressed }) => [
@@ -104,7 +113,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: Overlay.backdrop,
   },
   card: {
     width: '100%',

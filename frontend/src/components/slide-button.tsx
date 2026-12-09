@@ -14,6 +14,7 @@ import {
 import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glow } from '@/constants/theme';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho
@@ -43,6 +44,10 @@ type Props = {
   // poder adaptar su forma al recorrido
   offset: Animated.Value;
   onConfirm: () => void;
+  // Con él, el botón es un interruptor: encendido se queda a la izquierda y se desliza hacia la
+  // derecha para apagarlo; apagado, a la derecha, como siempre. Quien lo usa cambia `on` en
+  // onConfirm. Sin él, el botón vuelve siempre a la derecha
+  on?: boolean;
 };
 
 // Botón que se desliza hacia la izquierda: al arrastrarlo lo bastante se activa y vuelve a su
@@ -55,7 +60,12 @@ export const SlideButton = memo(function SlideButton({
   travel,
   offset: x,
   onConfirm,
+  on,
 }: Props) {
+  const isSwitch = on !== undefined;
+  // Dónde descansa el botón, y adónde va al activarlo
+  const rest = on ? -travel : 0;
+  const target = on ? 0 : -travel;
   // Con el ratón encima, el botón crece un poco y brilla más
   const [hover] = useState(() => new Animated.Value(0));
   const [hovered, setHovered] = useState(false);
@@ -99,40 +109,52 @@ export const SlideButton = memo(function SlideButton({
     [x],
   );
 
+  // El aviso solo cuando está a la derecha: encendido, no se mueve solo
+  const showHint = animateHint && !on;
   useEffect(() => {
-    if (!animateHint) return;
+    if (!showHint) return;
     hint.start();
     return () => hint.stop();
-  }, [animateHint, hint]);
+  }, [showHint, hint]);
+
+  // Interruptor: al encenderse o apagarse (también desde fuera) va a su sitio
+  useEffect(() => {
+    if (!isSwitch) return;
+    Animated.spring(x, { toValue: rest, useNativeDriver: false, speed: 10, bounciness: 6 }).start();
+  }, [isSwitch, rest, x]);
 
   const run = useMemo(() => {
     // Al volver a su sitio se reanuda el aviso (si se interrumpe con otro gesto, no)
     const snapBack = () =>
-      Animated.spring(x, { toValue: 0, useNativeDriver: false, speed: 10, bounciness: 10 }).start(
-        ({ finished }) => {
-          if (finished && animateHint) {
-            hint.reset();
-            hint.start();
-          }
-        },
-      );
+      Animated.spring(x, {
+        toValue: rest,
+        useNativeDriver: false,
+        speed: 10,
+        bounciness: 10,
+      }).start(({ finished }) => {
+        if (finished && showHint) {
+          hint.reset();
+          hint.start();
+        }
+      });
     // Recorre lo que falta hasta el final y, solo cuando llega, activa y vuelve a su sitio. Si
     // algo la interrumpe (otro toque), no activa nada
     const finish = (duration: number) => {
       hint.stop();
       Animated.timing(x, {
-        toValue: -travel,
+        toValue: target,
         duration,
         easing: FINISH_EASING,
         useNativeDriver: false,
       }).start(({ finished }) => {
         if (!finished) return;
         onConfirm();
-        snapBack();
+        // El interruptor se queda donde ha llegado: lo demás vuelve a la derecha
+        if (!isSwitch) snapBack();
       });
     };
     return { snapBack, finish };
-  }, [x, hint, animateHint, travel, onConfirm]);
+  }, [x, hint, showHint, rest, target, isSwitch, onConfirm]);
 
   const pan = useMemo(() => {
     // Donde estaba el botón al agarrarlo (el aviso puede haberlo movido un poco)
@@ -153,7 +175,7 @@ export const SlideButton = memo(function SlideButton({
       onPanResponderRelease: (_, g) => {
         if (Math.abs(g.dx) < TAP_SLOP && Math.abs(g.dy) < TAP_SLOP) {
           run.finish(TAP_FINISH_MS);
-        } else if (-(origin + g.dx) >= travel * CONFIRM_RATIO) {
+        } else if (Math.abs(origin + g.dx - rest) >= travel * CONFIRM_RATIO) {
           run.finish(FINISH_MS);
         } else {
           run.snapBack();
@@ -161,7 +183,7 @@ export const SlideButton = memo(function SlideButton({
       },
       onPanResponderTerminate: run.snapBack,
     });
-  }, [x, hint, travel, run]);
+  }, [x, hint, travel, rest, run]);
 
   // Sin recorrido no hay nada que interpolar
   const range = Math.max(travel, 1);
@@ -189,17 +211,23 @@ export const SlideButton = memo(function SlideButton({
           length={width + travel}
           height={height}
           towards="left"
-          animate={animateHint}
+          animate={showHint}
           id="slideTrail"
         />
       </Animated.View>
       <Animated.View
         {...pan.panHandlers}
         accessible
-        accessibilityRole="button"
-        accessibilityLabel={`${label}. Desliza hacia la izquierda`}
+        accessibilityRole={isSwitch ? 'switch' : 'button'}
+        aria-checked={isSwitch ? on : undefined}
+        accessibilityLabel={`${label}. Desliza hacia la ${on ? 'derecha' : 'izquierda'}`}
         accessibilityActions={[{ name: 'activate', label }]}
         onAccessibilityAction={() => run.finish(TAP_FINISH_MS)}
+        // Activarlo sin arrastrar (RNF-02, hallazgo 16; WCAG 2.5.1 y 2.1.1): Intro o Espacio sobre
+        // el botón, y las ayudas técnicas, mandan un `click` que no pasa por el gesto. Hace lo mismo
+        // que un toque. Con el ratón llegan los dos (el toque y el click): el segundo recorrido
+        // sustituye al primero y solo el que termina confirma, así que se activa una sola vez
+        onClick={() => run.finish(TAP_FINISH_MS)}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
         style={[
@@ -215,7 +243,11 @@ export const SlideButton = memo(function SlideButton({
           },
         ]}>
         {/* Las flechas indican hacia dónde se desliza */}
-        <MaterialCommunityIcons name="chevron-double-left" size={18} color={C.onPrimary} />
+        <MaterialCommunityIcons
+          name={on ? 'chevron-double-right' : 'chevron-double-left'}
+          size={18}
+          color={C.onPrimary}
+        />
         <Text style={styles.text}>{label}</Text>
       </Animated.View>
     </View>
@@ -245,7 +277,7 @@ const styles = StyleSheet.create({
   },
   // Con el ratón encima, un brillo más fuerte
   buttonHover: {
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: 'rgba(231, 254, 84, 0.6)' }],
+    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 30, color: Glow.limeStrong }],
   },
   text: { fontFamily: FONT, fontSize: 14, fontWeight: '500', color: C.onPrimary },
 });

@@ -1,11 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Toast, useToast } from '@/components/toast';
+import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Button, Dialog, Portal, Snackbar } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
+import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
@@ -158,7 +161,7 @@ export function SettleUpCard({
   } | null>(null);
   const [dialogoVisible, setDialogoVisible] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     const loadDeudas = async () => {
@@ -199,6 +202,11 @@ export function SettleUpCard({
   const selected = listaDeudas.find((deuda) => debtKey(deuda) === selectedKey) ?? null;
   const hayAccionables = listaDeudas.some((deuda) => deuda.acciones.length > 0);
 
+  // Cerrar el diálogo de confirmación, salvo mientras se envía la acción
+  const cerrarDialogo = () => {
+    if (!enviando) setDialogoVisible(false);
+  };
+
   const ejecutar = async () => {
     if (!dialogo) return;
     const { accion, deuda } = dialogo;
@@ -213,7 +221,7 @@ export function SettleUpCard({
         const paso = accion === 'confirmar_pago' ? 'confirm' : 'reject';
         await api('POST', `/transactions/${encodeURIComponent(deuda.pagoPendienteId)}/${paso}`);
       }
-      setAviso(TEXTOS[accion].hecho);
+      toast.show(TEXTOS[accion].hecho);
       setDialogoVisible(false);
       onSettled();
     } catch (e) {
@@ -227,11 +235,27 @@ export function SettleUpCard({
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Pagar deudas</Text>
+        <Text style={styles.title}>Deudas</Text>
         <MaterialCommunityIcons name="scale-balance" size={20} color={Palette.textSecondary} />
       </View>
 
-      {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+      {loading ? (
+        // Dos filas como las de verdad: los dos círculos, la flecha, el texto y la cantidad
+        <Skeleton label="Cargando deudas" style={styles.list}>
+          {[0, 1].map((i) => (
+            <View key={i} style={[styles.row, styles.skeletonRow]}>
+              <SkeletonBlock style={styles.skeletonAvatar} />
+              <SkeletonBlock style={styles.skeletonArrow} />
+              <SkeletonBlock style={styles.skeletonAvatar} />
+              <View style={styles.rowInfo}>
+                <SkeletonBlock style={styles.skeletonText} />
+                <SkeletonBlock style={styles.skeletonStatus} />
+              </View>
+              <SkeletonBlock style={styles.skeletonAmount} />
+            </View>
+          ))}
+        </Skeleton>
+      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {!loading && deudas === null ? (
@@ -258,6 +282,8 @@ export function SettleUpCard({
 
               return (
                 <Pressable
+                  accessibilityRole="radio"
+                  aria-checked={isSelected}
                   key={key}
                   disabled={!selectable}
                   onPress={() => setSelectedKey(isSelected ? null : key)}
@@ -285,6 +311,7 @@ export function SettleUpCard({
 
                   return (
                     <Pressable
+                      accessibilityRole="button"
                       key={accion}
                       onPress={() => {
                         setDialogo({ accion, deuda: selected });
@@ -318,42 +345,50 @@ export function SettleUpCard({
         </>
       ) : null}
 
-      <Portal>
-        <Dialog
-          visible={dialogoVisible}
-          onDismiss={() => !enviando && setDialogoVisible(false)}
-          style={styles.dialog}>
-          <Dialog.Title style={styles.dialogTitle}>
-            {dialogo ? TEXTOS[dialogo.accion].titulo : ''}
-          </Dialog.Title>
-          <Dialog.Content>
+      {/* Modal de React Native y no Dialog de react-native-paper: el de Paper no es accesible
+          (lo dice su propio código) y en la web no se anunciaba como diálogo (RNF-02,
+          hallazgo 12). Mismo contenido y mismos botones; aria-label = su título */}
+      <Modal
+        visible={dialogoVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={cerrarDialogo}
+        aria-label={dialogo ? TEXTOS[dialogo.accion].titulo : undefined}>
+        {/* Tocar fuera la cierra. Eran dos Pressable, uno dentro del otro: en iOS un pulsable es un
+            único elemento para VoiceOver, que leía todo de un tirón y no llegaba a sus botones.
+            Ahora el fondo es un botón «Cerrar» detrás y el diálogo, una vista normal (RNF-02, hallazgo 33) */}
+        <View style={styles.dialogBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+            style={StyleSheet.absoluteFill}
+            onPress={cerrarDialogo}
+          />
+          <View style={styles.dialog}>
+            <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={() => setDialogoVisible(false)}
-              disabled={enviando}
-              textColor={Palette.textSecondary}>
-              Cancelar
-            </Button>
-            <Button
-              onPress={ejecutar}
-              loading={enviando}
-              disabled={enviando}
-              textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
-              {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+            <View style={styles.dialogActions}>
+              <Button
+                onPress={() => setDialogoVisible(false)}
+                disabled={enviando}
+                textColor={Palette.textSecondary}>
+                Cancelar
+              </Button>
+              <Button
+                onPress={ejecutar}
+                loading={enviando}
+                disabled={enviando}
+                textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
+                {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
-        <Snackbar
-          visible={aviso !== null}
-          onDismiss={() => setAviso(null)}
-          duration={3000}
-          style={styles.snackbar}>
-          {aviso ?? ''}
-        </Snackbar>
-      </Portal>
+      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3000}>
+        {toast.text}
+      </Toast>
     </View>
   );
 }
@@ -391,6 +426,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: Palette.mint,
   },
+  skeletonRow: { backgroundColor: 'transparent', borderColor: Palette.segment },
+  skeletonAvatar: { width: 36, height: 36, borderRadius: 18 },
+  skeletonArrow: { width: 14, height: 4, borderRadius: 2 },
+  skeletonText: { width: '80%', height: 11, borderRadius: 6 },
+  skeletonStatus: { width: '50%', marginTop: 6 },
+  skeletonAmount: { width: 52, height: 14, borderRadius: 7 },
   rowSelected: {
     borderColor: Palette.primary,
   },
@@ -494,9 +535,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Palette.error,
   },
+  dialogBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: Overlay.backdrop,
+  },
   dialog: {
+    width: '100%',
+    maxWidth: 420,
+    gap: 16,
+    padding: 24,
+    paddingBottom: 12,
     backgroundColor: Palette.surface,
     borderRadius: 16,
+  },
+  dialogActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
   },
   dialogTitle: {
     fontFamily: FONT,
@@ -509,8 +567,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: Palette.text,
-  },
-  snackbar: {
-    backgroundColor: Palette.primary,
   },
 });

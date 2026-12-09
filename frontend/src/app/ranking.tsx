@@ -1,13 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackButton } from '@/components/back-button';
+import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { APARTMENT_ID } from '@/constants/dev-session';
-import { Palette, Radius } from '@/constants/onboarding';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { Glass, Overlay, RankingColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/month';
+
+const FONT = 'Aspekta';
 
 // GET /points/ranking: puntos del mes y totales de cada miembro de la casa
 type RankingRow = {
@@ -21,97 +27,185 @@ type RankingRow = {
 
 type RankingResponse = { month: string; ranking: RankingRow[] };
 
-const medalColors: Record<number, string> = { 1: '#E0A82E', 2: '#9AA3AE', 3: '#B87A4B' };
+function MonthArrow({
+  progress,
+  direction,
+  disabled,
+}: {
+  progress: Animated.Value;
+  direction: 1 | -1;
+  disabled?: boolean;
+}) {
+  return (
+    <Animated.View
+      style={[
+        styles.monthArrow,
+        !disabled && {
+          backgroundColor: progress.interpolate({
+            inputRange: [0, 1, 2],
+            outputRange: [Glass.idle, Glass.hover, Glass.pressed],
+            extrapolate: 'clamp',
+          }),
+          transform: [
+            { scale: progress.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1.1, 0.9] }) },
+          ],
+        },
+      ]}>
+      <Animated.View
+        style={
+          !disabled
+            ? {
+                transform: [
+                  {
+                    translateX: progress.interpolate({
+                      inputRange: [0, 1, 2],
+                      outputRange: [0, 2 * direction, 2 * direction],
+                      extrapolate: 'clamp',
+                    }),
+                  },
+                ],
+              }
+            : undefined
+        }>
+        <MaterialCommunityIcons
+          name={direction === 1 ? 'chevron-right' : 'chevron-left'}
+          size={20}
+          color={C.text}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+}
 
 export default function RankingScreen() {
   const [month, setMonth] = useState(currentMonth);
   const [data, setData] = useState<RankingResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+
+  const load = useCallback(
+    async (silent = false, isActive?: () => boolean) => {
+      if (!silent) setLoading(true);
+      setError('');
+      try {
+        const result = (await api(
+          'GET',
+          `/points/ranking?apartment_id=${encodeURIComponent(APARTMENT_ID)}&month=${month}`,
+        )) as RankingResponse;
+        if (!isActive || isActive()) setData(result);
+      } catch (e) {
+        if (!isActive || isActive()) setError(errorMessage(e));
+      } finally {
+        if (!isActive || isActive()) setLoading(false);
+      }
+    },
+    [month],
+  );
 
   // Se vuelve a cargar al volver a la pantalla (p. ej. tras verificar una tarea) y al cambiar de mes
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLoading(true);
-      setError('');
-      void (
-        api(
-          'GET',
-          `/points/ranking?apartment_id=${encodeURIComponent(APARTMENT_ID)}&month=${month}`,
-        ) as Promise<RankingResponse>
-      )
-        .then((result) => {
-          if (active) setData(result);
-        })
-        .catch((e) => {
-          if (active) setError(errorMessage(e));
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+      void load(false, () => active);
       return () => {
         active = false;
       };
-    }, [month]),
+    }, [load]),
   );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load(true);
+    setRefreshing(false);
+  };
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/chores');
+  };
 
   const isCurrentMonth = month === currentMonth();
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.topBar}>
-          <Text style={styles.title}>Ranking de la casa</Text>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/chores'))}
-            hitSlop={12}
-            accessibilityLabel="Cerrar">
-            <MaterialCommunityIcons name="close" size={23} color={Palette.text} />
-          </Pressable>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={C.accent}
+            colors={[C.accent]}
+            progressBackgroundColor={C.surface}
+          />
+        }>
+        <View style={styles.header}>
+          <BackButton onPress={goBack} />
+          <Text accessibilityRole="header" style={styles.title}>
+            RANKING
+          </Text>
+          <Text style={styles.subtitle}>Puntos mensuales de la casa</Text>
         </View>
 
-        <View style={styles.monthRow}>
-          <Pressable
+        <View style={styles.monthNav}>
+          <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Mes anterior"
             hitSlop={10}
             onPress={() => setMonth((current) => shiftMonth(current, -1))}>
-            <MaterialCommunityIcons name="chevron-left" size={24} color={Palette.primary} />
-          </Pressable>
+            {({ progress }) => <MonthArrow progress={progress} direction={-1} />}
+          </HoverPressable>
           <Text style={styles.monthTitle}>{monthLabel(month)}</Text>
-          <Pressable
+          <HoverPressable
+            accessibilityRole="button"
             accessibilityLabel="Mes siguiente"
             disabled={isCurrentMonth}
             hitSlop={10}
             onPress={() => setMonth((current) => shiftMonth(current, 1))}
             style={isCurrentMonth && styles.disabled}>
-            <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.primary} />
-          </Pressable>
+            {({ progress }) => (
+              <MonthArrow progress={progress} direction={1} disabled={isCurrentMonth} />
+            )}
+          </HoverPressable>
         </View>
 
-        {loading ? <LoadingIndicator color={Palette.primary} /> : null}
+        {loading ? (
+          <View style={styles.loading}>
+            <LoadingIndicator size="large" color={C.accent} />
+          </View>
+        ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {!loading && !error && data ? (
-          <View style={styles.list}>
-            {data.ranking.map((row) => (
-              <View key={row.user_id} style={[styles.row, row.isCurrentUser && styles.rowCurrent]}>
-                <View style={styles.rankBadge}>
-                  {row.points > 0 && medalColors[row.rank] ? (
-                    <MaterialCommunityIcons name="trophy" size={22} color={medalColors[row.rank]} />
-                  ) : (
-                    <Text style={styles.rankText}>{row.rank}</Text>
-                  )}
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={styles.name}>
-                    {row.isCurrentUser ? `Yo · ${row.full_name}` : row.full_name}
-                  </Text>
-                  <Text style={styles.total}>{row.total_points} pts en total</Text>
-                </View>
-                <Text style={styles.points}>{row.points} pts</Text>
-              </View>
-            ))}
+          <View style={styles.stackWrap}>
+            <View style={styles.stack}>
+              {data.ranking.map((row, index) => {
+                const isLast = index === data.ranking.length - 1;
+                const isRight = index % 2 === 0;
+                const cardColor = RankingColors[index % RankingColors.length];
+                const displayName = row.isCurrentUser ? `Yo · ${row.full_name}` : row.full_name;
+                const pointsText = `${row.points} ${row.points === 1 ? 'punto' : 'puntos'} en total`;
+
+                return (
+                  <View
+                    key={row.user_id}
+                    style={[
+                      styles.card,
+                      isRight ? styles.cardRight : styles.cardLeft,
+                      !isLast && styles.cardSpaced,
+                      index > 0 && styles.cardOverlap,
+                      { backgroundColor: cardColor, zIndex: index + 1 },
+                    ]}>
+                    <Text numberOfLines={2} style={styles.cardName}>
+                      {displayName}
+                    </Text>
+                    <Text style={styles.cardPoints}>{pointsText}</Text>
+                  </View>
+                );
+              })}
+            </View>
             {data.ranking.every((row) => row.points === 0) ? (
               <Text style={styles.muted}>
                 Todavía no hay puntos este mes. Se ganan cuando un compañero confirma que has hecho
@@ -126,40 +220,98 @@ export default function RankingScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Palette.background },
+  safeArea: { flex: 1, backgroundColor: C.background },
   container: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 430,
     alignSelf: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 32,
-    gap: 16,
+    gap: 22,
   },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 22, fontWeight: '800', color: Palette.text },
-  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthTitle: { fontSize: 15, fontWeight: '800', color: Palette.text, textTransform: 'capitalize' },
-  disabled: { opacity: 0.3 },
-  list: { gap: 10 },
-  row: {
+  header: { gap: 6 },
+  title: {
+    fontFamily: FONT,
+    fontSize: 40,
+    lineHeight: 48,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    color: C.text,
+  },
+  subtitle: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    color: C.text,
+  },
+  monthNav: {
+    height: 42,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    borderRadius: 21,
     borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: Radius.input,
-    backgroundColor: Palette.surface,
+    borderColor: C.text,
   },
-  rowCurrent: { borderColor: Palette.primary, backgroundColor: Palette.mint },
-  rankBadge: { width: 28, alignItems: 'center' },
-  rankText: { fontSize: 16, fontWeight: '800', color: Palette.textSecondary },
-  rowText: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: '800', color: Palette.text },
-  total: { fontSize: 12, color: Palette.textSecondary },
-  points: { fontSize: 16, fontWeight: '800', color: Palette.primary },
-  error: { fontSize: 14, textAlign: 'center', color: Palette.error },
-  muted: { fontSize: 14, textAlign: 'center', color: Palette.textSecondary },
+  monthArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthTitle: {
+    fontFamily: FONT,
+    fontSize: 15,
+    fontWeight: '400',
+    color: C.text,
+    textTransform: 'capitalize',
+  },
+  disabled: { opacity: 0.3 },
+  loading: { alignItems: 'center', paddingVertical: 40 },
+  error: { fontFamily: FONT, fontSize: 14, textAlign: 'center', color: C.error },
+  stackWrap: { gap: 20 },
+  stack: { marginTop: 4 },
+  card: {
+    minHeight: 112,
+    borderRadius: 20,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 22,
+    gap: 4,
+  },
+  cardRight: { alignSelf: 'flex-end', width: '70%' },
+  cardLeft: { alignSelf: 'flex-start', width: '76%' },
+  // Margen inferior extra cuando otra tarjeta monta por encima, para que no tape los textos
+  cardSpaced: { paddingBottom: 42 },
+  cardOverlap: {
+    marginTop: -24,
+    boxShadow: [{ offsetX: 0, offsetY: -4, blurRadius: 12, color: Overlay.tint }],
+  },
+  cardName: {
+    fontFamily: FONT,
+    fontSize: 26,
+    lineHeight: 31,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: C.onPrimary,
+  },
+  cardPoints: {
+    fontFamily: FONT,
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '500',
+    color: C.onPrimary,
+  },
+  muted: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    lineHeight: 18,
+    textAlign: 'center',
+    color: C.secondary,
+  },
 });

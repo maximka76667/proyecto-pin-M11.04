@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
+import { Glass } from '@/constants/theme';
 import { DAY_LABELS, addDays, dateKey, formatWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -16,6 +17,9 @@ type Props = {
   // Cambiar de semana: -1 la anterior, 1 la siguiente
   onChangeWeek: (amount: number) => void;
   onSelectDay: (key: string) => void;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  disabled?: boolean;
 };
 
 // La flecha de cambiar de semana: un círculo que aparece y crece con el ratón encima (con un
@@ -29,9 +33,9 @@ function WeekArrow({ progress, direction }: { progress: Animated.Value; directio
           backgroundColor: progress.interpolate({
             inputRange: [0, 1, 2],
             outputRange: [
-              'rgba(255, 255, 255, 0)',
-              'rgba(255, 255, 255, 0.14)',
-              'rgba(255, 255, 255, 0.22)',
+              Glass.idle,
+              Glass.hover,
+              Glass.pressed,
             ],
             extrapolate: 'clamp',
           }),
@@ -62,26 +66,69 @@ function WeekArrow({ progress, direction }: { progress: Animated.Value; directio
   );
 }
 
+// La barra de semana de Tareas, Calendario y Reparto: píldora con flechas e intervalo de fechas
+export function WeekBar({
+  weekStart,
+  onChangeWeek,
+  canGoBack = true,
+  canGoForward = true,
+  disabled = false,
+}: {
+  weekStart: Date;
+  onChangeWeek: (amount: number) => void;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  disabled?: boolean;
+}) {
+  const prevEnabled = !disabled && canGoBack;
+  const nextEnabled = !disabled && canGoForward;
+  return (
+    <View style={styles.weekNav}>
+      <HoverPressable
+        // Sin rol, el lector de pantalla lee «Semana anterior» sin decir que es un botón (RNF-02,
+        // hallazgo 20)
+        accessibilityRole="button"
+        accessibilityLabel="Semana anterior"
+        disabled={!prevEnabled}
+        hitSlop={10}
+        onPress={() => onChangeWeek(-1)}
+        style={!prevEnabled ? styles.weekArrowDisabled : undefined}>
+        {({ progress }) => <WeekArrow progress={progress} direction={-1} />}
+      </HoverPressable>
+      <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
+      <HoverPressable
+        accessibilityRole="button"
+        accessibilityLabel="Semana siguiente"
+        disabled={!nextEnabled}
+        hitSlop={10}
+        onPress={() => onChangeWeek(1)}
+        style={!nextEnabled ? styles.weekArrowDisabled : undefined}>
+        {({ progress }) => <WeekArrow progress={progress} direction={1} />}
+      </HoverPressable>
+    </View>
+  );
+}
+
 // El selector de semana y de día que usan Tareas y la vista de la casa: las flechas con el
 // intervalo de fechas y, debajo, los siete días con su número
-export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }: Props) {
+export function WeekPicker({
+  weekStart,
+  selectedDay,
+  onChangeWeek,
+  onSelectDay,
+  canGoBack = true,
+  canGoForward = true,
+  disabled = false,
+}: Props) {
   return (
     <View style={styles.picker}>
-      <View style={styles.weekNav}>
-        <HoverPressable
-          accessibilityLabel="Semana anterior"
-          hitSlop={10}
-          onPress={() => onChangeWeek(-1)}>
-          {({ progress }) => <WeekArrow progress={progress} direction={-1} />}
-        </HoverPressable>
-        <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
-        <HoverPressable
-          accessibilityLabel="Semana siguiente"
-          hitSlop={10}
-          onPress={() => onChangeWeek(1)}>
-          {({ progress }) => <WeekArrow progress={progress} direction={1} />}
-        </HoverPressable>
-      </View>
+      <WeekBar
+        weekStart={weekStart}
+        onChangeWeek={onChangeWeek}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        disabled={disabled}
+      />
 
       <View style={styles.daysRow}>
         {DAY_LABELS.map((label, index) => {
@@ -96,7 +143,10 @@ export function WeekPicker({ weekStart, selectedDay, onChangeWeek, onSelectDay }
                 day: 'numeric',
                 month: 'long',
               })}
-              accessibilityState={{ selected: active }}
+              // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web ya
+              // no lee accessibilityState y el lector no sabría qué día se ve (RNF-02, hallazgo 13)
+              accessibilityRole="button"
+              aria-pressed={active}
               onPress={() => onSelectDay(key)}
               style={styles.dayColumn}>
               {({ progress }) => (
@@ -161,6 +211,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  weekArrowDisabled: { opacity: 0.35 },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dayColumn: { alignItems: 'center', gap: 10 },
   dayLabel: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: C.text },

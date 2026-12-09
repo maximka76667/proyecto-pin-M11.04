@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, MaxLength } from 'class-validator';
 import { IsRequiredText } from '../../common/validators/required-text.validator';
 
 export const NOMBRE_VACIO = 'El nombre no puede estar vacío';
@@ -14,6 +14,8 @@ const recortarNombre = ({ value }: { value: unknown }) => {
   return value;
 };
 
+// El correo no se cambia por aquí: va por POST /auth/change-email, que pide la contraseña y
+// confirma la dirección nueva con un enlace. Mandar `email` a esta ruta da 400
 export class UpdateUserDto {
   @IsOptional()
   @Transform(recortarNombre)

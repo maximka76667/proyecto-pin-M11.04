@@ -56,6 +56,7 @@ export class TasksController {
       dto.from_assignment_id,
       dto.to_assignment_id,
       userId,
+      dto.ignore_calendar === true,
     );
   }
 
