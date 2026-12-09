@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
   Platform,
@@ -21,6 +21,7 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { saveVerifier, takeVerifier } from '@/lib/auth-exchange';
 import {
   DAYS,
   HOUR_SECTIONS,
@@ -53,7 +54,10 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AvailabilityScreen() {
-  const { connected: googleCallback } = useLocalSearchParams<{ connected?: string }>();
+  const { connected: googleCallback, calendar_code: returnedCalendarCode } = useLocalSearchParams<{
+    connected?: string;
+    calendar_code?: string;
+  }>();
   const [day, setDay] = useState<Day>(() => DAYS[(new Date().getDay() + 6) % 7].key);
   // Lo último guardado en el servidor: de ahí se conservan las horas que la cuadrícula no enseña
   const [saved, setSaved] = useState<MyBlock[]>([]);
@@ -166,6 +170,31 @@ export default function AvailabilityScreen() {
     }
   }
 
+  // Guarda la conexión con la sesión de esta cuenta
+  const finishGoogle = useCallback(
+    async (calendarCode: string, nonce: string) => {
+      await api('POST', '/availability/google/complete', { calendar_code: calendarCode, nonce });
+      setGoogleConnected(true);
+      showToast('Google Calendar conectado.');
+    },
+    [showToast],
+  );
+
+  // Vuelta de Google en la web: termina la conexión con el nonce guardado al empezar
+  useEffect(() => {
+    if (!returnedCalendarCode) return;
+    void (async () => {
+      const nonce = await takeVerifier('calendar');
+      router.setParams({ calendar_code: undefined });
+      try {
+        if (!nonce) throw new Error('No se pudo conectar Google Calendar. Vuelve a intentarlo.');
+        await finishGoogle(returnedCalendarCode, nonce);
+      } catch (e) {
+        showToast(errorMessage(e), 'error');
+      }
+    })();
+  }, [returnedCalendarCode, finishGoogle, showToast]);
+
   async function connectGoogle() {
     setConnectingGoogle(true);
     try {
@@ -173,8 +202,12 @@ export default function AvailabilityScreen() {
         Platform.OS === 'web'
           ? '/availability/google/connect?platform=web'
           : '/availability/google/connect';
-      const { url } = await api('GET', connectPath);
+      // El nonce demuestra al volver que esta app empezó la conexión: el backend solo la guarda en
+      // la cuenta con la sesión abierta y con este nonce (POST /availability/google/complete)
+      const { url, nonce } = await api('GET', connectPath);
       if (Platform.OS === 'web') {
+        // La página vuelve a /availability?calendar_code=…: el efecto de arriba la termina
+        await saveVerifier('calendar', nonce);
         window.location.assign(url);
         return;
       }
@@ -183,10 +216,12 @@ export default function AvailabilityScreen() {
         'frontend://calendar/google-callback',
       );
       if (result.type !== 'success') return;
-      const status = await api('GET', '/availability/google/status');
-      setGoogleConnected(status.connected);
-      if (status.connected) showToast('Google Calendar conectado.');
-      else showToast('No se pudo conectar Google Calendar', 'error');
+      const calendarCode = new URL(result.url).searchParams.get('calendar_code');
+      if (!calendarCode) {
+        showToast('No se pudo conectar Google Calendar', 'error');
+        return;
+      }
+      await finishGoogle(calendarCode, nonce);
     } catch (e) {
       showToast(errorMessage(e), 'error');
     } finally {

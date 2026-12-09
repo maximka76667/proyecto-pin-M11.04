@@ -19,6 +19,7 @@ import * as Linking from 'expo-linking';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, setAuthToken } from '@/lib/api';
+import { exchangeCode, saveVerifier, takeVerifier } from '@/lib/auth-exchange';
 import {
   PASSWORD_HINT,
   PASSWORD_MESSAGES,
@@ -75,13 +76,7 @@ function validateAuthForm(
 
 export default function Auth() {
   const params = useLocalSearchParams<{
-    token?: string;
-    household_created?: string;
-    id?: string;
-    name?: string;
-    address?: string;
-    invite_code?: string;
-    household_setup_failed?: string;
+    code?: string;
     google_error?: string;
     expired?: string;
     reset?: string;
@@ -113,44 +108,66 @@ export default function Auth() {
     setVerificationPending(false);
   };
 
+  // Vuelta del enlace del correo (?code=…&verified=1) o de Google en la web (?code=…): la URL solo
+  // trae un código, que se canjea por la sesión con el verifier guardado al empezar. Sin verifier
+  // (enlace abierto en otro dispositivo) se queda en esta pantalla con el aviso de «verificado»
+  const code = params.code;
+  const fromEmail = Boolean(params.verified);
   useEffect(() => {
-    if (params.token) {
-      setAuthToken(params.token);
-      if (params.household_created === '1') {
-        router.replace({
-          pathname: '/household-created',
-          params: {
-            id: params.id,
-            name: params.name,
-            address: params.address,
-            inviteCode: params.invite_code,
-          },
-        });
-      } else {
-        router.replace(
-          params.verified
-            ? {
-                pathname: '/',
-                params: { verified: '1', householdSetupFailed: params.household_setup_failed },
-              }
-            : '/',
-        );
-      }
-    } else if (params.google_error) {
+    if (params.google_error) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacciona a un parámetro de la URL
       setError('No se pudo conectar con Google.');
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 'verified' solo se lee junto al token
-  }, [
-    params.google_error,
-    params.token,
-    params.household_created,
-    params.id,
-    params.name,
-    params.address,
-    params.invite_code,
-    params.household_setup_failed,
-  ]);
+    if (!code) return;
+    let cancelled = false;
+    void (async () => {
+      const verifier = await takeVerifier(fromEmail ? 'register' : 'google');
+      if (!verifier) {
+        if (!fromEmail && !cancelled) setError('No se pudo conectar con Google. Vuelve a intentarlo.');
+        router.setParams({ code: undefined });
+        return;
+      }
+      setLoading(true);
+      try {
+        const result = await exchangeCode(code, verifier);
+        if (cancelled) return;
+        setAuthToken(result.token);
+        const household = result.household;
+        if (household?.status === 'created') {
+          router.replace({
+            pathname: '/household-created',
+            params: {
+              id: household.apartment.id,
+              name: household.apartment.name,
+              address: household.apartment.address,
+              inviteCode: household.apartment.invite_code,
+            },
+          });
+        } else if (fromEmail) {
+          router.replace({
+            pathname: '/',
+            params: {
+              verified: '1',
+              ...(household?.status === 'failed' ? { householdSetupFailed: '1' } : {}),
+            },
+          });
+        } else {
+          router.replace('/');
+        }
+      } catch (e) {
+        if (cancelled) return;
+        // El email ya está confirmado aunque el canje falle (p. ej. caducado): basta con entrar
+        if (!fromEmail) setError(errorMessage(e));
+        router.setParams({ code: undefined });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [code, fromEmail, params.google_error]);
 
   const submit = async () => {
     const errors = validateAuthForm(mode, houseMode, {
@@ -183,6 +200,9 @@ export default function Auth() {
           : {}),
       });
       if (mode === 'register') {
+        // La respuesta es la misma tenga o no cuenta ese correo (no se revela cuáles existen).
+        // El verifier sirve para entrar directamente al pulsar el enlace en este dispositivo
+        if (typeof result?.verifier === 'string') await saveVerifier('register', result.verifier);
         setVerificationPending(true);
       } else {
         setAuthToken(result.token);
@@ -207,6 +227,8 @@ export default function Auth() {
         )}`,
       );
       if (Platform.OS === 'web') {
+        // La página se va a Google y vuelve a /auth?code=…: el efecto de arriba hace el canje
+        await saveVerifier('google', result.verifier);
         window.location.assign(result.url);
       } else {
         const browserResult = await WebBrowser.openAuthSessionAsync(result.url, callbackUri);
@@ -214,13 +236,13 @@ export default function Auth() {
           setError('La conexión con Google se ha cancelado.');
           return;
         }
-        const returnedUrl = new URL(browserResult.url);
-        const token = returnedUrl.searchParams.get('token');
-        if (!token) {
+        const returnedCode = new URL(browserResult.url).searchParams.get('code');
+        if (!returnedCode) {
           setError('Google no devolvió una sesión válida.');
           return;
         }
-        setAuthToken(token);
+        const session = await exchangeCode(returnedCode, result.verifier);
+        setAuthToken(session.token);
         router.replace('/');
       }
     } catch (e) {
