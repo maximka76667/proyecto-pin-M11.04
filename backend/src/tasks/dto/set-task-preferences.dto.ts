@@ -1,5 +1,7 @@
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
   IsEnum,
   IsNotEmpty,
@@ -14,6 +16,8 @@ export enum TaskPreferenceType {
   indifferent = 'indifferent',
   avoid = 'avoid',
 }
+
+const MAX_PREFERENCIAS = 100;
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +41,14 @@ export class SetTaskPreferencesDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty({ message: 'preferences array cannot be empty' })
+  // Una entrada por tarea: cada una es un upsert, así que sin tope ni duplicados una sola
+  // petición podía lanzar miles. 100 tareas sobra para una casa
+  @ArrayMaxSize(MAX_PREFERENCIAS, {
+    message: `preferences cannot have more than ${MAX_PREFERENCIAS} items`,
+  })
+  @ArrayUnique((p: TaskPreferenceItemDto) => p?.task_id, {
+    message: 'preferences cannot repeat a task_id',
+  })
   @ValidateNested({ each: true })
   @Type(() => TaskPreferenceItemDto)
   preferences?: TaskPreferenceItemDto[];

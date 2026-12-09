@@ -10,6 +10,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { tipoDeImagen } from '../users/avatar-image';
 import { PESO_MAXIMO_IMAGEN, ScannerService, TIPOS_DE_IMAGEN } from './scanner.service';
@@ -35,12 +36,16 @@ export class ScannerController {
   // Lee una foto de un ticket (multipart, campo "image") y devuelve los datos para
   // rellenar el formulario. No crea la transacción: eso lo hace el usuario al confirmar.
   // ?provider=gemini|openrouter fuerza un solo lector, sin respaldo automático.
-  // Cada lectura cuesta dinero (Gemini / OpenRouter): solo con sesión y 20 por hora por persona
+  // Cada lectura cuesta dinero (Gemini / OpenRouter): solo con sesión y 20 por hora por persona.
+  // AuthenticatedGuard da el 401 antes de que FileInterceptor lea la foto en memoria, y los
+  // límites de multer cortan los formularios con campos de sobra (la app solo manda "image")
   @Post('ticket')
-  @UseGuards(PasswordThrottlerGuard)
+  @UseGuards(PasswordThrottlerGuard, AuthenticatedGuard)
   @Throttle({ account: { limit: 20, ttl: UNA_HORA } })
   @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_IMAGEN, files: 1 } }),
+    FileInterceptor('image', {
+      limits: { fileSize: PESO_MAXIMO_IMAGEN, files: 1, fields: 5, fieldSize: 1024, parts: 6 },
+    }),
   )
   escanearTicket(
     @CurrentUser() _userId: string,

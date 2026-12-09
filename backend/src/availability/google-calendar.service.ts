@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { localEnd } from './availability.service';
+import { asegurarRangoDeCalendario } from './calendar-range';
 
 // PA-1703.05: lo que lee el usuario cuando Google falla al sincronizar (token caducado o
 // retirado, Google caído, tiempo agotado o sin red)
@@ -135,7 +136,7 @@ export class GoogleCalendarService {
   }
 
   async sync(userId: string, from: string, to: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) throw new BadRequestException('Invalid calendar date range');
+    asegurarRangoDeCalendario(from, to);
     const connection = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId } });
     if (!connection) return { blocks: [] };
     try {
@@ -247,7 +248,7 @@ export class GoogleCalendarService {
   }
 
   async getMyEvents(userId: string, from: string, to: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) throw new BadRequestException('Invalid calendar date range');
+    asegurarRangoDeCalendario(from, to);
     const connected = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId }, select: { user_id: true } });
     if (!connected) return { events: [] };
     const blocks = await this.prisma.googleBusyBlock.findMany({

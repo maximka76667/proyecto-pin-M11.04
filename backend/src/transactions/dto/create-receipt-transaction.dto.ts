@@ -8,10 +8,11 @@ import {
   IsOptional,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { TransactionCategory } from '@prisma/client';
 import { CATEGORIAS_DE_GASTO } from '../categorias';
 import { IsNotFutureDate } from './not-future-date.validator';
@@ -37,7 +38,13 @@ export class ReceiptItemDto {
   @Max(MAX_CANTIDAD)
   quantity: number;
 
+  // Acaba como concepto de cada gasto: mismo tope que el concepto de un gasto manual. El
+  // escáner ya corta los nombres a 100, esto frena a quien llame a la API directamente
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @Matches(/.*\S.*/)
+  @MaxLength(100)
   name: string;
 
   // Quién comparte este producto (puede incluir al que paga). Si viene vacío, el producto
