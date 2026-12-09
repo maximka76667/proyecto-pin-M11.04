@@ -660,6 +660,7 @@ export class TransactionsService {
           where: { id: fila.expense_id },
           data: { category: TransactionCategory.payment },
         });
+        await this.asegurarQueNoSobrepaga(tx, fila);
         return fila;
       });
     } catch (error) {
@@ -713,6 +714,30 @@ export class TransactionsService {
     // Evento de dominio: aviso al deudor de que su pago no ha llegado (UT1018)
     await this.events?.emitAsync(PAGO_RECHAZADO, new PagoRechazado(rechazado));
     return rechazado;
+  }
+
+  // Un aviso guarda el importe de la deuda del momento en que se hizo, pero el aviso no cuenta en
+  // el balance y la deuda puede bajar después (p. ej., un gasto nuevo que el acreedor debe al
+  // deudor). Si al confirmarlo el deudor pasa a tener saldo a favor o el acreedor a deber, el aviso
+  // ya no vale: 409 y se deshace la confirmación (va dentro de su transacción). Se mira el saldo
+  // de cada uno y no la pareja de getPagoMinimo, que puede cambiar de acreedor sin que nadie pague
+  // de más. B11 de la auditoría
+  private async asegurarQueNoSobrepaga(
+    tx: Prisma.TransactionClient,
+    pago: Pick<Transaction, 'apartment_id' | 'from_user_id' | 'to_user_id'>,
+  ) {
+    // Medio céntimo de margen por los decimales de coma flotante al sumar
+    const margen = 0.005;
+    const [deudor, acreedor] = await Promise.all([
+      this.balanceNeto(tx, pago.apartment_id, pago.from_user_id),
+      this.balanceNeto(tx, pago.apartment_id, pago.to_user_id),
+    ]);
+
+    if (deudor > margen || acreedor < -margen) {
+      throw new ConflictException(
+        'La deuda ha cambiado desde que se avisó del pago: recházalo y pide que vuelva a avisar con el importe actual',
+      );
+    }
   }
 
   private accionesDisponibles(
@@ -788,34 +813,41 @@ export class TransactionsService {
     deudores.forEach((t) => userIdsSet.add(t.to_user_id));
     const userIds = Array.from(userIdsSet);
 
-    const balancePromises = userIds.map(async (userId) => {
-      const ingresoAgg = await this.prisma.transaction.aggregate({
-        _sum: { amount: true },
-        where: {
-          apartment_id: apartmentId,
-          from_user_id: userId,
-          category: SOLO_CONFIRMADAS,
-        },
-      });
-
-      const gastoAgg = await this.prisma.transaction.aggregate({
-        _sum: { amount: true },
-        where: {
-          apartment_id: apartmentId,
-          to_user_id: userId,
-          category: SOLO_CONFIRMADAS,
-        },
-      });
-
-      const totalPagado = Number(ingresoAgg._sum.amount ?? 0);
-      const totalDebido = Number(gastoAgg._sum.amount ?? 0);
-
-      return {
-        userId,
-        balanceNeto: totalPagado - totalDebido,
-      };
-    });
+    const balancePromises = userIds.map(async (userId) => ({
+      userId,
+      balanceNeto: await this.balanceNeto(this.prisma, apartmentId, userId),
+    }));
 
     return Promise.all(balancePromises);
+  }
+
+  // Lo que ha pagado menos lo que debe, solo con lo confirmado: positivo, le deben; negativo, debe.
+  // Recibe el cliente para poder leerlo también dentro de una transacción
+  private async balanceNeto(
+    client: Pick<Prisma.TransactionClient, 'transaction'>,
+    apartmentId: string,
+    userId: string,
+  ): Promise<number> {
+    const ingresoAgg = await client.transaction.aggregate({
+      _sum: { amount: true },
+      where: {
+        apartment_id: apartmentId,
+        from_user_id: userId,
+        category: SOLO_CONFIRMADAS,
+      },
+    });
+
+    const gastoAgg = await client.transaction.aggregate({
+      _sum: { amount: true },
+      where: {
+        apartment_id: apartmentId,
+        to_user_id: userId,
+        category: SOLO_CONFIRMADAS,
+      },
+    });
+
+    const totalPagado = Number(ingresoAgg._sum.amount ?? 0);
+    const totalDebido = Number(gastoAgg._sum.amount ?? 0);
+    return totalPagado - totalDebido;
   }
 }

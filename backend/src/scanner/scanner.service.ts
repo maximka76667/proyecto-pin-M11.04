@@ -389,13 +389,48 @@ function normalizarTexto(valor: unknown): string | null {
   return limpio ? limpio.slice(0, 100) : null;
 }
 
-// Acepta "12.5", "12,50" o 12.5 y devuelve "12.50"; null si no es un importe válido
-// o supera MAX_PRECIO_UNIDAD (el usuario lo corrige al revisar)
+// Acepta "12.5", "12,50 €", "1.234,56", "1,234.56" o 12.5 y devuelve "12.50"; null si no es un
+// importe válido o supera MAX_PRECIO_UNIDAD (el usuario lo corrige al revisar)
 function normalizarImporte(valor: unknown): string | null {
-  if (typeof valor !== 'string' && typeof valor !== 'number') return null;
-  const numero = Number(String(valor).replace(',', '.').replace(/[^\d.]/g, ''));
+  let numero: number;
+  if (typeof valor === 'number') {
+    numero = valor;
+  } else if (typeof valor === 'string') {
+    numero = leerImporte(valor);
+  } else {
+    return null;
+  }
   if (!Number.isFinite(numero) || numero <= 0) return null;
   // Se compara ya redondeado: 99999.999 sería "100000.00"
   const importe = numero.toFixed(2);
   return Number(importe) > Number(MAX_PRECIO_UNIDAD) ? null : importe;
+}
+
+// Un signo (descuento: "-0.50", "0.50-", "−0,50"), unos paréntesis ("(0.50)") o un exponente
+// ("1e5") no son un precio: NaN, y el usuario lo completa al revisar. Antes se quitaban los
+// caracteres que no eran cifras y "-0.50" pasaba a "0.50" y "1e5" a "15.00"
+function leerImporte(texto: string): number {
+  if (/[-−+()]/.test(texto) || /\d\s*e\s*\d/i.test(texto)) return NaN;
+
+  // Solo cifras y separadores: fuera "€", "EUR" y espacios
+  const cifras = texto.replace(/[^\d.,]/g, '');
+  const ultimoPunto = cifras.lastIndexOf('.');
+  const ultimaComa = cifras.lastIndexOf(',');
+
+  if (ultimoPunto >= 0 && ultimaComa >= 0) {
+    // Con los dos, el último es el decimal y el otro separa miles: "1.234,56" y "1,234.56"
+    const decimal = ultimoPunto > ultimaComa ? '.' : ',';
+    const miles = decimal === '.' ? ',' : '.';
+    const partes = cifras.split(decimal);
+    if (partes.length !== 2) return NaN;
+    return Number(`${partes[0].split(miles).join('')}.${partes[1]}`);
+  }
+
+  const separador = ultimoPunto >= 0 ? '.' : ultimaComa >= 0 ? ',' : null;
+  if (!separador) return Number(cifras);
+  const partes = cifras.split(separador);
+  // Uno solo es el decimal ("12,50", "1.459" al litro); repetido solo puede separar miles
+  return partes.length === 2
+    ? Number(`${partes[0]}.${partes[1]}`)
+    : Number(partes.join(''));
 }

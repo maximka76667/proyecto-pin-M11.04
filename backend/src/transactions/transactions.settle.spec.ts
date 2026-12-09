@@ -404,10 +404,15 @@ describe('Saldar deudas con peticiones simultáneas', () => {
 
       expect(categoriaDe(base.filas, 'aviso-previo')).toBe(TransactionCategory.payment);
       expect(categoriaDe(base.gastos, LIQUIDACION)).toBe(TransactionCategory.payment);
-      // La escritura con condiciones va la primera; la liquidación se toca después
+      // La escritura con condiciones va la primera; la liquidación se toca después, y al final
+      // se lee el saldo del deudor y del acreedor (dos sumas cada uno) para no pagar de más (B11)
       expect(base.registro.filter((paso) => paso.startsWith('tx.'))).toEqual([
         'tx.update',
         'tx.expense.update',
+        'tx.aggregate',
+        'tx.aggregate',
+        'tx.aggregate',
+        'tx.aggregate',
       ]);
     });
 
