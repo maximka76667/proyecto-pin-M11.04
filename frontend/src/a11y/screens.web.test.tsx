@@ -748,14 +748,14 @@ const PANTALLAS: Pantalla[] = [
     Componente: RankingScreen,
     ruta: '/ranking',
     respuestas: { '/points/ranking': RANKING },
-    esperar: '45 puntos en total',
+    esperar: '45 puntos este mes',
   },
   {
     nombre: 'Ranking · mes anterior',
     Componente: RankingScreen,
     ruta: '/ranking',
     respuestas: { '/points/ranking': RANKING },
-    esperar: '45 puntos en total',
+    esperar: '45 puntos este mes',
     pasos: async () => {
       // No se muestran puntos acumulados de otros meses, solo los del mes elegido
       expect(screen.queryByText(/98/)).toBeNull();

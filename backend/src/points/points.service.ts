@@ -7,13 +7,16 @@ import {
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
+import { fechaEnCasa } from '../common/app-time-zone';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// "YYYY-MM" en UTC: el mes en el que se ganan los puntos
+// "YYYY-MM" en la zona horaria de la casa (España por defecto): el mes en el que se ganan los
+// puntos. Antes era UTC, y lo ganado entre las 00:00 y las 02:00 del día 1 contaba para el mes
+// anterior, mientras la app ya enseñaba el nuevo (F5)
 export function monthKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  return fechaEnCasa(date).slice(0, 7);
 }
 
 @Injectable()

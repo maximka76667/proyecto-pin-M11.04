@@ -48,8 +48,14 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
-  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx)
-  const { token: urlToken } = useGlobalSearchParams<{ token?: string }>();
+  // Código que trae la URL al volver del enlace de verificación o de Google, o el error de Google
+  // (los gestiona auth.tsx). Antes se leía `token`, que el backend ya no manda: con una sesión
+  // iniciada se saltaba a Inicio y el código se perdía (F1)
+  const { code: urlCode, google_error: urlGoogleError } = useGlobalSearchParams<{
+    code?: string;
+    google_error?: string;
+  }>();
+  const urlAuthReturn = urlCode || urlGoogleError;
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
@@ -68,10 +74,10 @@ export default function RootLayout() {
     let active = true;
     // Las reglas de a dónde redirigir están en lib/navigation.ts (UT1698)
 
-    // Llega una sesión nueva por la URL: auth.tsx la guarda y decide a dónde ir. Si aquí se
+    // Llega una sesión nueva por la URL: auth.tsx canjea el código y decide a dónde ir. Si aquí se
     // comprobara la sesión que ya había en el navegador (otra cuenta), se saltaría a Inicio con
-    // esa cuenta antes de leer el token, y la nueva no vería ni su hogar ni el tutorial (UT1148)
-    if (pathname === '/auth' && urlToken) {
+    // esa cuenta antes de canjearlo, y la nueva no vería ni su hogar ni el tutorial (UT1148)
+    if (pathname === '/auth' && urlAuthReturn) {
       void Promise.resolve().then(() => {
         if (active) setRouteChecked(true);
       });
@@ -137,7 +143,7 @@ export default function RootLayout() {
     };
     // routeChecked solo sirve para no decidir dos veces con el usuario guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, tokenLoaded, urlToken]);
+  }, [pathname, tokenLoaded, urlAuthReturn]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar

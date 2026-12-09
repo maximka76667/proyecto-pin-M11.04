@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -293,6 +293,10 @@ export default function Welcome() {
   // detrás; si no, se espera a /auth/me como siempre
   const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
   const [checked, setChecked] = useState(() => knownHomeUser() !== null);
+  // Sin conexión o con el servidor caído, Inicio se quedaba en blanco (F3): ahora enseña el error
+  // con «Reintentar», que sube retryKey para volver a pedir /auth/me
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -301,7 +305,8 @@ export default function Welcome() {
         return;
       }
       let active = true;
-      void getCurrentUser()
+      // Tras pulsar «Reintentar» se pide siempre al servidor, sin la respuesta guardada
+      void getCurrentUser({ fresh: retryKey > 0 })
         .then((currentUser) => {
           if (!active) return;
           // Tutorial de bienvenida (UT1148). Misma regla que el layout, antes que la del hogar
@@ -317,6 +322,7 @@ export default function Welcome() {
             return;
           }
           setUser(currentUser);
+          setLoadError('');
           // Con hogar y sin terminar el tutorial: toca el recorrido por la barra
           if (isTutorialPending(currentUser)) startTour();
         })
@@ -325,7 +331,8 @@ export default function Welcome() {
             router.replace('/auth' as Href);
             return;
           }
-          if (active) setUser(null);
+          // Si ya se veía Inicio con el usuario guardado, se sigue viendo; si no, sale el error
+          if (active) setLoadError(errorMessage(error));
         })
         .finally(() => {
           if (active) setChecked(true);
@@ -333,7 +340,7 @@ export default function Welcome() {
       return () => {
         active = false;
       };
-    }, [householdSetupFailed, inviteCode, verified]),
+    }, [householdSetupFailed, inviteCode, verified, retryKey]),
   );
 
   if (!checked) {
@@ -354,6 +361,26 @@ export default function Welcome() {
         userId={user.id}
         apartmentId={user.user_apartments[0].apartment_id || APARTMENT_ID}
       />
+    );
+  }
+  if (loadError) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" />
+        <View style={[styles.loading, styles.loadError]}>
+          <Text style={styles.errorText}>{loadError}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoadError('');
+              setChecked(false);
+              setRetryKey((key) => key + 1);
+            }}
+            style={styles.loadErrorRetry}>
+            <Text style={styles.retryText}>Reintentar</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
   return null;
@@ -421,17 +448,29 @@ function Home({
   // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
   // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
   // para que no parpadee (PA-1700.05 y PA-1700.07)
+  //
+  // Respuestas viejas (F3): solo cuenta la última carga, y una carga que empezó antes de un cambio
+  // hecho aquí (quitar un aviso, publicar o borrar una nota) no lo pisa al llegar. Cada cambio
+  // sube su contador de cambios
+  const notificationsLoadSeq = useRef(0);
+  const notificationsChanges = useRef(0);
+  const notesLoadSeq = useRef(0);
+  const notesChanges = useRef(0);
+
   const loadNotifications = useCallback(
     async (showSpinner = false) => {
+      const seq = ++notificationsLoadSeq.current;
+      const changes = notificationsChanges.current;
       setNotificationsError('');
       if (showSpinner) setNotificationsLoading(true);
       try {
         const items = await fetchNotifications(apartmentId);
+        if (seq !== notificationsLoadSeq.current || changes !== notificationsChanges.current) return;
         setNotifications((items ?? []).filter((item) => !item.is_read));
       } catch (error) {
-        setNotificationsError(errorMessage(error));
+        if (seq === notificationsLoadSeq.current) setNotificationsError(errorMessage(error));
       } finally {
-        setNotificationsLoading(false);
+        if (seq === notificationsLoadSeq.current) setNotificationsLoading(false);
       }
     },
     [apartmentId],
@@ -439,15 +478,18 @@ function Home({
 
   const loadNotes = useCallback(
     async (showSpinner = false) => {
+      const seq = ++notesLoadSeq.current;
+      const changes = notesChanges.current;
       setNotesError('');
       if (showSpinner) setNotesLoading(true);
       try {
         const items = await fetchApartmentNotes(apartmentId);
+        if (seq !== notesLoadSeq.current || changes !== notesChanges.current) return;
         setNotes(sortNotesByDateDesc(items ?? []));
       } catch (error) {
-        setNotesError(errorMessage(error));
+        if (seq === notesLoadSeq.current) setNotesError(errorMessage(error));
       } finally {
-        setNotesLoading(false);
+        if (seq === notesLoadSeq.current) setNotesLoading(false);
       }
     },
     [apartmentId],
@@ -510,6 +552,7 @@ function Home({
 
   const handleRemoveNotification = useCallback(
     async (item: AppNotification) => {
+      notificationsChanges.current += 1;
       setNotifications((prev) => prev.filter((n) => n.id !== item.id));
       try {
         await markNotificationRead(item.id);
@@ -645,6 +688,7 @@ function Home({
       const created = await createApartmentNote(apartmentId, trimmed);
       saveNoteVisualPref(created.id, { themeIndex: selectedThemeIndex, icon: selectedIcon });
       setVisualPrefs(readNoteVisualPrefs());
+      notesChanges.current += 1;
       setNotes((current) => sortNotesByDateDesc([created, ...current]));
       setNotesDeckOffset(0);
       setNoteContent('');
@@ -665,6 +709,7 @@ function Home({
     const target = noteToDelete;
     const before = notes;
     setDeletingNote(true);
+    notesChanges.current += 1;
     setNotes((current) => current.filter((item) => item.id !== target.id));
     setNotesDeckOffset(0);
     setNoteToDelete(null);
@@ -2234,6 +2279,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.background,
   },
+  loadError: { gap: 8, paddingHorizontal: 24 },
+  loadErrorRetry: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 12 },
   container: {
     flexGrow: 1,
     width: '100%',

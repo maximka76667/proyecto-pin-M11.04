@@ -20,6 +20,7 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { defaultExpenseIcon, type ExpenseIconName } from '@/lib/expense-icons';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
+import { dateKey } from '@/lib/week';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
 const FONT = 'Aspekta';
@@ -71,8 +72,10 @@ export const EXPENSE_ICON_OPTIONS: readonly IconOption[] = [
   { icon: 'dots-horizontal', label: 'Otro' },
 ];
 
+// La fecha local del móvil: con toISOString (UTC), entre las 00:00 y las 02:00 en España «hoy»
+// era ayer y la fecha de hoy se rechazaba como futura (F11)
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return dateKey(new Date());
 }
 
 export function TransactionForm({

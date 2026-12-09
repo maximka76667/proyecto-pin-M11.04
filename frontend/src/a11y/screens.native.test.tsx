@@ -234,7 +234,7 @@ const PANTALLAS: Pantalla[] = [
     Componente: RankingScreen,
     ruta: '/ranking',
     respuestas: { '/points/ranking': RANKING },
-    esperar: '45 puntos en total',
+    esperar: '45 puntos este mes',
   },
   {
     nombre: 'Tareas de la casa',

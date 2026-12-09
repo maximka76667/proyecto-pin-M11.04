@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { ToastTone } from '@/components/toast';
+import { setCurrentSessionIds, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage } from '@/lib/api';
 
 // La casa del usuario tal como la devuelve GET /apartments (UT1017). members_count cuenta
@@ -50,6 +51,8 @@ export function useHouseholdActions({ onNotice }: Options) {
     void api('POST', `/apartments/${encodeURIComponent(household.id)}/leave`)
       .then(() => {
         setConfirmLeave(false);
+        // Sin esperar al siguiente /auth/me: las pantallas dejan de usar el id de la casa (F7)
+        setCurrentSessionIds(USER_ID);
         // Una persona solo vive en un piso: sin casa no queda nada que hacer en las pestañas.
         // Va directo a crear un hogar o unirse a otro, que no enseña la barra de abajo
         router.replace({ pathname: '/household', params: { left: household.name } });

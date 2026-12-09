@@ -15,6 +15,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
 import { Apartment, api, errorMessage } from '@/lib/api';
+import {
+  HOUSEHOLD_NAME_MESSAGE,
+  isValidHouseholdName,
+  normalizeHouseholdName,
+} from '@/lib/household-name';
 import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
@@ -54,12 +59,16 @@ export default function Household() {
       setError('Completa el nombre y la dirección del hogar.');
       return;
     }
+    if (!isValidHouseholdName(householdName)) {
+      setError(HOUSEHOLD_NAME_MESSAGE);
+      return;
+    }
 
     setLoading(true);
     setError('');
     try {
       const apartment: Apartment = await api('POST', '/apartments', {
-        name: householdName.trim().replace(/\s+/g, ''),
+        name: normalizeHouseholdName(householdName),
         address: address.trim(),
       });
       router.replace({

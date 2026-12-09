@@ -40,6 +40,27 @@ export async function saveVerifier(kind: VerifierKind, verifier: string) {
   }
 }
 
+// Lee el verifier sin borrarlo. Al volver del correo o de Google se borra solo después de un canje
+// correcto (clearVerifier): si el canje falla (sin conexión, código caducado), se puede reintentar
+// abriendo otra vez el enlace (F2)
+export async function readVerifier(kind: VerifierKind) {
+  try {
+    if (isWeb) return webStorage(kind)?.getItem(KEYS[kind]) ?? null;
+    return await SecureStore.getItemAsync(KEYS[kind], nativeOptions);
+  } catch {
+    return null;
+  }
+}
+
+export async function clearVerifier(kind: VerifierKind) {
+  try {
+    if (isWeb) webStorage(kind)?.removeItem(KEYS[kind]);
+    else await SecureStore.deleteItemAsync(KEYS[kind], nativeOptions);
+  } catch {
+    // Si no se puede borrar, el siguiente registro o login lo sobrescribe
+  }
+}
+
 // Lee el verifier y lo borra: cada uno sirve para un solo canje
 export async function takeVerifier(kind: VerifierKind) {
   try {

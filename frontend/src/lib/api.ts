@@ -129,6 +129,12 @@ export function setAuthToken(token: string | null) {
 export function hasAuthToken() {
   return Boolean(authToken);
 }
+
+// El token de la sesión actual, para las peticiones que tienen que salir con él después de
+// borrarlo (cerrar sesión: lib/session.ts y lib/push.ts)
+export function getAuthToken() {
+  return authToken;
+}
 setSessionCheck(hasAuthToken);
 
 // Clave de /auth/me en la caché (lib/query-cache.ts)
@@ -233,9 +239,16 @@ function handleSessionExpired() {
   router.replace({ pathname: '/auth', params: { expired: '1' } } as Href);
 }
 
-// Sends the request and throws an Error with the backend message if it fails
-export async function api(method: string, path: string, body?: object) {
-  const sentToken = authToken;
+// Sends the request and throws an Error with the backend message if it fails.
+// options.token manda la petición con ese token en vez del actual (null: sin token). Lo usa el
+// cierre de sesión, que borra el token local antes de que salgan sus últimas peticiones
+export async function api(
+  method: string,
+  path: string,
+  body?: object,
+  options?: { token: string | null },
+) {
+  const sentToken = options ? options.token : authToken;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
@@ -324,14 +337,38 @@ async function getUploadBlob(upload: UploadFile): Promise<Blob> {
   return new ExpoFile(upload.uri);
 }
 
-async function readResponse(response: Response) {
+// Lo que se enseña cuando la respuesta no es de la API (p. ej. la página HTML de error de un proxy
+// o de Vercel con un 502): antes response.json() fallaba con un SyntaxError incomprensible (F6)
+export const UNEXPECTED_RESPONSE_ERROR = 'El servidor no ha respondido bien. Inténtalo de nuevo';
+
+// Devuelve el JSON tal cual (any, como response.json()): cada llamada lo tipa con lo que espera
+async function readResponse(response: Response): Promise<any> {
   // 204 No Content (p. ej. POST /push/tokens): no hay cuerpo que leer
   if (response.status === 204) return null;
-  const data = await response.json();
+  const contentType = response.headers.get('content-type') ?? '';
+  let data: { message?: unknown } | null = null;
+  let emptyBody = false;
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  } else {
+    // Un handler que no devuelve nada responde sin cuerpo: eso sí es una respuesta correcta
+    emptyBody = (await response.text().catch(() => '')).trim() === '';
+  }
+  if (response.ok && emptyBody) return null;
   if (!response.ok) {
-    const message = Array.isArray(data.message) ? data.message.join('\n') : data.message;
+    const raw = data?.message;
+    const message = Array.isArray(raw)
+      ? raw.join('\n')
+      : typeof raw === 'string' && raw
+        ? raw
+        : UNEXPECTED_RESPONSE_ERROR;
     throw new ApiError(message, response.status);
   }
+  if (data === null) throw new ApiError(UNEXPECTED_RESPONSE_ERROR, response.status);
   return data;
 }
 

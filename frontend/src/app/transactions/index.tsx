@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -163,6 +163,10 @@ export default function Transactions() {
     void expenses.reload();
   };
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
+  // Un doble toque en «Sí, eliminar» mandaba dos DELETE: el segundo fallaba y salía un error
+  // después del aviso de éxito (F14). El ref corta el segundo toque antes de que se pinte el estado
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
   const noticeText = notice ? notices[notice] : undefined;
   // El «+» de añadir gasto, el mismo círculo de cristal que el de Inicio: con el ratón encima o al
   // pulsarlo pasa a lima
@@ -192,7 +196,9 @@ export default function Transactions() {
   };
 
   const deleteTransaction = async () => {
-    if (!transactionToDelete) return;
+    if (!transactionToDelete || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
     try {
       const { kind, id, version } = transactionToDelete;
       await api(
@@ -205,6 +211,9 @@ export default function Transactions() {
       reloadAfterChange();
     } catch (e) {
       toast.show(errorMessage(e), 'error');
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
   };
 
@@ -447,8 +456,11 @@ export default function Transactions() {
         message="¿Quieres eliminar este gasto?"
         confirmLabel="Sí, eliminar"
         icon="trash-can-outline"
-        onCancel={() => setTransactionToDelete(null)}
+        onCancel={() => {
+          if (!deletingRef.current) setTransactionToDelete(null);
+        }}
         onConfirm={() => void deleteTransaction()}
+        loading={deleting}
       />
       <Toast
         visible={toast.visible || Boolean(noticeText)}

@@ -18,8 +18,19 @@ import * as Linking from 'expo-linking';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { api, errorMessage, setAuthToken } from '@/lib/api';
-import { exchangeCode, saveVerifier, takeVerifier } from '@/lib/auth-exchange';
+import { api, errorMessage, hasAuthToken, setAuthToken } from '@/lib/api';
+import {
+  clearVerifier,
+  exchangeCode,
+  readVerifier,
+  saveVerifier,
+} from '@/lib/auth-exchange';
+import { reiniciarPush } from '@/lib/push';
+import {
+  HOUSEHOLD_NAME_MESSAGE,
+  isValidHouseholdName,
+  normalizeHouseholdName,
+} from '@/lib/household-name';
 import {
   PASSWORD_HINT,
   PASSWORD_MESSAGES,
@@ -63,8 +74,8 @@ function validateAuthForm(
   if (passwordError) errors.password = passwordError;
   if (mode === 'register' && houseMode === 'create') {
     if (!values.householdName.trim()) errors.householdName = PASSWORD_MESSAGES.required;
-    else if (!/^[A-Za-z0-9]{3,50}$/.test(values.householdName.trim().replace(/\s+/g, ''))) {
-      errors.householdName = 'Usa entre 3 y 50 letras o números.';
+    else if (!isValidHouseholdName(values.householdName)) {
+      errors.householdName = HOUSEHOLD_NAME_MESSAGE;
     }
     if (!values.address.trim()) errors.address = PASSWORD_MESSAGES.required;
   }
@@ -122,7 +133,8 @@ export default function Auth() {
     if (!code) return;
     let cancelled = false;
     void (async () => {
-      const verifier = await takeVerifier(fromEmail ? 'register' : 'google');
+      const kind = fromEmail ? 'register' : 'google';
+      const verifier = await readVerifier(kind);
       if (!verifier) {
         if (!fromEmail && !cancelled) setError('No se pudo conectar con Google. Vuelve a intentarlo.');
         router.setParams({ code: undefined });
@@ -132,6 +144,10 @@ export default function Auth() {
       try {
         const result = await exchangeCode(code, verifier);
         if (cancelled) return;
+        void clearVerifier(kind);
+        // Ya había otra sesión en este dispositivo (el layout deja llegar aquí el código aunque la
+        // haya, F1): el push se vuelve a registrar y pasa a la cuenta nueva
+        if (hasAuthToken()) reiniciarPush();
         setAuthToken(result.token);
         const household = result.household;
         if (household?.status === 'created') {
@@ -192,7 +208,7 @@ export default function Auth() {
               household_mode: houseMode,
               ...(houseMode === 'create'
                 ? {
-                    household_name: householdName.trim().replace(/\s+/g, ''),
+                    household_name: normalizeHouseholdName(householdName),
                     household_address: address.trim(),
                   }
                 : { invite_code: inviteCode.trim() }),
@@ -388,7 +404,7 @@ export default function Auth() {
                 <>
                   <AuthInput
                     label="Nombre de tu JOM"
-                    placeholder="p. ej. PisoValencia"
+                    placeholder="p. ej. Piso Valencia"
                     value={householdName}
                     onChangeText={edit('householdName', setHouseholdName)}
                     error={fieldErrors.householdName}

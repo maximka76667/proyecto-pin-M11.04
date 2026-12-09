@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
@@ -7,6 +8,11 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import {
+  NOMBRE_DE_CASA,
+  NOMBRE_DE_CASA_MENSAJE,
+  normalizarNombreDeCasa,
+} from '../../apartments/dto/apartment-name';
 import { MaxBytes } from '../../common/validators/max-bytes.validator';
 import {
   PASSWORD_MAX_BYTES,
@@ -38,8 +44,9 @@ export class RegisterDto {
   household_mode?: 'create' | 'join';
 
   @IsOptional()
+  @Transform(normalizarNombreDeCasa)
   @IsString()
-  @Matches(/^[A-Za-z0-9]{3,50}$/)
+  @Matches(NOMBRE_DE_CASA, { message: NOMBRE_DE_CASA_MENSAJE })
   household_name?: string;
 
   @IsOptional()

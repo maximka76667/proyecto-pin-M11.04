@@ -30,11 +30,28 @@ export function scanTicket(
   });
 }
 
+// Dos 429 distintos (F16). El del proveedor (Gemini sin cuota) lleva este mensaje del backend
+// (scanner.service.ts) y sí merece probar el lector de reserva. El otro es el límite de lecturas
+// por persona (20 por hora, scanner.controller.ts): OpenRouter daría el mismo 429, así que se
+// avisa sin reintentar
+const PROVIDER_LIMIT_MESSAGE = 'Ticket scanner limit reached, try again later';
+export const SCANNER_RATE_LIMITED =
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.';
+
+function isAccountLimit(error: unknown) {
+  return (
+    error instanceof ApiError && error.status === 429 && error.message !== PROVIDER_LIMIT_MESSAGE
+  );
+}
+
 // The backup only makes sense when the reader is down or overloaded. A 400 means the photo is
 // not a readable ticket, and another reader would say the same
 function canTryBackup(error: unknown) {
   if (error instanceof ConnectionError) return true;
-  return error instanceof ApiError && (error.status === 429 || error.status >= 500);
+  return (
+    error instanceof ApiError &&
+    ((error.status === 429 && !isAccountLimit(error)) || error.status >= 500)
+  );
 }
 
 // Reads the ticket with Gemini and, if that fails, with the backup reader. The app runs both
@@ -47,6 +64,7 @@ export async function scanTicketWithFallback(
   try {
     return await scanTicket(asset, 'gemini');
   } catch (error) {
+    if (isAccountLimit(error)) throw new Error(SCANNER_RATE_LIMITED);
     if (!canTryBackup(error)) throw error;
   }
 
@@ -56,6 +74,7 @@ export async function scanTicketWithFallback(
   } catch (error) {
     // The backup did read the photo but found no ticket: that message is more useful
     if (error instanceof ApiError && error.status === 400) throw error;
+    if (isAccountLimit(error)) throw new Error(SCANNER_RATE_LIMITED);
     throw new Error(SCANNER_UNAVAILABLE);
   }
 }

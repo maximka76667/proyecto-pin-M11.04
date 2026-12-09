@@ -186,7 +186,8 @@ export default function RankingScreen() {
                 const isRight = index % 2 === 0;
                 const cardColor = RankingColors[index % RankingColors.length];
                 const displayName = row.isCurrentUser ? `Yo · ${row.full_name}` : row.full_name;
-                const pointsText = `${row.points} ${row.points === 1 ? 'punto' : 'puntos'} en total`;
+                // Son los puntos del mes elegido arriba, no los de siempre: antes decía «en total» (F5)
+                const pointsText = `${row.points} ${row.points === 1 ? 'punto' : 'puntos'} ${isCurrentMonth ? 'este mes' : 'ese mes'}`;
 
                 return (
                   <View

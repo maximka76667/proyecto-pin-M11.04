@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -161,15 +161,23 @@ export function SettleUpCard({
   } | null>(null);
   const [dialogoVisible, setDialogoVisible] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Sube cuando una acción falla, para recargar la lista (F12): si el backend responde 409 «El
+  // balance ha cambiado» o 404, la tarjeta seguía con el importe viejo y reintentar daba el mismo
+  // error. El mensaje se guarda aparte porque una carga correcta borra el error
+  const [reloadKey, setReloadKey] = useState(0);
+  const errorTrasRecargar = useRef('');
   const toast = useToast();
 
   useEffect(() => {
+    // Una respuesta que llega después de cambiar de casa o de recargar otra vez no pisa la nueva
+    let activo = true;
     const loadDeudas = async () => {
       try {
         const data: Deuda[] = await api(
           'GET',
           `/transactions/${encodeURIComponent(apartmentId)}/settle-up`,
         );
+        if (!activo) return;
         // Solo se muestran los pagos que afectan a la cuenta de quien está usando la app.
         const personales = data.filter((deuda) => deuda.rol !== 'ajeno');
         setDeudas(personales);
@@ -185,18 +193,24 @@ export function SettleUpCard({
               ? debtKey(accionables[0])
               : null,
         );
-        setError('');
+        setError(errorTrasRecargar.current);
+        errorTrasRecargar.current = '';
       } catch (e) {
+        if (!activo) return;
         // sin lista no se puede dar por hecho que las cuentas estén saldadas
+        errorTrasRecargar.current = '';
         setDeudas(null);
         setError(errorMessage(e));
       } finally {
-        setLoading(false);
+        if (activo) setLoading(false);
       }
     };
 
-    loadDeudas();
-  }, [apartmentId, paymentId, refreshKey]);
+    void loadDeudas();
+    return () => {
+      activo = false;
+    };
+  }, [apartmentId, paymentId, refreshKey, reloadKey]);
 
   const listaDeudas = deudas ?? [];
   const selected = listaDeudas.find((deuda) => debtKey(deuda) === selectedKey) ?? null;
@@ -226,7 +240,10 @@ export function SettleUpCard({
       onSettled();
     } catch (e) {
       setDialogoVisible(false);
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      setError(message);
+      errorTrasRecargar.current = message;
+      setReloadKey((key) => key + 1);
     } finally {
       setEnviando(false);
     }

@@ -80,7 +80,7 @@ describe('Creación de apartamentos', () => {
       .expect(400);
 
     expect(response.body.message).toContain(
-      'El nombre debe tener entre 3 y 50 caracteres y solo contener letras y números',
+      'El nombre debe tener entre 3 y 50 caracteres y solo contener letras y números (con espacios entre palabras)',
     );
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();

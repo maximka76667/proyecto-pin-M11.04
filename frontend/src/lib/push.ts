@@ -5,7 +5,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { api, onSessionExpired } from '@/lib/api';
+import { api, getAuthToken, onSessionExpired } from '@/lib/api';
 import { destination, type NotificationType } from '@/lib/notifications';
 
 // Notificaciones push: los mismos avisos del panel (UT1018 y UT1019) llegan al móvil aunque la
@@ -31,57 +31,98 @@ Notifications.setNotificationHandler({
 // El token que se ha registrado en esta sesión, para quitarlo al cerrarla
 let tokenRegistrado: string | null = null;
 // Se intenta una vez por sesión: si el usuario no da permiso, no se le vuelve a pedir en cada
-// pantalla
+// pantalla. Un fallo de red sí lo vuelve a dejar a false, para reintentarlo en el siguiente
+// /auth/me (el layout llama a registrarPush cada vez que lo recibe)
 let intentado = false;
+// Cambia al cerrar o caducar la sesión. Un registro que empezó en una sesión anterior no se
+// apunta como de la sesión nueva
+let sesion = 0;
+// El registro en marcha (pidiendo permiso, el token a Expo o en el POST): al cerrar sesión se
+// espera a que acabe, para quitar el token si llegó a registrarse a nombre de la cuenta que sale
+let registroEnCurso: Promise<string | null> | null = null;
+
+// Pide permiso y el token a Expo y lo manda al backend con el token de la sesión en la que
+// empezó. Devuelve el token push registrado, o null si no se ha registrado
+async function registrar(miSesion: number, sessionToken: string | null): Promise<string | null> {
+  // En Android 13 o superior no sale la petición de permiso hasta que existe un canal
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Avisos',
+      importance: AndroidImportance.HIGH,
+    });
+  }
+
+  let { granted } = await Notifications.getPermissionsAsync();
+  if (!granted) ({ granted } = await Notifications.requestPermissionsAsync());
+  if (!granted) {
+    console.warn('Notificaciones push desactivadas: el usuario no ha dado permiso');
+    return null;
+  }
+
+  // Lo escribe `eas init` en app.json (extra.eas.projectId)
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  if (!projectId) {
+    console.warn('Notificaciones push desactivadas: falta el projectId de EAS en app.json');
+    return null;
+  }
+
+  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+  // La sesión se ha cerrado mientras se pedía el permiso o el token: no se registra nada
+  if (sesion !== miSesion || !sessionToken) return null;
+  await api('POST', '/push/tokens', { token }, { token: sessionToken });
+  return token;
+}
 
 // Se llama con la sesión ya comprobada, al abrir la app o justo después de iniciar sesión.
 // Nunca falla: sin permiso, sin conexión o en un simulador, la app sigue igual con los avisos
 // dentro de ella
-export async function registrarPush() {
-  if (EXPO_GO_ANDROID || !Device.isDevice || intentado) return;
+export function registrarPush(): Promise<void> {
+  if (EXPO_GO_ANDROID || !Device.isDevice || intentado) return Promise.resolve();
   intentado = true;
-  try {
-    // En Android 13 o superior no sale la petición de permiso hasta que existe un canal
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'Avisos',
-        importance: AndroidImportance.HIGH,
-      });
-    }
-
-    let { granted } = await Notifications.getPermissionsAsync();
-    if (!granted) ({ granted } = await Notifications.requestPermissionsAsync());
-    if (!granted) {
-      console.warn('Notificaciones push desactivadas: el usuario no ha dado permiso');
-      return;
-    }
-
-    // Lo escribe `eas init` en app.json (extra.eas.projectId)
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-    if (!projectId) {
-      console.warn('Notificaciones push desactivadas: falta el projectId de EAS en app.json');
-      return;
-    }
-
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await api('POST', '/push/tokens', { token });
-    tokenRegistrado = token;
-  } catch (error) {
-    // Sin push: los avisos siguen llegando al panel de la app
-    const motivo = error instanceof Error ? error.message : String(error);
-    console.warn(`No se han podido activar las notificaciones push: ${motivo}`);
-  }
+  const miSesion = sesion;
+  const registro = registrar(miSesion, getAuthToken()).then(
+    (token) => {
+      if (sesion === miSesion) tokenRegistrado = token;
+      return token;
+    },
+    (error: unknown) => {
+      // Sin push por ahora: los avisos siguen llegando al panel de la app. Sin conexión al abrir
+      // la app, el siguiente /auth/me lo vuelve a intentar
+      if (sesion === miSesion) intentado = false;
+      const motivo = error instanceof Error ? error.message : String(error);
+      console.warn(`No se han podido activar las notificaciones push: ${motivo}`);
+      return null;
+    },
+  );
+  registroEnCurso = registro;
+  void registro.then(() => {
+    if (registroEnCurso === registro) registroEnCurso = null;
+  });
+  return registro.then(() => undefined);
 }
 
-// Al cerrar sesión: este móvil deja de recibir las notificaciones de la cuenta. Se llama antes
-// de borrar el token de sesión, porque api() lo lee al construir la petición. No se espera la
-// respuesta y se ignora cualquier error, igual que con POST /auth/logout
-export function quitarPush() {
-  const token = tokenRegistrado;
+// Olvida el registro de esta sesión sin llamar al backend. Devuelve el registro que estaba en
+// marcha, si había uno
+function olvidarSesion() {
+  const pendiente = registroEnCurso;
   tokenRegistrado = null;
   intentado = false;
-  if (!token) return;
-  void api('DELETE', '/push/tokens', { token }).catch(() => undefined);
+  registroEnCurso = null;
+  sesion += 1;
+  return pendiente;
+}
+
+// Al cerrar sesión: este móvil deja de recibir las notificaciones de la cuenta. sessionToken es el
+// de la sesión que se cierra (lib/session.ts lo lee antes de borrarlo). La promesa acaba cuando
+// el backend ha quitado el token, o ha fallado (nunca rechaza): POST /auth/logout se manda
+// después, porque DELETE /push/tokens necesita la sesión viva
+export async function quitarPush(sessionToken: string | null) {
+  let token = tokenRegistrado;
+  const pendiente = olvidarSesion();
+  // Si el POST de registro estaba en vuelo, el token puede quedar a nombre de esta cuenta
+  if (!token && pendiente) token = await pendiente;
+  if (!token || !sessionToken) return;
+  await api('DELETE', '/push/tokens', { token }, { token: sessionToken }).catch(() => undefined);
 }
 
 // Olvida el registro de esta sesión sin llamar al backend, para que el siguiente inicio de sesión
@@ -90,8 +131,7 @@ export function quitarPush() {
 // y este móvil no recibiría avisos hasta cerrar la app del todo. Con la sesión ya muerta no se
 // puede mandar el DELETE: si entra otra cuenta, el registro le pasa el token a ella
 export function reiniciarPush() {
-  tokenRegistrado = null;
-  intentado = false;
+  olvidarSesion();
 }
 onSessionExpired(reiniciarPush);
 

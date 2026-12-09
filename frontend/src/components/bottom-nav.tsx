@@ -86,9 +86,9 @@ export function BottomNav() {
         if (!active) return;
         setHasHousehold(user.user_apartments.length > 0);
       })
-      .catch(() => {
-        if (active) setHasHousehold(false);
-      });
+      // Un fallo de red o del servidor no dice nada sobre si tiene casa: la barra se queda como
+      // estaba en vez de desaparecer (F4). Un 401 ya lo gestiona api(), que vuelve al login
+      .catch(() => undefined);
     return () => {
       active = false;
     };

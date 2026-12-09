@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -65,9 +65,22 @@ export default function Movements() {
   const selected = entries.find(({ id }) => id === selectedId) ?? null;
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  // Un doble toque en «Eliminar» mandaba dos DELETE y el error del segundo se quedaba guardado
+  // para el siguiente diálogo (F14). El ref corta el segundo toque antes de que se pinte el estado
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+
+  const closeDelete = () => {
+    if (deletingRef.current) return;
+    setDeleteTarget(null);
+    setDeleteError('');
+  };
 
   const deleteMovement = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    setDeleteError('');
     try {
       await api(
         'DELETE',
@@ -78,6 +91,9 @@ export default function Movements() {
       setDeleteTarget(null);
     } catch (e) {
       setDeleteError(errorMessage(e));
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
   };
 
@@ -224,7 +240,7 @@ export default function Movements() {
         visible={deleteTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}
+        onRequestClose={closeDelete}
         // El nombre del diálogo para el lector de pantalla, el mismo que su título (RNF-02,
         // hallazgo 4)
         aria-label="Eliminar movimiento">
@@ -237,15 +253,20 @@ export default function Movements() {
             <View style={styles.actions}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setDeleteTarget(null)}
+                onPress={closeDelete}
+                disabled={deleting}
+                aria-disabled={deleting}
                 style={styles.cancelButton}>
                 <Text style={styles.name}>Cancelar</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void deleteMovement()}
+                disabled={deleting}
+                aria-disabled={deleting}
+                aria-busy={deleting}
                 style={styles.deleteButton}>
-                <Text style={styles.deleteButtonText}>Eliminar</Text>
+                <Text style={styles.deleteButtonText}>{deleting ? 'Eliminando…' : 'Eliminar'}</Text>
               </Pressable>
             </View>
           </View>
