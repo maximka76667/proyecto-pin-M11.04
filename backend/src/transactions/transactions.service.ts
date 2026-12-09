@@ -10,6 +10,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { ExpenseType, Prisma, Transaction, TransactionCategory } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import { UsersService } from '../users/users.service';
 import {
   GASTO_CREADO,
@@ -42,6 +43,7 @@ import {
 // Un aviso de pago no cuenta en el balance hasta que el acreedor lo confirma
 const SOLO_CONFIRMADAS = { not: TransactionCategory.pending };
 export const PAYER_MUST_BE_YOU = 'Solo puedes apuntar gastos que hayas pagado tú';
+export const SOLO_TU_EN_EL_GASTO = 'Elige al menos a otra persona: un gasto solo tuyo no genera deudas';
 
 interface AvisoPago {
   id: string;
@@ -105,7 +107,7 @@ export class TransactionsService {
 
     // RNF-01: antes de nada, quien llama tiene que vivir en el piso. Va primero para que a
     // alguien de fuera no le cambie la respuesta según lo que mande (ni siquiera un 400)
-    await this.asegurarMiembro(createTransactionDto.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, createTransactionDto.apartment_id, currentUserId);
 
     if (debtorIds.length === 0) {
       throw new BadRequestException('At least one debtor must be specified');
@@ -123,8 +125,10 @@ export class TransactionsService {
       payerId,
       ...debtorIds,
     ]);
+    // Un gasto solo contigo no genera ninguna deuda. Antes respondía 201 con [] sin guardar nada,
+    // y la app lo daba por apuntado
     if (debtorIds.every((id) => id === payerId)) {
-      return [];
+      throw new BadRequestException(SOLO_TU_EN_EL_GASTO);
     }
 
     // Un gasto manual es un Expense sin ticket (receipt_id vacío) con una deuda por persona.
@@ -283,7 +287,7 @@ export class TransactionsService {
   async findUsersTransactions(apartmentId: string | undefined, userId: string) {
     // UT1017 (PA-1017.01): las deudas de una casa solo las pide alguien de esa casa. Antes quien
     // no era del piso recibía 200 con una lista vacía
-    if (apartmentId) await this.asegurarMiembro(apartmentId, userId);
+    if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const transactions = await this.prisma.transaction.findMany({
       where: this.userTransactionsFilter(apartmentId, userId),
@@ -346,7 +350,7 @@ export class TransactionsService {
     userId: string,
   ): Promise<RespuestaMiBalancePersonal> {
     // RNF-01: solo los miembros del piso piden su resumen, como en getSettleUp
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const payments = await this.getPagoMinimo(apartmentId);
     const userNames = await this.getPaymentUserNames(payments);
@@ -392,7 +396,7 @@ export class TransactionsService {
     apartmentId: string,
     userId: string,
   ): Promise<DeudaSettleUp[]> {
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const [deudas, avisos] = await Promise.all([
       this.getPagoMinimo(apartmentId),
@@ -556,7 +560,7 @@ export class TransactionsService {
     deudorId: string,
     settleDebtDto: SettleDebtDto,
   ) {
-    await this.asegurarMiembro(apartmentId, deudorId);
+    await asegurarMiembro(this.prisma, apartmentId, deudorId);
 
     const deudas = await this.getPagoMinimo(apartmentId);
     const deuda = deudas.find(
@@ -722,18 +726,6 @@ export class TransactionsService {
     return [];
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
 
   // Todos los ids tienen que ser miembros del piso, si no es un 400 (como en createFromReceipt)
   private async asegurarParticipantes(apartmentId: string, userIds: string[]) {
@@ -763,7 +755,7 @@ export class TransactionsService {
       throw new NotFoundException('Transaction not found');
     }
     // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
-    await this.asegurarMiembro(aviso.apartment_id, userId);
+    await asegurarMiembro(this.prisma, aviso.apartment_id, userId);
     if (aviso.category !== TransactionCategory.pending) {
       throw new ConflictException(
         'Este pago ya no está pendiente de confirmar',

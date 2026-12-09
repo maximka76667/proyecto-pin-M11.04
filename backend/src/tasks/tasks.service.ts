@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  ForbiddenException,
   Logger,
   NotFoundException,
   Optional,
@@ -15,6 +14,7 @@ import {
   AssignmentStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { CreateTaskAssignmentDto } from './dto/create-task-assignment.dto';
@@ -50,7 +50,7 @@ export class TasksService {
   // UT1017 (PA-1017.01): las tareas de una casa solo las ve alguien de esa casa. Antes era
   // anónimo y, sin apartment_id, devolvía las tareas de todas las casas
   async findAll(apartmentId: string, currentUserId: string) {
-    await this.asegurarMiembro(apartmentId, currentUserId);
+    await asegurarMiembro(this.prisma, apartmentId, currentUserId);
     return this.prisma.task.findMany({
       where: { apartment_id: apartmentId },
       include: {
@@ -68,7 +68,7 @@ export class TasksService {
 
   async create(createTaskDto: CreateTaskDto, currentUserId: string) {
     // UT1017 (PA-1017.01): solo alguien de la casa crea tareas en ella. Antes era anónimo
-    await this.asegurarMiembro(createTaskDto.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, createTaskDto.apartment_id, currentUserId);
 
     const title = createTaskDto.title.trim();
     if (!title) {
@@ -129,7 +129,7 @@ export class TasksService {
       throw new NotFoundException('Tarea no encontrada');
     }
     // UT1017 (PA-1017.01): el detalle de una tarea solo lo ve alguien de su casa
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
 
     return task;
   }
@@ -150,9 +150,9 @@ export class TasksService {
     }
 
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
     for (const userId of userIds) {
-      await this.asegurarMiembro(task.apartment_id, userId);
+      await asegurarMiembro(this.prisma, task.apartment_id, userId);
     }
 
     const dueDate = new Date(
@@ -279,7 +279,7 @@ export class TasksService {
     currentUserId: string,
   ) {
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
 
     const dueDate = new Date(`${query.due_date}T00:00:00.000Z`);
     if (Number.isNaN(dueDate.getTime())) {
@@ -324,7 +324,7 @@ export class TasksService {
     const data = this.datosEditados(updateTaskDto);
 
     const task = await this.buscarTarea(id);
-    await this.asegurarMiembro(task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
     // PA-1010.01: las tareas con un intercambio pendiente quedan bloqueadas.
     await this.assertNoPendingSwapForAssignments(await this.assignmentIdsOfTask(id));
     if (updateTaskDto.points !== undefined) {
@@ -374,7 +374,7 @@ export class TasksService {
       throw new NotFoundException('Asignación no encontrada');
     }
 
-    await this.asegurarMiembro(assignment.task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, assignment.task.apartment_id, userId);
     // Un turno ya hecho es historial: quitarlo borraría de la lista el trabajo de otro. Sus
     // puntos ya no dependen de él (TaskPoints.assignment_id es ON DELETE SET NULL)
     if (assignment.status === AssignmentStatus.completed) {
@@ -401,7 +401,7 @@ export class TasksService {
   // ganados con ella se quedan (TaskPoints.assignment_id pasa a NULL)
   async remove(id: string, userId: string) {
     const task = await this.buscarTarea(id);
-    await this.asegurarMiembro(task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
     // PA-1010.01: una tarea con un intercambio pendiente no se puede borrar.
     await this.assertNoPendingSwapForAssignments(await this.assignmentIdsOfTask(id));
 
@@ -475,9 +475,9 @@ export class TasksService {
     }
   }
 
-  // Lanza ForbiddenException si el usuario no pertenece al piso (versión pública de asegurarMiembro).
+  // Lanza ForbiddenException si el usuario no pertenece al piso (lo usa TaskSwapsService).
   async assertMember(apartmentId: string, userId: string) {
-    return this.asegurarMiembro(apartmentId, userId);
+    return asegurarMiembro(this.prisma, apartmentId, userId);
   }
 
   // UT1021: mientras una asignación de la tarea espera verificación no se pueden cambiar sus
@@ -580,7 +580,7 @@ export class TasksService {
       targetApartmentId = userApt.apartment_id;
     }
 
-    await this.asegurarMiembro(targetApartmentId, userId);
+    await asegurarMiembro(this.prisma, targetApartmentId, userId);
 
     const tasks = await this.prisma.task.findMany({
       where: { apartment_id: targetApartmentId },
@@ -618,7 +618,7 @@ export class TasksService {
       throw new BadRequestException('El id del hogar es obligatorio');
     }
 
-    await this.asegurarMiembro(apartment_id, userId);
+    await asegurarMiembro(this.prisma, apartment_id, userId);
 
     const items: TaskPreferenceItemDto[] = [];
     if (dto.preferences && dto.preferences.length > 0) {
@@ -672,7 +672,7 @@ export class TasksService {
 
   async removeUserPreference(taskId: string, userId: string) {
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
 
     try {
       return await this.prisma.taskPreference.delete({
@@ -708,18 +708,6 @@ export class TasksService {
     throw new NotFoundException('Tarea no encontrada');
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
 
   // Un campo que no se envía no se toca. @IsOptional deja pasar null, pero el nombre,
   // la frecuencia y la categoría son obligatorios: null no puede vaciarlos

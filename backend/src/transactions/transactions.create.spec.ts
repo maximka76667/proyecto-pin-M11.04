@@ -7,7 +7,7 @@ import { configureApp } from '../app.setup';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { TransactionsController } from './transactions.controller';
-import { TransactionsService } from './transactions.service';
+import { SOLO_TU_EN_EL_GASTO, TransactionsService } from './transactions.service';
 
 // UT998: un estudiante registra un gasto (importe, concepto y quién lo debe).
 // Envía peticiones HTTP reales usando la misma validación que la aplicación,
@@ -203,13 +203,13 @@ describe('POST /transactions (UT998)', () => {
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
 
-  it('no crea una deuda cuando el pagador es la única persona seleccionada', async () => {
+  it('rechaza el gasto cuando el pagador es la única persona seleccionada', async () => {
     const response = await request(app.getHttpServer())
       .post('/transactions')
       .send({ ...validBody, to_user_id: payer })
-      .expect(201);
+      .expect(400);
 
-    expect(response.body).toEqual([]);
+    expect(response.body.message).toBe(SOLO_TU_EN_EL_GASTO);
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });

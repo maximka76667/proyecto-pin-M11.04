@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { esFechaReal } from '../common/validators/real-date.validator';
 
 const UN_DIA = 24 * 60 * 60 * 1000;
 // La app pide una semana (Calendario de la casa) o un día (asignar una tarea). 62 días deja
@@ -6,17 +7,14 @@ const UN_DIA = 24 * 60 * 60 * 1000;
 // respuesta (una fila «Ocupado» por persona y día) y muchas lecturas a Google
 export const MAX_DIAS_CALENDARIO = 62;
 
-function fechaReal(texto: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
-  const fecha = new Date(`${texto}T00:00:00.000Z`);
-  // Ida y vuelta: rechaza 2026-02-30 o 2026-99-99, que Date corrige o deja en NaN
-  return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === texto ? fecha : null;
+function fechaReal(texto: unknown) {
+  return esFechaReal(texto) ? new Date(`${texto}T00:00:00.000Z`) : null;
 }
 
 // from incluido, to excluido, ambos YYYY-MM-DD
 export function asegurarRangoDeCalendario(from: string, to: string) {
-  const inicio = typeof from === 'string' ? fechaReal(from) : null;
-  const fin = typeof to === 'string' ? fechaReal(to) : null;
+  const inicio = fechaReal(from);
+  const fin = fechaReal(to);
   if (!inicio || !fin || inicio >= fin) {
     throw new BadRequestException('Invalid calendar date range');
   }

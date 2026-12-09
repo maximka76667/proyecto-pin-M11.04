@@ -1,10 +1,9 @@
 import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../../common/current-user.decorator';
+import { esUuid } from '../../common/uuid';
+import { esFechaReal } from '../../common/validators/real-date.validator';
 import { ApplyPlanDto, ValidatePlanDto } from './dto/plan-apartment.dto';
 import { TaskPlannerService } from './task-planner.service';
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 @Controller('tasks/plan')
 export class TaskPlannerController {
@@ -20,11 +19,12 @@ export class TaskPlannerController {
     // ?week_start=AAAA-MM-DD: cualquier día de la semana que se quiere repartir
     @Query('week_start') weekStart?: string,
   ) {
-    if (!apartmentId || !UUID_PATTERN.test(apartmentId)) {
+    if (!esUuid(apartmentId)) {
       throw new BadRequestException('apartment_id debe ser un UUID válido');
     }
-    if (weekStart !== undefined && !DATE_PATTERN.test(weekStart)) {
-      throw new BadRequestException('week_start debe tener el formato AAAA-MM-DD');
+    // Un día que no existe (2026-99-99) daba un 500 al calcular la semana
+    if (weekStart !== undefined && !esFechaReal(weekStart)) {
+      throw new BadRequestException('week_start debe ser un día real con el formato AAAA-MM-DD');
     }
     return this.plannerService.preview(
       apartmentId,

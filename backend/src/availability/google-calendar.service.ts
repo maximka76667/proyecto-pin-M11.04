@@ -113,8 +113,17 @@ export class GoogleCalendarService {
     return { connected: true };
   }
 
-  callbackUriFromState(state: string) {
-    return this.verifyState(state).callbackUri;
+  // A dónde vuelve el navegador tras Google. Un state caducado pero bien firmado sigue diciendo qué
+  // app empezó la conexión. Sin un state firmado (falta o está manipulado) no se sabe: se vuelve a
+  // la app móvil, la de por defecto, con connected=0. Antes, un callback sin state daba un 500
+  callbackUriFromState(state: unknown) {
+    try {
+      const { callbackUri } = this.readSignedState(state);
+      if (callbackUri) return callbackUri;
+    } catch {
+      // se usa la de por defecto
+    }
+    return this.resolveCallbackUri();
   }
 
   async disconnect(userId: string) {
@@ -363,7 +372,15 @@ export class GoogleCalendarService {
     const signature = createHmac('sha256', this.signingKey()).update(payload).digest('base64url');
     return `${payload}.${signature}`;
   }
-  private verifyState(state: string) {
+  private verifyState(state: unknown) {
+    const data = this.readSignedState(state);
+    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('OAuth state expired');
+    return data;
+  }
+  // Comprueba la firma y lee el contenido, sin mirar si ha caducado
+  private readSignedState(state: unknown): OAuthState {
+    // ?state=a&state=b llega como array
+    if (typeof state !== 'string') throw new BadRequestException('Invalid OAuth state');
     const [payload, signature] = state.split('.');
     if (!payload || !signature) throw new BadRequestException('Invalid OAuth state');
     const expected = createHmac('sha256', this.signingKey()).update(payload).digest();
@@ -376,7 +393,6 @@ export class GoogleCalendarService {
     } catch {
       throw new BadRequestException('Invalid OAuth state');
     }
-    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('OAuth state expired');
     return data;
   }
   private encrypt(value: string) {

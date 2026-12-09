@@ -12,6 +12,7 @@ import {
   TransactionCategory,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import type {
   SwapAssignment,
   SwapNotice,
@@ -164,7 +165,7 @@ export class NotificationsService {
     withReminders = true,
     category?: NotificationCategory,
   ) {
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
     if (withReminders && category !== 'finances') {
       await this.crearRecordatorios(apartmentId, userId);
     }
@@ -184,7 +185,7 @@ export class NotificationsService {
     withReminders = true,
     category?: NotificationCategory,
   ) {
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
     if (withReminders && category !== 'finances') {
       await this.crearRecordatorios(apartmentId, userId);
     }
@@ -671,18 +672,6 @@ export class NotificationsService {
     return { AND: condiciones };
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
 
   // Recordatorios de vencimiento. No hay ningún proceso programado: se crean aquí, al
   // consultar los avisos, para las tareas del usuario que empiezan en las próximas 24 horas.
