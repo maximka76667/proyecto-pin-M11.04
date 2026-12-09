@@ -5,6 +5,10 @@ export async function registrarPush() {}
 
 export function quitarPush() {}
 
+export function reiniciarPush() {}
+
+export function volverARegistrarPush() {}
+
 export function escucharToques() {
   return () => undefined;
 }

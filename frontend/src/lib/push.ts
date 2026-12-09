@@ -5,7 +5,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { api } from '@/lib/api';
+import { api, onSessionExpired } from '@/lib/api';
 import { destination, type NotificationType } from '@/lib/notifications';
 
 // Notificaciones push: los mismos avisos del panel (UT1018 y UT1019) llegan al móvil aunque la
@@ -82,6 +82,25 @@ export function quitarPush() {
   intentado = false;
   if (!token) return;
   void api('DELETE', '/push/tokens', { token }).catch(() => undefined);
+}
+
+// Olvida el registro de esta sesión sin llamar al backend, para que el siguiente inicio de sesión
+// vuelva a registrar el token. Sin esto, tras caducar la sesión (por ejemplo, porque se cambió la
+// contraseña en otro dispositivo y el backend borró los tokens push), `intentado` seguiría a true
+// y este móvil no recibiría avisos hasta cerrar la app del todo. Con la sesión ya muerta no se
+// puede mandar el DELETE: si entra otra cuenta, el registro le pasa el token a ella
+export function reiniciarPush() {
+  tokenRegistrado = null;
+  intentado = false;
+}
+onSessionExpired(reiniciarPush);
+
+// Tras cambiar la contraseña, el backend borra los tokens push de la cuenta (también el de este
+// móvil, que sigue con la sesión nueva): se vuelve a registrar. El permiso ya estaba dado, así que
+// no sale ninguna pregunta
+export function volverARegistrarPush() {
+  reiniciarPush();
+  void registrarPush();
 }
 
 // Al tocar una notificación se abre la misma pantalla que al tocar el aviso en el panel. Cubre

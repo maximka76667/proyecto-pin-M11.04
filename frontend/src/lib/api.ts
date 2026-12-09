@@ -207,12 +207,26 @@ async function sendWithTimeout(
 // En estas rutas un 401 significa "credenciales incorrectas", no "sesión caducada"
 const CREDENTIAL_PATHS = ['/auth/login', '/auth/register'];
 
+// Lo que otros módulos tienen que olvidar cuando la sesión caduca. Se registra desde fuera porque
+// esos módulos (lib/push.ts) importan este, y al revés sería una importación circular
+const sessionExpiredListeners = new Set<() => void>();
+export function onSessionExpired(listener: () => void) {
+  sessionExpiredListeners.add(listener);
+}
+
 // Sesión caducada o revocada (p. ej. se cambió la contraseña en otro dispositivo, PA-1015.02):
 // se borra la sesión local y se vuelve al login con el aviso. Solo una vez aunque fallen
 // varias peticiones a la vez
 function handleSessionExpired() {
   if (sessionExpiring) return;
   sessionExpiring = true;
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // Nada debe impedir volver al login
+    }
+  }
   setAuthToken(null);
   clearCurrentSessionIds();
   if (router.canDismiss()) router.dismissAll();

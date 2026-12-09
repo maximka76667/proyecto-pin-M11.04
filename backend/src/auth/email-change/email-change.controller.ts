@@ -19,6 +19,8 @@ const PAGE_MESSAGE: Record<EmailChangeResult, string> = {
   used: 'Este enlace ya se ha usado',
   invalid: 'Este enlace no es válido o ha caducado',
   taken: 'Ese correo ya lo usa otra cuenta. Tu correo no ha cambiado',
+  notice_failed:
+    'No hemos podido avisar a tu correo anterior, así que tu correo no ha cambiado. Vuelve a pulsar el enlace dentro de un rato',
 };
 
 export const REVERT_PAGE = {

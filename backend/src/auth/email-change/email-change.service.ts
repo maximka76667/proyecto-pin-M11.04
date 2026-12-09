@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,7 +24,7 @@ const GOOGLE_ACCOUNT = 'Tu cuenta inicia sesión con Google: tu correo es el de 
 export const EMAIL_CHANGE_SENT =
   'Te hemos enviado un enlace al correo nuevo. Pulsa en él para confirmar el cambio';
 
-export type EmailChangeResult = 'confirmed' | 'invalid' | 'used' | 'taken';
+export type EmailChangeResult = 'confirmed' | 'invalid' | 'used' | 'taken' | 'notice_failed';
 export type EmailRevertResult = 'reverted' | 'invalid' | 'used' | 'taken';
 
 // Cambio de correo desde "Mi cuenta". El correo no cambia al pedirlo, sino al pulsar el enlace
@@ -31,6 +32,8 @@ export type EmailRevertResult = 'reverted' | 'invalid' | 'used' | 'taken';
 // abriría la cuenta de otra persona al entrar con Google) y una errata no deja a nadie fuera
 @Injectable()
 export class EmailChangeService {
+  private readonly logger = new Logger(EmailChangeService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
@@ -96,7 +99,7 @@ export class EmailChangeService {
   async confirmChange(token: string): Promise<EmailChangeResult> {
     const change = await this.prisma.emailChangeToken.findUnique({
       where: { token_hash: this.auth.tokenHash(token) },
-      include: { user: { select: { email: true } } },
+      include: { user: { select: { email: true, email_verified_at: true } } },
     });
     if (!change) return 'invalid';
     if (change.consumed_at) return 'used';
@@ -166,15 +169,59 @@ export class EmailChangeService {
     if (result === 'used') return 'used';
 
     // Si no lo ha pedido la persona (sesión robada o contraseña conocida), este aviso es como se
-    // entera, y su enlace es como lo deshace
+    // entera, y su enlace es la única forma de deshacerlo. Por eso se espera: si no ha salido, el
+    // cambio se anula, porque el dueño no tendría cómo recuperar la cuenta
     if (oldEmail) {
-      void this.mail.sendEmailChangedNotice(
+      const sent = await this.mail.sendEmailChangedNotice(
         oldEmail,
         change.new_email,
         `${this.backendUrl()}/auth/revert-email-change?token=${encodeURIComponent(revertToken)}`,
       );
+      if (
+        !sent &&
+        (await this.undoUnnotifiedChange(change, oldEmail, change.user.email_verified_at, revertToken))
+      ) {
+        return 'notice_failed';
+      }
     }
     return 'confirmed';
+  }
+
+  // Deja la cuenta como antes de confirmar y el enlace vuelve a valer, para probar otra vez cuando
+  // Gmail responda. Solo si nadie ha tocado el correo mientras tanto. Lo que no se recupera no hace
+  // falta: la cuenta sin verificar que se borró no tenía datos. Los códigos de recuperación se
+  // borran: uno pedido mientras se esperaba a Gmail habrá llegado al correo nuevo y abriría la
+  // cuenta. Devuelve false si no se ha podido anular (el correo se queda cambiado)
+  private async undoUnnotifiedChange(
+    change: { id: string; user_id: string; new_email: string },
+    oldEmail: string,
+    oldVerifiedAt: Date | null,
+    revertToken: string,
+  ) {
+    this.logger.error(
+      'No se ha podido avisar al correo antiguo de un cambio de correo: se anula el cambio',
+    );
+    try {
+      await this.prisma.$transaction([
+        this.prisma.user.updateMany({
+          where: { id: change.user_id, email: change.new_email },
+          data: { email: oldEmail, email_verified_at: oldVerifiedAt },
+        }),
+        this.prisma.emailRevertToken.deleteMany({
+          where: { token_hash: this.auth.tokenHash(revertToken) },
+        }),
+        this.prisma.emailChangeToken.updateMany({
+          where: { id: change.id },
+          data: { consumed_at: null },
+        }),
+        this.prisma.passwordResetCode.deleteMany({ where: { user_id: change.user_id } }),
+      ]);
+      return true;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'error desconocido';
+      this.logger.error(`No se ha podido anular el cambio de correo sin aviso: ${reason}`);
+      return false;
+    }
   }
 
   // Lo que enseña la página del enlace "No he sido yo" antes de pulsar el botón. No cambia nada:
@@ -234,6 +281,8 @@ export class EmailChangeService {
         await transaction.emailChangeToken.deleteMany({ where: { user_id: userId } });
         await transaction.passwordResetCode.deleteMany({ where: { user_id: userId } });
         await transaction.authSession.deleteMany({ where: { user_id: userId } });
+        // Quien cambió el correo pudo registrar su móvil: deja de recibir los avisos de la cuenta
+        await transaction.pushToken.deleteMany({ where: { user_id: userId } });
         return 'reverted' as const;
       });
     } catch (error) {

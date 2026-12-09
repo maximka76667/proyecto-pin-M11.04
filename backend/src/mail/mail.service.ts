@@ -11,7 +11,8 @@ import { createTransport } from 'nodemailer';
 // Sin GMAIL_USER o GMAIL_APP_PASSWORD, el código se escribe en la consola SOLO en desarrollo.
 //
 // Nunca lanza: devuelve false si no se pudo enviar. Quien lo llama lo hace sin esperar la
-// respuesta, para que el tiempo de respuesta no delate si un email está registrado.
+// respuesta, para que el tiempo de respuesta no delate si un email está registrado. La excepción
+// es el aviso de cambio de correo, que se espera porque sin él el cambio se anula.
 
 // Lista blanca, no lista negra: con NODE_ENV sin definir (lo habitual en un despliegue que
 // no la configura) esto es false y el código nunca llega a los registros del servidor
@@ -144,12 +145,14 @@ export class MailService implements OnModuleInit {
   // forma de recuperar la cuenta, porque desde ese momento la recuperación va al correo nuevo
   async sendEmailChangedNotice(to: string, newEmail: string, revertLink: string) {
     if (!this.transporter) {
-      // El enlace deja la cuenta sin contraseña y sin sesiones: solo se escribe en desarrollo
+      // El enlace deja la cuenta sin contraseña y sin sesiones: solo se escribe en desarrollo.
+      // Allí cuenta como enviado: quien lo confirma anula el cambio si el aviso no ha salido, y
+      // si no, en local no se podría probar el cambio de correo
       if (IS_DEV_ENV) {
         this.logger.warn(`Gmail no está configurado. Enlace para deshacer el cambio de correo: ${revertLink}`);
-      } else {
-        this.logger.error('Gmail no está configurado: no se ha avisado del cambio de correo');
+        return true;
       }
+      this.logger.error('Gmail no está configurado: no se ha avisado del cambio de correo');
       return false;
     }
 
