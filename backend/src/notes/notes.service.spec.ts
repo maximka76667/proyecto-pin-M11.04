@@ -51,6 +51,43 @@ describe('NotesService', () => {
     expect(prisma.apartmentNote.create).not.toHaveBeenCalled();
   });
 
+  it('persists chosen color and icon when creating a shared note', async () => {
+    const saved = {
+      id: NOTE,
+      apartment_id: APARTMENT,
+      created_by: USER,
+      content: 'Comprar huevos',
+      color: 'blue',
+      icon: 'egg-fried',
+      created_at: new Date(),
+      creator: { full_name: 'Leo' },
+    };
+    prisma.apartmentNote.create.mockResolvedValue(saved);
+
+    const result = await service.create(
+      {
+        apartment_id: APARTMENT,
+        content: 'Comprar huevos',
+        color: 'blue',
+        icon: 'egg-fried',
+      },
+      USER,
+    );
+
+    expect(prisma.apartmentNote.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          apartment_id: APARTMENT,
+          created_by: USER,
+          content: 'Comprar huevos',
+          color: 'blue',
+          icon: 'egg-fried',
+        },
+      }),
+    );
+    expect(result).toEqual(saved);
+  });
+
   it('only lets the author delete their shared note', async () => {
     prisma.apartmentNote.findUnique.mockResolvedValue({
       id: NOTE,
