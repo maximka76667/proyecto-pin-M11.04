@@ -5,8 +5,11 @@ import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 
 // En producción, sin estas variables los enlaces de los correos y las vueltas de Google irían a
-// localhost, CORS no dejaría entrar a la web y las sesiones no se podrían firmar: mejor no arrancar
-const REQUIRED_IN_PRODUCTION = ['BACKEND_URL', 'FRONTEND_URL', 'JWT_SECRET'];
+// localhost, CORS no dejaría entrar a la web y las sesiones no se podrían firmar: mejor no arrancar.
+// TRUST_PROXY_HOPS también: casi todo despliegue va detrás de un proxy, y si se olvida, el servidor
+// ve la IP del proxy para todos y los límites por IP (login, balance público) se comparten entre
+// todos los usuarios. Sin proxy delante, poner 0 a propósito
+const REQUIRED_IN_PRODUCTION = ['BACKEND_URL', 'FRONTEND_URL', 'JWT_SECRET', 'TRUST_PROXY_HOPS'];
 
 // Las sesiones, los códigos de canje y (sin PASSWORD_RESET_SECRET) los códigos de recuperación se
 // firman con HMAC-SHA256 usando estas claves: una corta se puede sacar por fuerza bruta con un
@@ -22,8 +25,20 @@ function weakSecrets() {
   });
 }
 
+// Número de proxies delante (entero, 0 o más). Un valor como `true` o `1a` haría que Express
+// confiase en cualquier cabecera o en ninguna sin avisar: mejor no arrancar
+function proxyHops(): number {
+  const raw = process.env.TRUST_PROXY_HOPS?.trim();
+  if (!raw) return 0;
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(`TRUST_PROXY_HOPS tiene que ser un número entero (0 sin proxy, normalmente 1): "${raw}"`);
+  }
+  return Number(raw);
+}
+
 async function bootstrap() {
   const weak = weakSecrets();
+  const hops = proxyHops();
   if (process.env.NODE_ENV === 'production') {
     const missing = REQUIRED_IN_PRODUCTION.filter((name) => !process.env[name]?.trim());
     if (missing.length > 0) {
@@ -48,7 +63,7 @@ async function bootstrap() {
   // Al desplegar detrás de un proxy hay que poner el número de saltos (normalmente 1):
   // nunca `true`, que acepta la cabecera venga de donde venga. Sin esto, el servidor ve la
   // IP del proxy para todos y los límites por IP se comparten entre todos los usuarios.
-  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 0));
+  app.set('trust proxy', hops);
 
   await app.listen(process.env.PORT ?? 3000);
 }

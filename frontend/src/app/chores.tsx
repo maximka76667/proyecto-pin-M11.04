@@ -293,13 +293,18 @@ export default function ChoresScreen() {
     setBusy(true);
     setRejectError('');
     try {
-      await api(
+      const result = (await api(
         'POST',
         `/tasks/assignments/${encodeURIComponent(rejecting.assignment.id)}/reject`,
         { reason },
-      );
+      )) as { status?: string } | null;
       setRejecting(null);
-      toast.show('Tarea rechazada. Le hemos enviado tu motivo.');
+      // Si quien la hizo ya no vive en la casa, el backend quita el turno en vez de devolvérselo
+      toast.show(
+        result?.status === 'removed'
+          ? 'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.'
+          : 'Tarea rechazada. Le hemos enviado tu motivo.',
+      );
       await reloadTasks();
     } catch (e) {
       setRejectError(errorMessage(e));

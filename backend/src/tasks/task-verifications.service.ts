@@ -171,13 +171,27 @@ export class TaskVerificationsService {
   // El verificador rechaza con un motivo: vuelve a pendiente y el responsable ve el motivo
   async reject(assignmentId: string, userId: string, reason: string) {
     const assignment = await this.loadForVerifier(assignmentId, userId);
+    const sigueSinVerificar = {
+      id: assignmentId,
+      status: AssignmentStatus.waiting_verification,
+      verifier_id: userId,
+    };
+
+    // Quien la hizo ya no vive en la casa: si volviera a pendiente a su nombre, nadie podría
+    // hacerla ni reasignarla. Se quita el turno, igual que sus turnos sin hacer al salir, y la
+    // tarea queda libre. No hay aviso: ya no es de la casa
+    if (!(await this.isMember(assignment.task.apartment_id, assignment.user_id))) {
+      const { count } = await this.prisma.taskAssignment.deleteMany({
+        where: sigueSinVerificar,
+      });
+      if (count !== 1) {
+        throw new ConflictException('Esta tarea ya ha sido verificada');
+      }
+      return { status: 'removed' as const, rejection_reason: reason };
+    }
 
     const { count } = await this.prisma.taskAssignment.updateMany({
-      where: {
-        id: assignmentId,
-        status: AssignmentStatus.waiting_verification,
-        verifier_id: userId,
-      },
+      where: sigueSinVerificar,
       data: {
         status: AssignmentStatus.pending,
         verifier_id: null,
@@ -337,14 +351,18 @@ export class TaskVerificationsService {
     return rows.map(({ user_id }) => user_id);
   }
 
-  private async assertMember(apartmentId: string, userId: string) {
+  private async isMember(apartmentId: string, userId: string): Promise<boolean> {
     const member = await this.prisma.userApartment.findUnique({
       where: {
         user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
       },
       select: { user_id: true },
     });
-    if (!member) {
+    return Boolean(member);
+  }
+
+  private async assertMember(apartmentId: string, userId: string) {
+    if (!(await this.isMember(apartmentId, userId))) {
       throw new ForbiddenException('No perteneces a este piso');
     }
   }

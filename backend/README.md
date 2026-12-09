@@ -120,7 +120,10 @@ El filtro de Prisma exige a la vez el usuario y el piso (`AND`).
 # Cuántos proxies hay delante de la aplicación (Render, Railway, Nginx…): normalmente 1.
 # Sin esta variable no se confía en X-Forwarded-For, así que el servidor ve la IP del proxy
 # para todos los usuarios y el límite por IP se comparte entre ellos. Nunca uses `true`:
-# aceptaría la cabecera de cualquiera y permitiría saltarse los límites falseándola
+# aceptaría la cabecera de cualquiera y permitiría saltarse los límites falseándola.
+# Obligatoria en producción (el backend no arranca sin ella): si no hay ningún proxy, pon 0.
+# Los límites por IP (login, balance público) se cuentan en la memoria de cada copia del
+# backend: se ponen a cero al reiniciar y, con varias copias, cada una cuenta por su lado
 TRUST_PROXY_HOPS=1
 # Necesaria para que el código de recuperación no se escriba nunca en los registros
 NODE_ENV=production
