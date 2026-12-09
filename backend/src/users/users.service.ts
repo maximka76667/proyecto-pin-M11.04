@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,11 +14,22 @@ import {
   IMAGEN_NO_VALIDA,
   PESO_MAXIMO_AVATAR,
   tipoDeImagen,
+  type TipoDeImagen,
 } from './avatar-image';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+// La extensión del archivo sale del tipo real de la imagen, nunca del nombre que manda el
+// cliente: con «foto.html» el objeto del bucket público acababa en .html
+const EXTENSION: Record<TipoDeImagen, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   // Datos de la pantalla "Mi cuenta". El hash se lee solo para saber si la cuenta tiene
@@ -133,7 +145,7 @@ export class UsersService {
   private async uploadToSupabaseStorage(
     userId: string,
     file: Express.Multer.File,
-    tipo?: string,
+    tipo: TipoDeImagen,
   ): Promise<string> {
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey =
@@ -145,12 +157,7 @@ export class UsersService {
       );
     }
 
-    const extension =
-      tipo === 'image/png'
-        ? 'png'
-        : tipo === 'image/webp'
-        ? 'webp'
-        : file.originalname?.split('.').pop() || 'jpeg';
+    const extension = EXTENSION[tipo];
     const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const filename = `${userId}/avatar-${unique}.${extension}`;
 
@@ -162,7 +169,7 @@ export class UsersService {
         headers: {
           apikey: supabaseKey,
           Authorization: `Bearer ${supabaseKey}`,
-          'Content-Type': tipo || file.mimetype || 'image/jpeg',
+          'Content-Type': tipo,
           'x-upsert': 'true',
         },
         body: new Uint8Array(file.buffer),
@@ -178,33 +185,38 @@ export class UsersService {
     return `${supabaseUrl}/storage/v1/object/public/avatars/${filename}`;
   }
 
+  // Borra del bucket una foto que ya no se usa. Si falla, solo se registra: el perfil ya está
+  // guardado y una foto de más en el bucket no rompe nada. Solo borra objetos de la carpeta del
+  // propio usuario en el proyecto configurado, aunque el enlace guardado fuera otro
   private async deleteFromSupabaseStorage(
+    userId: string,
     avatarUrl: string | null | undefined,
   ): Promise<void> {
     if (!avatarUrl) return;
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
-    if (
-      !supabaseUrl ||
-      !supabaseKey ||
-      !avatarUrl.includes('/storage/v1/object/public/avatars/')
-    ) {
-      return;
-    }
+    const prefix = `${supabaseUrl}/storage/v1/object/public/avatars/`;
+    if (!supabaseUrl || !supabaseKey || !avatarUrl.startsWith(prefix)) return;
+
+    const path = avatarUrl.slice(prefix.length);
+    if (!path.startsWith(`${userId}/`) || path.includes('..')) return;
 
     try {
-      const path = avatarUrl.split('/storage/v1/object/public/avatars/')[1];
-      if (!path) return;
-      await fetch(`${supabaseUrl}/storage/v1/object/avatars/${path}`, {
+      const res = await fetch(`${supabaseUrl}/storage/v1/object/avatars/${path}`, {
         method: 'DELETE',
         headers: {
           apikey: supabaseKey,
           Authorization: `Bearer ${supabaseKey}`,
         },
       });
+      if (!res.ok && res.status !== 404) {
+        this.logger.warn(`No se ha podido borrar la foto anterior de Storage (${res.status})`);
+      }
     } catch (err) {
-      console.error('Failed to delete avatar from Supabase Storage:', err);
+      this.logger.warn(
+        `No se ha podido borrar la foto anterior de Storage: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -221,6 +233,10 @@ export class UsersService {
       throw new BadRequestException(IMAGEN_NO_VALIDA);
     }
 
+    // Si no se puede leer (p. ej. la columna aún no existe), se sube igual y no se borra nada
+    const anterior = await this.prisma.user
+      .findUnique({ where: { id: userId }, select: { avatar_url: true } })
+      .catch(() => null);
     const avatarUrl = await this.uploadToSupabaseStorage(userId, file, tipo);
 
     try {
@@ -228,6 +244,11 @@ export class UsersService {
         where: { id: userId },
         data: { avatar_url: avatarUrl },
       });
+      // La foto vieja se borra solo cuando la nueva ya está guardada: si algo falla antes, el
+      // perfil sigue apuntando a la anterior y tiene que existir
+      if (anterior?.avatar_url && anterior.avatar_url !== avatarUrl) {
+        await this.deleteFromSupabaseStorage(userId, anterior.avatar_url);
+      }
       return this.getProfile(userId);
     } catch (error) {
       if (
@@ -249,7 +270,7 @@ export class UsersService {
         select: { avatar_url: true },
       });
       if (existingUser?.avatar_url) {
-        await this.deleteFromSupabaseStorage(existingUser.avatar_url);
+        await this.deleteFromSupabaseStorage(userId, existingUser.avatar_url);
       }
 
       await this.prisma.user.update({

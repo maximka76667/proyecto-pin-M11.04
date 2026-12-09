@@ -2,11 +2,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
+import { DocumentsStorageService } from '../documents/documents-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
@@ -32,6 +34,11 @@ function pertenenciaRepetida(error: unknown) {
 
 @Injectable()
 export class ApartmentsService {
+  private readonly logger = new Logger(ApartmentsService.name);
+  // Sin estado ni dependencias (lee la configuración en cada llamada). Se crea aquí y no se
+  // inyecta para que los módulos que ya usan ApartmentsService no tengan que darlo también
+  private readonly documentsStorage = new DocumentsStorageService();
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createApartmentDto: CreateApartmentDto, currentUserId: string) {
@@ -212,12 +219,39 @@ export class ApartmentsService {
   async remove(id: string, currentUserId: string) {
     await this.asegurarAdministrador(id, currentUserId);
 
+    // Las filas de los documentos se borran en cascada con la casa, pero los archivos del bucket
+    // no: se apuntan antes y se borran después, solo si la casa se ha borrado de verdad
+    const documentos = await this.prisma.apartmentDocument.findMany({
+      where: { apartment_id: id, storage_path: { not: null } },
+      select: { storage_path: true },
+    });
+
+    let deleted;
     try {
-      return await this.prisma.apartment.delete({
+      deleted = await this.prisma.apartment.delete({
         where: { id },
       });
     } catch (error) {
       this.handlePrismaError(error);
+    }
+
+    await this.removeStoredDocuments(
+      documentos.flatMap((d) => (d.storage_path ? [d.storage_path] : [])),
+    );
+    return deleted;
+  }
+
+  // Un archivo que no se puede borrar solo se registra: la casa ya no existe y nadie puede
+  // abrirlo (el bucket es privado y el enlace firmado lo da el servidor)
+  private async removeStoredDocuments(paths: string[]) {
+    const results = await Promise.allSettled(
+      paths.map((path) => this.documentsStorage.remove(path)),
+    );
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+      this.logger.warn(
+        `Casa borrada: ${failed} de ${paths.length} archivos no se han podido borrar de Storage`,
+      );
     }
   }
 

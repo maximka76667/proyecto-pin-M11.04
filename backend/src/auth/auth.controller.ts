@@ -41,6 +41,8 @@ export class AuthController {
     @Res() response: Response,
   ) {
     const result = token ? await this.auth.verifyEmail(token) : 'invalid';
+    // Un enlace ya usado y sin caducar también vuelve a la app con un código nuevo (B9): así el
+    // clic de la persona funciona aunque un escáner de correo lo haya abierto antes
     if (
       typeof result === 'object' &&
       redirectUri === this.auth.emailVerificationRedirectUri()
@@ -57,7 +59,7 @@ export class AuthController {
       .send(
         typeof result === 'object' && result.status === 'confirmed'
           ? verificationPage('Email confirmado. Ya puedes volver a JOMIS')
-          : result === 'used'
+          : result === 'used' || typeof result === 'object'
             ? verificationPage('Este enlace ya se ha usado')
             : verificationPage('Este enlace no es válido o ha caducado'),
       );

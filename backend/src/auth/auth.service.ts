@@ -215,7 +215,7 @@ export class AuthService {
       return 'invalid';
     }
     if (verification.consumed_at) {
-      return 'used';
+      return this.reopenedVerification(verification);
     }
     if (verification.expires_at <= new Date()) {
       return 'invalid';
@@ -303,7 +303,7 @@ export class AuthService {
         return apartmentResult;
       },
     );
-    if (createdApartment === 'used') return 'used';
+    if (createdApartment === 'used') return this.reopenedVerification(verification);
     // La sesión no se crea aquí ni viaja en la URL: la app la pide canjeando este código con el
     // verifier que guardó al registrarse. Los enlaces anteriores a este cambio no tienen verifier:
     // confirman el email y la app pide iniciar sesión
@@ -320,6 +320,44 @@ export class AuthService {
         })
       : null;
     return { status: 'confirmed' as const, code };
+  }
+
+  // El enlace ya se había usado. Los escáneres de correo (Outlook, antivirus) abren los enlaces
+  // solos antes que la persona: antes, su clic daba «ya se ha usado» y la app no recibía el
+  // código. Mientras no caduque, se firma otro código igual que el primero. Es seguro porque
+  // sin el verifier que guardó la app al registrarse el código no sirve para nada, y no se
+  // vuelve a escribir nada (la cuenta ya está verificada y la casa ya está creada o unida)
+  private async reopenedVerification(verification: {
+    user_id: string;
+    expires_at: Date;
+    exchange_challenge: string | null;
+    household_setup: Prisma.JsonValue;
+  }) {
+    if (verification.expires_at <= new Date()) return 'used' as const;
+    if (!verification.exchange_challenge) {
+      return { status: 'used' as const, code: null };
+    }
+    const setup = verification.household_setup as { mode?: string } | null;
+    let h: ExchangePayload['h'];
+    if (setup) {
+      // Lo mismo que habría dicho el primer código: la casa creada con el registro, o que no se
+      // pudo entrar en la casa pedida si ahora no vive en ninguna
+      const membership = await this.prisma.userApartment.findFirst({
+        where: { user_id: verification.user_id },
+        select: { apartment: { select: { id: true, landlord_id: true } } },
+      });
+      if (!membership) h = { failed: true };
+      else if (setup.mode === 'create' && membership.apartment.landlord_id === verification.user_id) {
+        h = { apartmentId: membership.apartment.id };
+      }
+    }
+    const code = this.signExchange({
+      u: verification.user_id,
+      c: verification.exchange_challenge,
+      e: Date.now() + EXCHANGE_MINUTES * 60 * 1000,
+      ...(h ? { h } : {}),
+    });
+    return { status: 'used' as const, code };
   }
 
   // POST /auth/exchange: el código de la URL (verificación de email o login con Google) más el

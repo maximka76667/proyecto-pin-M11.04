@@ -129,8 +129,16 @@ export class GoogleCalendarService {
   async disconnect(userId: string) {
     const connection = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId } });
     if (connection) {
-      const token = this.decrypt(connection.refresh_token);
-      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+      // Desconectar siempre borra la conexión de aquí, aunque Google no responda o rechace la
+      // revocación (token ya caducado o revocado desde la cuenta de Google). Antes, un fallo de
+      // red daba 500 y la cuenta se quedaba conectada
+      try {
+        const token = this.decrypt(connection.refresh_token);
+        const res = await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+        if (!res.ok) this.logger.warn(`Google Calendar disconnect: revoke answered ${res.status}; connection removed anyway`);
+      } catch (error) {
+        this.logger.warn(`Google Calendar disconnect: revoke failed (${error instanceof Error ? error.name : 'unknown'}); connection removed anyway`);
+      }
     }
     return this.forgetConnection(userId);
   }
