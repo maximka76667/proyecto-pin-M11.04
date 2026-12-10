@@ -1,4 +1,5 @@
 import type { Href } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
@@ -77,17 +78,36 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
 // Donde el perfil guarda el interruptor «Recordatorios de tareas» (UT1020)
 export const CHORE_REMINDERS_KEY = 'room8_chore_reminders';
 
-// El interruptor solo se guarda en el navegador; en el móvil los recordatorios están encendidos
+// El interruptor se guarda en el navegador (localStorage) o en el móvil (SecureStore, que es lo
+// único que hay instalado y tiene lectura síncrona). Antes solo se guardaba en la web y en el
+// móvil no tenía ningún efecto (H20). Sin nada guardado, encendidos
 export function choreRemindersEnabled() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-      if (saved !== null) return saved === 'true';
-    } catch {
-      // Almacenamiento bloqueado: se quedan encendidos
-    }
+  try {
+    const saved =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined'
+          ? window.localStorage.getItem(CHORE_REMINDERS_KEY)
+          : null
+        : SecureStore.getItem(CHORE_REMINDERS_KEY);
+    if (saved !== null) return saved === 'true';
+  } catch {
+    // Almacenamiento bloqueado: se quedan encendidos
   }
   return true;
+}
+
+export function setChoreRemindersEnabled(enabled: boolean) {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(enabled));
+      }
+    } else {
+      SecureStore.setItem(CHORE_REMINDERS_KEY, String(enabled));
+    }
+  } catch {
+    // Almacenamiento bloqueado: el interruptor vale hasta cerrar la app
+  }
 }
 
 // Con los recordatorios apagados, el backend ni crea ni devuelve los avisos de vencimiento

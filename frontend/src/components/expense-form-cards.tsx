@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
-import { api, errorMessage, TransactionCategory } from '@/lib/api';
+import { api, ApiError, errorMessage, TransactionCategory } from '@/lib/api';
 import { ExpenseItem, ExpenseListEntry, findExpense, sharingIds } from '@/lib/expenses';
 import {
   defaultExpenseIcon,
@@ -93,6 +93,9 @@ function EditExpenseCardContent({
   const [expense, setExpense] = useState<ExpenseItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // Si otra persona cambia el gasto mientras se edita (409), se vuelve a pedir y se avisa (H16)
+  const [reloadKey, setReloadKey] = useState(0);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -122,7 +125,7 @@ function EditExpenseCardContent({
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const initialValues: Partial<TransactionFormValues> | undefined = expense
     ? {
@@ -152,7 +155,15 @@ function EditExpenseCardContent({
           </Pressable>
         </View>
       ) : expense && initialValues ? (
+        <>
+        {notice ? (
+          <Text accessibilityRole="alert" style={styles.notice}>
+            {notice}
+          </Text>
+        ) : null}
         <TransactionForm
+          // Con la versión nueva el formulario se vuelve a montar con los datos actuales
+          key={expense.version}
           presentation="card"
           title="Editar gasto"
           submitLabel="Guardar cambios"
@@ -160,18 +171,28 @@ function EditExpenseCardContent({
           onCancel={onClose}
           onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
             // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
-            await api('PATCH', `/expenses/${expense.id}`, {
-              version: expense.version,
-              amount,
-              concept,
-              category,
-              date,
-              participant_ids: debtorIds,
-            });
+            try {
+              await api('PATCH', `/expenses/${expense.id}`, {
+                version: expense.version,
+                amount,
+                concept,
+                category,
+                date,
+                participant_ids: debtorIds,
+              });
+            } catch (e) {
+              if (e instanceof ApiError && e.status === 409) {
+                setNotice(e.message);
+                setReloadKey((key) => key + 1);
+                return;
+              }
+              throw e;
+            }
             saveExpenseIcon(expense.id, icon ?? defaultExpenseIcon(category));
             onSaved();
           }}
         />
+        </>
       ) : null}
     </>
   );
@@ -184,6 +205,14 @@ const styles = StyleSheet.create({
   message: { gap: 18, alignItems: 'center', padding: 28 },
   messageText: { fontFamily: 'Aspekta', fontSize: 14, color: C.secondary },
   error: { fontFamily: 'Aspekta', fontSize: 14, textAlign: 'center', color: C.error },
+  notice: {
+    fontFamily: 'Aspekta',
+    fontSize: 14,
+    lineHeight: 20,
+    color: C.error,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
   closeButton: {
     minWidth: 120,
     minHeight: 44,

@@ -9,11 +9,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Toast, useToast } from '@/components/toast';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
@@ -54,6 +56,9 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AvailabilityScreen() {
+  // En móviles estrechos (320 px) el título y la fila de días no cabían (H28); adjustsFontSizeToFit
+  // no hace nada en la web
+  const narrow = useWindowDimensions().width < 360;
   const { connected: googleCallback, calendar_code: returnedCalendarCode } = useLocalSearchParams<{
     connected?: string;
     calendar_code?: string;
@@ -63,6 +68,8 @@ export default function AvailabilityScreen() {
   const [saved, setSaved] = useState<MyBlock[]>([]);
   const [selection, setSelection] = useState<Selection>(() => selectionFrom([]));
   const [saving, setSaving] = useState(false);
+  // Guardar sin ninguna hora deja a esa persona fuera del reparto: se pregunta antes (H33)
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   // Al recargar arrastrando hacia abajo
   const [refreshing, setRefreshing] = useState(false);
   // Hasta que no se han leído de verdad las horas guardadas no se puede editar ni guardar: si no,
@@ -142,7 +149,7 @@ export default function AvailabilityScreen() {
     });
   }
 
-  async function save() {
+  async function save(force = false) {
     if (!loaded) {
       showToast('Todavía no se han cargado tus horas. Inténtalo de nuevo en un momento.', 'info');
       return;
@@ -155,6 +162,11 @@ export default function AvailabilityScreen() {
         saved.filter((b) => b.day_of_week === key),
       ),
     );
+    if (blocks.length === 0 && !force) {
+      setConfirmEmpty(true);
+      return;
+    }
+    setConfirmEmpty(false);
     setSaving(true);
     try {
       const result = await api('PUT', '/availability/me', {
@@ -259,7 +271,10 @@ export default function AvailabilityScreen() {
         }>
         <View style={styles.header}>
           <BackButton onPress={goBack} />
-          <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[styles.title, narrow && styles.titleNarrow]}>
             DISPONIBILIDAD
           </Text>
           <Text style={styles.subtitle}>
@@ -284,6 +299,7 @@ export default function AvailabilityScreen() {
                   <Animated.View
                     style={[
                       styles.day,
+                      narrow && styles.dayNarrow,
                       active && styles.dayActive,
                       {
                         transform: [
@@ -431,6 +447,16 @@ export default function AvailabilityScreen() {
           )}
         </HoverPressable>
       </ScrollView>
+      <ConfirmDialog
+        visible={confirmEmpty}
+        title="Guardar sin horas"
+        message="Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?"
+        confirmLabel="Guardar sin horas"
+        icon="calendar-remove-outline"
+        tone="primary"
+        onCancel={() => setConfirmEmpty(false)}
+        onConfirm={() => void save(true)}
+      />
       <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3500}>
         {toast.text}
       </Toast>
@@ -461,6 +487,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: C.text,
   },
+  titleNarrow: { fontSize: 32, lineHeight: 40 },
   subtitle: {
     fontFamily: FONT,
     fontSize: 13,
@@ -477,6 +504,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   dayActive: { backgroundColor: C.accent, ...LIME_GLOW },
+  // 7 × 40 = 280 px: lo que queda a 320 px con los márgenes
+  dayNarrow: { width: 40, height: 40, borderRadius: 20 },
   dayText: { fontFamily: FONT, fontSize: 17, fontWeight: '500', color: C.text },
   dayTextActive: { color: C.onPrimary },
   google: {

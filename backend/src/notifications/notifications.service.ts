@@ -51,6 +51,8 @@ const AVISO_SELECT = {
 
 // Como mucho se devuelven los avisos más recientes
 const MAX_AVISOS = 100;
+// Avisos que piden dinero al deudor: se dan por atendidos al borrar el gasto o al quedar en paz
+const TIPOS_DE_COBRO = [NotificationType.expense_added, NotificationType.expense_updated];
 
 // Filtros del panel: «Tareas» (UT1019) y «Gastos» (UT1018). Sin filtro salen todos
 export type NotificationCategory = 'tasks' | 'finances';
@@ -370,6 +372,10 @@ export class NotificationsService {
           : `${nombre} ha marcado «${aviso.taskTitle}» como hecha. Te toca confirmarla o rechazarla.`,
         reference_id: aviso.taskId,
       };
+      // Al reasignar, el verificador anterior ya no puede responder: su aviso se cierra (H7)
+      if (aviso.reassigned) {
+        await this.verificacionAtendida(aviso.taskId, { not: aviso.verifierId });
+      }
       await this.crear(nuevo);
     });
   }
@@ -390,6 +396,7 @@ export class NotificationsService {
             : `${nombre} ha confirmado «${aviso.taskTitle}».`,
         reference_id: aviso.taskId,
       };
+      await this.verificacionAtendida(aviso.taskId, aviso.verifierId);
       await this.crear(nuevo);
     });
   }
@@ -406,6 +413,7 @@ export class NotificationsService {
         body: `${nombre} ha rechazado «${aviso.taskTitle}»: ${aviso.reason ?? 'sin motivo'}. Cuando esté lista, vuelve a marcarla como hecha.`,
         reference_id: aviso.taskId,
       };
+      await this.verificacionAtendida(aviso.taskId, aviso.verifierId);
       await this.crear(nuevo);
     });
   }
@@ -477,6 +485,8 @@ export class NotificationsService {
         body: `${nombre} ha cambiado ${queGasto(despues)}: ahora te toca pagar ${euros(despues.amount)}.`,
         reference_id: despues.id,
       };
+      // El «Aviso de cobro» de antes pedía otro importe: queda atendido y manda el nuevo (H22)
+      await this.cobroAtendido(despues.to_user_id, despues.apartment_id, [despues.id]);
       await this.crear(aviso);
     });
   }
@@ -493,7 +503,10 @@ export class NotificationsService {
         body: `${nombre} ha eliminado ${queGasto(borrado)} (${euros(borrado.amount)}). Ya no le debes ese importe.`,
         reference_id: borrado.id,
       };
+      // Ya no hay nada que cobrar por ese gasto (H22)
+      await this.cobroAtendido(borrado.to_user_id, borrado.apartment_id, [borrado.id]);
       await this.crear(aviso);
+      await this.cobrosSiEstaEnPaz(borrado.to_user_id, borrado.apartment_id);
     });
   }
 
@@ -545,6 +558,9 @@ export class NotificationsService {
         this.pagoAtendido(pago),
       ]);
       this.anunciar(avisos);
+      // Con las deudas simplificadas un pago no corresponde a un gasto concreto: los «Aviso de
+      // cobro» del deudor se cierran cuando ya no debe nada en la casa (H22)
+      await this.cobrosSiEstaEnPaz(pago.from_user_id, pago.apartment_id);
     });
   }
 
@@ -632,6 +648,69 @@ export class NotificationsService {
           { user_id: pago.to_user_id },
           { type: NotificationType.payment_marked },
           { reference_id: pago.id },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
+  // El verificador ya ha respondido (o ya no le toca): su «Tarea por verificar» no puede seguir
+  // como pendiente aunque haya confirmado desde la lista de tareas y no desde el aviso (H7)
+  private verificacionAtendida(taskId: string, verifier: string | { not: string }) {
+    return this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: verifier },
+          { type: NotificationType.verification_requested },
+          { reference_id: taskId },
+          { is_read: false },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
+  // Los avisos de cobro (y de gasto modificado) de unos gastos concretos ya no piden nada
+  private cobroAtendido(userId: string, apartmentId: string, referenceIds: string[]) {
+    return this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: userId },
+          { apartment_id: apartmentId },
+          { type: { in: TIPOS_DE_COBRO } },
+          { reference_id: { in: referenceIds } },
+          { is_read: false },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
+  // Si la persona ya no debe nada en la casa (lo que ha pagado cubre lo que le toca, solo con
+  // movimientos confirmados, como el balance), ninguno de sus avisos de cobro sigue pendiente
+  private async cobrosSiEstaEnPaz(userId: string, apartmentId: string) {
+    const confirmados = { not: TransactionCategory.pending };
+    const [pagado, debido] = await Promise.all([
+      this.prisma.transaction.aggregate({
+        _sum: { amount: true },
+        where: { apartment_id: apartmentId, from_user_id: userId, category: confirmados },
+      }),
+      this.prisma.transaction.aggregate({
+        _sum: { amount: true },
+        where: { apartment_id: apartmentId, to_user_id: userId, category: confirmados },
+      }),
+    ]);
+    const saldo =
+      Math.round(Number(pagado._sum.amount ?? 0) * 100) -
+      Math.round(Number(debido._sum.amount ?? 0) * 100);
+    if (saldo < 0) return;
+    await this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: userId },
+          { apartment_id: apartmentId },
+          { type: { in: TIPOS_DE_COBRO } },
+          { is_read: false },
         ],
       },
       data: { is_read: true },

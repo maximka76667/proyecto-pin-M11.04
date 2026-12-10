@@ -86,7 +86,15 @@ export function findExpense(list: ExpenseListEntry[], id: string): ExpenseItem |
   return null;
 }
 
-const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
+// Importes como en el resto de la app: «21,25 €», con coma decimal (H14)
+export function formatEuros(amount: number | string): string {
+  return `${Number(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} €`;
+}
+
+const euros = (cents: number) => formatEuros(cents / 100);
 
 const CATEGORY_LABELS: Record<string, string> = {
   supplies: 'Compra',
@@ -115,6 +123,18 @@ export function balanceText(cents: number): string {
   if (cents > 0) return `Te deben ${euros(cents)}`;
   if (cents < 0) return `Debes ${euros(Math.abs(cents))}`;
   return 'Sin deudas contigo';
+}
+
+// The «PARA TI» line of a settlement (a debt paid): what the user paid or received, not what
+// they owe, because once confirmed it leaves both at zero (H15)
+export function settlementText(item: ExpenseItem, userId: string): string {
+  const amount = euros(toCents(item.total_amount));
+  const receiver = item.shares[0]?.user;
+  if (item.payer.id === userId) {
+    return receiver ? `Has pagado ${amount} a ${receiver.full_name}` : `Has pagado ${amount}`;
+  }
+  if (receiver?.id === userId) return `Has recibido ${amount} de ${item.payer.full_name}`;
+  return 'Este pago no te afecta';
 }
 
 // What the payer keeps for themselves when they also share the expense: the total minus every

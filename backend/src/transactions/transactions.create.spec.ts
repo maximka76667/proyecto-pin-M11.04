@@ -185,7 +185,7 @@ describe('POST /transactions (UT998)', () => {
       .send(sinPagador)
       .expect(400);
 
-    expect(response.body.message).toContain('from_user_id must be a UUID');
+    expect(response.body.message).toContain('El campo «from_user_id» no tiene el formato correcto');
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
@@ -306,6 +306,6 @@ describe('POST /transactions (UT998)', () => {
       .send(validBody)
       .expect(400);
 
-    expect(response.body.message).toBe('Apartment or user not found');
+    expect(response.body.message).toBe('No se ha encontrado la casa o la persona');
   });
 });

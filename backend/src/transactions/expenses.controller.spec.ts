@@ -77,7 +77,8 @@ describe('Expenses controller', () => {
       ['la versión no es un número entero', { version: 1.5 }, 'version'],
       ['el importe es negativo', { version: 1, amount: '-5' }, 'amount'],
       ['el importe no es un número', { version: 1, amount: 'abc' }, 'amount'],
-      ['la fecha es futura', { version: 1, date: '2999-01-01' }, 'date'],
+      // El mensaje de la fecha futura no repite el nombre del campo: dice «La fecha no puede…»
+      ['la fecha es futura', { version: 1, date: '2999-01-01' }, 'fecha'],
       ['la categoría no existe', { version: 1, category: 'food' }, 'category'],
       ['llega un campo que no existe', { version: 1, extra: 'x' }, 'extra'],
       ['el importe es cero', { version: 1, amount: '0' }, 'amount'],

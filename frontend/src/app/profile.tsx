@@ -30,13 +30,13 @@ import { LoadingIndicator } from '@/components/loading-indicator';
 import { NotchedCard } from '@/components/notched-card';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SlideButton } from '@/components/slide-button';
-import { APARTMENT_ID } from '@/constants/dev-session';
+import { APARTMENT_ID, hasSessionApartment } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
 import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
-import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
+import { choreRemindersEnabled, setChoreRemindersEnabled } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { useCachedQuery } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
@@ -85,18 +85,6 @@ const notices: Record<string, string> = {
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
 
-function readReminders() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-      if (saved !== null) return saved === 'true';
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return true;
-}
-
 // Datos del perfil en la caché (lib/query-cache.ts): Inicio los precarga para que al pulsar la
 // pestaña ya estén
 export type ProfileData = {
@@ -117,7 +105,8 @@ export async function loadProfileData(): Promise<ProfileData> {
   const [profile, households, sessionMembers] = await Promise.all([
     api('GET', '/users/me') as Promise<Profile>,
     (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => [] as HouseholdInfo[]),
-    membersOf(APARTMENT_ID),
+    // Sin casa no se piden: antes pedía los del id de ejemplo y daba 403 (H21)
+    hasSessionApartment() ? membersOf(APARTMENT_ID) : Promise.resolve([] as Member[]),
   ]);
   // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
   const household = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
@@ -151,7 +140,7 @@ export default function ProfileScreen() {
   };
 
   // Preferencia local de recordatorios (UT1020, persistencia local)
-  const [choreReminders, setChoreReminders] = useState(readReminders);
+  const [choreReminders, setChoreReminders] = useState(choreRemindersEnabled);
 
   // Modal para editar nombre y foto (UT1016). El correo va aparte, en "Cambiar correo"
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -186,13 +175,7 @@ export default function ProfileScreen() {
 
   const handleToggleReminders = (val: boolean) => {
     setChoreReminders(val);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(val));
-      } catch {
-        // ignore storage errors
-      }
-    }
+    setChoreRemindersEnabled(val);
   };
 
   const handlePickPhoto = async () => {
@@ -330,7 +313,7 @@ export default function ProfileScreen() {
       return;
     }
 
-    const message = `¡Únete a ${apartmentName} en Room8! Usa el código de invitación: ${inviteCode}`;
+    const message = `¡Únete a ${apartmentName} en JOMIS! Usa el código de invitación: ${inviteCode}`;
 
     if (Platform.OS === 'web') {
       try {
@@ -491,7 +474,7 @@ export default function ProfileScreen() {
               </NotchedCard>
             ) : (
               <PillRow
-                label="Todavía no tienes hogar"
+                label="Todavía no tienes casa"
                 onPress={() => router.push('/household' as Href)}
               />
             )}

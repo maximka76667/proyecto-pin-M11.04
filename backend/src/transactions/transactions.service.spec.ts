@@ -278,10 +278,10 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
       expect(resumen.miResumen).toEqual({
         esDeudor: true,
         monto: 50,
-        conceptos: ['Debes 40€ a Ana', 'Debes 10€ a Bruno'],
+        conceptos: ['Debes 40,00 € a Ana', 'Debes 10,00 € a Bruno'],
       });
       expect(resumen.mensaje).toBe(
-        'En total, debes 50.00€ para saldar cuentas.',
+        'En total, debes 50,00 € para saldar cuentas.',
       );
     });
 
@@ -293,10 +293,10 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
       expect(resumen.miResumen).toEqual({
         esDeudor: false,
         monto: 40,
-        conceptos: ['Carla te debe 40€'],
+        conceptos: ['Carla te debe 40,00 €'],
       });
       expect(resumen.mensaje).toBe(
-        'En total, tienes 40.00€ pendientes de cobro.',
+        'En total, tienes 40,00 € pendientes de cobro.',
       );
     });
 
@@ -387,7 +387,7 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
 
       const resumen = await service.getPersonalSummary(PISO_A, ANA);
 
-      expect(resumen.mensaje).toBe('Estás al día en tus pagos.');
+      expect(resumen.mensaje).toBe('Al día: lo que has pagado compensa tu parte.');
       expect(resumen.miResumen.esDeudor).toBe(false);
       expect(resumen.miResumen.conceptos).toEqual([]);
     });
@@ -403,7 +403,7 @@ describe('Servicio de transacciones: cálculo de balances del hogar (UT1002)', (
       await expect(service.getPagoMinimo(PISO_A)).resolves.toEqual([]);
 
       const resumen = await service.getPersonalSummary(PISO_A, ANA);
-      expect(resumen.mensaje).toBe('Estás al día en tus pagos.');
+      expect(resumen.mensaje).toBe('Al día: lo que has pagado compensa tu parte.');
       expect(resumen.miResumen.monto).toBe(0);
     });
 

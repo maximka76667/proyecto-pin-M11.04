@@ -25,7 +25,7 @@ import { centsToAmount, splitExpense } from './expense-split';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 
 const CAMBIADO =
-  'Este gasto ha sido modificado por otra persona. Recarga la pantalla e inténtalo de nuevo';
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar';
 
 interface Persona {
   id: string;
@@ -346,7 +346,7 @@ export class ExpensesService {
       },
     });
     if (!receipt) {
-      throw new NotFoundException('Receipt not found');
+      throw new NotFoundException('No se ha encontrado el ticket');
     }
     // UT1017 (PA-1017.01): quien pagó el ticket y ya no es de la casa tampoco lo toca
     await asegurarMiembro(this.prisma, receipt.apartment_id, userId);
@@ -410,7 +410,7 @@ export class ExpensesService {
     });
     const totalCents = Math.round(Number(_sum.total_amount ?? 0) * 100);
     if (totalCents > MAX_RECEIPT_TOTAL_CENTS) {
-      throw new BadRequestException('Receipt total must not exceed 10000.00');
+      throw new BadRequestException('El total del ticket no puede pasar de 10.000,00 €');
     }
     await tx.receipt.update({
       where: { id: receiptId },
@@ -447,7 +447,7 @@ export class ExpensesService {
     });
 
     if (!expense) {
-      throw new NotFoundException('Expense not found');
+      throw new NotFoundException('No se ha encontrado el gasto');
     }
     // UT1017 (PA-1017.01): quien pagó el gasto y ya no es de la casa tampoco lo toca
     await asegurarMiembro(this.prisma, expense.apartment_id, userId);

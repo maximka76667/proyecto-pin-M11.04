@@ -20,7 +20,8 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { defaultExpenseIcon, type ExpenseIconName } from '@/lib/expense-icons';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
-import { dateKey } from '@/lib/week';
+import { formatEuros } from '@/lib/expenses';
+import { dateKey, isRealDay } from '@/lib/week';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
 const FONT = 'Aspekta';
@@ -122,9 +123,16 @@ export function TransactionForm({
 
   const normalizedAmount = amount.trim().replace(',', '.');
   const numericAmount = Number(normalizedAmount) || 0;
+  // Lo que toca a cada uno, con los mismos céntimos que guarda el servidor: si no sale exacto,
+  // unos pagan un céntimo más («2,49 o 2,50 €»), no un redondeo que no cuadra (H17)
+  const totalCents = Math.round(numericAmount * 100);
+  const baseCents =
+    selectedDebtorIds.length > 0 ? Math.floor(totalCents / selectedDebtorIds.length) : 0;
   const perPerson =
     selectedDebtorIds.length > 0 && numericAmount > 0
-      ? (numericAmount / selectedDebtorIds.length).toFixed(2)
+      ? totalCents % selectedDebtorIds.length === 0
+        ? formatEuros(baseCents / 100)
+        : `${formatEuros(baseCents / 100).replace(' €', '')} o ${formatEuros((baseCents + 1) / 100)}`
       : null;
 
   const toggleAll = () => {
@@ -151,8 +159,8 @@ export function TransactionForm({
       setError('Elige al menos una persona con quien compartir el gasto.');
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError('Introduce una fecha válida con el formato AAAA-MM-DD.');
+    if (!isRealDay(date)) {
+      setError('Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.');
       return;
     }
     if (date > today()) {
@@ -192,6 +200,7 @@ export function TransactionForm({
           value={amount}
           onChangeText={(value) => setAmount(limitTransactionAmountInput(value))}
           keyboardType="decimal-pad"
+          accessibilityLabel="Importe en euros"
           style={styles.amountInput}
           placeholder="0.00"
           placeholderTextColor={Palette.textSecondary}
@@ -203,11 +212,17 @@ export function TransactionForm({
         value={concept}
         onChangeText={setConcept}
         maxLength={100}
+        accessibilityLabel="Concepto"
         placeholder="Compra del súper"
       />
 
       <FieldLabel>Fecha</FieldLabel>
-      <FieldInput value={date} onChangeText={setDate} placeholder="AAAA-MM-DD" />
+      <FieldInput
+        value={date}
+        onChangeText={setDate}
+        accessibilityLabel="Fecha, con el formato año, mes y día"
+        placeholder="AAAA-MM-DD"
+      />
 
       <FieldLabel>Categoría</FieldLabel>
       <IconCategoryPicker
@@ -248,7 +263,7 @@ export function TransactionForm({
       {allowDebtorChange && allowMultipleDebtors && selectedDebtorIds.length > 1 && perPerson ? (
         <View style={styles.splitBadge}>
           <MaterialCommunityIcons name="calculator" size={16} color={Palette.primary} />
-          <Text style={styles.splitText}>Reparto igual: {perPerson} € por persona</Text>
+          <Text style={styles.splitText}>Reparto igual: {perPerson} por persona</Text>
         </View>
       ) : null}
       {loadingMembers ? <LoadingIndicator color={Palette.primary} /> : null}
@@ -263,7 +278,7 @@ export function TransactionForm({
                 key={member.id}
                 role="checkbox"
                 label={`${member.id === USER_ID ? 'Yo' : member.full_name}${
-                  selected && perPerson ? ` (${perPerson} €)` : ''
+                  selected && perPerson ? ` (${perPerson})` : ''
                 }`}
                 icon={
                   allowMultipleDebtors

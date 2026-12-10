@@ -16,9 +16,9 @@ export function asegurarRangoDeCalendario(from: string, to: string) {
   const inicio = fechaReal(from);
   const fin = fechaReal(to);
   if (!inicio || !fin || inicio >= fin) {
-    throw new BadRequestException('Invalid calendar date range');
+    throw new BadRequestException('Las fechas del calendario no son válidas');
   }
   if ((fin.getTime() - inicio.getTime()) / UN_DIA > MAX_DIAS_CALENDARIO) {
-    throw new BadRequestException(`Calendar date range cannot exceed ${MAX_DIAS_CALENDARIO} days`);
+    throw new BadRequestException(`El calendario no puede abarcar más de ${MAX_DIAS_CALENDARIO} días`);
   }
 }

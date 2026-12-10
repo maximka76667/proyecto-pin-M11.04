@@ -64,7 +64,7 @@ const emptyStates: Record<
   all: {
     icon: 'bell-check-outline',
     title: 'No tienes notificaciones nuevas',
-    text: 'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu piso.',
+    text: 'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.',
   },
   tasks: {
     icon: 'clipboard-check-outline',

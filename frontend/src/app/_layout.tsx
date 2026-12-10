@@ -1,7 +1,7 @@
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { type ReactNode, useEffect, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
@@ -23,7 +23,7 @@ import {
   loadAuthToken,
 } from '@/lib/api';
 import { demoSafeAreaTop } from '@/lib/demo-frame';
-import { routeForUser, routeWithoutSession } from '@/lib/navigation';
+import { pageTitle, routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
 import { getCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
@@ -48,12 +48,24 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
+
+  // En la web, el título de la pestaña cambia con la pantalla (H34)
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title = pageTitle(pathname);
+    }
+  }, [pathname]);
   // Código que trae la URL al volver del enlace de verificación o de Google, o el error de Google
   // (los gestiona auth.tsx). Antes se leía `token`, que el backend ya no manda: con una sesión
   // iniciada se saltaba a Inicio y el código se perdía (F1)
-  const { code: urlCode, google_error: urlGoogleError } = useGlobalSearchParams<{
+  const {
+    code: urlCode,
+    google_error: urlGoogleError,
+    inviteCode: urlInviteCode,
+  } = useGlobalSearchParams<{
     code?: string;
     google_error?: string;
+    inviteCode?: string;
   }>();
   const urlAuthReturn = urlCode || urlGoogleError;
   const [routeChecked, setRouteChecked] = useState(false);
@@ -115,6 +127,12 @@ export default function RootLayout() {
         tutorialPending: isTutorialPending(user),
       });
       if (target) {
+        // Un enlace de invitación con la sesión de alguien que ya tiene casa: Inicio lo explica
+        // en vez de llevarle allí sin decir nada (H37)
+        if (pathname === '/household' && urlInviteCode && user.user_apartments.length > 0) {
+          router.replace({ pathname: '/', params: { inviteNotice: '1' } });
+          return;
+        }
         router.replace(target as Href);
         return;
       }
@@ -143,7 +161,7 @@ export default function RootLayout() {
     };
     // routeChecked solo sirve para no decidir dos veces con el usuario guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, tokenLoaded, urlAuthReturn]);
+  }, [pathname, tokenLoaded, urlAuthReturn, urlInviteCode]);
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar

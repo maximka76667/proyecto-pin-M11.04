@@ -6,12 +6,13 @@ import {
   HttpCode,
   Post,
   Query,
+  Req,
   Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import type { Request, Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
 import { AuthService } from './auth.service';
 import { ExchangeDto } from './dto/exchange.dto';
@@ -60,18 +61,25 @@ export class AuthController {
         typeof result === 'object' && result.status === 'confirmed'
           ? verificationPage('Email confirmado. Ya puedes volver a JOMIS')
           : result === 'used' || typeof result === 'object'
-            ? verificationPage('Este enlace ya se ha usado')
-            : verificationPage('Este enlace no es válido o ha caducado'),
+            ? verificationPage(
+                'Este enlace ya se ha usado',
+                'Tu correo ya está confirmado: entra en JOMIS con tu correo y tu contraseña.',
+              )
+            : verificationPage(
+                'Este enlace no es válido o ha caducado',
+                // H26 y H50: hasta ahora decía «Ya puedes volver a la aplicación», como si hubiera ido bien
+                'Para recibir otro, vuelve a registrarte en JOMIS con el mismo correo.',
+              ),
       );
   }
 
-  // 10 intentos por correo cada 15 min (y el límite general por IP): sin esto se podían probar
-  // contraseñas sin fin contra cualquier cuenta
+  // Los fallos se cuentan en AuthService.login (LoginAttempts): 10 por correo e IP y 50 por
+  // correo cada 15 min, sin contar los aciertos. Aquí queda solo el límite general por IP
   @Post('login')
   @UseGuards(PasswordThrottlerGuard)
-  @Throttle({ account: { limit: 10, ttl: FIFTEEN_MINUTES } })
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  @SkipThrottle({ account: true })
+  login(@Body() dto: LoginDto, @Req() request: Request) {
+    return this.auth.login(dto, String(request.ip));
   }
 
   // Canjea el código de la URL (email verificado o login con Google) por una sesión. Sin correo en

@@ -9,11 +9,13 @@ import {
   Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { toHHmm } from '../../availability/availability.service';
 import { GoogleCalendarService } from '../../availability/google-calendar.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { busyIntervals } from '../../availability/busy-time';
+import { TAREA_ASIGNADA, TareaAsignada } from '../task.events';
+import { busyIntervals, gapsOutside } from '../../availability/busy-time';
 import { minuteOfDay, todayKey, toMinutes, weekdayOf } from './calendar-time';
 import { intervalsOf, overlaps, touches } from './intervals';
 import { buildOccurrences, nextWeekDays, weekDaysOf } from './occurrences';
@@ -73,8 +75,15 @@ export interface WeekPlan {
     days: DateKey[];
     reason: string;
   }[];
-  // Puntos de cada persona antes y después del reparto
-  points: { user_id: string; user_name: string; before: number; after: number }[];
+  // Puntos de cada persona antes y después del reparto. `available` es false si no le queda
+  // ningún hueco libre en los días que se reparten: no recibirá tareas (H33)
+  points: {
+    user_id: string;
+    user_name: string;
+    before: number;
+    after: number;
+    available: boolean;
+  }[];
 }
 
 interface PlanContext {
@@ -91,6 +100,10 @@ interface PlanContext {
   preferences: Record<string, Preference>;
 }
 
+const YA_REPARTIDA = 'Esta tarea ya está repartida o no toca ese día';
+export const SEMANA_YA_REPARTIDA =
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas';
+
 @Injectable()
 export class TaskPlannerService {
   private readonly logger = new Logger(TaskPlannerService.name);
@@ -98,6 +111,7 @@ export class TaskPlannerService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly googleCalendar?: GoogleCalendarService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   // Calcula el reparto de la semana siguiente sin guardar nada
@@ -191,12 +205,13 @@ export class TaskPlannerService {
   ) {
     await this.assertMember(apartmentId, userId);
     return this.guarded('apply', PLAN_FAILED, () =>
-      this.applyPlan(apartmentId, items, today, ignoreCalendar, weekStart),
+      this.applyPlan(apartmentId, userId, items, today, ignoreCalendar, weekStart),
     );
   }
 
   private async applyPlan(
     apartmentId: string,
+    userId: string,
     items: PlanItem[] | undefined,
     today: DateKey | undefined,
     ignoreCalendar: boolean,
@@ -222,6 +237,15 @@ export class TaskPlannerService {
     const problems = items
       ? this.check(context, toCreate).filter((c) => c.issues.length > 0)
       : [];
+    // Si todo choca porque la semana ya tiene reparto (otra persona lo aplicó mientras tanto),
+    // una sola frase en lugar de repetir lo mismo por cada tarea (H38)
+    if (
+      problems.length > 0 &&
+      problems.length === toCreate.length &&
+      problems.every((p) => p.issues.every((issue) => issue === YA_REPARTIDA))
+    ) {
+      throw new ConflictException(SEMANA_YA_REPARTIDA);
+    }
     if (problems.length > 0) {
       const titles = new Map(context.tasks.map((t) => [t.id, t.title]));
       const first = problems
@@ -238,8 +262,9 @@ export class TaskPlannerService {
 
     if (toCreate.length > 0) {
       const taskIds = [...new Set(toCreate.map((item) => item.task_id))];
+      let created: { id: string }[];
       try {
-        await this.prisma.$transaction([
+        const results = await this.prisma.$transaction([
           ...toCreate.map((item) =>
             this.prisma.taskAssignment.create({
               data: {
@@ -256,6 +281,7 @@ export class TaskPlannerService {
             data: { status: TaskStatus.assigned },
           }),
         ]);
+        created = results.slice(0, toCreate.length) as { id: string }[];
       } catch (error) {
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -266,6 +292,21 @@ export class TaskPlannerService {
           );
         }
         throw error;
+      }
+      // Cada persona recibe su aviso de «Nueva tarea asignada», como al asignar a mano (H5).
+      // NotificationsListener no avisa a quien aplica el reparto de sus propios turnos
+      for (const [index, item] of toCreate.entries()) {
+        await this.events?.emitAsync(
+          TAREA_ASIGNADA,
+          new TareaAsignada({
+            taskId: item.task_id,
+            apartmentId,
+            assignerId: userId,
+            dueDate: new Date(`${item.date}T00:00:00.000Z`),
+            dueTime: item.time,
+            assignments: [{ id: created[index].id, user_id: item.user_id }],
+          }),
+        );
       }
     }
 
@@ -381,7 +422,7 @@ export class TaskPlannerService {
             occurrence.taskId === task.id && occurrence.days.includes(item.date),
         );
         if (match === -1) {
-          issues.push('Esta tarea ya está repartida o no toca ese día');
+          issues.push(YA_REPARTIDA);
         } else {
           free.splice(match, 1);
         }
@@ -730,6 +771,12 @@ export class TaskPlannerService {
         user_name: user.full_name,
         before: before.get(user.id) ?? 0,
         after: result.projectedPoints[user.id] ?? 0,
+        available:
+          context.openDays.length === 0 ||
+          context.openDays.some(
+            (date) =>
+              gapsOutside(context.busy[user.id]?.[date] ?? []).length > 0,
+          ),
       })),
     };
   }

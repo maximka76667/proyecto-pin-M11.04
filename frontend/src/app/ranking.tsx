@@ -11,7 +11,7 @@ import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Glass, Overlay, RankingColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
-import { currentMonth, monthLabel, shiftMonth } from '@/lib/month';
+import { currentMonth, monthLabel, shiftMonth, upperFirst } from '@/lib/month';
 
 const FONT = 'Aspekta';
 
@@ -157,7 +157,7 @@ export default function RankingScreen() {
             onPress={() => setMonth((current) => shiftMonth(current, -1))}>
             {({ progress }) => <MonthArrow progress={progress} direction={-1} />}
           </HoverPressable>
-          <Text style={styles.monthTitle}>{monthLabel(month)}</Text>
+          <Text style={styles.monthTitle}>{upperFirst(monthLabel(month))}</Text>
           <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Mes siguiente"
@@ -269,7 +269,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '400',
     color: C.text,
-    textTransform: 'capitalize',
   },
   disabled: { opacity: 0.3 },
   loading: { alignItems: 'center', paddingVertical: 40 },

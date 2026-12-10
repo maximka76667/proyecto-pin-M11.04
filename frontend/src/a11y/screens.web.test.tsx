@@ -11,6 +11,7 @@ import ChoresScreen from '@/app/chores';
 import DocumentsScreen from '@/app/documents';
 import NotificationsScreen from '@/app/notifications';
 import RankingScreen from '@/app/ranking';
+import NotFoundScreen from '@/app/+not-found';
 import { BottomNav } from '@/components/bottom-nav';
 import { SwapModal } from '@/components/swap-modal';
 import { TabTour } from '@/components/tab-tour';
@@ -742,6 +743,12 @@ const PANTALLAS: Pantalla[] = [
       await pulsar('Ver ranking de la casa');
       expect(navegacion().push).toHaveBeenCalledWith('/ranking');
     },
+  },
+  {
+    nombre: 'Página que no existe',
+    Componente: NotFoundScreen,
+    ruta: '/no-existe',
+    esperar: 'Esta página no existe',
   },
   {
     nombre: 'Ranking',

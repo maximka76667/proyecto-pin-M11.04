@@ -82,7 +82,7 @@ export class GoogleCalendarService {
     });
     const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15_000) });
     const token = await response.json() as { refresh_token?: string; error?: string };
-    if (!response.ok || !token.refresh_token) throw new BadRequestException(token.error ?? 'Google did not return offline access');
+    if (!response.ok || !token.refresh_token) throw new BadRequestException('Google no ha dado acceso al calendario. Vuelve a conectarlo');
     const calendarCode: CalendarCode = {
       u: userId,
       t: token.refresh_token,
@@ -382,24 +382,24 @@ export class GoogleCalendarService {
   }
   private verifyState(state: unknown) {
     const data = this.readSignedState(state);
-    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('OAuth state expired');
+    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('La conexión con Google ha caducado. Vuelve a intentarlo');
     return data;
   }
   // Comprueba la firma y lee el contenido, sin mirar si ha caducado
   private readSignedState(state: unknown): OAuthState {
     // ?state=a&state=b llega como array
-    if (typeof state !== 'string') throw new BadRequestException('Invalid OAuth state');
+    if (typeof state !== 'string') throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     const [payload, signature] = state.split('.');
-    if (!payload || !signature) throw new BadRequestException('Invalid OAuth state');
+    if (!payload || !signature) throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     const expected = createHmac('sha256', this.signingKey()).update(payload).digest();
     let received: Buffer;
-    try { received = Buffer.from(signature, 'base64url'); } catch { throw new BadRequestException('Invalid OAuth state'); }
-    if (expected.length !== received.length || !timingSafeEqual(expected, received)) throw new BadRequestException('Invalid OAuth state');
+    try { received = Buffer.from(signature, 'base64url'); } catch { throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo'); }
+    if (expected.length !== received.length || !timingSafeEqual(expected, received)) throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     let data: OAuthState;
     try {
       data = JSON.parse(Buffer.from(payload, 'base64url').toString()) as OAuthState;
     } catch {
-      throw new BadRequestException('Invalid OAuth state');
+      throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     }
     return data;
   }

@@ -42,8 +42,14 @@ export class TasksController {
   swapCandidates(
     @Query('apartment_id') apartmentId: string,
     @CurrentUser() userId: string,
+    // El turno propio que se ofrece: si llega, cada candidato dice si chocaría (H8)
+    @Query('from_assignment_id') fromAssignmentId?: string,
   ) {
-    return this.taskSwapsService.listSwappableTasks(exigirApartmentId(apartmentId), userId);
+    return this.taskSwapsService.listSwappableTasks(
+      exigirApartmentId(apartmentId),
+      userId,
+      fromAssignmentId && esUuid(fromAssignmentId) ? fromAssignmentId : undefined,
+    );
   }
 
   @Get('swap-requests')
@@ -145,7 +151,7 @@ export class TasksController {
     @CurrentUser() currentUserId: string,
   ) {
     if (!esUuid(taskId)) {
-      throw new BadRequestException('Validation failed (uuid is expected)');
+      throw new BadRequestException('El identificador no es válido');
     }
     return this.tasksService.membersAvailability(taskId, query, currentUserId);
   }
@@ -174,7 +180,7 @@ export class TasksController {
         id,
       )
     ) {
-      throw new BadRequestException('Validation failed (uuid is expected)');
+      throw new BadRequestException('El identificador no es válido');
     }
 
     return this.tasksService.findOne(id, userId);

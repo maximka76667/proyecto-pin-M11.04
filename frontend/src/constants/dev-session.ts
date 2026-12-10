@@ -18,6 +18,11 @@ const storedUserId = storage()?.getItem(USER_KEY) ?? null;
 export let APARTMENT_ID = storedApartmentId ?? DEFAULT_APARTMENT_ID;
 export let USER_ID = storedUserId ?? DEFAULT_USER_ID;
 
+// Si la sesión tiene casa de verdad (y no el id de ejemplo de cuando no vive en ninguna)
+export function hasSessionApartment() {
+  return APARTMENT_ID !== DEFAULT_APARTMENT_ID;
+}
+
 // Sin apartmentId, el usuario no vive en ninguna casa (ha salido o le han expulsado): antes se
 // quedaba el id de la casa anterior y las pantallas seguían pidiendo sus datos (F7)
 export function setCurrentSessionIds(userId: string, apartmentId?: string) {

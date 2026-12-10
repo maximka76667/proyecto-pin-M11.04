@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,8 +30,8 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, TextOnColor } from '@/constants/theme';
 import { GlassCircle } from '@/components/glass-circle';
-import { api, errorMessage } from '@/lib/api';
-import { useCachedQuery } from '@/lib/query-cache';
+import { api, errorMessage, type Member } from '@/lib/api';
+import { getCached, useCachedQuery } from '@/lib/query-cache';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 
@@ -122,6 +123,14 @@ function missingParts(total: number, missing: number): MessageParts {
   if (missing === 0) return ['¡Semana ', 'completada', '!'];
   if (missing === 1) return ['Queda ', '1', ' tarea más'];
   return ['Quedan ', String(missing), ' tareas más'];
+}
+
+// Si la persona ya no está en la casa, según los miembros que Perfil guarda en la caché (Inicio
+// los precarga). Sin datos se da por miembro, que es lo normal
+function hasLeftHouse(userId: string) {
+  const members = getCached<{ members: Member[] }>(`profile:${APARTMENT_ID}`)?.members;
+  if (!members?.length) return false;
+  return !members.some((member) => member.id === userId);
 }
 
 // Tareas en la caché (lib/query-cache.ts): Inicio las precarga para que al pulsar la pestaña ya
@@ -399,7 +408,15 @@ export default function ChoresScreen() {
     // Lo mismo que los gestos, con botones: verificar sin deslizar (RNF-02, hallazgo 18;
     // WCAG 2.5.1). Deslizar sigue funcionando igual
     const actions: PillAction[] | undefined =
-      kind === 'toVerify'
+      kind === 'mine'
+        ? [
+            // Lo mismo que deslizar, con botones (H4, WCAG 2.5.1)
+            { label: 'Marcar como hecha', onPress: () => void markDone(row) },
+            ...(sentSwapAssignmentIds.has(row.assignment.id)
+              ? []
+              : [{ label: 'Pedir cambio', secondary: true, onPress: () => setSwapTarget(row) }]),
+          ]
+        : kind === 'toVerify'
         ? [
             { label: 'Confirmar', onPress: () => void approve(row) },
             {
@@ -563,6 +580,8 @@ export default function ChoresScreen() {
                     request={request}
                     expanded={openId === `swap-${request.id}`}
                     onToggle={() => toggleExpanded(`swap-${request.id}`)}
+                    onCancel={() => void respondSwap(request, 'cancel')}
+                    disabled={busy}
                   />
                 </SwipeRow>
               ))}
@@ -602,7 +621,7 @@ export default function ChoresScreen() {
           <ConfigCard
             number="01"
             title="Tareas"
-            description={'Consulta y edita\nlas tareas del hogar'}
+            description={'Consulta y edita\nlas tareas de casa'}
             onPress={() => router.push('/chores/tasks' as Href)}
           />
           <ConfigCard
@@ -630,7 +649,12 @@ export default function ChoresScreen() {
         key={`reject-${rejecting?.assignment.id ?? 'closed'}`}
         visible={rejecting !== null}
         title={rejecting?.task.title ?? ''}
-        owner={rejecting ? firstName(rejecting.assignment.user.full_name) : ''}
+        // Vacío si ya no vive en la casa: no recibirá el motivo y el modal no lo promete (H23)
+        owner={
+          rejecting && !hasLeftHouse(rejecting.assignment.user_id)
+            ? firstName(rejecting.assignment.user.full_name)
+            : ''
+        }
         loading={busy}
         error={rejectError}
         onCancel={() => {
@@ -956,6 +980,12 @@ function TaskPill({
         <View style={styles.taskDetails}>
           {description ? <Text style={[styles.detailText, detailColor]}>{description}</Text> : null}
           {facts ? <Text style={[styles.detailText, detailColor]}>{facts}</Text> : null}
+          {/* El motivo del último rechazo, mientras siga por hacer (H6) */}
+          {kind === 'mine' && assignment.rejection_reason ? (
+            <Text style={[styles.detailText, detailColor]}>
+              Rechazada: {assignment.rejection_reason}
+            </Text>
+          ) : null}
           {actions?.length ? (
             <View style={styles.detailActions}>
               {actions.map((action) => (
@@ -1017,6 +1047,7 @@ function SwapPill({
   onToggle,
   onAccept,
   onReject,
+  onCancel,
   disabled,
 }: {
   direction: 'received' | 'sent';
@@ -1025,6 +1056,7 @@ function SwapPill({
   onToggle: () => void;
   onAccept?: () => void;
   onReject?: () => void;
+  onCancel?: () => void;
   disabled?: boolean;
 }) {
   const received = direction === 'received';
@@ -1038,7 +1070,9 @@ function SwapPill({
         ...(onAccept ? [{ label: 'Aceptar cambio', onPress: onAccept }] : []),
         ...(onReject ? [{ label: 'Rechazar cambio', secondary: true, onPress: onReject }] : []),
       ]
-    : [];
+    : onCancel
+      ? [{ label: 'Cancelar solicitud', secondary: true, onPress: onCancel }]
+      : [];
 
   return (
     <View
@@ -1120,6 +1154,8 @@ function ConfigCard({
 }) {
   // 0 en reposo y 1 con el ratón encima o pulsada
   const [active] = useState(() => new Animated.Value(0));
+  // adjustsFontSizeToFit no hace nada en la web: a 320 px se cortaba «Disponibili…» (H28)
+  const narrow = useWindowDimensions().width < 360;
   const to = (value: number) =>
     Animated.timing(active, {
       toValue: value,
@@ -1155,7 +1191,7 @@ function ConfigCard({
           adjustsFontSizeToFit
           minimumFontScale={0.7}
           numberOfLines={1}
-          style={styles.cardTitle}>
+          style={[styles.cardTitle, narrow && styles.cardTitleNarrow]}>
           {title}
         </Text>
         <Text style={styles.cardDescription}>{description}</Text>
@@ -1412,6 +1448,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardNumber: { fontFamily: FONT, fontSize: 40, fontWeight: '300', color: C.text },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
+  cardTitleNarrow: { fontSize: 14 },
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,

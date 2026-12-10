@@ -312,7 +312,7 @@ describe('RF-02 · Saldar deudas (GET /transactions/:apartmentId/settle-up)', ()
         .set('Authorization', `Bearer ${TOKENS[CARLA]}`)
         .expect(404);
 
-      expect(respuesta.body.message).toBe('Transaction not found');
+      expect(respuesta.body.message).toBe('No se ha encontrado el movimiento');
       expect(filasDeDeudas()).toEqual(antes);
     });
 

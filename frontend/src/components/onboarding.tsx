@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 're
 import { LoadingIndicator } from '@/components/loading-indicator';
 
 import { Palette, Radius } from '@/constants/onboarding';
+import { initialOf } from '@/lib/members';
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={styles.eyebrow}>{children}</Text>;
@@ -78,7 +79,7 @@ export function SegmentedControl<T extends string>({
 
 // Solo visual por ahora: muestra la inicial del nombre, todavía no permite elegir imágenes
 export function PhotoField({ name }: { name: string }) {
-  const initial = name.trim().charAt(0).toUpperCase() || 'A';
+  const initial = initialOf(name, 'A');
 
   return (
     <View style={styles.field}>

@@ -198,7 +198,7 @@ export default function Movements() {
                     </View>
                     <View style={styles.rowMeta}>
                       <Text style={styles.amount}>
-                        {signedAmount(balance).replace('.', ',').replace(' €', '€')}
+                        {signedAmount(balance).replace(' €', '€')}
                       </Text>
                       <Text numberOfLines={1} style={styles.paidBy}>
                         {entry.paidByCurrentUser
@@ -339,7 +339,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   rowCopy: { flex: 1, minWidth: 0 },
-  rowMeta: { flexShrink: 0, alignItems: 'flex-end' },
+  // Con un nombre largo, «pagado por …» se corta y no saca de la fila el concepto (H30)
+  rowMeta: { flexShrink: 1, minWidth: 0, maxWidth: '45%', alignItems: 'flex-end' },
   name: { fontFamily: FONT, fontSize: 16, lineHeight: 22, color: C.text },
   paidBy: {
     marginTop: -3,

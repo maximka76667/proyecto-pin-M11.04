@@ -98,7 +98,7 @@ export function TaskPreferencesView({
       }
 
       if (!targetAptId) {
-        setError('No se ha encontrado ningún hogar asociado a tu cuenta.');
+        setError('No se ha encontrado ninguna casa asociada a tu cuenta.');
         setLoading(false);
         return;
       }
@@ -215,7 +215,7 @@ export function TaskPreferencesView({
             />
             <Text style={styles.emptyTitle}>No hay tareas registradas</Text>
             <Text style={styles.emptySubtitle}>
-              Crea tareas para tu hogar en la pantalla de Tareas para poder elegir tus preferencias.
+              Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.
             </Text>
           </View>
         ) : (

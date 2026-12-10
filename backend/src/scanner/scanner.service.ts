@@ -197,7 +197,7 @@ export class ScannerService {
         return { texto: await this.leerConOpenRouter(imagen), lector: 'openrouter' };
       } catch (error) {
         this.logger.error(`OpenRouter error: ${String(error)}`);
-        throw new BadGatewayException('Ticket scanner is not available');
+        throw new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
       }
     }
 
@@ -274,7 +274,7 @@ export class ScannerService {
       }
       // El SDK corta la petición con un AbortError cuando se agota el tiempo
       if (esTiempoAgotado(error)) {
-        throw new GatewayTimeoutException('Ticket scanner timed out');
+        throw new GatewayTimeoutException('El escáner de tickets ha tardado demasiado. Inténtalo otra vez');
       }
       // 429 = se ha agotado el límite gratuito de Gemini
       if (error instanceof ApiError && error.status === 429) {
@@ -283,7 +283,7 @@ export class ScannerService {
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-      throw new BadGatewayException('Ticket scanner is not available');
+      throw new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
     } finally {
       clearInterval(aviso);
     }
@@ -340,7 +340,7 @@ function normalizarRespuesta(
   try {
     datos = JSON.parse(texto ?? '') as Record<string, unknown>;
   } catch {
-    throw new BadGatewayException('Ticket scanner returned an invalid response');
+    throw new BadGatewayException('No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano');
   }
 
   const productos = Array.isArray(datos.items) ? datos.items : [];

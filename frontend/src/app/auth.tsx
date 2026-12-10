@@ -225,7 +225,14 @@ export default function Auth() {
         router.replace('/');
       }
     } catch (e) {
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      // Sin el enlace (caducado a las 24 h o perdido) no había forma de pedir otro (H50):
+      // volver a registrarse con el mismo correo manda uno nuevo
+      setError(
+        message.startsWith('Tienes que confirmar tu email')
+          ? `${message}. Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.`
+          : message,
+      );
     } finally {
       setLoading(false);
     }
@@ -369,6 +376,7 @@ export default function Auth() {
                   value={name}
                   onChangeText={edit('name', setName)}
                   error={fieldErrors.name}
+                  maxLength={50}
                   autoComplete="name"
                   textContentType="name"
                 />

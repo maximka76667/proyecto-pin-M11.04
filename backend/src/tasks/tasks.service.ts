@@ -12,6 +12,7 @@ import {
   TaskPriority,
   TaskStatus,
   AssignmentStatus,
+  NotificationType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { asegurarMiembro } from '../common/membership';
@@ -34,6 +35,10 @@ import { todayKey } from './planner/calendar-time';
 
 // Integrante con la franja ocupada; solo la hora, nunca el título del evento
 type BusyMember = { id: string; full_name: string; busy: { start: string; end: string } };
+
+// El choque es con otra tarea ya asignada, no con el calendario: los intercambios lo explican
+// de otra forma (H8)
+export class AssignmentOverlapException extends ConflictException {}
 
 @Injectable()
 export class TasksService {
@@ -354,11 +359,21 @@ export class TasksService {
   }
 
   async removeAssignment(id: string, userId: string) {
-    let assignment: { status: AssignmentStatus; task: { apartment_id: string } } | null;
+    let assignment: {
+      status: AssignmentStatus;
+      task_id: string;
+      verifier_id: string | null;
+      task: { apartment_id: string };
+    } | null;
     try {
       assignment = await this.prisma.taskAssignment.findUnique({
         where: { id },
-        select: { status: true, task: { select: { apartment_id: true } } },
+        select: {
+          status: true,
+          task_id: true,
+          verifier_id: true,
+          task: { select: { apartment_id: true } },
+        },
       });
     } catch (error) {
       if (
@@ -384,7 +399,14 @@ export class TasksService {
     await this.assertNoPendingSwapForAssignments([id]);
 
     try {
-      return await this.prisma.taskAssignment.delete({ where: { id } });
+      const [borrada] = await this.prisma.$transaction([
+        this.prisma.taskAssignment.delete({ where: { id } }),
+        // El verificador ya no tiene nada que revisar: su «Tarea por verificar» se cierra (H7)
+        ...(assignment.status === AssignmentStatus.waiting_verification && assignment.verifier_id
+          ? [this.verificacionesAtendidas(assignment.task_id, assignment.verifier_id)]
+          : []),
+      ]);
+      return borrada;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -409,11 +431,26 @@ export class TasksService {
       const [, tareaBorrada] = await this.prisma.$transaction([
         this.prisma.taskAssignment.deleteMany({ where: { task_id: id } }),
         this.prisma.task.delete({ where: { id } }),
+        // Los avisos no tienen FK a la tarea: los «Tarea por verificar» se cierran a mano (H7)
+        this.verificacionesAtendidas(id),
       ]);
       return tareaBorrada;
     } catch (error) {
       this.handlePrismaError(error);
     }
+  }
+
+  // Marca como leídos los avisos «Tarea por verificar» de una tarea (de un verificador o de todos)
+  private verificacionesAtendidas(taskId: string, verifierId?: string) {
+    return this.prisma.notification.updateMany({
+      where: {
+        type: NotificationType.verification_requested,
+        reference_id: taskId,
+        is_read: false,
+        ...(verifierId ? { user_id: verifierId } : {}),
+      },
+      data: { is_read: true },
+    });
   }
 
   // Comprueba que `userId` tiene el hueco libre en `dueDate` desde `startMinute` durante
@@ -455,7 +492,7 @@ export class TasksService {
       );
     });
     if (assignmentConflict) {
-      throw new ConflictException(
+      throw new AssignmentOverlapException(
         `${assignmentConflict.user.full_name} ya tiene otra tarea asignada que se solapa con ese horario`,
       );
     }

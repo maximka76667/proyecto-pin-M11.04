@@ -241,8 +241,8 @@ describe('peticiones rechazadas: no se guarda nada ni se manda ningún correo', 
     ['sin contraseña', { new_email: NUEVO }, MENSAJES.obligatorio],
     ['con la contraseña vacía', { new_email: NUEVO, current_password: '' }, MENSAJES.obligatorio],
     ['con una contraseña de 257 bytes', { new_email: NUEVO, current_password: 'a'.repeat(257) }, MENSAJES.contrasenaLarga],
-    ['con el campo «email» de la ruta antigua', { email: NUEVO, new_email: NUEVO, current_password: CONTRASENA }, 'property email should not exist'],
-    ['con un user_id en el cuerpo', { user_id: BEA, new_email: NUEVO, current_password: CONTRASENA }, 'property user_id should not exist'],
+    ['con el campo «email» de la ruta antigua', { email: NUEVO, new_email: NUEVO, current_password: CONTRASENA }, 'No se admite el campo «email»'],
+    ['con un user_id en el cuerpo', { user_id: BEA, new_email: NUEVO, current_password: CONTRASENA }, 'No se admite el campo «user_id»'],
   ])('%s: 400 con el mensaje del campo', async (_caso, cuerpo, mensaje) => {
     const respuesta = await pedirCambio(contexto, tokenAlex, cuerpo).expect(400);
 
@@ -322,7 +322,7 @@ describe('la ruta antigua de Editar perfil ya no cambia el correo', () => {
       .send({ email: NUEVO })
       .expect(400);
 
-    expect(mensajes(respuesta.body)).toContain('property email should not exist');
+    expect(mensajes(respuesta.body)).toContain('No se admite el campo «email»');
     expect(correoDe(ALEX)).toBe(CORREO.alex);
     expect(correosDe('sendEmailChangeLink')).toHaveLength(0);
   });

@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Toast, useToast } from '@/components/toast';
@@ -129,6 +130,7 @@ export async function loadExpenses(): Promise<ExpensesData> {
 }
 
 export default function Transactions() {
+  const { width: screenWidth } = useWindowDimensions();
   const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;
@@ -294,7 +296,7 @@ export default function Transactions() {
                 {/* El mensaje, justo debajo del título, en la mitad izquierda (a la derecha va la
                     cantidad) */}
                 <Text
-                  numberOfLines={2}
+                  numberOfLines={screenWidth < 360 ? 3 : 2}
                   style={[
                     styles.balanceMessage,
                     { maxWidth: Math.max(0, width - BALANCE_INSET - BALANCE_AMOUNT_WIDTH) },
@@ -372,8 +374,15 @@ export default function Transactions() {
                     <Text numberOfLines={1} style={styles.movementTitle}>
                       {entryTitle(entry)}
                     </Text>
-                    <Text numberOfLines={1} style={styles.movementAmount}>
-                      {signedAmount(balance).replace('.', ',').replace(' €', '€')}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.movementAmount,
+                        // Importes largos (9.999,99 €) o móviles estrechos: letra más pequeña (H28)
+                        (screenWidth < 360 || Math.abs(balance) >= 100000) &&
+                          styles.movementAmountSmall,
+                      ]}>
+                      {signedAmount(balance).replace(' €', '€')}
                     </Text>
                   </View>
                 </Pressable>
@@ -389,7 +398,7 @@ export default function Transactions() {
         <View style={styles.scannerSection}>
           <View style={styles.scannerCopy}>
             <Text style={styles.sectionTitle}>ESCÁNER</Text>
-            <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
+            <Text style={styles.scannerCaption}>¡Añade gastos con un solo clic!</Text>
           </View>
           <HoverPressable
             accessibilityRole="button"
@@ -452,8 +461,13 @@ export default function Transactions() {
       />
       <ConfirmDialog
         visible={transactionToDelete !== null}
-        title="Cancelar gasto"
-        message="¿Quieres eliminar este gasto?"
+        // Borrar un ticket lo borra entero, con todos sus productos (H18)
+        title={transactionToDelete?.kind === 'receipt' ? 'Eliminar ticket' : 'Eliminar gasto'}
+        message={
+          transactionToDelete?.kind === 'receipt'
+            ? '¿Quieres eliminar el ticket entero, con todos sus productos?'
+            : '¿Quieres eliminar este gasto?'
+        }
         confirmLabel="Sí, eliminar"
         icon="trash-can-outline"
         onCancel={() => {
@@ -672,13 +686,15 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     color: C.text,
   },
+  movementAmountSmall: { fontSize: 26, lineHeight: 32 },
   scannerSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  scannerCopy: { gap: 5 },
+  // Cede sitio al botón: a 320 px el texto baja de línea en vez de sacar el botón de la pantalla
+  scannerCopy: { gap: 5, flex: 1, minWidth: 0 },
   scannerCaption: {
     fontFamily: FONT,
     fontSize: 12,

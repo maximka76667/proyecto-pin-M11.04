@@ -56,7 +56,7 @@ export default function Household() {
 
   const createHousehold = async () => {
     if (!householdName.trim() || !address.trim()) {
-      setError('Completa el nombre y la dirección del hogar.');
+      setError('Completa el nombre y la dirección de la casa.');
       return;
     }
     if (!isValidHouseholdName(householdName)) {
@@ -120,12 +120,12 @@ export default function Household() {
         ) : null}
 
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>Configuremos tu hogar</Text>
+          <Text style={styles.eyebrow}>Configuremos tu casa</Text>
           <Text style={styles.title} accessibilityRole="header">
             ¿Con quién vives?
           </Text>
           <Text style={styles.subtitle}>
-            Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.
+            Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.
           </Text>
         </View>
 
@@ -133,7 +133,7 @@ export default function Household() {
           {(
             [
               { value: 'create', label: 'Crear nuevo' },
-              { value: 'join', label: 'Unirme a un hogar' },
+              { value: 'join', label: 'Unirme a una casa' },
             ] as const
           ).map((option) => {
             const selected = option.value === mode;
@@ -154,7 +154,7 @@ export default function Household() {
           {mode === 'create' ? (
             <>
               <DarkField
-                label="Nombre del hogar"
+                label="Nombre de la casa"
                 placeholder="p. ej. Piso Centro"
                 value={householdName}
                 onChangeText={setHouseholdName}

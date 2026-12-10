@@ -20,6 +20,7 @@ import jwt from 'jsonwebtoken';
 import { MailService } from '../mail/mail.service';
 import type { RegisterDto } from './dto/register.dto';
 import type { LoginDto } from './dto/login.dto';
+import { LoginAttempts } from './login-attempts';
 
 const SESSION_DAYS = 30;
 const EMAIL_IN_USE = 'Este correo electrónico ya está en uso';
@@ -55,6 +56,9 @@ type GoogleState = { r: string; cb: string; c: string; n: string; e: number };
 
 @Injectable()
 export class AuthService {
+  // Una sola instancia por backend, como AuthService: no hace falta inyectarla
+  private readonly loginAttempts = new LoginAttempts();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -185,7 +189,8 @@ export class AuthService {
     return sent;
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, ip = 'unknown') {
+    this.loginAttempts.assertAllowed(dto.email, ip);
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
@@ -197,8 +202,10 @@ export class AuthService {
       user?.password_hash ?? NO_ACCOUNT_HASH,
     );
     if (!user?.password_hash || !passwordMatches) {
+      this.loginAttempts.recordFailure(dto.email, ip);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
+    this.loginAttempts.recordSuccess(dto.email, ip);
     if (!user.email_verified_at && !user.google_subject) {
       throw new UnauthorizedException(EMAIL_NOT_VERIFIED);
     }
@@ -541,7 +548,11 @@ export class AuthService {
     const user = await this.googleUser({
       sub: profile.sub,
       email: profile.email.toLowerCase(),
-      name: profile.name?.trim() || profile.email.split('@')[0],
+      // Recortado al límite del perfil (H31): Google admite nombres más largos
+      name: Array.from(profile.name?.trim() || profile.email.split('@')[0])
+        .slice(0, 50)
+        .join('')
+        .trim(),
     });
     // A la URL de vuelta va un código que solo vale con el verifier de la app, nunca el token
     return {

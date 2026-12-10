@@ -36,6 +36,14 @@ export const REVERT_PAGE = {
   taken: 'No hemos podido devolver tu correo porque ya lo usa otra cuenta',
 } as const;
 
+const PAGE_DETAIL: Record<EmailChangeResult, string | undefined> = {
+  confirmed: undefined,
+  used: 'Si ya cambiaste el correo, entra en JOMIS con el nuevo.',
+  invalid: 'Pide un enlace nuevo desde «Cambiar correo» en la aplicación.',
+  taken: 'Elige otro correo desde «Cambiar correo» en la aplicación.',
+  notice_failed: ' ',
+};
+
 const REVERT_MESSAGE: Record<EmailRevertResult, [string, string?]> = {
   reverted: [REVERT_PAGE.reverted, REVERT_PAGE.revertedDetail],
   used: [REVERT_PAGE.used],
@@ -73,7 +81,11 @@ export class EmailChangeController {
   @Throttle({ account: { limit: 20, ttl: FIFTEEN_MINUTES } })
   async confirmEmailChange(@Query('token') token: unknown, @Res() response: Response) {
     const result = typeof token === 'string' && token ? await this.emailChange.confirmChange(token) : 'invalid';
-    response.status(200).type('html').send(verificationPage(PAGE_MESSAGE[result]));
+    // Solo el cambio hecho manda «volver a la app»; si no ha salido, qué hacer ahora (H26)
+    response
+      .status(200)
+      .type('html')
+      .send(verificationPage(PAGE_MESSAGE[result], PAGE_DETAIL[result]));
   }
 
   // Enlace "No he sido yo" del aviso al correo antiguo. Abrirlo NO deshace nada: enseña un botón.

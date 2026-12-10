@@ -16,8 +16,9 @@ import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Theme, ToastColors } from '@/constants/theme';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { toMinutes } from '@/lib/availability';
+import { initialOf } from '@/lib/members';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -40,7 +41,14 @@ type WeekPlan = {
   week: { from: string; to: string };
   assignments: PlannedItem[];
   unassigned: { task_id: string; task_title: string; days: string[]; reason: string }[];
-  points: { user_id: string; user_name: string; before: number; after: number }[];
+  points: {
+    user_id: string;
+    user_name: string;
+    before: number;
+    after: number;
+    // false: no le queda ningún hueco libre en los días que se reparten (H33)
+    available?: boolean;
+  }[];
 };
 
 // POST /tasks/plan/validate: los problemas de cada asignación, en el mismo orden que se envían
@@ -62,10 +70,6 @@ function endTime(item: PlannedItem) {
   const hours = String(Math.floor(end / 60)).padStart(2, '0');
   const minutes = String(end % 60).padStart(2, '0');
   return `${hours}:${minutes}`;
-}
-
-function initialOf(name: string) {
-  return name.trim().charAt(0).toUpperCase() || '?';
 }
 
 // Mientras se calcula el reparto: el título de un día y sus tareas, dos veces
@@ -261,16 +265,22 @@ export default function PlanScreen() {
     setApplying(true);
     try {
       const assignments = JSON.parse(signature) as unknown[];
-      await api('POST', '/tasks/plan/apply', {
+      const result = (await api('POST', '/tasks/plan/apply', {
         apartment_id: APARTMENT_ID,
         assignments,
         week_start: weekKey,
         ...(effectiveIgnoreCalendar ? { ignore_calendar: true } : {}),
+      })) as { created?: number };
+      // Tareas lo confirma con un aviso, con lo que ha creado el servidor (H38)
+      router.dismissTo({
+        pathname: '/chores',
+        params: { planned: String(result?.created ?? assignments.length) },
       });
-      // Tareas lo confirma con un aviso
-      router.dismissTo({ pathname: '/chores', params: { planned: String(assignments.length) } });
     } catch (e) {
       toast.show(errorMessage(e), 'error');
+      // Un 409 quiere decir que la semana ha cambiado (otra persona ha repartido o asignado):
+      // la vista previa de pantalla ya no vale y se vuelve a pedir
+      if (e instanceof ApiError && e.status === 409) setReloadKey((key) => key + 1);
     } finally {
       setApplying(false);
     }
@@ -310,7 +320,10 @@ export default function PlanScreen() {
               setPlan(null);
               setItems([]);
               setEditingIndex(null);
-              setWeekStart((current) => addDays(current, amount * 7));
+              const next = addDays(weekStart, amount * 7);
+              setWeekStart(next);
+              // En la URL, para que recargar o volver atrás no lleve a otra semana (H10)
+              router.setParams({ week: dateKey(next) });
             }}
           />
         </View>
@@ -473,9 +486,26 @@ export default function PlanScreen() {
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>{initialOf(person.user_name)}</Text>
                     </View>
-                    <Text style={styles.pointsName} numberOfLines={1}>
-                      {person.user_id === USER_ID ? 'Tú' : person.user_name}
-                    </Text>
+                    <View style={styles.pointsCopy}>
+                      <Text style={styles.pointsName} numberOfLines={1}>
+                        {person.user_id === USER_ID ? 'Tú' : person.user_name}
+                      </Text>
+                      {person.available === false ? (
+                        <Text style={styles.hint}>Sin disponibilidad esta semana</Text>
+                      ) : null}
+                      {person.available === false && person.user_id === USER_ID ? (
+                        <HoverPressable
+                          accessibilityRole="link"
+                          style={styles.unavailableLinkHit}
+                          onPress={() => router.push('/availability')}>
+                          {({ hovered }) => (
+                            <Text style={[styles.unavailableLink, hovered && styles.linkHover]}>
+                              Poner mis horas
+                            </Text>
+                          )}
+                        </HoverPressable>
+                      ) : null}
+                    </View>
                     <Text style={styles.pointsBefore}>{person.before} →</Text>
                     <Text style={styles.pointsAfter}>{person.after} pts</Text>
                   </View>
@@ -693,7 +723,19 @@ const styles = StyleSheet.create({
     backgroundColor: C.segment,
   },
   avatarText: { fontFamily: FONT, fontSize: 13, fontWeight: '500', color: C.text },
-  pointsName: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
+  pointsCopy: { flex: 1, minWidth: 0 },
+  pointsName: { fontFamily: FONT, fontSize: 15, fontWeight: '400', color: C.text },
+  unavailableLink: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 22,
+    color: C.accent,
+    textDecorationLine: 'underline',
+  },
+  linkHover: { opacity: 0.8 },
+  // 44 px de alto: zona táctil mínima (PA-1698.03)
+  unavailableLinkHit: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   pointsBefore: { fontFamily: FONT, fontSize: 13, fontWeight: '300', color: C.secondary },
   pointsAfter: { fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.accent },
   emptyBox: {

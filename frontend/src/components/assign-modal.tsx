@@ -15,6 +15,7 @@ import { Overlay, Theme, ToastColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
 const DEFAULT_TIME = '09:30';
@@ -389,7 +390,7 @@ export function AssignModal({
                       ) : (
                         <View style={styles.avatar}>
                           <Text style={styles.avatarText}>
-                            {member.full_name.trim().charAt(0).toUpperCase() || '?'}
+                            {initialOf(member.full_name)}
                           </Text>
                         </View>
                       )}

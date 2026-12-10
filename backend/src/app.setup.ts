@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import { validationExceptionFactory } from './common/validation-messages';
 
 // Desde qué webs se puede llamar a la API con el navegador: la web de la app (FRONTEND_URL), las
 // que se añadan en CORS_ORIGINS separadas por comas (p. ej. previews de Vercel) y, fuera de
@@ -42,6 +43,7 @@ export function configureApp(app: INestApplication) {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: validationExceptionFactory,
     }),
   );
 }

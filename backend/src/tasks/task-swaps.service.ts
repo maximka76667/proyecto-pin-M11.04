@@ -19,7 +19,8 @@ import {
   IntercambioSolicitado,
 } from './task.events';
 import { PrismaService } from '../prisma/prisma.service';
-import { TasksService } from './tasks.service';
+import { fechaEnCasa } from '../common/app-time-zone';
+import { AssignmentOverlapException, TasksService } from './tasks.service';
 
 // Una tarea esperando verificación o ya completada no se puede intercambiar: cambiar su dueño
 // haría que los puntos fueran a quien no la hizo (o que el verificador se confirmara a sí mismo)
@@ -53,6 +54,16 @@ type AssignmentForSwap = Prisma.TaskAssignmentGetPayload<{
   select: typeof ASSIGNMENT_SELECT;
 }>;
 
+// due_date se guarda a medianoche UTC del día del turno: hoy, en la zona horaria de la casa
+const inicioDeHoy = () => new Date(`${fechaEnCasa()}T00:00:00.000Z`);
+
+const TURNO_PASADO = 'No se puede cambiar un turno de un día que ya ha pasado';
+
+function assertNoPasado(...asignaciones: { due_date: Date }[]) {
+  const hoy = inicioDeHoy();
+  if (asignaciones.some((a) => a.due_date < hoy)) throw new ConflictException(TURNO_PASADO);
+}
+
 @Injectable()
 export class TaskSwapsService {
   constructor(
@@ -63,26 +74,68 @@ export class TaskSwapsService {
   ) {}
 
   // Tareas de OTROS miembros del piso que el usuario podría pedir a cambio: deben estar
-  // asignadas y no implicadas ya en otro intercambio pendiente.
-  async listSwappableTasks(apartmentId: string, currentUserId: string) {
+  // asignadas y no implicadas ya en otro intercambio pendiente. Con `fromAssignmentId` (el turno
+  // propio que se ofrece), cada candidato lleva en `conflict` por qué chocaría con las tareas ya
+  // asignadas, o null (H8: antes solo se sabía al pedirlo)
+  async listSwappableTasks(
+    apartmentId: string,
+    currentUserId: string,
+    fromAssignmentId?: string,
+  ) {
     await this.tasksService.assertMember(apartmentId, currentUserId);
 
     const lockedIds = await this.pendingAssignmentIds(apartmentId);
 
-    return this.prisma.taskAssignment.findMany({
+    const candidates = await this.prisma.taskAssignment.findMany({
       where: {
         user_id: { not: currentUserId },
         id: { notIn: lockedIds },
         status: { notIn: NOT_SWAPPABLE },
         task: { apartment_id: apartmentId },
+        // Un turno de un día que ya ha pasado no se puede cambiar (H42)
+        due_date: { gte: inicioDeHoy() },
       },
       select: ASSIGNMENT_SELECT,
       orderBy: [{ due_date: 'asc' }, { due_time: 'asc' }],
     });
+    if (!fromAssignmentId) return candidates;
+
+    const from = await this.prisma.taskAssignment.findFirst({
+      where: {
+        id: fromAssignmentId,
+        user_id: currentUserId,
+        task: { apartment_id: apartmentId },
+      },
+      select: ASSIGNMENT_SELECT,
+    });
+    if (!from) return candidates;
+    return Promise.all(
+      candidates.map(async (candidate) => ({
+        ...candidate,
+        conflict: await this.swapConflict(from, candidate),
+      })),
+    );
   }
 
-  // Peticiones relevantes para el usuario en ese piso: las pendientes en las que participa
-  // (emisor o receptor) y las ya completadas que él envió (aviso pasivo de que se aceptaron).
+  // Solo mira las tareas ya asignadas (no el calendario, que se puede ignorar al pedir el
+  // cambio): devuelve el motivo sin el «No se puede solicitar el cambio.» del principio
+  private async swapConflict(
+    from: AssignmentForSwap,
+    to: AssignmentForSwap,
+  ): Promise<string | null> {
+    try {
+      await this.assertCrossAvailability(from, to, true);
+      return null;
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        return error.message.replace(/^No se puede solicitar el cambio\.\s*/, '');
+      }
+      throw error;
+    }
+  }
+
+  // Peticiones relevantes para el usuario en ese piso: las pendientes y las ya completadas en
+  // las que participa, como emisor o como receptor (H9: antes el receptor no veía las suyas).
   async listMySwaps(apartmentId: string, currentUserId: string) {
     await this.tasksService.assertMember(apartmentId, currentUserId);
 
@@ -97,7 +150,13 @@ export class TaskSwapsService {
               { to_user_id: currentUserId },
             ],
           },
-          { status: 'completed', from_user_id: currentUserId },
+          {
+            status: 'completed',
+            OR: [
+              { from_user_id: currentUserId },
+              { to_user_id: currentUserId },
+            ],
+          },
         ],
       },
       include: {
@@ -145,6 +204,7 @@ export class TaskSwapsService {
     ) {
       throw new ConflictException(NOT_SWAPPABLE_MESSAGE);
     }
+    assertNoPasado(from, to);
 
     // Ambos tienen que ser miembros del piso de las tareas.
     await this.tasksService.assertMember(from.task.apartment_id, currentUserId);
@@ -219,6 +279,7 @@ export class TaskSwapsService {
     ) {
       throw new ConflictException(NOT_SWAPPABLE_MESSAGE);
     }
+    assertNoPasado(request.from_assignment, request.to_assignment);
 
     await this.assertCrossAvailability(
       request.from_assignment,
@@ -366,6 +427,11 @@ export class TaskSwapsService {
         ignoreCalendar,
       );
     } catch (error) {
+      if (error instanceof AssignmentOverlapException) {
+        throw new ConflictException(
+          `No se puede solicitar el cambio. A esa hora ya tienes otra tarea asignada que se solapa con la de ${companionName}`,
+        );
+      }
       if (error instanceof ConflictException && !ignoreCalendar) {
         throw new ConflictException(
           `No se puede solicitar el cambio. No tienes disponibilidad en tu calendario para realizar la tarea de ${companionName}`,
@@ -386,6 +452,11 @@ export class TaskSwapsService {
         ignoreCalendar,
       );
     } catch (error) {
+      if (error instanceof AssignmentOverlapException) {
+        throw new ConflictException(
+          `No se puede solicitar el cambio. ${companionName} ya tiene otra tarea asignada a la hora de la tuya`,
+        );
+      }
       if (error instanceof ConflictException && !ignoreCalendar) {
         throw new ConflictException(
           `No se puede solicitar el cambio. ${companionName} no tiene disponibilidad en su calendario para realizar tu tarea`,

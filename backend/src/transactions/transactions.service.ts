@@ -42,6 +42,13 @@ import {
 
 // Un aviso de pago no cuenta en el balance hasta que el acreedor lo confirma
 const SOLO_CONFIRMADAS = { not: TransactionCategory.pending };
+// Importes como en la app: «21,25 €», con coma decimal (H14)
+const FORMATO_EUROS = new Intl.NumberFormat('es-ES', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const euros = (importe: number) => `${FORMATO_EUROS.format(importe)} €`;
+
 export const PAYER_MUST_BE_YOU = 'Solo puedes apuntar gastos que hayas pagado tú';
 export const SOLO_TU_EN_EL_GASTO = 'Elige al menos a otra persona: un gasto solo tuyo no genera deudas';
 
@@ -172,6 +179,9 @@ export class TransactionsService {
     // el total del ticket pero no genera deuda
     let totalCents = 0;
     let unassignedCents = 0;
+    // Céntimos sobrantes repartidos hasta ahora: rotan entre las personas producto a producto,
+    // igual que la vista previa de receipt-split.tsx (H17)
+    let splitOffset = 0;
     const lines = dto.items.map((item) => {
       const cents = this.itemCents(item) * item.quantity;
       totalCents += cents;
@@ -184,26 +194,26 @@ export class TransactionsService {
       if (ids.length === 0) {
         unassignedCents += cents;
       }
-      return {
-        ids,
-        rows: buildExpenseRows({
-          apartmentId: dto.apartment_id,
-          payerId,
-          receiptId,
-          totalCents: cents,
-          concept: item.name,
-          category: dto.category,
-          date,
-          participantIds: ids,
-        }),
-      };
+      const rows = buildExpenseRows({
+        apartmentId: dto.apartment_id,
+        payerId,
+        receiptId,
+        totalCents: cents,
+        concept: item.name,
+        category: dto.category,
+        date,
+        participantIds: ids,
+        splitOffset,
+      });
+      if (ids.length > 0) splitOffset += cents % ids.length;
+      return { ids, rows };
     });
 
     if (totalCents <= 0) {
-      throw new BadRequestException('Receipt total must be positive');
+      throw new BadRequestException('El total del ticket tiene que ser mayor que 0');
     }
     if (totalCents > MAX_RECEIPT_TOTAL_CENTS) {
-      throw new BadRequestException('Receipt total must not exceed 10000.00');
+      throw new BadRequestException('El total del ticket no puede pasar de 10.000,00 €');
     }
 
     const apartment = await this.prisma.apartment.findUnique({
@@ -311,10 +321,10 @@ export class TransactionsService {
   private handlePrismaError(error: unknown): never {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') {
-        throw new NotFoundException('Transaction not found');
+        throw new NotFoundException('No se ha encontrado el movimiento');
       }
       if (error.code === 'P2003') {
-        throw new BadRequestException('Apartment or user not found');
+        throw new BadRequestException('No se ha encontrado la casa o la persona');
       }
     }
     throw error;
@@ -464,11 +474,11 @@ export class TransactionsService {
           monto,
           conceptos: debtsAsDebtor.map(
             (payment) =>
-              `Debes ${payment.monto}€ a ${userNames[payment.acreedorId] ?? payment.acreedorId
+              `Debes ${euros(payment.monto)} a ${userNames[payment.acreedorId] ?? payment.acreedorId
               }`,
           ),
         },
-        mensaje: `En total, debes ${monto.toFixed(2)}€ para saldar cuentas.`,
+        mensaje: `En total, debes ${euros(monto)} para saldar cuentas.`,
       };
     }
 
@@ -480,17 +490,17 @@ export class TransactionsService {
           monto,
           conceptos: debtsAsCreditor.map(
             (payment) =>
-              `${userNames[payment.deudorId] ?? payment.deudorId} te debe ${payment.monto
-              }€`,
+              `${userNames[payment.deudorId] ?? payment.deudorId} te debe ${euros(payment.monto)}`,
           ),
         },
-        mensaje: `En total, tienes ${monto.toFixed(2)}€ pendientes de cobro.`,
+        mensaje: `En total, tienes ${euros(monto)} pendientes de cobro.`,
       };
     }
 
     return {
       miResumen: { esDeudor: false, monto: 0, conceptos: [] },
-      mensaje: 'Estás al día en tus pagos.',
+      // Quien ha pagado gastos y queda a 0 no veía por qué (H44)
+      mensaje: 'Al día: lo que has pagado compensa tu parte.',
     };
   }
 
@@ -577,7 +587,7 @@ export class TransactionsService {
 
     if (Math.abs(deuda.monto - Number(settleDebtDto.amount)) > 0.01) {
       throw new ConflictException(
-        'El balance ha cambiado, recarga la pantalla',
+        'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo',
       );
     }
 
@@ -777,7 +787,7 @@ export class TransactionsService {
     });
 
     if (!aviso) {
-      throw new NotFoundException('Transaction not found');
+      throw new NotFoundException('No se ha encontrado el movimiento');
     }
     // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
     await asegurarMiembro(this.prisma, aviso.apartment_id, userId);

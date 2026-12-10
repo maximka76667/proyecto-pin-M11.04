@@ -137,7 +137,7 @@ export default function HouseChoresScreen() {
               <Text accessibilityRole="header" style={styles.title}>
                 TAREAS
               </Text>
-              <Text style={styles.subtitle}>Personaliza las tareas necesarias en el hogar</Text>
+              <Text style={styles.subtitle}>Personaliza las tareas necesarias en casa</Text>
             </View>
             <HoverPressable
               accessibilityRole="button"
@@ -263,7 +263,7 @@ export default function HouseChoresScreen() {
           <View style={styles.confirmCard} accessibilityViewIsModal>
             <Text style={styles.confirmTitle}>Eliminar tarea</Text>
             <Text style={styles.confirmMessage}>
-              {`“${taskToDelete?.title ?? ''}” se eliminará para todas las personas del hogar.${taskToDelete?.assignments && taskToDelete.assignments.length > 0 ? ' También se eliminarán sus asignaciones.' : ''}`}
+              {`“${taskToDelete?.title ?? ''}” se eliminará para todas las personas de la casa.${taskToDelete?.assignments && taskToDelete.assignments.length > 0 ? ' También se eliminarán sus asignaciones.' : ''}`}
             </Text>
             {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
             <View style={styles.confirmActions}>

@@ -10,6 +10,7 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { initialOf } from '@/lib/members';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
 
@@ -63,7 +64,7 @@ function formatEuros(monto: number) {
 
 function Avatar({ id, name }: { id: string; name: string }) {
   const hash = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const initial = initialOf(name);
 
   return (
     <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[hash % AVATAR_COLORS.length] }]}>
@@ -291,6 +292,11 @@ export function SettleUpCard({
 
       {listaDeudas.length > 0 ? (
         <>
+          {/* Con las deudas simplificadas se puede pagar a quien no apuntó el gasto (H44) */}
+          <Text style={styles.simplifiedNote}>
+            Hemos juntado las deudas de la casa para que haya los menos pagos posibles. Puede que
+            pagues a alguien distinto de quien apuntó el gasto: con estos pagos quedáis todos en paz.
+          </Text>
           <View style={styles.list}>
             {listaDeudas.map((deuda) => {
               const key = debtKey(deuda);
@@ -303,7 +309,7 @@ export function SettleUpCard({
                   aria-checked={isSelected}
                   key={key}
                   disabled={!selectable}
-                  onPress={() => setSelectedKey(isSelected ? null : key)}
+                  onPress={() => setSelectedKey(key)}
                   style={({ pressed }) => [
                     styles.row,
                     isSelected && styles.rowSelected,
@@ -540,6 +546,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  simplifiedNote: {
+    fontFamily: FONT,
+    fontSize: 13,
+    lineHeight: 19,
+    color: Palette.textSecondary,
   },
   muted: {
     fontFamily: FONT,

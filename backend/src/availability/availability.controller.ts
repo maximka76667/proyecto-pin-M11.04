@@ -26,7 +26,7 @@ export class AvailabilityController {
     getHousehold(@Param('id') id: string, @CurrentUser() userId: string) {
         // Regex permisiva: los ids de seed no son UUID estrictos
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-            throw new BadRequestException('Validation failed (uuid is expected)');
+            throw new BadRequestException('El identificador no es válido');
         }
         return this.availabilityService.getHousehold(id, userId);
     }
@@ -34,7 +34,7 @@ export class AvailabilityController {
     @Get('calendar')
     getCalendar(@Query('apartment_id') apartmentId: string, @Query('from') from: string, @Query('to') to: string, @CurrentUser() userId: string) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(apartmentId ?? '')) {
-            throw new BadRequestException('Validation failed (apartment_id must be a UUID)');
+            throw new BadRequestException('El identificador de la casa no es válido');
         }
         return this.availabilityService.getCalendar(apartmentId, userId, from, to);
     }

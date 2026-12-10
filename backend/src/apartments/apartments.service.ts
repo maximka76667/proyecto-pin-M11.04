@@ -18,6 +18,8 @@ export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 // Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
 export const SAL_ANTES_DE_CREAR = 'Sal de tu piso antes de crear otro';
 export const SAL_ANTES_DE_UNIRTE = 'Sal de tu piso antes de unirte a otro';
+export const CASA_CON_MIEMBROS =
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella';
 
 // P2002 al guardar la pertenencia: el índice único de UserApartment.user_id (o su clave
 // primaria) ya tiene esa persona. Pasa cuando dos peticiones a la vez pasan las dos la
@@ -226,11 +228,19 @@ export class ApartmentsService {
       select: { storage_path: true },
     });
 
+    // Solo con el admin a solas (H49): antes borraba en cascada a todos los miembros, con sus
+    // gastos y deudas sin saldar, sin avisar. La condición va en el propio borrado para que
+    // nadie pueda unirse entre la comprobación y el delete
     let deleted;
     try {
-      deleted = await this.prisma.apartment.delete({
-        where: { id },
+      const { count } = await this.prisma.apartment.deleteMany({
+        where: {
+          id,
+          user_apartments: { every: { user_id: currentUserId } },
+        },
       });
+      if (count === 0) throw new ConflictException(CASA_CON_MIEMBROS);
+      deleted = { id };
     } catch (error) {
       this.handlePrismaError(error);
     }
@@ -280,16 +290,14 @@ export class ApartmentsService {
   private handlePrismaError(error: unknown): never {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
-        throw new ConflictException(
-          'This landlord already has an apartment with that name',
-        );
+        throw new ConflictException('Ya tienes una casa con ese nombre');
       }
       if (error.code === 'P2025') {
-        throw new NotFoundException('Apartment not found');
+        throw new NotFoundException('No se ha encontrado la casa');
       }
       if (error.code === 'P2003') {
         throw new ConflictException(
-          'Apartment has transactions or tasks and cannot be deleted',
+          'La casa tiene gastos o tareas y no se puede borrar',
         );
       }
     }

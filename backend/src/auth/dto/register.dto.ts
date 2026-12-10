@@ -14,6 +14,7 @@ import {
   normalizarNombreDeCasa,
 } from '../../apartments/dto/apartment-name';
 import { MaxBytes } from '../../common/validators/max-bytes.validator';
+import { NOMBRE_LARGO } from '../../users/dto/update-user.dto';
 import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MESSAGES,
@@ -28,7 +29,9 @@ export class RegisterDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  // El mismo límite que al editar el perfil (H31): antes se podía entrar con 100 y no guardar
+  // después el nombre sin recortarlo
+  @MaxLength(50, { message: NOMBRE_LARGO })
   full_name!: string;
 
   // La misma regla que la app y que el cambio de contraseña de la UT1015:

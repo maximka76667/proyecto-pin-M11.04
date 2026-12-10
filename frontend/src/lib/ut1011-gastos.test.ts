@@ -24,16 +24,17 @@ const iconos = read('components/navigation-icon.tsx');
 // Texto que se pinta dentro de un <Text>: «>GASTOS<»
 const pinta = (source: string, text: string) => source.includes(`>${text}<`);
 
-// El JSX del importe de un gasto: el <Text style={styles.<estilo>}> y lo que pinta dentro
+// El JSX del importe de un gasto: el <Text> con styles.<estilo> (solo o en una lista de estilos,
+// como en Gastos, que lo achica en móviles estrechos) y lo que pinta dentro
 function importeDe(source: string, estilo: string): string {
-  const start = source.indexOf(`style={styles.${estilo}}`);
+  const start = source.indexOf(`styles.${estilo}`);
   expect(start).toBeGreaterThan(-1);
   return source.slice(start, source.indexOf('</Text>', start));
 }
 
-// El formato que usan las dos pantallas para el importe de cada gasto
-const formatoPantalla = (cents: number) =>
-  signedAmount(cents).replace('.', ',').replace(' €', '€');
+// El formato que usan las dos pantallas para el importe de cada gasto (signedAmount ya pone la
+// coma decimal: es-ES)
+const formatoPantalla = (cents: number) => signedAmount(cents).replace(' €', '€');
 
 describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   it('se llega con el icono de la cartera de la barra inferior', () => {

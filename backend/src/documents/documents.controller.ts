@@ -20,7 +20,7 @@ import { DocumentsService } from './documents.service';
 
 function assertUuid(value: string | undefined) {
   if (!value || !UUID_PATTERN.test(value)) {
-    throw new BadRequestException('Validation failed (uuid is expected)');
+    throw new BadRequestException('El identificador no es válido');
   }
 }
 

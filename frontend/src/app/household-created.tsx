@@ -42,8 +42,8 @@ export default function HouseholdCreated() {
       ? `${window.location.origin}/household?mode=join&inviteCode=${encodeURIComponent(inviteCode)}`
       : undefined;
   const inviteMessage = [
-    `¡Hola! Este es mi piso compartido en Room8. Únete introduciendo este código: ${inviteCode}`,
-    inviteUrl ? `Únete directamente al hogar: ${inviteUrl}` : '',
+    `¡Hola! Únete a nuestra casa en JOMIS con este código: ${inviteCode}`,
+    inviteUrl ? `O entra directamente con este enlace: ${inviteUrl}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -51,7 +51,7 @@ export default function HouseholdCreated() {
   const shareInvite = () => {
     setShareNotice('');
     const sharePromise = Share.share({
-      title: 'Invitación a Room8',
+      title: 'Invitación a JOMIS',
       message: inviteMessage,
     });
 
@@ -75,7 +75,7 @@ export default function HouseholdCreated() {
             <MaterialCommunityIcons name="home-heart" size={40} color={Palette.onPrimary} />
           </View>
           <Eyebrow>Todo listo</Eyebrow>
-          <Text style={styles.title}>Tu hogar está preparado.</Text>
+          <Text style={styles.title}>Tu casa está preparada.</Text>
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{name}</Text>

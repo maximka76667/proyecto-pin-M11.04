@@ -53,6 +53,7 @@ import {
 } from '@/lib/notifications';
 import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
+import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
@@ -284,10 +285,11 @@ const notificationsKey = (apartmentId: string) =>
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
 
 export default function Welcome() {
-  const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
+  const { inviteCode, verified, householdSetupFailed, inviteNotice } = useLocalSearchParams<{
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
+    inviteNotice?: string;
   }>();
   // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
   // detrás; si no, se espera a /auth/me como siempre
@@ -360,6 +362,7 @@ export default function Welcome() {
         name={user.full_name}
         userId={user.id}
         apartmentId={user.user_apartments[0].apartment_id || APARTMENT_ID}
+        inviteNotice={inviteNotice === '1'}
       />
     );
   }
@@ -390,10 +393,13 @@ function Home({
   name,
   userId,
   apartmentId,
+  inviteNotice,
 }: {
   name: string;
   userId: string;
   apartmentId: string;
+  // Llega de un enlace de invitación teniendo ya casa (H37, ver _layout.tsx)
+  inviteNotice: boolean;
 }) {
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
   // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
@@ -444,6 +450,15 @@ function Home({
   // texto se guarda aparte para que no desaparezca mientras se oculta
   const toast = useToast();
   const showToast = toast.show;
+
+  useEffect(() => {
+    if (!inviteNotice) return;
+    showToast(
+      'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.',
+      'info',
+    );
+    router.setParams({ inviteNotice: undefined });
+  }, [inviteNotice, showToast]);
 
   // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
   // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
@@ -748,7 +763,7 @@ function Home({
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Bienvenido/a  a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Te damos la bienvenida a tu JOM</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
@@ -768,7 +783,7 @@ function Home({
           ) : notificationsError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notificationsError}</Text>
-              <Pressable onPress={() => void loadNotifications(true)} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={() => void loadNotifications(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -804,7 +819,7 @@ function Home({
           ) : notesError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable onPress={() => void loadNotes(true)} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={() => void loadNotes(true)} hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -852,7 +867,12 @@ function Home({
         <BottomNavSpacer overlap={76} />
       </ScrollView>
 
-      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide}>
+      <Toast
+        visible={toast.visible}
+        tone={toast.tone}
+        onDismiss={toast.hide}
+        // Los avisos largos (el del enlace de invitación, H37) necesitan más tiempo para leerse
+        duration={toast.text.length > 80 ? 7000 : 3000}>
         {toast.text}
       </Toast>
 
@@ -877,7 +897,7 @@ function Home({
                 <MaterialCommunityIcons name="close" size={15} color={C.text} />
               </Pressable>
             </View>
-            <Text style={styles.modalHint}>La verá todo el mundo en tu piso.</Text>
+            <Text style={styles.modalHint}>La verá todo el mundo en tu casa.</Text>
 
             <Text style={styles.modalFieldLabel}>Color</Text>
             <View style={styles.themePickerRow}>
@@ -887,6 +907,8 @@ function Home({
                   <Pressable
                     key={theme.key}
                     onPress={() => setSelectedThemeIndex(idx)}
+                    accessibilityRole="radio"
+                    aria-checked={selected}
                     accessibilityLabel={`Color ${theme.label}`}
                     style={[
                       styles.colorSwatch,
@@ -914,6 +936,8 @@ function Home({
                   <Pressable
                     key={option.label}
                     onPress={() => setSelectedIcon(option.name)}
+                    accessibilityRole="radio"
+                    aria-checked={selected}
                     accessibilityLabel={option.label}
                     style={[
                       styles.iconOptionPill,
@@ -944,6 +968,7 @@ function Home({
               autoFocus
               multiline
               maxLength={MAX_NOTE_LENGTH}
+              accessibilityLabel="Texto de la nota"
               placeholder="Escribe algo para tus compañeros..."
               placeholderTextColor={C.secondary}
               value={noteContent}
@@ -992,12 +1017,13 @@ function Home({
               const { theme, icon } = resolveNoteVisual(previewNote, visualPrefs);
               const isAuthor = previewNote.created_by === userId;
               const initial =
-                previewNote.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+                initialOf(previewNote.creator.full_name, 'J');
               return (
                 <Animated.View style={[styles.previewBackdrop, { opacity: previewAnim }]}>
                   <Pressable
                     style={StyleSheet.absoluteFill}
                     onPress={() => closeNotePreview()}
+                    accessibilityRole="button"
                     accessibilityLabel="Cerrar vista previa"
                   />
                   <Animated.View
@@ -1040,6 +1066,7 @@ function Home({
                       <Pressable
                         onPress={() => closeNotePreview()}
                         hitSlop={8}
+                        accessibilityRole="button"
                         accessibilityLabel="Cerrar"
                         style={styles.dismissButton}>
                         <MaterialCommunityIcons name="close" size={14} color={C.text} />
@@ -1061,6 +1088,7 @@ function Home({
                     <View style={styles.previewActionsRow}>
                       {isAuthor ? (
                         <Pressable
+                          accessibilityRole="button"
                           onPress={() => {
                             const target = previewNote;
                             closeNotePreview(() => setNoteToDelete(target));
@@ -1116,7 +1144,7 @@ function Home({
             </View>
 
             {notes.length === 0 ? (
-              <Text style={styles.emptyModalText}>Aún no hay notas en tu piso.</Text>
+              <Text style={styles.emptyModalText}>Aún no hay notas en tu casa.</Text>
             ) : (
               <ScrollView style={styles.allNotesList} showsVerticalScrollIndicator={false}>
                 <View style={styles.allNotesGrid}>
@@ -1124,7 +1152,7 @@ function Home({
                     const { theme, icon } = resolveNoteVisual(note, visualPrefs);
                     const isAuthor = note.created_by === userId;
                     const initial =
-                      note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+                      initialOf(note.creator.full_name, 'J');
                     return (
                       <Pressable
                         key={note.id}
@@ -1149,6 +1177,7 @@ function Home({
                                 setTimeout(() => setNoteToDelete(note), 140);
                               }}
                               hitSlop={6}
+                              accessibilityRole="button"
                               accessibilityLabel="Eliminar nota"
                               style={({ pressed }) => [
                                 styles.gridCircleActionBtn,
@@ -1211,7 +1240,7 @@ function Home({
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
-            <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
+            <Text style={styles.modalHint}>Se eliminará para todas las personas de la casa.</Text>
             <View style={styles.confirmActions}>
               <Pressable
                 accessibilityRole="button"
@@ -1585,6 +1614,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'accept');
@@ -1603,6 +1633,7 @@ function NotificationsWalletStack({
             )}
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'reject');
@@ -1624,6 +1655,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'confirm');
@@ -1642,6 +1674,7 @@ function NotificationsWalletStack({
             )}
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'reject');
@@ -1663,6 +1696,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             onPress={() => router.push(targetRoute)}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1673,6 +1707,7 @@ function NotificationsWalletStack({
             <Text style={styles.acceptText}>Ver gastos</Text>
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1697,6 +1732,7 @@ function NotificationsWalletStack({
     return (
       <View style={styles.swapActions}>
         <HoverPressable
+          accessibilityRole="button"
           onPress={() => router.push(targetRoute)}
           style={({ pressed, hovered }) => [
             styles.swapButton,
@@ -1707,6 +1743,7 @@ function NotificationsWalletStack({
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
         </HoverPressable>
         <HoverPressable
+          accessibilityRole="button"
           disabled={isBusy}
           onPress={() => dismissActiveWithAnimation(activeCard, 1)}
           style={({ pressed, hovered }) => [
@@ -2078,7 +2115,7 @@ function NotesHorizontalDeck({
 
   const renderCardContent = (note: ApartmentNote) => {
     const { theme, icon } = resolveNoteVisual(note, visualPrefs);
-    const initial = note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+    const initial = initialOf(note.creator.full_name, 'J');
     return (
       <>
         <Text numberOfLines={4} style={styles.noteContent}>
