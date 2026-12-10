@@ -37,6 +37,7 @@ type Look = {
 const looks: Record<NotificationType, Look> = {
   task_assigned: { icon: 'clipboard-account-outline', color: PersonColors.pink },
   task_due_soon: { icon: 'clock-alert-outline', color: PersonColors.yellow },
+  task_overdue: { icon: 'calendar-alert', color: C.error },
   swap_requested: { icon: 'swap-horizontal', color: PersonColors.orange },
   swap_accepted: { icon: 'check-circle-outline', color: C.accent },
   swap_rejected: { icon: 'close-circle-outline', color: C.error },

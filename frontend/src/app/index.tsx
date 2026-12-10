@@ -50,8 +50,7 @@ import {
   type AppNotification,
   type NotificationType,
 } from '@/lib/notifications';
-import { getCached, prefetch, setCached, useCachedQuery } from '@/lib/query-cache';
-import { dateKey } from '@/lib/week';
+import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { initialOf } from '@/lib/members';
 
@@ -161,6 +160,7 @@ function resolveNoteVisual(note: ApartmentNote): {
 const notificationIcons: Record<NotificationType, NoteIconName> = {
   task_assigned: 'clipboard-text-outline',
   task_due_soon: 'clock-alert-outline',
+  task_overdue: 'calendar-alert',
   swap_requested: 'swap-horizontal',
   swap_accepted: 'check-circle-outline',
   swap_rejected: 'close-circle-outline',
@@ -193,6 +193,7 @@ function primaryLinkLabel(type: NotificationType): string {
       return 'Ver intercambios';
     case 'task_assigned':
     case 'task_due_soon':
+    case 'task_overdue':
     case 'swap_rejected':
     case 'verification_approved':
     case 'verification_rejected':
@@ -252,26 +253,6 @@ function prefetchTabs() {
 // los enseñe al momento la próxima vez, mientras se vuelven a pedir
 const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`;
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
-
-// H32: lo justo de GET /tasks para contar mis turnos atrasados. La clave es la de Tareas
-// (app/chores.tsx, tasksKey), así que comparten la caché y la precarga de prefetchTabs
-type OverdueTask = { assignments: { user_id: string; status: string; due_date: string }[] };
-const fetchHomeTasks = (apartmentId: string) =>
-  api('GET', `/tasks?apartment_id=${encodeURIComponent(apartmentId)}`) as Promise<OverdueTask[]>;
-const PENDING_STATUSES = ['pending', 'accepted', 'overdue'];
-
-function countOverdue(tasks: OverdueTask[] | undefined, userId: string) {
-  if (!Array.isArray(tasks)) return 0;
-  const today = dateKey(new Date());
-  return tasks
-    .flatMap((task) => task.assignments ?? [])
-    .filter(
-      (item) =>
-        item.user_id === userId &&
-        PENDING_STATUSES.includes(item.status) &&
-        dateKey(item.due_date) < today,
-    ).length;
-}
 
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed, inviteNotice } = useLocalSearchParams<{
@@ -436,12 +417,6 @@ function Home({
   // texto se guarda aparte para que no desaparezca mientras se oculta
   const toast = useToast();
   const showToast = toast.show;
-
-  // H32: aviso de turnos atrasados, con un enlace a Calendario
-  const { data: homeTasks } = useCachedQuery(`tasks:${apartmentId}`, () =>
-    fetchHomeTasks(apartmentId),
-  );
-  const overdueCount = countOverdue(homeTasks, userId);
 
   useEffect(() => {
     if (!inviteNotice) return;
@@ -759,28 +734,6 @@ function Home({
           </Text>
           <Text style={styles.homeSubtitle}>Te damos la bienvenida a tu JOM</Text>
         </View>
-
-        {overdueCount > 0 ? (
-          <HoverPressable
-            accessibilityRole="link"
-            onPress={() => router.push('/chores' as Href)}
-            style={({ pressed, hovered }) => [
-              styles.overdueCard,
-              hovered && styles.overdueCardHover,
-              pressed && { opacity: 0.8 },
-            ]}>
-            <MaterialCommunityIcons name="calendar-alert" size={22} color={C.error} />
-            <View style={styles.overdueText}>
-              <Text style={styles.overdueTitle}>
-                {overdueCount === 1
-                  ? 'Tienes 1 tarea atrasada'
-                  : `Tienes ${overdueCount} tareas atrasadas`}
-              </Text>
-              <Text style={styles.overdueBody}>Entregarla ahora da la mitad de puntos</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={C.secondary} />
-          </HoverPressable>
-        ) : null}
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
         <View style={styles.section}>
@@ -2346,22 +2299,6 @@ const styles = StyleSheet.create({
     gap: 40,
   },
   header: { gap: 0 },
-  overdueCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: C.error,
-    backgroundColor: C.surface,
-  },
-  overdueCardHover: { backgroundColor: C.segment },
-  overdueText: { flex: 1, gap: 2 },
-  overdueTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },
-  overdueBody: { fontFamily: FONT, fontSize: 12, color: C.secondary },
   homeTitle: {
     fontFamily: FONT,
     fontSize: 40,

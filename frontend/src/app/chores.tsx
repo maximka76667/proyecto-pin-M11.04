@@ -170,7 +170,14 @@ export default function ChoresScreen() {
   const toast = useToast();
   // Al volver de aplicar el reparto de la semana: cuántas tareas se han asignado
   // Desde un aviso de una tarea (taskId) se abre su hoja
-  const { planned, taskId } = useLocalSearchParams<{ planned?: string; taskId?: string }>();
+  // Desde el aviso «Tarea atrasada» (H32) llega overdueTask con la tarea: se abre el día de mi
+  // turno atrasado más antiguo de esa tarea (ver más abajo)
+  const { planned, taskId, overdueTask } = useLocalSearchParams<{
+    planned?: string;
+    taskId?: string;
+    overdueTask?: string;
+  }>();
+  const [openedOverdueTask, setOpenedOverdueTask] = useState<string | undefined>(undefined);
   const plannedText = planned
     ? `Reparto aplicado: ${planned} ${planned === '1' ? 'tarea asignada' : 'tareas asignadas'}.`
     : '';
@@ -234,18 +241,38 @@ export default function ChoresScreen() {
   const missing = totalCount - doneCount;
   const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
-  // H32: mis turnos de días que ya pasaron y siguen sin hacer, de cualquier semana. El servidor
-  // los marca como «overdue» cada 15 min; aquí se mira la fecha para no esperar a que pase
+  // H32: mis turnos del día elegido que ya pasó y siguen sin hacer. Salen en su día, en
+  // «Atrasadas», no en todos los días. El servidor los marca como «overdue» cada 15 min; aquí se
+  // mira la fecha para no esperar a que pase
   const todayKey = dateKey(today);
-  const overdueRows = rows
+  const overdueRows = dayRows.filter(
+    ({ assignment }) =>
+      assignment.user_id === USER_ID &&
+      !DONE.includes(assignment.status) &&
+      dateKey(assignment.due_date) < todayKey,
+  );
+  const overdueIds = new Set(overdueRows.map(({ assignment }) => assignment.id));
+
+  // Aviso «Tarea atrasada»: cuando ya están las tareas, se abre el día (y su semana) de mi turno
+  // atrasado más antiguo de esa tarea. Se ajusta al pintar (no en un efecto) y una vez por aviso
+  const overdueTaskDay = rows
     .filter(
-      ({ assignment }) =>
+      ({ task, assignment }) =>
+        task.id === overdueTask &&
         assignment.user_id === USER_ID &&
         !DONE.includes(assignment.status) &&
         dateKey(assignment.due_date) < todayKey,
     )
-    .sort((a, b) => a.assignment.due_date.localeCompare(b.assignment.due_date));
-  const overdueIds = new Set(overdueRows.map(({ assignment }) => assignment.id));
+    .map(({ assignment }) => dateKey(assignment.due_date))
+    .sort()[0];
+  if (overdueTask !== openedOverdueTask && (!overdueTask || overdueTaskDay)) {
+    setOpenedOverdueTask(overdueTask);
+    if (overdueTaskDay) {
+      const [year, month, date] = overdueTaskDay.split('-').map(Number);
+      setSelectedDay(overdueTaskDay);
+      setWeekStart(startOfWeek(new Date(year, month - 1, date)));
+    }
+  }
 
   // Reasignar abre el reparto de la semana que se está viendo (si ya pasó, Reparto empieza en
   // la actual). Solo cambia al cambiar de semana: si cambiara en cada pintado, el botón

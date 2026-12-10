@@ -236,7 +236,7 @@ function SolicitarCambioModal() {
   );
 }
 
-// H32: un turno mío de ayer sin hacer, para la sección ATRASADAS y el aviso de Inicio
+// H32: un turno mío de ayer sin hacer, para la sección ATRASADAS (se abre desde su aviso)
 const AYER = dateKey(addDays(new Date(), -1));
 const TAREAS_CON_ATRASADA = [
   ...TAREAS,
@@ -919,20 +919,30 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Tareas · atrasadas (H32)',
     Componente: ChoresScreen,
     ruta: '/chores',
+    // Las atrasadas salen en su día: el aviso «Tarea atrasada» abre el de ayer
+    params: { overdueTask: 't9' },
     respuestas: { '/tasks/verifications': [], '/tasks': TAREAS_CON_ATRASADA },
     esperar: 'Entregarla ahora da la mitad de puntos',
   },
   {
-    nombre: 'Inicio · tareas atrasadas (H32)',
+    nombre: 'Inicio · aviso de tarea atrasada (H32)',
     Componente: Welcome,
     ruta: '/',
     respuestas: {
       '/auth/me': USUARIO,
-      '/notifications': AVISOS,
+      '/notifications': [
+        aviso(
+          'n9',
+          'task_overdue',
+          'Tarea atrasada',
+          '«Limpiar la nevera» era para el miércoles 9 de diciembre. Si la entregas ahora ganas la mitad de los puntos (5 de 10).',
+          't9',
+        ),
+        ...AVISOS,
+      ],
       '/notes': NOTAS,
-      '/tasks': TAREAS_CON_ATRASADA,
     },
-    esperar: 'Tienes 1 tarea atrasada',
+    esperar: 'Tarea atrasada',
   },
   {
     nombre: 'Miembros',

@@ -353,8 +353,8 @@ enum SwapStatus {
 
 // Aviso de un usuario sobre las tareas (UT1019) o los gastos (UT1018) de un piso. Se guarda
 // cuando ocurre el evento (asignación, petición o respuesta de intercambio, gasto nuevo, editado
-// o borrado, pago marcado, confirmado o rechazado); el recordatorio de vencimiento se crea al
-// consultar los avisos.
+// o borrado, pago marcado, confirmado o rechazado). El recordatorio de vencimiento y el de tarea
+// atrasada los crea el proceso programado (notifications/recordatorios.cron.ts).
 model Notification {
   id            String           @id @default(uuid()) @db.Uuid
   user_id       String           @db.Uuid // destinatario
@@ -383,6 +383,8 @@ model Notification {
 enum NotificationType {
   task_assigned
   task_due_soon
+  // Turno sin hacer cuyo día ya pasó (H32): lo crea el proceso programado al marcarlo atrasado
+  task_overdue
   swap_requested
   swap_accepted
   swap_rejected

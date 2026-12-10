@@ -64,6 +64,7 @@ const TIPOS_POR_CATEGORIA: Record<NotificationCategory, NotificationType[]> = {
   tasks: [
     NotificationType.task_assigned,
     NotificationType.task_due_soon,
+    NotificationType.task_overdue,
     NotificationType.swap_requested,
     NotificationType.swap_accepted,
     NotificationType.swap_rejected,
@@ -854,6 +855,59 @@ export class NotificationsService {
         ];
       });
       const paraMiembros = await this.soloMiembros(recordatorios);
+      if (paraMiembros.length === 0) return;
+
+      const creados = await this.prisma.notification.createManyAndReturn({
+        data: paraMiembros,
+        skipDuplicates: true,
+      });
+      this.anunciar(creados);
+    });
+  }
+
+  // H32: aviso «Tarea atrasada» de los turnos que el proceso acaba de marcar como atrasados. Lo
+  // recibe quien tenía el turno (si sigue en la casa y quiere recordatorios) y sale también como
+  // push. Solo los de la última semana: al desplegar no llega un aviso por cada turno olvidado de
+  // hace meses. La restricción única impide repetirlo si el turno vuelve a quedar atrasado
+  async avisarAtrasadas(
+    asignaciones: {
+      id: string;
+      user_id: string;
+      due_date: Date;
+      user: { chore_reminders: boolean };
+      task: { id: string; title: string; points: number | null; apartment_id: string };
+    }[],
+  ) {
+    await this.sinInterrumpir('crear los avisos de tareas atrasadas', async () => {
+      const haceUnaSemana = new Date(`${this.ahoraEnCasa().hoy}T00:00:00.000Z`);
+      haceUnaSemana.setUTCDate(haceUnaSemana.getUTCDate() - 7);
+      const avisos = asignaciones
+        .filter((a) => a.user.chore_reminders && a.due_date >= haceUnaSemana)
+        .map((a) => {
+          const dia = new Intl.DateTimeFormat('es-ES', {
+            timeZone: 'UTC',
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          })
+            .format(a.due_date)
+            // «miércoles, 9 de diciembre» → «miércoles 9 de diciembre»
+            .replace(',', '');
+          const puntos =
+            typeof a.task.points === 'number' && a.task.points > 0
+              ? ` (${Math.floor(a.task.points / 2)} de ${a.task.points})`
+              : '';
+          return {
+            user_id: a.user_id,
+            apartment_id: a.task.apartment_id,
+            type: NotificationType.task_overdue,
+            title: 'Tarea atrasada',
+            body: `«${a.task.title}» era para el ${dia}. Si la entregas ahora ganas la mitad de los puntos${puntos}.`,
+            reference_id: a.task.id,
+            assignment_id: a.id,
+          };
+        });
+      const paraMiembros = await this.soloMiembros(avisos);
       if (paraMiembros.length === 0) return;
 
       const creados = await this.prisma.notification.createManyAndReturn({

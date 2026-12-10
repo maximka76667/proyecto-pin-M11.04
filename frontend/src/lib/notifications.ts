@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 export type NotificationType =
   | 'task_assigned'
   | 'task_due_soon'
+  // Turno sin hacer cuyo día ya pasó (H32)
+  | 'task_overdue'
   | 'swap_requested'
   | 'swap_accepted'
   | 'swap_rejected'
@@ -48,6 +50,10 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
   // Alguien ha entrado o salido de la casa: la lista de miembros (M10)
   if (item.type === 'member_joined' || item.type === 'member_left') {
     return { pathname: '/members' };
+  }
+  // Tarea atrasada (H32): abre Tareas en el día de ese turno, donde sale en «Atrasadas»
+  if (item.type === 'task_overdue') {
+    return { pathname: '/chores', params: { overdueTask: item.reference_id ?? undefined } };
   }
   if (item.type === 'swap_requested' || item.type === 'swap_accepted') {
     return { pathname: '/chores/swaps', params: { swapId: item.reference_id ?? undefined } };
