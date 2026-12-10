@@ -14,18 +14,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
-import { Apartment, api, errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import {
   HOUSEHOLD_NAME_MESSAGE,
   isValidHouseholdName,
   normalizeHouseholdName,
 } from '@/lib/household-name';
+import { extractInviteCode } from '@/lib/invite-code';
 import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
-// abandonarla, al ser expulsado o desde el tutorial. Las piezas de components/onboarding.tsx
-// siguen en el diseño claro porque las usan el registro y otras pantallas, así que esta lleva
-// las suyas
+// abandonarla, al ser expulsado, desde el tutorial o al no encontrar la casa del código con el
+// que se registró. Al terminar va a Inicio, que sigue con el tutorial si le queda. El código de
+// invitación se comparte después desde Perfil
 
 type Mode = 'create' | 'join';
 
@@ -67,19 +68,11 @@ export default function Household() {
     setLoading(true);
     setError('');
     try {
-      const apartment: Apartment = await api('POST', '/apartments', {
+      await api('POST', '/apartments', {
         name: normalizeHouseholdName(householdName),
         address: address.trim(),
       });
-      router.replace({
-        pathname: '/household-created',
-        params: {
-          id: apartment.id,
-          name: apartment.name,
-          address: apartment.address,
-          inviteCode: apartment.invite_code,
-        },
-      });
+      router.replace('/');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -243,17 +236,6 @@ function DarkField({ label, ...inputProps }: { label: string } & TextInputProps)
       />
     </View>
   );
-}
-
-function extractInviteCode(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-  try {
-    const url = new URL(trimmed);
-    return url.searchParams.get('inviteCode') ?? url.searchParams.get('invite_code') ?? '';
-  } catch {
-    return trimmed;
-  }
 }
 
 const styles = StyleSheet.create({

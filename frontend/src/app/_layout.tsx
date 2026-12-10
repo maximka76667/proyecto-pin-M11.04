@@ -100,7 +100,11 @@ export default function RootLayout() {
 
     if (!hasAuthToken()) {
       const target = routeWithoutSession(pathname);
-      if (target) {
+      if (target && pathname === '/household' && urlInviteCode) {
+        // Enlace de invitación sin sesión: el login se lleva el código para registrarse (o entrar)
+        // y unirse a esa casa
+        router.replace({ pathname: '/auth', params: { inviteCode: urlInviteCode } });
+      } else if (target) {
         router.replace(target as Href);
       } else {
         // Diferido para no actualizar el estado dentro del propio efecto

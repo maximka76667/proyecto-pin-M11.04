@@ -45,7 +45,6 @@ const RUTAS_INTERNAS = [
   '/escanearticket',
   '/change-password',
   '/household',
-  '/household-created',
   '/tutorial',
 ];
 
@@ -93,7 +92,6 @@ describe('PA-1698.01 Navegación principal', () => {
       '/forgot-password',
       '/tutorial',
       '/household',
-      '/household-created',
       '/change-password',
       '/documents',
       '/ranking',
@@ -161,14 +159,13 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
   });
 
   it('sin hogar se puede estar en Inicio, el hogar, Mi cuenta y cambiar la contraseña, para poder cerrar sesión', () => {
-    for (const ruta of ['/', '/household', '/household-created', '/profile', '/change-password']) {
+    for (const ruta of ['/', '/household', '/profile', '/change-password']) {
       expect(routeForUser(ruta, SIN_HOGAR)).toBeNull();
     }
   });
 
   it('con hogar, crear o unirse a otro hogar lleva a Inicio', () => {
     expect(routeForUser('/household', CON_HOGAR)).toBe('/');
-    expect(routeForUser('/household-created', CON_HOGAR)).toBe('/');
   });
 
   it('la primera vez, cualquier enlace lleva antes al tutorial de bienvenida', () => {

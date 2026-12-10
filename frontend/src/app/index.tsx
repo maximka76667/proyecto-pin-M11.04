@@ -59,6 +59,7 @@ const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
 const MAX_VISIBLE_NOTIFICATIONS = 3;
 const WALLET_HEADER_STEP = 54;
+
 const NOTIF_CARD_RADIUS = 22;
 // Todas las notificaciones de la pila miden lo mismo que la de delante (que mide lo que ocupa su
 // texto) y ya tienen su contenido pintado: de las de detrás solo asoma la cabecera, y junto a las esquinas redondeadas de la de
@@ -129,45 +130,9 @@ const NOTE_ICON_OPTIONS: { name: NoteIconName | null; label: string }[] = [
   { name: null, label: 'Sin dibujo' },
 ];
 
-type NoteVisualPref = {
-  themeIndex: number;
-  icon: NoteIconName | null;
-};
-
-// Preferencias visuales opcionales por id de nota (el contenido y autor viven siempre en PostgreSQL)
-let memoryVisualPrefs: Record<string, NoteVisualPref> | null = null;
-
-function readNoteVisualPrefs(): Record<string, NoteVisualPref> {
-  if (memoryVisualPrefs !== null) return memoryVisualPrefs;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const raw = window.localStorage.getItem(NOTE_STYLES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, NoteVisualPref>;
-        if (parsed && typeof parsed === 'object') {
-          memoryVisualPrefs = parsed;
-          return parsed;
-        }
-      }
-    } catch {
-      // Ignorar si el almacenamiento local está bloqueado
-    }
-  }
-  memoryVisualPrefs = {};
-  return {};
-}
-
-function saveNoteVisualPref(noteId: string, pref: NoteVisualPref) {
-  const current = { ...readNoteVisualPrefs(), [noteId]: pref };
-  memoryVisualPrefs = current;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(NOTE_STYLES_STORAGE_KEY, JSON.stringify(current));
-    } catch {
-      // Ignorar errores de cuota
-    }
-  }
-}
+const VALID_NOTE_ICONS = new Set<string>(
+  NOTE_ICON_OPTIONS.map((o) => o.name).filter((n): n is NoteIconName => n !== null),
+);
 
 function hashNoteIndex(id: string): number {
   let acc = 0;
@@ -177,16 +142,19 @@ function hashNoteIndex(id: string): number {
   return acc % 3;
 }
 
-function resolveNoteVisual(
-  note: ApartmentNote,
-  prefs: Record<string, NoteVisualPref>,
-): { theme: NoteColorTheme; icon: NoteIconName | null } {
-  const custom = prefs[note.id];
-  if (custom) {
-    const theme = NOTE_THEMES[custom.themeIndex % NOTE_THEMES.length];
-    return { theme, icon: custom.icon };
+function resolveNoteVisual(note: ApartmentNote): {
+  theme: NoteColorTheme;
+  icon: NoteIconName | null;
+} {
+  const matchedTheme = note.color ? NOTE_THEMES.find((t) => t.key === note.color) : undefined;
+  const theme = matchedTheme ?? NOTE_THEMES[hashNoteIndex(note.id)];
+
+  if (note.icon === 'none') {
+    return { theme, icon: null };
   }
-  const theme = NOTE_THEMES[hashNoteIndex(note.id)];
+  if (note.icon && VALID_NOTE_ICONS.has(note.icon)) {
+    return { theme, icon: note.icon as NoteIconName };
+  }
   return { theme, icon: 'heart-outline' };
 }
 
@@ -418,9 +386,6 @@ function Home({
   const [notesError, setNotesError] = useState('');
   const [notesDeckOffset, setNotesDeckOffset] = useState(0);
   const [isHorizontalSwiping, setIsHorizontalSwiping] = useState(false);
-  const [visualPrefs, setVisualPrefs] = useState<Record<string, NoteVisualPref>>(() =>
-    readNoteVisualPrefs(),
-  );
 
   // Modales y estado de acciones de notas
   const [composerVisible, setComposerVisible] = useState(false);
@@ -700,9 +665,10 @@ function Home({
     setSavingNote(true);
     setComposerError('');
     try {
-      const created = await createApartmentNote(apartmentId, trimmed);
-      saveNoteVisualPref(created.id, { themeIndex: selectedThemeIndex, icon: selectedIcon });
-      setVisualPrefs(readNoteVisualPrefs());
+      const created = await createApartmentNote(apartmentId, trimmed, {
+        color: NOTE_THEMES[selectedThemeIndex].key,
+        icon: selectedIcon ?? 'none',
+      });
       notesChanges.current += 1;
       setNotes((current) => sortNotesByDateDesc([created, ...current]));
       setNotesDeckOffset(0);
@@ -833,7 +799,6 @@ function Home({
             <NotesHorizontalDeck
               notes={deckNotes}
               deckKey={`${notesDeckOffset}-${notes.length}-${deckNotes[0]?.id ?? ''}`}
-              visualPrefs={visualPrefs}
               onShiftForward={handleNotesShiftForward}
               onShiftPrev={handleNotesShiftPrev}
               onPreviewFront={openNotePreview}
@@ -1014,7 +979,7 @@ function Home({
         aria-label={`Nota de ${previewNote?.creator.full_name ?? ''}`}>
         {previewNote
           ? (() => {
-              const { theme, icon } = resolveNoteVisual(previewNote, visualPrefs);
+              const { theme, icon } = resolveNoteVisual(previewNote);
               const isAuthor = previewNote.created_by === userId;
               const initial =
                 initialOf(previewNote.creator.full_name, 'J');
@@ -1149,7 +1114,7 @@ function Home({
               <ScrollView style={styles.allNotesList} showsVerticalScrollIndicator={false}>
                 <View style={styles.allNotesGrid}>
                   {notes.map((note) => {
-                    const { theme, icon } = resolveNoteVisual(note, visualPrefs);
+                    const { theme, icon } = resolveNoteVisual(note);
                     const isAuthor = note.created_by === userId;
                     const initial =
                       initialOf(note.creator.full_name, 'J');
@@ -1912,7 +1877,6 @@ function NotificationsWalletStack({
 function NotesHorizontalDeck({
   notes,
   deckKey,
-  visualPrefs,
   onShiftForward,
   onShiftPrev,
   onPreviewFront,
@@ -1920,7 +1884,6 @@ function NotesHorizontalDeck({
 }: {
   notes: ApartmentNote[];
   deckKey: string;
-  visualPrefs: Record<string, NoteVisualPref>;
   onShiftForward: (steps: number) => void;
   onShiftPrev: () => void;
   onPreviewFront: (note: ApartmentNote) => void;
@@ -2114,7 +2077,7 @@ function NotesHorizontalDeck({
   const nextTwoNote = count >= 3 ? notes[4 % count] : null;
 
   const renderCardContent = (note: ApartmentNote) => {
-    const { theme, icon } = resolveNoteVisual(note, visualPrefs);
+    const { theme, icon } = resolveNoteVisual(note);
     const initial = initialOf(note.creator.full_name, 'J');
     return (
       <>
@@ -2142,7 +2105,7 @@ function NotesHorizontalDeck({
   };
 
   const renderStaticCard = (note: ApartmentNote) => {
-    const { theme } = resolveNoteVisual(note, visualPrefs);
+    const { theme } = resolveNoteVisual(note);
     return (
       <View
         style={[styles.noteCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
@@ -2152,7 +2115,7 @@ function NotesHorizontalDeck({
   };
 
   const renderInteractiveCard = (note: ApartmentNote, slot: number) => {
-    const { theme } = resolveNoteVisual(note, visualPrefs);
+    const { theme } = resolveNoteVisual(note);
     return (
       <Pressable
         accessibilityRole="button"

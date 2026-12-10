@@ -2,10 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import { INVALID_INVITE_CODE, isInviteCode } from '../apartments/invite-code';
 import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -74,8 +76,20 @@ export class AuthService {
         'Indica el nombre y la dirección de tu hogar',
       );
     }
-    if (dto.household_mode === 'join' && !dto.invite_code?.trim()) {
-      throw new ConflictException('Introduce el código de invitación');
+    if (dto.household_mode === 'join') {
+      const inviteCode = dto.invite_code?.trim();
+      if (!inviteCode) {
+        throw new ConflictException('Introduce el código de invitación');
+      }
+      // Se comprueba ya, no al confirmar el correo: así el error sale en el formulario y no
+      // después de abrir el enlace
+      const apartment = isInviteCode(inviteCode)
+        ? await this.prisma.apartment.findUnique({
+            where: { invite_code: inviteCode },
+            select: { id: true },
+          })
+        : null;
+      if (!apartment) throw new NotFoundException(INVALID_INVITE_CODE);
     }
     const email = dto.email.trim().toLowerCase();
     const fullName = dto.full_name.trim();
@@ -287,10 +301,13 @@ export class AuthService {
             select: { id: true },
           });
         } else if (casa?.mode === 'join') {
-          const apartment = await transaction.apartment.findUnique({
-            where: { invite_code: casa.invite_code },
-            select: { id: true },
-          });
+          // Un código que no es UUID haría fallar la consulta y deshacer la verificación entera
+          const apartment = isInviteCode(casa.invite_code)
+            ? await transaction.apartment.findUnique({
+                where: { invite_code: casa.invite_code },
+                select: { id: true },
+              })
+            : null;
           if (apartment) {
             await transaction.userApartment.upsert({
               where: {

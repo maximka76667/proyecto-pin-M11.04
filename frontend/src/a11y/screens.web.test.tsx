@@ -314,6 +314,8 @@ const PANTALLAS: Pantalla[] = [
       expect(jest.mocked(api)).toHaveBeenCalledWith('POST', '/notes', {
         apartment_id: APARTMENT_ID,
         content: 'Hay pizza en la nevera',
+        color: 'terracotta',
+        icon: 'heart-outline',
       });
     },
   },

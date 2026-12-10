@@ -31,6 +31,7 @@ import {
   isValidHouseholdName,
   normalizeHouseholdName,
 } from '@/lib/household-name';
+import { extractInviteCode } from '@/lib/invite-code';
 import {
   PASSWORD_HINT,
   PASSWORD_MESSAGES,
@@ -92,15 +93,19 @@ export default function Auth() {
     expired?: string;
     reset?: string;
     verified?: string;
+    // Enlace de invitación abierto sin sesión (_layout.tsx lo trae aquí con su código)
+    inviteCode?: string;
   }>();
-  const [mode, setMode] = useState<Mode>('login');
+  const invitedCode = params.inviteCode ? extractInviteCode(params.inviteCode) : '';
+  // Con un enlace de invitación lo normal es no tener cuenta: se abre el registro para unirse
+  const [mode, setMode] = useState<Mode>(invitedCode ? 'register' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [houseMode, setHouseMode] = useState<HouseMode>('create');
+  const [houseMode, setHouseMode] = useState<HouseMode>(invitedCode ? 'join' : 'create');
   const [householdName, setHouseholdName] = useState('');
   const [address, setAddress] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(invitedCode);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<AuthErrors>({});
   const [loading, setLoading] = useState(false);
@@ -149,25 +154,16 @@ export default function Auth() {
         // haya, F1): el push se vuelve a registrar y pasa a la cuenta nueva
         if (hasAuthToken()) reiniciarPush();
         setAuthToken(result.token);
-        const household = result.household;
-        if (household?.status === 'created') {
+        if (result.household?.status === 'failed') {
+          // Se registró para unirse, pero el código ya no lleva a ninguna casa: directo a unirse con
+          // el aviso. Si fuera a Inicio, el tutorial se pondría delante y el aviso se perdería, y
+          // acabaría en «Crear» sin saber por qué. El tutorial sale después, al entrar en la casa
           router.replace({
-            pathname: '/household-created',
-            params: {
-              id: household.apartment.id,
-              name: household.apartment.name,
-              address: household.apartment.address,
-              inviteCode: household.apartment.invite_code,
-            },
+            pathname: '/household',
+            params: { mode: 'join', householdSetupFailed: '1' },
           });
         } else if (fromEmail) {
-          router.replace({
-            pathname: '/',
-            params: {
-              verified: '1',
-              ...(household?.status === 'failed' ? { householdSetupFailed: '1' } : {}),
-            },
-          });
+          router.replace({ pathname: '/', params: { verified: '1' } });
         } else {
           router.replace('/');
         }
@@ -211,7 +207,8 @@ export default function Auth() {
                     household_name: normalizeHouseholdName(householdName),
                     household_address: address.trim(),
                   }
-                : { invite_code: inviteCode.trim() }),
+                : // Vale pegar el enlace de invitación entero: se envía solo su código
+                  { invite_code: extractInviteCode(inviteCode) }),
             }
           : {}),
       });
@@ -222,7 +219,13 @@ export default function Auth() {
         setVerificationPending(true);
       } else {
         setAuthToken(result.token);
-        router.replace('/');
+        // Llegó con un enlace de invitación pero ya tenía cuenta: a unirse con el código puesto.
+        // Si ya vive en una casa, el layout le lleva a Inicio
+        router.replace(
+          invitedCode
+            ? { pathname: '/household', params: { mode: 'join', inviteCode: invitedCode } }
+            : '/',
+        );
       }
     } catch (e) {
       const message = errorMessage(e);

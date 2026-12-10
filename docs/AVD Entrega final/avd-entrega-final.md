@@ -33,7 +33,7 @@ Compared with the Entrega 2 plan: Method 3 (React Native Testing Library) is new
 - Jest `~30.5.2` with the `jest-expo` preset. `frontend/jest.config.js` only runs `src/**/*.test.ts(x)` and maps `@/` to `src/`.
 - **Not installed:** `jest-axe`, `axe-core`, `@testing-library/react-native`. All three methods need a new dev dependency.
 - **The palette in `frontend/src/constants/theme.ts` is small:** `Colors.light` and `Colors.dark`, each with `text`, `background`, `backgroundElement`, `backgroundSelected`, `textSecondary`. `src/global.css` only defines fonts, no colours.
-- Screens live in `frontend/src/app/` (Expo Router): `auth`, `index`, `household`, `household-created`, `transactions/`, `shared-balance`, `escanearticket`, `chores`, `chores/`, `availability`, `availability/`, `task-preferences`, `documents`, `notifications`, `profile`, `ranking`, `change-password`, `forgot-password`, `tutorial`.
+- Screens live in `frontend/src/app/` (Expo Router): `auth`, `index`, `household`, `transactions/`, `shared-balance`, `escanearticket`, `chores`, `chores/`, `availability`, `availability/`, `task-preferences`, `documents`, `notifications`, `profile`, `ranking`, `change-password`, `forgot-password`, `tutorial`.
 
 ## 4. Open questions (decide before writing tests)
 

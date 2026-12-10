@@ -12,6 +12,8 @@ const NOTE_SELECT = {
   apartment_id: true,
   created_by: true,
   content: true,
+  color: true,
+  icon: true,
   created_at: true,
   creator: { select: { full_name: true } },
 } as const;
@@ -37,6 +39,8 @@ export class NotesService {
         apartment_id: dto.apartment_id,
         created_by: userId,
         content: dto.content,
+        color: dto.color ?? null,
+        icon: dto.icon ?? null,
       },
       select: NOTE_SELECT,
     });
