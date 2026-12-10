@@ -396,7 +396,7 @@ export function AssignModal({
                       )}
                       <View style={styles.memberText}>
                         <Text style={styles.memberName} numberOfLines={1}>
-                          {member.isCurrentUser ? `Yo · ${member.full_name}` : member.full_name}
+                          {member.isCurrentUser ? `${member.full_name} (tú)` : member.full_name}
                         </Text>
                         {unavailable ? (
                           <Text style={styles.memberBusyText}>

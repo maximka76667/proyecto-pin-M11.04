@@ -193,6 +193,14 @@ async function pulsar(texto: string) {
   fireEvent.click(elemento);
 }
 
+// «ver más» de las notas: Inicio tiene dos (avisos y notas) sin número, y el de las notas va el
+// segundo
+async function pulsarVerMasDeNotas() {
+  const elementos = await screen.findAllByText('ver más >');
+  const elemento = elementos[elementos.length - 1];
+  fireEvent.click(elemento);
+}
+
 // Pulsa lo que tenga ese nombre accesible (aria-label): para botones que solo llevan un icono
 async function pulsarEtiqueta(nombre: string) {
   const [elemento] = await screen.findAllByLabelText(nombre);
@@ -326,7 +334,7 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Mañana viene el fontanero a las 10',
     pasos: async () => {
       // Desde «ver más», en la cuadrícula de todas las notas: la papelera de una nota mía
-      await pulsar('ver más >');
+      await pulsarVerMasDeNotas();
       await screen.findByText('Todas las notas');
       await pulsarEtiqueta('Eliminar nota');
       await screen.findByText('¿Borrar esta nota?');
@@ -401,8 +409,8 @@ const PANTALLAS: Pantalla[] = [
     respuestas: { ...INICIO, '/notes': NOTAS_DE_SOBRA },
     esperar: 'Mañana viene el fontanero a las 10',
     pasos: async () => {
-      // Con más de tres notas, «ver más» lleva la cuenta y abre la cuadrícula con todas
-      await pulsar(`ver más (${NOTAS_DE_SOBRA.length}) >`);
+      // Con más de tres notas, «ver más» abre la cuadrícula con todas
+      await pulsarVerMasDeNotas();
       await screen.findByText('Todas las notas');
       await esperarDialogo();
     },
@@ -624,6 +632,18 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Cena del viernes',
   },
   {
+    // El filtro por días: la hoja con el calendario
+    nombre: 'Movimientos · elegir fechas',
+    Componente: Movements,
+    ruta: '/transactions/movements',
+    respuestas: { ...GASTOS_RESPUESTAS },
+    esperar: 'Cena del viernes',
+    pasos: async () => {
+      await pulsar('Fechas');
+      await screen.findByText('Ver movimientos');
+    },
+  },
+  {
     nombre: 'Movimientos · detalle de un gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
@@ -668,11 +688,11 @@ const PANTALLAS: Pantalla[] = [
     pasos: async () => {
       // La hecha («Barrer la cocina») está plegada hasta que se despliega «Completadas»
       expect(screen.queryByText('Barrer la cocina')).toBeNull();
-      await pulsar('Completadas · 1');
+      // El número va en una pastilla; el botón lo anuncia en su etiqueta
+      await pulsarEtiqueta('Completadas, 1');
       await screen.findByText('Barrer la cocina');
       // WCAG 4.1.2: el botón tiene que anunciar que la sección está desplegada
-      // (el nombre lleva detrás el carácter del icono de la flecha: se busca por el principio)
-      expect(estadoDe(screen.getByRole('button', { name: /^Completadas · 1/ }))).toBe('true');
+      expect(estadoDe(screen.getByRole('button', { name: 'Completadas, 1' }))).toBe('true');
     },
   },
   {
@@ -764,9 +784,10 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes recibidas · 1',
+    esperar: 'Solicitudes recibidas',
     pasos: async () => {
-      await screen.findByText('Solicitudes enviadas · 1');
+      // La cabecera anuncia el número de la pastilla
+      await screen.findByLabelText('Solicitudes enviadas, 1');
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');
     },

@@ -112,7 +112,8 @@ export function DeleteAccountSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 16, paddingBottom: 8 },
+  // BottomSheet no pone relleno: el margen lo da cada hoja (igual que el formulario de tareas)
+  body: { gap: 16, paddingHorizontal: 22, paddingTop: 4, paddingBottom: 28 },
   text: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.textSecondary },
   field: { gap: 8 },
   danger: {

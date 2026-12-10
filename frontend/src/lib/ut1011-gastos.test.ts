@@ -108,10 +108,10 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
     expect(pinta(movimientos, 'Comprueba las transacciones detalladas')).toBe(true);
   });
 
-  it('pide los gastos de la casa activa, por páginas con «Cargar más» (M9)', () => {
-    expect(movimientos).toMatch(/expensesPageUrl\(APARTMENT_ID, PAGE_SIZE\)/);
-    expect(movimientos).toMatch(/expensesPageUrl\(APARTMENT_ID, PAGE_SIZE, nextCursor\)/);
-    expect(movimientos).toMatch(/Cargar más/);
+  it('pide los gastos de la casa activa por páginas numeradas, con filtro por días', () => {
+    expect(movimientos).toMatch(/expensesNumberedPageUrl\(\s*APARTMENT_ID,\s*page,\s*PAGE_SIZE/);
+    expect(movimientos).toMatch(/<PageTabs /);
+    expect(movimientos).toMatch(/<DateRangeSheet/);
   });
 
   it('agrupa los gastos por día, del más reciente al más antiguo (el orden de la lista), con la fecha encima del grupo', () => {

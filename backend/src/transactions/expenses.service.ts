@@ -80,6 +80,19 @@ export interface PaginaDeGastos {
   items: (GastoDeLista | TicketDeLista)[];
   next_cursor: string | null;
 }
+// Movimientos: páginas numeradas y filtro por días («AAAA-MM-DD», los dos incluidos)
+export interface PaginaNumerada {
+  pagina: number;
+  limit: number;
+  desde?: string;
+  hasta?: string;
+}
+export interface PaginaNumeradaDeGastos {
+  items: (GastoDeLista | TicketDeLista)[];
+  page: number;
+  total_pages: number;
+  total: number;
+}
 
 const persona = { select: { id: true, full_name: true } } as const;
 const GASTO_SELECT = {
@@ -281,6 +294,60 @@ export class ExpensesService {
             })
           : null,
     };
+  }
+
+  // Movimientos: la página `pagina` de la lista, contando cada gasto suelto o ticket como una
+  // entrada (un ticket no se parte entre dos páginas), y solo los días entre `desde` y `hasta`.
+  // Una página que ya no existe (p. ej. tras borrar) devuelve la última
+  async listPorPaginas(
+    apartmentId: string | undefined,
+    userId: string,
+    opciones: PaginaNumerada,
+  ): Promise<PaginaNumeradaDeGastos> {
+    if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
+
+    const visibles = this.visiblesPara(apartmentId, userId);
+    const dias: Prisma.DateTimeFilter = {};
+    if (opciones.desde) dias.gte = new Date(`${opciones.desde}T00:00:00.000Z`);
+    if (opciones.hasta) dias.lte = new Date(`${opciones.hasta}T00:00:00.000Z`);
+    const conFechas: Prisma.ExpenseWhereInput = {
+      AND: [visibles, ...(opciones.desde || opciones.hasta ? [{ date: dias }] : [])],
+    };
+
+    // Solo las claves, para contar las entradas y saber cuáles caen en esta página
+    const claves = await this.prisma.expense.findMany({
+      where: conFechas,
+      select: { id: true, receipt_id: true },
+      orderBy: ORDEN_DE_GASTOS,
+    });
+    const entradas: string[] = [];
+    const vistas = new Set<string>();
+    for (const { id, receipt_id } of claves) {
+      const clave = receipt_id ?? id;
+      if (!vistas.has(clave)) {
+        vistas.add(clave);
+        entradas.push(clave);
+      }
+    }
+
+    const total = entradas.length;
+    const totalPaginas = Math.max(1, Math.ceil(total / opciones.limit));
+    const pagina = Math.min(opciones.pagina, totalPaginas);
+    const deEstaPagina = entradas.slice((pagina - 1) * opciones.limit, pagina * opciones.limit);
+    const filas = deEstaPagina.length
+      ? await this.prisma.expense.findMany({
+          where: {
+            AND: [
+              visibles,
+              { OR: [{ id: { in: deEstaPagina } }, { receipt_id: { in: deEstaPagina } }] },
+            ],
+          },
+          select: GASTO_SELECT,
+          orderBy: ORDEN_DE_GASTOS,
+        })
+      : [];
+
+    return { items: agrupar(filas, userId), page: pagina, total_pages: totalPaginas, total };
   }
 
   // M9: un gasto o un ticket suelto, con la misma forma que en la lista. Lo usan el editor y la

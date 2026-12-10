@@ -104,6 +104,7 @@ function RenameHouseForm({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 16, paddingBottom: 8 },
+  // BottomSheet no pone relleno: el margen lo da cada hoja (igual que el formulario de tareas)
+  body: { gap: 16, paddingHorizontal: 22, paddingTop: 4, paddingBottom: 28 },
   field: { gap: 8 },
 });

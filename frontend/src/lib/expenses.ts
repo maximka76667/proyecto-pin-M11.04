@@ -82,6 +82,24 @@ export function expensesPageUrl(apartmentId: string, limit: number, before?: str
   return `/expenses?${params}${before ? `&before=${encodeURIComponent(before)}` : ''}`;
 }
 
+// Movimientos: páginas numeradas, y solo los días entre `from` y `to` («AAAA-MM-DD», incluidos)
+export type ExpenseNumberedPage = {
+  items: ExpenseListEntry[];
+  page: number;
+  total_pages: number;
+  total: number;
+};
+
+export function expensesNumberedPageUrl(
+  apartmentId: string,
+  page: number,
+  limit: number,
+  range?: { from: string; to: string } | null,
+) {
+  const params = `apartment_id=${encodeURIComponent(apartmentId)}&page=${page}&limit=${limit}`;
+  return `/expenses?${params}${range ? `&from=${range.from}&to=${range.to}` : ''}`;
+}
+
 export function findExpense(list: ExpenseListEntry[], id: string): ExpenseItem | null {
   for (const entry of list) {
     if (entry.kind === 'expense') {

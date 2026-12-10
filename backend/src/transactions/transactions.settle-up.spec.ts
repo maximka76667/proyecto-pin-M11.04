@@ -211,13 +211,14 @@ describe('RF-02 · Saldar deudas (GET /transactions/:apartmentId/settle-up)', ()
     ]);
   });
 
-  // El aviso pendiente sustituye al importe de la deuda y reparte las acciones: solo el acreedor
-  // puede confirmarlo o rechazarlo, y el deudor ya no puede avisar otra vez
+  // El aviso pendiente cuenta ya como pagado: la deuda baja a lo que queda (20,00) y el aviso va
+  // en su propia fila. Solo el acreedor puede confirmarlo o rechazarlo, y el deudor puede avisar
+  // de lo que todavía debe
   it.each([
-    ['el acreedor puede confirmar o rechazar el aviso', CARLA, 'acreedor', ['confirmar_pago', 'rechazar_pago']],
-    ['el deudor ya no puede hacer nada hasta que se confirme', DANI, 'deudor', []],
-    ['alguien ajeno a la deuda sigue sin poder hacer nada', BETO, 'ajeno', []],
-  ])('con un aviso de pago pendiente, %s', async (_, usuario, rol, acciones) => {
+    ['el acreedor puede confirmar o rechazar el aviso', CARLA, 'acreedor', [], ['confirmar_pago', 'rechazar_pago']],
+    ['el deudor puede avisar de lo que le queda, pero no del aviso', DANI, 'deudor', ['marcar_pagado'], []],
+    ['alguien ajeno a la deuda sigue sin poder hacer nada', BETO, 'ajeno', [], []],
+  ])('con un aviso de pago pendiente, %s', async (_, usuario, rol, accionesDeuda, accionesAviso) => {
     sembrar(avisoDeDani);
 
     const respuesta = await verComo(usuario).expect(200);
@@ -228,18 +229,30 @@ describe('RF-02 · Saldar deudas (GET /transactions/:apartmentId/settle-up)', ()
         deudor: 'Dani',
         acreedorId: CARLA,
         acreedor: 'Carla',
-        // El importe es el del aviso (10,00), no el de la deuda entera (30,00)
+        // Lo que queda de la deuda: 30,00 menos los 10,00 del aviso
+        monto: 20,
+        estado: 'por_pagar',
+        pagoPendienteId: null,
+        rol,
+        acciones: accionesDeuda,
+      },
+      {
+        deudorId: DANI,
+        deudor: 'Dani',
+        acreedorId: CARLA,
+        acreedor: 'Carla',
         monto: 10,
         estado: 'pendiente_confirmacion',
         pagoPendienteId: AVISO,
         rol,
-        acciones,
+        acciones: accionesAviso,
       },
     ]);
   });
 
-  // Un aviso sin deuda detrás (p. ej. la deuda ya se compensó con otro gasto) no se pierde:
-  // sale como una fila más, detrás de las deudas, para que su acreedor pueda atenderlo
+  // Un aviso sin deuda detrás no se pierde: sale como una fila más, detrás de las deudas, para que
+  // su acreedor pueda atenderlo. Como cuenta ya como pagado, Beto queda con 5,00 a favor y las
+  // deudas simplificadas lo reparten: Dani paga 25,00 a Carla y 5,00 a Beto
   it('un aviso de pago sin deuda correspondiente sale como una fila más', async () => {
     const PAGO_DE_BETO = 'e0e0e0e0-0000-4000-8000-000000000003';
     const AVISO_DE_BETO = 'f0f0f0f0-0000-4000-8000-000000000003';
@@ -280,10 +293,21 @@ describe('RF-02 · Saldar deudas (GET /transactions/:apartmentId/settle-up)', ()
         deudor: 'Dani',
         acreedorId: CARLA,
         acreedor: 'Carla',
-        monto: 30,
+        monto: 25,
         estado: 'por_pagar',
         pagoPendienteId: null,
         rol: 'acreedor',
+        acciones: [],
+      },
+      {
+        deudorId: DANI,
+        deudor: 'Dani',
+        acreedorId: BETO,
+        acreedor: 'Beto',
+        monto: 5,
+        estado: 'por_pagar',
+        pagoPendienteId: null,
+        rol: 'ajeno',
         acciones: [],
       },
       {

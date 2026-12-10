@@ -444,6 +444,8 @@ describe('Servicio de transacciones', () => {
     transaction: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
+      // markAsPaid lee el saldo del deudor dentro de la transacción (pagado − debido)
+      aggregate: jest.fn(),
       createMany: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -510,6 +512,10 @@ describe('Servicio de transacciones', () => {
         category: TransactionCategory.pending,
       };
       jest.spyOn(service, 'getPagoMinimo').mockResolvedValue([pendingDebt]);
+      // Ha pagado 0 y debe 25,50: el saldo es −25,50, así que la deuda sigue sin avisar
+      prisma.transaction.aggregate
+        .mockResolvedValueOnce({ _sum: { amount: null } })
+        .mockResolvedValueOnce({ _sum: { amount: '25.50' } });
       prisma.expense.create.mockResolvedValue({});
       prisma.transaction.createMany.mockResolvedValue({ count: 1 });
 

@@ -63,14 +63,13 @@ const FONT = 'Aspekta';
 
 type Source = 'file' | 'link';
 
+// "Subido por Ana el 3 dic 2026 (1,2 MB)" o "Enlace de Google subido por Ana el 3 dic 2026"
 function documentMeta(doc: ApartmentDocument) {
-  return [
-    doc.creator ? `Subido por ${doc.creator.full_name}` : 'Subido',
-    formatDate(doc.created_at),
-    doc.kind === 'link' ? 'Enlace de Google' : formatSize(doc.size_bytes),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const who = doc.creator ? ` por ${doc.creator.full_name}` : '';
+  const when = ` el ${formatDate(doc.created_at)}`;
+  if (doc.kind === 'link') return `Enlace de Google subido${who}${when}`;
+  const size = formatSize(doc.size_bytes);
+  return `Subido${who}${when}${size ? ` (${size})` : ''}`;
 }
 
 export default function Documents() {

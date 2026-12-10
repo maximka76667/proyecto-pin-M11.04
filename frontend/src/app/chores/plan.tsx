@@ -109,7 +109,7 @@ function WeekStepper({
   const weeksAhead = Math.round((weekStart.getTime() - thisWeek.getTime()) / (7 * 86400000));
   const caption =
     weeksAhead === 0
-      ? 'Esta semana · desde hoy'
+      ? 'Esta semana, desde hoy'
       : weeksAhead === 1
         ? 'Semana que viene'
         : `Dentro de ${weeksAhead} semanas`;
@@ -444,7 +444,7 @@ export default function PlanScreen() {
                             {item.task_title}
                           </Text>
                           <Text style={styles.rowMeta} numberOfLines={1}>
-                            {`${mine ? 'Tú' : item.user_name} · ${item.time}-${endTime(item)} · +${item.points} pts`}
+                            {`${mine ? 'Tú' : item.user_name}, de ${item.time} a ${endTime(item)} (+${item.points} pts)`}
                           </Text>
                         </View>
                         <HoverPressable

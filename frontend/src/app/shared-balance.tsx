@@ -58,7 +58,7 @@ export default function SharedBalance() {
           <View style={styles.logo}>
             <MaterialCommunityIcons name="home-heart" size={28} color={Palette.onPrimary} />
           </View>
-          <Text style={styles.eyebrow}>JOMIS · BALANCE COMPARTIDO</Text>
+          <Text style={styles.eyebrow}>BALANCE COMPARTIDO EN JOMIS</Text>
           <Text style={styles.title}>{balance?.apartment.name ?? 'Balance de la casa'}</Text>
           <Text style={styles.subtitle}>Consulta el balance sin instalar la aplicación.</Text>
         </View>

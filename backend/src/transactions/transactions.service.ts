@@ -40,7 +40,8 @@ import {
   Pago,
 } from './balance-calculator';
 
-// Un aviso de pago no cuenta en el balance hasta que el acreedor lo confirma
+// Lo confirmado, sin los avisos de pago. Solo para la lista de movimientos: en las deudas un aviso
+// cuenta ya como pagado (calcularAllBalances)
 const SOLO_CONFIRMADAS = { not: TransactionCategory.pending };
 // Importes como en la app: «21,25 €», con coma decimal (H14)
 const FORMATO_EUROS = new Intl.NumberFormat('es-ES', {
@@ -84,7 +85,7 @@ export interface DeudaSettleUp {
   deudor: string;
   acreedorId: string;
   acreedor: string;
-  // si hay un aviso de pago pendiente, es el importe de ese aviso
+  // en un aviso de pago pendiente, el importe de ese aviso
   monto: number;
   estado: 'por_pagar' | 'pendiente_confirmacion';
   pagoPendienteId: string | null;
@@ -378,10 +379,10 @@ export class TransactionsService {
     return calcularMinimosPagos(balances);
   }
 
-  // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero (un aviso
-  // de pago sin confirmar no cuenta en el balance, así que esa deuda sigue en pie), o tiene un
-  // aviso de pago por confirmar, como quien paga o como quien cobra. Quien sale de la casa ya no
-  // ve ni confirma sus pagos, así que nadie podría saldar esa cuenta con él
+  // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero, o tiene un
+  // aviso de pago por confirmar, como quien paga o como quien cobra (el balance ya lo da por
+  // pagado, pero si se rechaza la deuda vuelve). Quien sale de la casa ya no ve ni confirma sus
+  // pagos, así que nadie podría saldar esa cuenta con él
   async tieneCuentasPendientes(apartmentId: string, userId: string): Promise<boolean> {
     const deudas = await this.getPagoMinimo(apartmentId);
     if (deudas.some((pago) => pago.deudorId === userId || pago.acreedorId === userId)) {
@@ -552,30 +553,22 @@ export class TransactionsService {
     return parseFloat(total.toFixed(2));
   }
 
+  // Las deudas ya descuentan los avisos de pago (cuentan como pagados), así que cada aviso va en
+  // su propia fila, «pendiente de confirmar», y una deuda con la misma persona es dinero nuevo
+  // (un gasto apuntado después del aviso). Antes el aviso tapaba esa deuda con su importe
   private combinarDeudasConAvisos(
     deudas: Pago[],
     avisos: AvisoPago[],
   ): FilaDeuda[] {
-    const avisosSinAsignar = [...avisos];
-    const filas = deudas.map((deuda) => {
-      const indice = avisosSinAsignar.findIndex(
-        (aviso) =>
-          aviso.from_user_id === deuda.deudorId &&
-          aviso.to_user_id === deuda.acreedorId,
-      );
-      const aviso =
-        indice >= 0 ? avisosSinAsignar.splice(indice, 1)[0] : undefined;
-
-      return {
-        deudorId: deuda.deudorId,
-        acreedorId: deuda.acreedorId,
-        monto: aviso ? Number(aviso.amount) : deuda.monto,
-        pagoPendienteId: aviso?.id ?? null,
-      };
-    });
+    const filas: FilaDeuda[] = deudas.map((deuda) => ({
+      deudorId: deuda.deudorId,
+      acreedorId: deuda.acreedorId,
+      monto: deuda.monto,
+      pagoPendienteId: null,
+    }));
 
     return filas.concat(
-      avisosSinAsignar.map((aviso) => ({
+      avisos.map((aviso) => ({
         deudorId: aviso.from_user_id,
         acreedorId: aviso.to_user_id,
         monto: Number(aviso.amount),
@@ -623,6 +616,22 @@ export class TransactionsService {
     );
 
     if (!deuda) {
+      // El aviso ya cuenta como pagado, así que tras avisar no queda deuda: un segundo toque
+      // sobre la misma deuda tiene que decir que ya se avisó, no que no hay nada que pagar
+      const avisoPrevio = await this.prisma.transaction.findFirst({
+        where: {
+          apartment_id: apartmentId,
+          from_user_id: deudorId,
+          to_user_id: settleDebtDto.acreedor_id,
+          category: TransactionCategory.pending,
+        },
+        select: { id: true },
+      });
+      if (avisoPrevio) {
+        throw new ConflictException(
+          'Ya has avisado de este pago; falta que lo confirme',
+        );
+      }
       throw new NotFoundException(
         'No tienes ninguna deuda pendiente con este usuario',
       );
@@ -640,17 +649,11 @@ export class TransactionsService {
     try {
       pago = await this.prisma.$transaction(
         async (tx) => {
-          const avisoPrevio = await tx.transaction.findFirst({
-            where: {
-              apartment_id: apartmentId,
-              from_user_id: deudorId,
-              to_user_id: deuda.acreedorId,
-              category: TransactionCategory.pending,
-            },
-            select: { id: true },
-          });
-
-          if (avisoPrevio) {
+          // Los avisos ya cuentan como pagados: si sigue debiendo al menos este importe, el aviso
+          // es por dinero nuevo (p. ej. un gasto apuntado después del primer aviso). Si no, es el
+          // mismo pago otra vez (dos toques seguidos)
+          const saldo = await this.balanceNeto(tx, apartmentId, deudorId);
+          if (saldo > -deuda.monto + 0.005) {
             throw new ConflictException(
               'Ya has avisado de este pago; falta que lo confirme',
             );
@@ -713,7 +716,6 @@ export class TransactionsService {
           where: { id: fila.expense_id },
           data: { category: TransactionCategory.payment },
         });
-        await this.asegurarQueNoSobrepaga(tx, fila);
         return fila;
       });
     } catch (error) {
@@ -767,30 +769,6 @@ export class TransactionsService {
     // Evento de dominio: aviso al deudor de que su pago no ha llegado (UT1018)
     await this.events?.emitAsync(PAGO_RECHAZADO, new PagoRechazado(rechazado));
     return rechazado;
-  }
-
-  // Un aviso guarda el importe de la deuda del momento en que se hizo, pero el aviso no cuenta en
-  // el balance y la deuda puede bajar después (p. ej., un gasto nuevo que el acreedor debe al
-  // deudor). Si al confirmarlo el deudor pasa a tener saldo a favor o el acreedor a deber, el aviso
-  // ya no vale: 409 y se deshace la confirmación (va dentro de su transacción). Se mira el saldo
-  // de cada uno y no la pareja de getPagoMinimo, que puede cambiar de acreedor sin que nadie pague
-  // de más. B11 de la auditoría
-  private async asegurarQueNoSobrepaga(
-    tx: Prisma.TransactionClient,
-    pago: Pick<Transaction, 'apartment_id' | 'from_user_id' | 'to_user_id'>,
-  ) {
-    // Medio céntimo de margen por los decimales de coma flotante al sumar
-    const margen = 0.005;
-    const [deudor, acreedor] = await Promise.all([
-      this.balanceNeto(tx, pago.apartment_id, pago.from_user_id),
-      this.balanceNeto(tx, pago.apartment_id, pago.to_user_id),
-    ]);
-
-    if (deudor > margen || acreedor < -margen) {
-      throw new ConflictException(
-        'La deuda ha cambiado desde que se avisó del pago: recházalo y pide que vuelva a avisar con el importe actual',
-      );
-    }
   }
 
   private accionesDisponibles(
@@ -850,13 +828,13 @@ export class TransactionsService {
     apartmentId: string,
   ): Promise<BalanceUsuario[]> {
     const pagadores = await this.prisma.transaction.findMany({
-      where: { apartment_id: apartmentId, category: SOLO_CONFIRMADAS },
+      where: { apartment_id: apartmentId },
       select: { from_user_id: true },
       distinct: ['from_user_id'],
     });
 
     const deudores = await this.prisma.transaction.findMany({
-      where: { apartment_id: apartmentId, category: SOLO_CONFIRMADAS },
+      where: { apartment_id: apartmentId },
       select: { to_user_id: true },
       distinct: ['to_user_id'],
     });
@@ -874,7 +852,9 @@ export class TransactionsService {
     return Promise.all(balancePromises);
   }
 
-  // Lo que ha pagado menos lo que debe, solo con lo confirmado: positivo, le deben; negativo, debe.
+  // Lo que ha pagado menos lo que debe: positivo, le deben; negativo, debe. Un aviso de pago sin
+  // confirmar cuenta ya como pagado (si se rechaza, se borra y la deuda vuelve): quien ha pagado
+  // no ve que sigue debiendo, y un gasto apuntado después se suma o resta sobre lo que queda.
   // Recibe el cliente para poder leerlo también dentro de una transacción
   private async balanceNeto(
     client: Pick<Prisma.TransactionClient, 'transaction'>,
@@ -883,20 +863,12 @@ export class TransactionsService {
   ): Promise<number> {
     const ingresoAgg = await client.transaction.aggregate({
       _sum: { amount: true },
-      where: {
-        apartment_id: apartmentId,
-        from_user_id: userId,
-        category: SOLO_CONFIRMADAS,
-      },
+      where: { apartment_id: apartmentId, from_user_id: userId },
     });
 
     const gastoAgg = await client.transaction.aggregate({
       _sum: { amount: true },
-      where: {
-        apartment_id: apartmentId,
-        to_user_id: userId,
-        category: SOLO_CONFIRMADAS,
-      },
+      where: { apartment_id: apartmentId, to_user_id: userId },
     });
 
     const totalPagado = Number(ingresoAgg._sum.amount ?? 0);

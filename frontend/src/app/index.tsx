@@ -740,11 +740,6 @@ function Home({
           <SectionHeading
             title="NOTIFICACIONES"
             onMore={() => router.push('/notifications')}
-            moreLabel={
-              notifications.length > MAX_VISIBLE_NOTIFICATIONS
-                ? `ver más (${notifications.length}) >`
-                : 'ver más >'
-            }
           />
 
           {notificationsLoading ? (
@@ -783,7 +778,6 @@ function Home({
           <SectionHeading
             title="NOTAS"
             onMore={notes.length > 0 ? () => setShowAllNotes(true) : undefined}
-            moreLabel={notes.length > 3 ? `ver más (${notes.length}) >` : 'ver más >'}
           />
 
           {notesLoading ? (
@@ -2257,21 +2251,14 @@ function NotesHorizontalDeck({
   );
 }
 
-function SectionHeading({
-  title,
-  onMore,
-  moreLabel = 'ver más >',
-}: {
-  title: string;
-  onMore?: () => void;
-  moreLabel?: string;
-}) {
+// «ver más» sin el número de avisos o notas: con él quedaba recargado
+function SectionHeading({ title, onMore }: { title: string; onMore?: () => void }) {
   return (
     <View style={styles.sectionHeading}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {onMore ? (
         <Pressable accessibilityRole="link" onPress={onMore} hitSlop={8}>
-          <Text style={styles.moreText}>{moreLabel}</Text>
+          <Text style={styles.moreText}>{'ver más >'}</Text>
         </Pressable>
       ) : null}
     </View>

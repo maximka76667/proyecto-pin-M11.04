@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CountPill } from '@/components/count-pill';
 import { Toast, useToast } from '@/components/toast';
 import { HoverPressable } from '@/components/hover-pressable';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -493,7 +494,7 @@ export default function ChoresScreen() {
             ? Math.floor(row.task.points / 2)
             : row.task.points
           : null;
-      const points = earned !== null ? ` · +${earned} pts` : '';
+      const points = earned !== null ? ` (+${earned} pts)` : '';
       return (
         <SwipeRow
           key={row.assignment.id}
@@ -786,18 +787,23 @@ function TaskSection({
   // Una línea bajo el título
   note?: string;
 }) {
-  const label = `${title} · ${count}`;
+  // El lector de pantalla lee el título y el número juntos; en pantalla el número va en la pastilla
+  const label = `${title}, ${count}`;
   return (
     <View style={styles.group}>
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
+          aria-label={label}
           // aria-expanded y no accessibilityState: en la web react-native-web ya no lee
           // accessibilityState y el lector no sabría si la sección está abierta (RNF-02, hallazgo 14)
           aria-expanded={!collapsed}
           onPress={onToggle}
           style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{label}</Text>
+          <View style={styles.groupTitle}>
+            <Text style={styles.groupLabel}>{title}</Text>
+            <CountPill count={count} />
+          </View>
           <MaterialCommunityIcons
             name={collapsed ? 'chevron-down' : 'chevron-up'}
             size={18}
@@ -806,11 +812,12 @@ function TaskSection({
         </Pressable>
       ) : (
         <View style={styles.groupHeader}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.groupLabel, tone === 'danger' && styles.groupLabelDanger]}>
-            {label}
-          </Text>
+          <View accessible accessibilityRole="header" aria-label={label} style={styles.groupTitle}>
+            <Text style={[styles.groupLabel, tone === 'danger' && styles.groupLabelDanger]}>
+              {title}
+            </Text>
+            <CountPill count={count} />
+          </View>
         </View>
       )}
       {note ? <Text style={styles.groupNote}>{note}</Text> : null}
@@ -1008,7 +1015,7 @@ function TaskPill({
       : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
   const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 
   // El marco de la tarjeta no es un botón: solo lo es la cabecera. Los detalles (y sus botones)
@@ -1325,6 +1332,7 @@ const styles = StyleSheet.create({
   skeletonChip: { width: 44, height: 12 },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  groupTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   groupLabel: {
     fontFamily: FONT,
     fontSize: 12,

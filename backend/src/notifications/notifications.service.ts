@@ -149,9 +149,9 @@ const aHora = (minutos: number) =>
 const minutoDeInicio = (asignacion: { due_time: string | null; start_minute: number }) =>
   asignacion.due_time ? aMinutos(asignacion.due_time) : asignacion.start_minute;
 
-// "12 nov · 18:00"
+// "12 nov a las 18:00"
 const franja = (asignacion: SwapAssignment) =>
-  `${diaCorto(asignacion.due_date)} · ${aHora(minutoDeInicio(asignacion))}`;
+  `${diaCorto(asignacion.due_date)} a las ${aHora(minutoDeInicio(asignacion))}`;
 
 @Injectable()
 export class NotificationsService {
@@ -740,18 +740,18 @@ export class NotificationsService {
     });
   }
 
-  // Si la persona ya no debe nada en la casa (lo que ha pagado cubre lo que le toca, solo con
-  // movimientos confirmados, como el balance), ninguno de sus avisos de cobro sigue pendiente
+  // Si la persona ya no debe nada en la casa (lo que ha pagado cubre lo que le toca; como en el
+  // balance, un aviso de pago sin confirmar cuenta ya como pagado), ninguno de sus avisos de
+  // cobro sigue pendiente
   private async cobrosSiEstaEnPaz(userId: string, apartmentId: string) {
-    const confirmados = { not: TransactionCategory.pending };
     const [pagado, debido] = await Promise.all([
       this.prisma.transaction.aggregate({
         _sum: { amount: true },
-        where: { apartment_id: apartmentId, from_user_id: userId, category: confirmados },
+        where: { apartment_id: apartmentId, from_user_id: userId },
       }),
       this.prisma.transaction.aggregate({
         _sum: { amount: true },
-        where: { apartment_id: apartmentId, to_user_id: userId, category: confirmados },
+        where: { apartment_id: apartmentId, to_user_id: userId },
       }),
     ]);
     const saldo =

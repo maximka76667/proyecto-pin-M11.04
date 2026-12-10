@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
+import { CountPill } from '@/components/count-pill';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Toast, useToast } from '@/components/toast';
@@ -36,14 +37,14 @@ type SwapRequest = {
   ignore_calendar?: boolean;
 };
 
-// "8 dic · 09:30"
+// "8 dic a las 09:30"
 function slot(assignment: SwapAssignment) {
   const [year, month, day] = assignment.due_date.slice(0, 10).split('-').map(Number);
   const date = new Date(year, month - 1, day).toLocaleDateString('es-ES', {
     month: 'short',
     day: 'numeric',
   });
-  return `${date}${assignment.due_time ? ` · ${assignment.due_time.slice(0, 5)}` : ''}`;
+  return `${date}${assignment.due_time ? ` a las ${assignment.due_time.slice(0, 5)}` : ''}`;
 }
 
 type CardAction = { label: string; onPress: () => void; destructive?: boolean };
@@ -144,9 +145,15 @@ function Section({
 }) {
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionLabel}>
-        {`${title} · ${count}`}
-      </Text>
+      {/* El número va en la pastilla; el lector de pantalla lee los dos juntos */}
+      <View
+        accessible
+        accessibilityRole="header"
+        aria-label={`${title}, ${count}`}
+        style={styles.sectionHeader}>
+        <Text style={styles.sectionLabel}>{title}</Text>
+        <CountPill count={count} />
+      </View>
       {children}
     </View>
   );
@@ -389,6 +396,7 @@ const styles = StyleSheet.create({
   },
   linkHover: { color: C.text },
   section: { gap: 10 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionLabel: {
     fontFamily: FONT,
     fontSize: 12,

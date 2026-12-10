@@ -124,7 +124,7 @@ function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
           {title}
         </Text>
         <Text style={styles.meta}>
-          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
+          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} el{' '}
           {new Date(entry.date).toLocaleDateString('es-ES')}
         </Text>
       </View>

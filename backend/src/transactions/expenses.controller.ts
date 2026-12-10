@@ -23,20 +23,60 @@ export function limiteDePagina(valor: string): number {
   return limite;
 }
 
+// Movimientos: el número de página, desde 1
+function numeroDePagina(valor: string): number {
+  const pagina = Number(valor);
+  if (!Number.isInteger(pagina) || pagina < 1) {
+    throw new BadRequestException('page tiene que ser un número entero desde 1');
+  }
+  return pagina;
+}
+
+// Movimientos: un día «AAAA-MM-DD» que existe (2026-02-30 no pasa)
+function diaDelFiltro(valor: string | undefined, nombre: string): string | undefined {
+  if (!valor) return undefined;
+  const dia = new Date(`${valor}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(valor) ||
+    Number.isNaN(dia.getTime()) ||
+    dia.toISOString().slice(0, 10) !== valor
+  ) {
+    throw new BadRequestException(`${nombre} tiene que ser un día con el formato AAAA-MM-DD`);
+  }
+  return valor;
+}
+
 @Controller()
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
   // Lo más reciente primero, con los productos de cada ticket agrupados bajo él. Con `limit`
   // (1-100) devuelve una página { items, next_cursor } y `before` pide la siguiente (M9); sin
-  // él, todo el historial como antes
+  // él, todo el historial como antes. Con `page` (Movimientos) son páginas numeradas
+  // { items, page, total_pages, total }, y `from`/`to` (AAAA-MM-DD, incluidos) filtran por día
   @Get('expenses')
   list(
     @Query('apartment_id') apartmentId: string | undefined,
     @CurrentUser() userId: string,
     @Query('limit') limit?: string,
     @Query('before') before?: string,
+    @Query('page') page?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
+    if (page !== undefined) {
+      const desde = diaDelFiltro(from, 'from');
+      const hasta = diaDelFiltro(to, 'to');
+      if (desde && hasta && desde > hasta) {
+        throw new BadRequestException('La fecha de inicio no puede ser posterior a la de fin');
+      }
+      return this.expensesService.listPorPaginas(apartmentId, userId, {
+        pagina: numeroDePagina(page),
+        limit: limit === undefined ? 20 : limiteDePagina(limit),
+        desde,
+        hasta,
+      });
+    }
     if (limit === undefined) return this.expensesService.list(apartmentId, userId);
     return this.expensesService.list(apartmentId, userId, {
       limit: limiteDePagina(limit),

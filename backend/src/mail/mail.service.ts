@@ -257,7 +257,7 @@ function layout(title: string, body: string) {
         ${body}
       </td></tr>
       <tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:${COLOR.textSecondary}">
-        JOMIS · tu casa compartida, en orden<br>Este correo se ha enviado automáticamente; no respondas a él.
+        JOMIS, tu casa compartida en orden<br>Este correo se ha enviado automáticamente; no respondas a él.
       </td></tr>
     </table>
   </td></tr>

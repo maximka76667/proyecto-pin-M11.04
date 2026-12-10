@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { ComponentRef, useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
-import { HoverPressable } from '@/components/hover-pressable';
-import { LoadingIndicator } from '@/components/loading-indicator';
+import { DateRangeSheet, DayRange, rangeLabel } from '@/components/date-range-sheet';
+import { ChoiceChip } from '@/components/form-kit';
+import { PageTabs } from '@/components/page-tabs';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,23 +18,30 @@ import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import {
   ExpenseListEntry,
-  ExpensePage,
+  ExpenseNumberedPage,
   expenseCategory,
-  expensesPageUrl,
+  expensesNumberedPageUrl,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
 } from '@/lib/expenses';
+import { dateKey as dayKey } from '@/lib/week';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
-// M9: los movimientos llegan de 30 en 30 («Cargar más»); antes se pedía todo el historial
-const PAGE_SIZE = 30;
+// Páginas numeradas de 20 movimientos (un ticket cuenta como uno), en lugar de una lista que
+// crecía con «Cargar más» y obligaba a bajar mucho para llegar a lo de hace meses
+const PAGE_SIZE = 20;
 
-// Une la página nueva a lo que ya había sin repetir ninguna entrada
-function appendPage(current: ExpenseListEntry[], next: ExpenseListEntry[]) {
-  const seen = new Set(current.map(({ id }) => id));
-  return [...current, ...next.filter(({ id }) => !seen.has(id))];
+type Filter = 'all' | 'month' | 'lastMonth' | 'custom';
+
+// Del primer al último día del mes actual (0) o del anterior (-1)
+function monthRange(offset: number): DayRange {
+  const now = new Date();
+  return {
+    from: dayKey(new Date(now.getFullYear(), now.getMonth() + offset, 1)),
+    to: dayKey(new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)),
+  };
 }
 const categoryLabels: Record<string, string> = {
   supplies: 'Compra',
@@ -57,8 +65,14 @@ function balanceFor(entry: ExpenseListEntry) {
     : myBalanceCents(entry, USER_ID);
 }
 
+// «3 de noviembre», con el año si no es este (al filtrar se llega a gastos antiguos)
 function dateLabel(date: string) {
-  return new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  const parsed = new Date(date);
+  return parsed.toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    ...(parsed.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
 }
 
 function dateKey(date: string) {
@@ -71,10 +85,28 @@ export default function Movements() {
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  // Filtro por días y página: la que se pide y la que devuelve el servidor (si ya no existe,
+  // por ejemplo tras borrar, devuelve la última)
+  const [filter, setFilter] = useState<Filter>('all');
+  const [customRange, setCustomRange] = useState<DayRange | null>(null);
+  const [rangeSheetOpen, setRangeSheetOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [shownPage, setShownPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const filtersRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const range =
+    filter === 'month'
+      ? monthRange(0)
+      : filter === 'lastMonth'
+        ? monthRange(-1)
+        : filter === 'custom'
+          ? customRange
+          : null;
+  const rangeFrom = range?.from ?? null;
+  const rangeTo = range?.to ?? null;
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = entries.find(({ id }) => id === selectedId) ?? null;
@@ -119,11 +151,20 @@ export default function Movements() {
         setLoading(true);
         setError('');
         try {
-          const page = (await api('GET', expensesPageUrl(APARTMENT_ID, PAGE_SIZE))) as ExpensePage;
+          const result = (await api(
+            'GET',
+            expensesNumberedPageUrl(
+              APARTMENT_ID,
+              page,
+              PAGE_SIZE,
+              rangeFrom && rangeTo ? { from: rangeFrom, to: rangeTo } : null,
+            ),
+          )) as ExpenseNumberedPage;
           if (!active) return;
-          setEntries(page.items);
-          setNextCursor(page.next_cursor);
-          setMoreError('');
+          setEntries(result.items);
+          setShownPage(result.page ?? page);
+          setTotalPages(result.total_pages ?? 1);
+          setTotal(result.total ?? result.items.length);
         } catch (e) {
           if (active) setError(errorMessage(e));
         } finally {
@@ -136,25 +177,20 @@ export default function Movements() {
       };
       // refreshKey intentionally triggers a reload after a mutation.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]),
+    }, [refreshKey, page, rangeFrom, rangeTo]),
   );
 
-  const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    setMoreError('');
-    try {
-      const page = (await api(
-        'GET',
-        expensesPageUrl(APARTMENT_ID, PAGE_SIZE, nextCursor),
-      )) as ExpensePage;
-      setEntries((current) => appendPage(current, page.items));
-      setNextCursor(page.next_cursor);
-    } catch (e) {
-      setMoreError(errorMessage(e));
-    } finally {
-      setLoadingMore(false);
-    }
+  // Otra página u otro filtro: la lista se vacía (sale el esqueleto) y se vuelve arriba
+  const goToPage = (next: number) => {
+    setEntries([]);
+    setPage(next);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+  const chooseFilter = (next: Filter, nextRange: DayRange | null = customRange) => {
+    setCustomRange(nextRange);
+    setFilter(next);
+    setEntries([]);
+    setPage(1);
   };
 
   const groups: { key: string; date: string; entries: ExpenseListEntry[] }[] = [];
@@ -167,12 +203,48 @@ export default function Movements() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
         <BackButton label="Volver a Gastos" onPress={() => router.replace('/transactions')} />
         <View style={styles.header}>
           <Text style={styles.title}>MOVIMIENTOS</Text>
           <Text style={styles.subtitle}>Comprueba las transacciones detalladas</Text>
         </View>
+        {/* Filtro por días: los atajos más usados y un calendario para cualquier día o rango */}
+        <ScrollView
+          ref={filtersRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filters}
+          contentContainerStyle={styles.filtersContent}
+          accessibilityLabel="Filtrar por fechas">
+          <ChoiceChip
+            label="Todo"
+            selected={filter === 'all'}
+            onPress={() => chooseFilter('all')}
+          />
+          <ChoiceChip
+            label="Este mes"
+            selected={filter === 'month'}
+            onPress={() => chooseFilter('month')}
+          />
+          <ChoiceChip
+            label="Mes pasado"
+            selected={filter === 'lastMonth'}
+            onPress={() => chooseFilter('lastMonth')}
+          />
+          <ChoiceChip
+            label={filter === 'custom' && customRange ? rangeLabel(customRange) : 'Fechas'}
+            icon="calendar-range"
+            selected={filter === 'custom'}
+            onPress={() => setRangeSheetOpen(true)}
+          />
+        </ScrollView>
+        {!loading && !error && total > 0 ? (
+          <Text style={styles.count}>
+            {`${total} ${total === 1 ? 'movimiento' : 'movimientos'}`}
+            {totalPages > 1 ? `, página ${shownPage} de ${totalPages}` : ''}
+          </Text>
+        ) : null}
         {loading && entries.length === 0 ? (
           // Un día con tres filas, como la lista de verdad: concepto a la izquierda, cantidad y
           // quién pagó a la derecha
@@ -194,7 +266,9 @@ export default function Movements() {
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {!loading && entries.length === 0 && !error ? (
-          <Text style={styles.empty}>Aún no hay movimientos.</Text>
+          <Text style={[styles.empty, styles.emptySpace]}>
+            {range ? 'No hay movimientos en estas fechas.' : 'Aún no hay movimientos.'}
+          </Text>
         ) : null}
         {groups.map((group, index) => (
           <View key={group.key} style={[styles.group, index === 0 && styles.firstGroup]}>
@@ -243,28 +317,23 @@ export default function Movements() {
             </View>
           </View>
         ))}
-        {nextCursor && !loading ? (
-          <View style={styles.more}>
-            {moreError ? <Text style={styles.error}>{moreError}</Text> : null}
-            <HoverPressable
-              accessibilityRole="button"
-              onPress={() => void loadMore()}
-              disabled={loadingMore}
-              aria-busy={loadingMore}
-              style={({ pressed, hovered }) => [
-                styles.moreButton,
-                hovered && styles.moreButtonHover,
-                pressed && styles.pressed,
-              ]}>
-              {loadingMore ? (
-                <LoadingIndicator color={C.text} />
-              ) : (
-                <Text style={styles.moreText}>Cargar más</Text>
-              )}
-            </HoverPressable>
+        {!loading && totalPages > 1 ? (
+          <View style={styles.pages}>
+            <PageTabs page={shownPage} total={totalPages} onChange={goToPage} />
           </View>
         ) : null}
       </ScrollView>
+      <DateRangeSheet
+        visible={rangeSheetOpen}
+        initial={filter === 'custom' ? customRange : null}
+        onClose={() => setRangeSheetOpen(false)}
+        onApply={(picked) => {
+          setRangeSheetOpen(false);
+          chooseFilter('custom', picked);
+          // El chip de las fechas es el último: que se vea entero
+          setTimeout(() => filtersRef.current?.scrollToEnd({ animated: true }), 50);
+        }}
+      />
       <ExpenseSheet
         entry={selected}
         userId={USER_ID}
@@ -357,8 +426,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0,
     color: C.text,
   },
+  filters: { marginTop: 24, marginHorizontal: -20, flexGrow: 0 },
+  filtersContent: { gap: 8, paddingHorizontal: 20 },
+  count: {
+    marginTop: 14,
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '300',
+    lineHeight: 18,
+    color: C.secondary,
+  },
   group: { marginTop: 36 },
-  firstGroup: { marginTop: 59 },
+  firstGroup: { marginTop: 24 },
   dateHeading: {
     marginLeft: 1,
     marginBottom: 9,
@@ -411,6 +490,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   empty: { fontFamily: FONT, fontSize: 14, color: C.muted },
+  emptySpace: { marginTop: 24 },
   skeletonDate: { width: 90, marginLeft: 1, marginTop: 7, marginBottom: 15 },
   skeletonRow: { borderColor: C.segment },
   skeletonIcon: { width: 38, height: 38, borderRadius: 19 },
@@ -452,16 +532,5 @@ const styles = StyleSheet.create({
     backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
-  more: { gap: 8, marginTop: 20, alignItems: 'center' },
-  moreButton: {
-    minHeight: 44,
-    minWidth: 160,
-    paddingHorizontal: 22,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.segment,
-  },
-  moreButtonHover: { backgroundColor: C.border },
-  moreText: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },
+  pages: { marginTop: 32 },
 });

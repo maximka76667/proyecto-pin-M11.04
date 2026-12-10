@@ -473,7 +473,7 @@ export function ChoresIllustration({ width }: IllustrationProps) {
           <Avatar initial="L" color="blue" size={62} />
           <View>
             <Label style={styles.size30}>Leo</Label>
-            <Label style={styles.caption}>Hoy · 20:00</Label>
+            <Label style={styles.caption}>Hoy a las 20:00</Label>
           </View>
         </View>
       </Card>

@@ -340,7 +340,7 @@ export default function MembersScreen() {
                           {member.full_name}
                         </Text>
                         <Text style={styles.role} numberOfLines={1}>
-                          {member.isCurrentUser ? `${role} · Tú` : role}
+                          {member.isCurrentUser ? `${role} (tú)` : role}
                         </Text>
                       </View>
                     </Pressable>

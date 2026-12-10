@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
+import { CountPill } from '@/components/count-pill';
 import {
   BottomSheet,
   SheetActionRow,
@@ -42,7 +43,7 @@ const STATUS_LABELS: Record<string, string> = {
   overdue: 'atrasada',
 };
 
-// "lunes 8 dic · 09:30 a 10:00", o solo la hora si no se sabe cuánto dura
+// "lunes 8 dic, de 09:30 a 10:00", o solo la hora si no se sabe cuánto dura
 export function formatAssignmentWhen(dueDate: string, dueTime: string | null, minutes?: number) {
   const [year, month, day] = dueDate.slice(0, 10).split('-').map(Number);
   const date = new Date(year, month - 1, day).toLocaleDateString('es-ES', {
@@ -52,11 +53,11 @@ export function formatAssignmentWhen(dueDate: string, dueTime: string | null, mi
   });
   if (!dueTime) return date;
   const start = dueTime.slice(0, 5);
-  if (!minutes) return `${date} · ${start}`;
+  if (!minutes) return `${date} a las ${start}`;
   const [hours, mins] = start.split(':').map(Number);
   const end = hours * 60 + mins + minutes;
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date} · ${start} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+  return `${date}, de ${start} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
 }
 
 // Una línea del recuadro «ASIGNACIONES» de la hoja; con onDelete lleva una papelera
@@ -147,9 +148,10 @@ function AssignmentsCard({ assignments }: { assignments: SheetAssignment[] }) {
         aria-expanded={open}
         onPress={() => setOpen((value) => !value)}
         style={({ pressed }) => [styles.assignmentsHeader, pressed && styles.pressed]}>
-        <Text style={[styles.summaryLabel, styles.assignmentsTitle]}>
-          {`ASIGNACIONES · ${assignments.length}`}
-        </Text>
+        <View style={styles.assignmentsTitle}>
+          <Text style={styles.summaryLabel}>ASIGNACIONES</Text>
+          <CountPill count={assignments.length} />
+        </View>
         <MaterialCommunityIcons
           name={open ? 'chevron-up' : 'chevron-down'}
           size={21}
@@ -163,7 +165,7 @@ function AssignmentsCard({ assignments }: { assignments: SheetAssignment[] }) {
           <View key={item.id} style={styles.assignmentRow}>
             <View style={styles.assignmentText}>
               <Text style={styles.assignmentWho}>{item.who}</Text>
-              <Text style={styles.summaryKey}>{`${item.when} · ${item.status}`}</Text>
+              <Text style={styles.summaryKey}>{`${item.when} (${item.status})`}</Text>
             </View>
             {item.onDelete ? (
               <Pressable
@@ -299,9 +301,9 @@ export function ChoreSheet({
       onClose={onClose}
       category={chore?.category}
       icon={iconName}
-      eyebrow={`TAREA · ${category?.label.toUpperCase() ?? ''}`}
+      eyebrow={category ? `TAREA DE ${category.label.toUpperCase()}` : 'TAREA'}
       title={chore?.title ?? ''}
-      meta={metaParts.join(' · ')}
+      meta={metaParts.join(', ')}
       points={chore?.points}
       rows={
         chore
@@ -406,7 +408,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   assignmentsHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 24 },
-  assignmentsTitle: { flex: 1 },
+  assignmentsTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   assignmentRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   assignmentText: { flex: 1, gap: 2 },
   assignmentWho: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },

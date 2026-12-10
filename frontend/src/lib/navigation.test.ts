@@ -143,7 +143,7 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
     for (const estado of [CON_HOGAR, SIN_HOGAR, RECORRIDO]) {
       expect(routeForUser('/privacy', estado)).toBeNull();
     }
-    expect(pageTitle('/privacy')).toBe('Política de privacidad · JOMIS');
+    expect(pageTitle('/privacy')).toBe('Política de privacidad | JOMIS');
   });
 
   it('con sesión, el login y recuperar la contraseña llevan a Inicio', () => {

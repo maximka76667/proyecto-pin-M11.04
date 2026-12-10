@@ -66,7 +66,7 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function pageTitle(pathname: string): string {
   const title = PAGE_TITLES[pathname];
-  return title ? `${title} · JOMIS` : 'JOMIS';
+  return title ? `${title} | JOMIS` : 'JOMIS';
 }
 
 export type RouteUserState = {

@@ -300,7 +300,8 @@ export const MOVIMIENTOS = [
 // Lo que contesta el servidor a los gastos (M9): la lista va por páginas (?limit=…) y cada gasto
 // se puede pedir suelto (GET /expenses/:id, al editarlo). Se busca por el prefijo más largo
 export const GASTOS_RESPUESTAS = {
-  '/expenses?': { items: MOVIMIENTOS, next_cursor: null },
+  // Sirve a Gastos (next_cursor) y a Movimientos (páginas numeradas: tres, para ver la barra)
+  '/expenses?': { items: MOVIMIENTOS, next_cursor: null, page: 1, total_pages: 3, total: 45 },
   '/expenses/': MOVIMIENTOS[0],
 };
 
