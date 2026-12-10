@@ -45,6 +45,15 @@ export class NotificationsController {
     );
   }
 
+  // M5: «Marcar todas como leídas». Va antes de ':id/read' solo por claridad: son rutas distintas
+  @Patch('read-all')
+  markAllAsRead(
+    @Query() query: NotificationsQueryDto,
+    @CurrentUser() userId: string,
+  ) {
+    return this.notificationsService.markAllAsRead(query.apartment_id, userId);
+  }
+
   @Patch(':id/read')
   markAsRead(@Param('id') id: string, @CurrentUser() userId: string) {
     if (!UUID_PATTERN.test(id)) {

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, MaxLength } from 'class-validator';
 import { IsRequiredText } from '../../common/validators/required-text.validator';
 
 export const NOMBRE_VACIO = 'El nombre no puede estar vacío';
@@ -22,4 +22,10 @@ export class UpdateUserDto {
   @IsRequiredText({ message: NOMBRE_VACIO })
   @MaxLength(50, { message: NOMBRE_LARGO })
   full_name?: string;
+
+  // Interruptor «Recordatorios de tareas» del perfil (H47): se guarda aquí y no en el móvil,
+  // porque es el servidor quien manda los recordatorios
+  @IsOptional()
+  @IsBoolean({ message: 'chore_reminders tiene que ser true o false' })
+  chore_reminders?: boolean;
 }

@@ -95,10 +95,17 @@ intercambio y su aceptación o rechazo, y las tareas que vencen en las próximas
 - `GET /notifications/unread-count?apartment_id=<piso>`: cuántos quedan sin leer.
 - `PATCH /notifications/:id/read`: marca uno como leído. Responde 403 si el aviso es de otra
   persona.
+- `PATCH /notifications/read-all?apartment_id=<piso>`: marca como leídos todos los del usuario en
+  ese piso y devuelve `{ count }`.
 
 Los avisos de asignación e intercambio se guardan cuando ocurre el evento. Los recordatorios de
-vencimiento no usan ningún proceso programado: se crean al consultar los avisos. Con
-`reminders=false` (interruptor «Recordatorios de tareas» del perfil) ni se crean ni se devuelven.
+vencimiento («Tarea próxima a vencer») los crea un proceso programado (`@nestjs/schedule`,
+`notifications/recordatorios.cron.ts`) cada 15 minutos, 3 horas antes de que empiece el turno, y
+salen también como push. Solo para quien tiene activado «Recordatorios de tareas»
+(`User.chore_reminders`, que la app cambia con `PATCH /users/me`). El mismo proceso marca como
+atrasados (`overdue`) los turnos sin hacer cuyo día ya pasó; entregarlos después de su día da la
+mitad de los puntos (H32). Antes (hasta diciembre de 2026) no había ningún proceso programado y
+los recordatorios se creaban al consultar los avisos, sin push.
 
 ### Notificaciones de gastos (UT1018)
 

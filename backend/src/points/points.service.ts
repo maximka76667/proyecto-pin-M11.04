@@ -8,6 +8,7 @@ import {
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
 import { fechaEnCasa } from '../common/app-time-zone';
+import { puntosPorEntrega } from '../tasks/late-points';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -35,6 +36,7 @@ export class PointsService {
         id: true,
         user_id: true,
         status: true,
+        due_date: true,
         task: { select: { apartment_id: true, points: true, status: true } },
       },
     });
@@ -88,12 +90,14 @@ export class PointsService {
       );
     }
 
-    const points = assignment.task.points;
+    // H32: hecha después de su día, la mitad de los puntos
+    const entregadaEn = new Date();
+    const points = puntosPorEntrega(assignment.task.points, assignment.due_date, entregadaEn);
     try {
       await this.prisma.$transaction([
         this.prisma.taskAssignment.update({
           where: { id: assignmentId },
-          data: { status: AssignmentStatus.completed },
+          data: { status: AssignmentStatus.completed, submitted_at: entregadaEn },
         }),
         this.prisma.taskPoints.create({
           data: {

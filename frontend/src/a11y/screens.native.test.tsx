@@ -54,7 +54,7 @@ import {
   MI_BALANCE,
   MIEMBROS,
   MIS_HUECOS,
-  MOVIMIENTOS,
+  GASTOS_RESPUESTAS,
   NOTAS,
   TAREAS,
   REPARTO,
@@ -271,7 +271,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
   },
   {
@@ -280,7 +280,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { newExpense: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       '/apartments/': COMPAÑEROS,
     },
@@ -292,7 +292,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { settleUp: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
     },
@@ -302,7 +302,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
   },
   {
@@ -425,7 +425,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · detalle de un gasto',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -436,7 +436,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · confirmar borrado',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -471,7 +471,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · detalle de un gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -482,7 +482,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · editar gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS, '/apartments/': COMPAÑEROS },
+    respuestas: { ...GASTOS_RESPUESTAS, '/apartments/': COMPAÑEROS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -494,7 +494,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · confirmar borrado',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');

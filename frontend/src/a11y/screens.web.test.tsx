@@ -8,11 +8,16 @@ import AvailabilityScreen from '@/app/availability';
 import Welcome from '@/app/index';
 import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
+import ChangeEmailScreen from '@/app/change-email';
 import DocumentsScreen from '@/app/documents';
+import Household from '@/app/household';
+import MembersScreen from '@/app/members';
+import PrivacyScreen from '@/app/privacy';
 import NotificationsScreen from '@/app/notifications';
 import RankingScreen from '@/app/ranking';
 import NotFoundScreen from '@/app/+not-found';
 import { BottomNav } from '@/components/bottom-nav';
+import { DeleteAccountSheet } from '@/components/delete-account-sheet';
 import { SwapModal } from '@/components/swap-modal';
 import { TabTour } from '@/components/tab-tour';
 import PlanScreen from '@/app/chores/plan';
@@ -21,10 +26,12 @@ import TaskPreferencesScreen from '@/app/task-preferences';
 import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
-import { APARTMENT_ID } from '@/constants/dev-session';
+import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
 import { resetTutorial, setTabRect, startTour, TOUR_STEPS } from '@/lib/tutorial';
+import { addDays, dateKey } from '@/lib/week';
 import {
+  asignacion,
   aviso,
   AVISOS,
   BETO,
@@ -41,7 +48,7 @@ import {
   MI_BALANCE,
   MIEMBROS,
   MIS_HUECOS,
-  MOVIMIENTOS,
+  GASTOS_RESPUESTAS,
   nombreDelOtroDia,
   NOTAS,
   NOTAS_DE_SOBRA,
@@ -226,6 +233,28 @@ function SolicitarCambioModal() {
       onClose={() => {}}
       onRequested={() => {}}
     />
+  );
+}
+
+// H32: un turno mío de ayer sin hacer, para la sección ATRASADAS y el aviso de Inicio
+const AYER = dateKey(addDays(new Date(), -1));
+const TAREAS_CON_ATRASADA = [
+  ...TAREAS,
+  {
+    id: 't9',
+    title: 'Limpiar la nevera',
+    points: 10,
+    assignments: [asignacion('a9', USER_ID, 'overdue', { due_date: AYER })],
+  },
+];
+
+// M6: la casa, administrada por quien mira
+const CASA = { id: APARTMENT_ID, name: 'Piso Centro', members_count: 3, is_admin: true };
+
+// M11: la hoja de eliminar la cuenta se abre desde Perfil; aquí se pinta sola, abierta
+function HojaEliminarCuenta() {
+  return (
+    <DeleteAccountSheet visible hasPassword onClose={() => undefined} onDeleted={() => undefined} />
   );
 }
 
@@ -474,7 +503,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     // El mensaje del balance solo sale cuando ya se ha leído
     esperar: 'Beto te debe 15,00 €',
   },
@@ -484,7 +513,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { newExpense: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       '/apartments/': COMPAÑEROS,
     },
@@ -496,7 +525,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { settleUp: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
     },
@@ -506,7 +535,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · detalle de un gasto',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -517,7 +546,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · confirmar borrado',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -584,14 +613,14 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
   },
   {
     nombre: 'Movimientos · detalle de un gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -603,7 +632,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · editar gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS, '/apartments/': COMPAÑEROS },
+    respuestas: { ...GASTOS_RESPUESTAS, '/apartments/': COMPAÑEROS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -615,7 +644,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · confirmar borrado',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -863,6 +892,104 @@ const PANTALLAS: Pantalla[] = [
       await pulsarEtiqueta('Añadir documento');
       await esperarDialogo();
       await screen.findByText('Nuevo documento');
+    },
+  },
+  {
+    nombre: 'Documentos · opciones de uno que subió otro (H39)',
+    Componente: DocumentsScreen,
+    ruta: '/documents',
+    respuestas: {
+      '/documents': DOCUMENTOS.map((documento) => ({ ...documento, can_manage: false })),
+    },
+    esperar: 'Factura de luz',
+    pasos: async () => {
+      await pulsarEtiqueta('Opciones de Factura de luz');
+      await esperarDialogo();
+      await screen.findByText('Renombrar');
+      expect(screen.queryByText('Eliminar')).toBeNull();
+    },
+  },
+  {
+    nombre: 'Política de privacidad',
+    Componente: PrivacyScreen,
+    ruta: '/privacy',
+    esperar: 'Qué datos guardamos',
+  },
+  {
+    nombre: 'Tareas · atrasadas (H32)',
+    Componente: ChoresScreen,
+    ruta: '/chores',
+    respuestas: { '/tasks/verifications': [], '/tasks': TAREAS_CON_ATRASADA },
+    esperar: 'Entregarla ahora da la mitad de puntos',
+  },
+  {
+    nombre: 'Inicio · tareas atrasadas (H32)',
+    Componente: Welcome,
+    ruta: '/',
+    respuestas: {
+      '/auth/me': USUARIO,
+      '/notifications': AVISOS,
+      '/notes': NOTAS,
+      '/tasks': TAREAS_CON_ATRASADA,
+    },
+    esperar: 'Tienes 1 tarea atrasada',
+  },
+  {
+    nombre: 'Miembros',
+    Componente: MembersScreen,
+    ruta: '/members',
+    respuestas: { '/apartments': [CASA], '/apartments/': COMPAÑEROS },
+    esperar: 'Piso Centro',
+  },
+  {
+    nombre: 'Miembros · cambiar el nombre de la casa (M6)',
+    Componente: MembersScreen,
+    ruta: '/members',
+    respuestas: { '/apartments': [CASA], '/apartments/': COMPAÑEROS },
+    esperar: 'Piso Centro',
+    pasos: async () => {
+      await pulsar('Cambiar nombre');
+      await esperarDialogo();
+      await screen.findByText('Guardar nombre');
+    },
+  },
+  {
+    nombre: 'Cambiar correo · cambio pendiente (M8)',
+    Componente: ChangeEmailScreen,
+    ruta: '/change-email',
+    respuestas: {
+      '/users/me': { has_password: true, email: 'ana@ejemplo.com' },
+      '/auth/change-email': {
+        pending: { new_email: 'ana.nueva@ejemplo.com', expires_at: '2026-12-11T10:00:00.000Z' },
+      },
+    },
+    esperar: 'Cancelar cambio',
+  },
+  {
+    nombre: 'Tu casa · te han sacado (M10)',
+    Componente: Household,
+    ruta: '/household',
+    respuestas: { '/auth/me': { ...USUARIO, user_apartments: [], removed_from_house: 'Piso Centro' } },
+    esperar: 'Entendido',
+  },
+  {
+    nombre: 'Perfil · eliminar mi cuenta (M11)',
+    Componente: HojaEliminarCuenta,
+    ruta: '/profile',
+    esperar: async () => {
+      await esperarDialogo();
+      await screen.findAllByText('Eliminar mi cuenta');
+    },
+  },
+  {
+    nombre: 'Notificaciones · marcar todas como leídas (M5)',
+    Componente: NotificationsScreen,
+    ruta: '/notifications',
+    respuestas: { '/notifications': AVISOS },
+    esperar: 'Beto quiere cambiar una tarea',
+    pasos: async () => {
+      await pulsar('Marcar todas como leídas');
+      await screen.findByText('Estás al día');
     },
   },
   {

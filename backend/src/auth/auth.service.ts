@@ -442,6 +442,8 @@ export class AuthService {
         is_landlord: true,
         // La app decide con esto si enseña el tutorial de bienvenida (UT1148)
         tutorial_completed_at: true,
+        // Casa de la que le ha sacado el administrador (M10): la app se lo enseña una vez
+        removed_from_house: true,
         user_apartments: { select: { apartment_id: true } },
       },
     });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -74,6 +74,17 @@ export class EmailChangeController {
   @Throttle({ account: { limit: 5, ttl: FIFTEEN_MINUTES } })
   changeEmail(@CurrentUser() userId: string, @Body() dto: ChangeEmailDto) {
     return this.emailChange.requestChange(userId, dto);
+  }
+
+  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo
+  @Get('change-email')
+  pendingEmailChange(@CurrentUser() userId: string) {
+    return this.emailChange.pendingChange(userId);
+  }
+
+  @Delete('change-email')
+  cancelEmailChange(@CurrentUser() userId: string) {
+    return this.emailChange.cancelChange(userId);
   }
 
   // Lo abre el enlace del correo, en el navegador: responde una página, no JSON

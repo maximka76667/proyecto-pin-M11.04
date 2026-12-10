@@ -39,6 +39,7 @@ const STATUS_LABELS: Record<string, string> = {
   pending: 'pendiente',
   waiting_verification: 'esperando verificación',
   completed: 'completada',
+  overdue: 'atrasada',
 };
 
 // "lunes 8 dic · 09:30 a 10:00", o solo la hora si no se sabe cuánto dura

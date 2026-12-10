@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -14,13 +14,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
-import { api, errorMessage } from '@/lib/api';
+import { api, CURRENT_USER_KEY, errorMessage, getCurrentUser, type CurrentUser } from '@/lib/api';
 import {
   HOUSEHOLD_NAME_MESSAGE,
   isValidHouseholdName,
   normalizeHouseholdName,
 } from '@/lib/household-name';
 import { extractInviteCode } from '@/lib/invite-code';
+import { setCached } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
@@ -49,6 +50,36 @@ export default function Household() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // M10: si el admin le ha sacado de una casa, se le dice al llegar aquí (antes no se enteraba)
+  const [removedFrom, setRemovedFrom] = useState<string | null>(null);
+  const [dismissing, setDismissing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser({ fresh: true })
+      .then((user) => {
+        if (active) setRemovedFrom(user.removed_from_house ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const dismissRemoval = async () => {
+    setDismissing(true);
+    try {
+      await api('POST', '/users/me/removal-notice/dismiss');
+      setCached<CurrentUser | undefined>(CURRENT_USER_KEY, (user) =>
+        user ? { ...user, removed_from_house: null } : user,
+      );
+      setRemovedFrom(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setDismissing(false);
+    }
+  };
 
   const changeMode = (newMode: Mode) => {
     setMode(newMode);
@@ -109,6 +140,26 @@ export default function Household() {
         {params.left ? (
           <View style={styles.notice} accessibilityLiveRegion="polite">
             <Text style={styles.noticeText}>Has abandonado {params.left}</Text>
+          </View>
+        ) : removedFrom ? (
+          <View style={[styles.notice, styles.removedNotice]} accessibilityLiveRegion="polite">
+            <Text style={styles.noticeText}>{`Te han sacado de «${removedFrom}»`}</Text>
+            <Text style={styles.removedText}>
+              El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra
+              con un código.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void dismissRemoval()}
+              disabled={dismissing}
+              aria-busy={dismissing}
+              style={({ pressed }) => [styles.removedButton, pressed && { opacity: 0.75 }]}>
+              {dismissing ? (
+                <LoadingIndicator color={Theme.text} />
+              ) : (
+                <Text style={styles.removedButtonText}>Entendido</Text>
+              )}
+            </Pressable>
           </View>
         ) : null}
 
@@ -260,6 +311,22 @@ const styles = StyleSheet.create({
     borderColor: Theme.lime,
     backgroundColor: Theme.surface,
   },
+  removedNotice: { gap: 10, borderColor: Theme.textError },
+  removedText: {
+    fontFamily: FONT,
+    color: Theme.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  removedButton: {
+    minHeight: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.roundButton,
+  },
+  removedButtonText: { fontFamily: FONT, color: Theme.text, fontSize: 15, fontWeight: '600' },
   noticeText: {
     fontFamily: FONT,
     color: Theme.text,

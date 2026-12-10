@@ -15,6 +15,9 @@ export type ApartmentDocument = {
   updated_at: string;
   creator: { id: string; full_name: string } | null;
   editor: { id: string; full_name: string } | null;
+  // H39: si quien mira puede borrarlo o cambiarle el archivo (quien lo subió o el admin).
+  // Renombrar puede cualquiera de la casa
+  can_manage?: boolean;
 };
 
 export type DocumentAccess = {

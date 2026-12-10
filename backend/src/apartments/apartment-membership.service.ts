@@ -3,13 +3,16 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import { todayKey } from '../tasks/planner/calendar-time';
 import { TransactionsService } from '../transactions/transactions.service';
+import { MIEMBRO_SALIDO, MiembroSalido } from './apartment.events';
 
 // UT1017 · Administrar / salir de una casa. El administrador de una casa es su landlord_id, que
 // create() rellena con quien la crea. Cada casa tiene un único administrador
@@ -32,6 +35,8 @@ export class ApartmentMembershipService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly transactions: TransactionsService,
+    // Opcional: sin él (p. ej. en los tests que no lo dan) no se emiten eventos ni hay avisos
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   // PA-1017.02 a PA-1017.04: el usuario abandona la casa
@@ -64,6 +69,7 @@ export class ApartmentMembershipService {
       { OR: [{ landlord_id: null }, { landlord_id: { not: userId } }] },
       ANTES_DA_EL_ROL,
     );
+    await this.avisarSalida(apartmentId, userId, false);
     return { apartment_id: apartmentId };
   }
 
@@ -104,7 +110,36 @@ export class ApartmentMembershipService {
       { landlord_id: adminId },
       SOLO_ADMIN_ELIMINA,
     );
+    // M10: quien ha sido expulsado lo ve al volver a entrar en la app («Te han sacado de…»). Sus
+    // avisos ya no le llegan (son de una casa en la que no está), así que va en su usuario
+    const casa = await this.prisma.apartment.findUnique({
+      where: { id: apartmentId },
+      select: { name: true },
+    });
+    await this.prisma.user.update({
+      where: { id: targetId },
+      data: { removed_from_house: casa?.name ?? 'tu casa' },
+    });
+    await this.avisarSalida(apartmentId, targetId, true);
     return { apartment_id: apartmentId, user_id: targetId };
+  }
+
+  // M10: el resto de la casa recibe «X ha salido de la casa» o «X ya no está en la casa»
+  private async avisarSalida(apartmentId: string, userId: string, expulsado: boolean) {
+    if (!this.events) return;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { full_name: true },
+    });
+    await this.events.emitAsync(
+      MIEMBRO_SALIDO,
+      new MiembroSalido({
+        apartment_id: apartmentId,
+        user_id: userId,
+        user_name: user?.full_name ?? 'Un compañero',
+        expulsado,
+      }),
+    );
   }
 
   // Lo que tenía pendiente en la casa se va con él; el historial (tareas hechas, puntos y

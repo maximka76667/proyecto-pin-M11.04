@@ -102,6 +102,8 @@ export type CurrentUser = {
   // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
   tutorial_completed_at: string | null;
   user_apartments: { apartment_id: string }[];
+  // M10: nombre de la casa de la que le han sacado, hasta que pulsa «Entendido»
+  removed_from_house?: string | null;
 };
 
 // En la web el token se lee al arrancar; en el móvil llega de SecureStore con loadAuthToken()

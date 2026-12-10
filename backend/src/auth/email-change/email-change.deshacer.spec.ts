@@ -417,16 +417,18 @@ describe('si Eva encadena cambios, el enlace de Alex sigue ganando', () => {
 });
 
 describe('mientras el enlace vale, el correo de Alex queda reservado para él', () => {
-  it('Bea no puede ponérselo: 409', async () => {
+  // H51: la respuesta es la de siempre (no revela que está reservado), pero no se guarda enlace
+  it('Bea no puede ponérselo: misma respuesta y ningún enlace', async () => {
     await evaCambiaElCorreo();
     const sesionDeBea = await sesionDe(contexto, BEA);
 
     const respuesta = await pedirCambio(contexto, sesionDeBea, {
       new_email: CORREO.alex,
       current_password: CONTRASENA,
-    }).expect(409);
+    }).expect(200);
 
-    expect(mensajes(respuesta.body)).toEqual([MENSAJES.enUso]);
+    expect(respuesta.body).toEqual({ message: MENSAJES.enviado });
+    expect(db.filasDe('EmailChangeToken').filter((t) => t.user_id === BEA)).toHaveLength(0);
   });
 
   // El registro responde lo mismo que con cualquier correo (no revela cuáles tienen cuenta),
@@ -445,8 +447,10 @@ describe('mientras el enlace vale, el correo de Alex queda reservado para él', 
 
   it('si Bea pidió el cambio antes de que Alex lo dejara, no puede confirmarlo', async () => {
     const sesionDeBea = await sesionDe(contexto, BEA);
-    // Bea pide ponerse alex@… cuando todavía es de Alex: se rechaza en la petición…
-    await pedirCambio(contexto, sesionDeBea, { new_email: CORREO.alex, current_password: CONTRASENA }).expect(409);
+    // Bea pide ponerse alex@… cuando todavía es de Alex: no se guarda enlace (H51: con la
+    // respuesta de siempre)…
+    await pedirCambio(contexto, sesionDeBea, { new_email: CORREO.alex, current_password: CONTRASENA }).expect(200);
+    expect(db.filasDe('EmailChangeToken').filter((t) => t.user_id === BEA)).toHaveLength(0);
     // …y si se cuela un enlace pendiente (p. ej. pedido justo antes), al confirmar tampoco vale
     await evaCambiaElCorreo();
     db.filasDe('EmailChangeToken').push({

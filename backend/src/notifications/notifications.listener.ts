@@ -36,6 +36,12 @@ import {
   TicketBorrado,
   TicketCreado,
 } from '../transactions/expense.events';
+import {
+  MIEMBRO_SALIDO,
+  MIEMBRO_UNIDO,
+  MiembroSalido,
+  MiembroUnido,
+} from '../apartments/apartment.events';
 import { NotificationsService } from './notifications.service';
 
 // El observador del patrón Observer: escucha los eventos que anuncian las tareas (UT1019) y los
@@ -49,6 +55,18 @@ const SIN_ROMPER = { suppressErrors: true } as const;
 @Injectable()
 export class NotificationsListener {
   constructor(private readonly notifications: NotificationsService) {}
+
+  // ─── Miembros de la casa (M10) ────────────────────────────────────────────────────────
+
+  @OnEvent(MIEMBRO_UNIDO, SIN_ROMPER)
+  onMiembroUnido(evento: MiembroUnido) {
+    return this.notifications.memberJoined(evento.miembro);
+  }
+
+  @OnEvent(MIEMBRO_SALIDO, SIN_ROMPER)
+  onMiembroSalido(evento: MiembroSalido) {
+    return this.notifications.memberLeft(evento.miembro);
+  }
 
   // ─── Tareas (UT1019) ──────────────────────────────────────────────────────────────────
 

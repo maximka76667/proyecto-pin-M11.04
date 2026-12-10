@@ -38,6 +38,8 @@ describe('Verificación de tareas', () => {
     user_id: YO,
     status: 'pending',
     verifier_id: null,
+    // Un día que aún no ha llegado: a tiempo (H32)
+    due_date: new Date('2099-01-01T00:00:00.000Z'),
     task: { apartment_id: PISO, points: 10, title: 'Fregar' },
     ...over,
   });

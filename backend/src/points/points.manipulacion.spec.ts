@@ -41,7 +41,8 @@ const ASIG_ANA = 'f0f0f0f0-0000-4000-8000-00000000000a';
 const ASIG_BETO = 'f0f0f0f0-0000-4000-8000-00000000000b';
 
 const PUNTOS_TAREA = 30;
-const DIA = new Date('2026-11-12T00:00:00.000Z');
+// Un día que aún no ha llegado: entregarla da los puntos completos (H32, la mitad si es tarde)
+const DIA = new Date('2099-11-12T00:00:00.000Z');
 
 const TOKENS: Record<string, string> = { [ANA]: 'token-de-ana', [BETO]: 'token-de-beto' };
 const USUARIO_DEL_TOKEN = Object.fromEntries(Object.entries(TOKENS).map(([id, token]) => [token, id]));
@@ -238,7 +239,8 @@ describe('Puntos · intentos de manipular los puntos con peticiones a mano', () 
     const respuesta = await verificar(BETO, ASIG_ANA);
 
     expect(respuesta.status).toBe(201);
-    expect(respuesta.body).toEqual({ status: 'completed' });
+    // La respuesta dice cuántos puntos ha dado (la mitad si se entregó tarde, H32)
+    expect(respuesta.body).toEqual({ status: 'completed', points: PUNTOS_TAREA });
     expect(ledger()).toHaveLength(1);
     expect(ledger()[0]).toMatchObject({
       user_id: ANA, // los puntos son de quien hizo la tarea, no del verificador

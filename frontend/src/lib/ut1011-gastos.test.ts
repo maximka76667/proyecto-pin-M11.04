@@ -78,7 +78,8 @@ describe('PA-1011.01: pantalla Gastos con el diseño definitivo', () => {
   });
 
   it('enseña los dos últimos gastos de la casa activa, del más reciente al más antiguo (la lista ya llega así)', () => {
-    expect(gastos).toMatch(/\/expenses\?apartment_id=\$\{encodeURIComponent\(APARTMENT_ID\)\}/);
+    // M9: solo la primera página (10); la lista entera está en Movimientos
+    expect(gastos).toMatch(/expensesPageUrl\(APARTMENT_ID, 10\)/);
     expect(gastos).toMatch(/transactions\.slice\(0, 2\)/);
   });
 
@@ -107,10 +108,10 @@ describe('PA-1011.02: pantalla Movimientos con el diseño definitivo', () => {
     expect(pinta(movimientos, 'Comprueba las transacciones detalladas')).toBe(true);
   });
 
-  it('pide los gastos de la casa activa', () => {
-    expect(movimientos).toMatch(
-      /\/expenses\?apartment_id=\$\{encodeURIComponent\(APARTMENT_ID\)\}/,
-    );
+  it('pide los gastos de la casa activa, por páginas con «Cargar más» (M9)', () => {
+    expect(movimientos).toMatch(/expensesPageUrl\(APARTMENT_ID, PAGE_SIZE\)/);
+    expect(movimientos).toMatch(/expensesPageUrl\(APARTMENT_ID, PAGE_SIZE, nextCursor\)/);
+    expect(movimientos).toMatch(/Cargar más/);
   });
 
   it('agrupa los gastos por día, del más reciente al más antiguo (el orden de la lista), con la fecha encima del grupo', () => {

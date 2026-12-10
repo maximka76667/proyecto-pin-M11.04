@@ -101,11 +101,9 @@ function EditExpenseCardContent({
     let active = true;
     const loadExpense = async () => {
       try {
-        const list = (await api(
-          'GET',
-          `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
-        )) as ExpenseListEntry[];
-        const found = findExpense(list, id);
+        // M9: solo ese gasto (o el ticket que lo contiene), no toda la lista de la casa
+        const entry = (await api('GET', `/expenses/${encodeURIComponent(id)}`)) as ExpenseListEntry;
+        const found = findExpense([entry], id);
         if (!active) return;
         if (!found) {
           setError('No se encontró el gasto.');
@@ -156,42 +154,42 @@ function EditExpenseCardContent({
         </View>
       ) : expense && initialValues ? (
         <>
-        {notice ? (
-          <Text accessibilityRole="alert" style={styles.notice}>
-            {notice}
-          </Text>
-        ) : null}
-        <TransactionForm
-          // Con la versión nueva el formulario se vuelve a montar con los datos actuales
-          key={expense.version}
-          presentation="card"
-          title="Editar gasto"
-          submitLabel="Guardar cambios"
-          initialValues={initialValues}
-          onCancel={onClose}
-          onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
-            // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
-            try {
-              await api('PATCH', `/expenses/${expense.id}`, {
-                version: expense.version,
-                amount,
-                concept,
-                category,
-                date,
-                participant_ids: debtorIds,
-              });
-            } catch (e) {
-              if (e instanceof ApiError && e.status === 409) {
-                setNotice(e.message);
-                setReloadKey((key) => key + 1);
-                return;
+          {notice ? (
+            <Text accessibilityRole="alert" style={styles.notice}>
+              {notice}
+            </Text>
+          ) : null}
+          <TransactionForm
+            // Con la versión nueva el formulario se vuelve a montar con los datos actuales
+            key={expense.version}
+            presentation="card"
+            title="Editar gasto"
+            submitLabel="Guardar cambios"
+            initialValues={initialValues}
+            onCancel={onClose}
+            onSubmit={async ({ amount, concept, category, date, debtorIds, icon }) => {
+              // El backend mantiene la comprobación por versión y bloquea los gastos ya pagados.
+              try {
+                await api('PATCH', `/expenses/${expense.id}`, {
+                  version: expense.version,
+                  amount,
+                  concept,
+                  category,
+                  date,
+                  participant_ids: debtorIds,
+                });
+              } catch (e) {
+                if (e instanceof ApiError && e.status === 409) {
+                  setNotice(e.message);
+                  setReloadKey((key) => key + 1);
+                  return;
+                }
+                throw e;
               }
-              throw e;
-            }
-            saveExpenseIcon(expense.id, icon ?? defaultExpenseIcon(category));
-            onSaved();
-          }}
-        />
+              saveExpenseIcon(expense.id, icon ?? defaultExpenseIcon(category));
+              onSaved();
+            }}
+          />
         </>
       ) : null}
     </>

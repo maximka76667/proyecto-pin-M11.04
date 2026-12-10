@@ -27,6 +27,8 @@ describe('PointsService', () => {
     id: ASSIGNMENT,
     user_id: ANA,
     status: 'pending',
+    // Un día que aún no ha llegado: entregada a tiempo, puntos completos (H32)
+    due_date: new Date('2099-01-01T00:00:00.000Z'),
     task: { apartment_id: APARTMENT, points: 45 },
     ...overrides,
   });
@@ -53,7 +55,7 @@ describe('PointsService', () => {
       expect(result).toEqual({ assignment_id: ASSIGNMENT, status: 'completed', points: 45 });
       expect(prisma.taskAssignment.update).toHaveBeenCalledWith({
         where: { id: ASSIGNMENT },
-        data: { status: 'completed' },
+        data: { status: 'completed', submitted_at: expect.any(Date) },
       });
       expect(prisma.taskPoints.create).toHaveBeenCalledWith({
         data: {
@@ -64,6 +66,16 @@ describe('PointsService', () => {
           month: monthKey(new Date()),
         },
       });
+    });
+
+    it('entregada después de su día da la mitad de los puntos, redondeando hacia abajo (H32)', async () => {
+      prisma.taskAssignment.findUnique.mockResolvedValue(
+        asignacion({ due_date: new Date('2020-01-01T00:00:00.000Z') }),
+      );
+
+      const result = await service.completeAssignment(ASSIGNMENT, ANA);
+
+      expect(result.points).toBe(22);
     });
 
     it('no suma puntos otra vez si la tarea ya estaba completada', async () => {

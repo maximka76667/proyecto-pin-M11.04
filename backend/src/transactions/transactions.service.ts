@@ -294,13 +294,37 @@ export class TransactionsService {
     return Number(whole) * 100 + Number(decimals.padEnd(2, '0'));
   }
 
-  async findUsersTransactions(apartmentId: string | undefined, userId: string) {
+  // M9: con `page` devuelve una página ({ items, next_cursor }); sin ella, todo como antes
+  async findUsersTransactions(
+    apartmentId: string | undefined,
+    userId: string,
+    page?: { limit: number; before?: string },
+  ) {
     // UT1017 (PA-1017.01): las deudas de una casa solo las pide alguien de esa casa. Antes quien
     // no era del piso recibía 200 con una lista vacía
     if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
+    const filtro = this.userTransactionsFilter(apartmentId, userId);
+    const cursor = page ? leerCursorDeMovimientos(page.before) : null;
     const transactions = await this.prisma.transaction.findMany({
-      where: this.userTransactionsFilter(apartmentId, userId),
+      where: cursor
+        ? {
+            AND: [
+              filtro,
+              {
+                OR: [
+                  { date: { lt: new Date(cursor.d) } },
+                  { date: new Date(cursor.d), created_at: { lt: new Date(cursor.c) } },
+                  {
+                    date: new Date(cursor.d),
+                    created_at: new Date(cursor.c),
+                    id: { lt: cursor.i },
+                  },
+                ],
+              },
+            ],
+          }
+        : filtro,
       // Solo lo que se puede enseñar de cada persona y del piso. Con `fromUser: true` salían la
       // fila entera del usuario (password_hash, correo, google_subject) y el código de invitación
       include: {
@@ -308,14 +332,33 @@ export class TransactionsService {
         fromUser: { select: { id: true, full_name: true } },
         toUser: { select: { id: true, full_name: true } },
       },
-      // lo más reciente primero; created_at desempata dos gastos del mismo día
-      orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
+      // lo más reciente primero; created_at e id desempatan dos movimientos del mismo día
+      orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
+      ...(page ? { take: page.limit + 1 } : {}),
     });
 
-    return transactions.map((transaction) => ({
-      ...transaction,
-      paidByCurrentUser: transaction.from_user_id === userId,
-    }));
+    const conPagador = (lista: typeof transactions) =>
+      lista.map((transaction) => ({
+        ...transaction,
+        paidByCurrentUser: transaction.from_user_id === userId,
+      }));
+    if (!page) return conPagador(transactions);
+
+    const items = transactions.slice(0, page.limit);
+    const ultima = items.at(-1);
+    return {
+      items: conPagador(items),
+      next_cursor:
+        transactions.length > page.limit && ultima
+          ? Buffer.from(
+              JSON.stringify({
+                d: ultima.date.toISOString(),
+                c: ultima.created_at.toISOString(),
+                i: ultima.id,
+              }),
+            ).toString('base64url')
+          : null,
+    };
   }
 
   private handlePrismaError(error: unknown): never {
@@ -860,4 +903,26 @@ export class TransactionsService {
     const totalDebido = Number(gastoAgg._sum.amount ?? 0);
     return totalPagado - totalDebido;
   }
+}
+
+// M9: el cursor de GET /transactions?limit=…&before=…
+function leerCursorDeMovimientos(valor: string | undefined) {
+  if (!valor) return null;
+  try {
+    const cursor = JSON.parse(Buffer.from(valor, 'base64url').toString('utf8')) as {
+      d: string;
+      c: string;
+      i: string;
+    };
+    if (
+      /^[0-9a-f-]{36}$/i.test(cursor.i) &&
+      !Number.isNaN(Date.parse(cursor.d)) &&
+      !Number.isNaN(Date.parse(cursor.c))
+    ) {
+      return cursor;
+    }
+  } catch {
+    // cae abajo
+  }
+  throw new BadRequestException('El cursor de la página no es válido');
 }

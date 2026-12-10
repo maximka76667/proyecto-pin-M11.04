@@ -8,6 +8,8 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { monthKey } from '../points/points.service';
+import { fechaEnCasa } from '../common/app-time-zone';
+import { puntosPorEntrega } from './late-points';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   VERIFICACION_CONFIRMADA,
@@ -35,6 +37,8 @@ const ASSIGNMENT_SELECT = {
   user_id: true,
   status: true,
   verifier_id: true,
+  due_date: true,
+  submitted_at: true,
   task: {
     select: { apartment_id: true, points: true, title: true, status: true },
   },
@@ -88,11 +92,13 @@ export class TaskVerificationsService {
     );
 
     if (candidates.length === 0) {
+      const entregadaEn = new Date();
       return this.prisma.$transaction(async (tx) => {
         const { count } = await tx.taskAssignment.updateMany({
           where: { id: assignmentId, status: { in: SUBMITTABLE } },
           data: {
             status: AssignmentStatus.completed,
+            submitted_at: entregadaEn,
             verifier_id: null,
             verification_deadline: null,
             rejection_reason: null,
@@ -101,8 +107,8 @@ export class TaskVerificationsService {
         if (count !== 1) {
           throw new ConflictException('Esta tarea ya ha cambiado de estado');
         }
-        await this.awardPoints(tx, assignment);
-        return { status: AssignmentStatus.completed, verifier: null };
+        const points = await this.awardPoints(tx, { ...assignment, submitted_at: entregadaEn });
+        return { status: AssignmentStatus.completed, verifier: null, points };
       });
     }
 
@@ -111,6 +117,7 @@ export class TaskVerificationsService {
       where: { id: assignmentId, status: { in: SUBMITTABLE } },
       data: {
         status: AssignmentStatus.waiting_verification,
+        submitted_at: new Date(),
         verifier_id: verifierId,
         verification_deadline: this.newDeadline(),
         rejection_reason: null,
@@ -153,16 +160,17 @@ export class TaskVerificationsService {
       if (count !== 1) {
         throw new ConflictException('Esta tarea ya ha sido verificada');
       }
-      await this.awardPoints(tx, assignment);
-      return { status: AssignmentStatus.completed };
+      const points = await this.awardPoints(tx, assignment);
+      return { status: AssignmentStatus.completed, points };
     });
 
-    // Quien hizo la tarea recibe un aviso con los puntos que ha ganado
+    // Quien hizo la tarea recibe un aviso con los puntos que ha ganado (la mitad si la entregó
+    // después de su día, H32)
     await this.events?.emitAsync(
       VERIFICACION_CONFIRMADA,
       new VerificacionConfirmada({
         ...this.notice(assignment, userId),
-        points: assignment.task.points,
+        points: result.points,
       }),
     );
     return result;
@@ -190,10 +198,16 @@ export class TaskVerificationsService {
       return { status: 'removed' as const, rejection_reason: reason };
     }
 
+    // Si su día ya pasó, vuelve como atrasada (H32) y no como pendiente
+    const status =
+      assignment.due_date.toISOString().slice(0, 10) < fechaEnCasa()
+        ? AssignmentStatus.overdue
+        : AssignmentStatus.pending;
     const { count } = await this.prisma.taskAssignment.updateMany({
       where: sigueSinVerificar,
       data: {
-        status: AssignmentStatus.pending,
+        status,
+        submitted_at: null,
         verifier_id: null,
         verification_deadline: null,
         rejection_reason: reason,
@@ -208,7 +222,7 @@ export class TaskVerificationsService {
       VERIFICACION_RECHAZADA,
       new VerificacionRechazada({ ...this.notice(assignment, userId), reason }),
     );
-    return { status: AssignmentStatus.pending, rejection_reason: reason };
+    return { status, rejection_reason: reason };
   }
 
   // Bandeja "Tareas por revisar" del usuario. Antes reasigna las verificaciones caducadas
@@ -326,21 +340,27 @@ export class TaskVerificationsService {
     return assignment;
   }
 
+  // Devuelve los puntos ganados: todos, o la mitad si se entregó después de su día (H32). Sin
+  // fecha de entrega (turnos enviados antes de guardarla) cuenta como entregada a tiempo
   private async awardPoints(
     tx: Prisma.TransactionClient,
     assignment: LoadedAssignment,
-  ) {
-    if (assignment.task.points <= 0) return;
+  ): Promise<number> {
+    const points = assignment.submitted_at
+      ? puntosPorEntrega(assignment.task.points, assignment.due_date, assignment.submitted_at)
+      : assignment.task.points;
+    if (points <= 0) return 0;
     // assignment_id es único en TaskPoints: aunque se repitiera la llamada, no se duplican
     await tx.taskPoints.create({
       data: {
         user_id: assignment.user_id,
         apartment_id: assignment.task.apartment_id,
         assignment_id: assignment.id,
-        points: assignment.task.points,
+        points,
         month: monthKey(new Date()),
       },
     });
+    return points;
   }
 
   private async memberIds(apartmentId: string): Promise<string[]> {

@@ -493,7 +493,8 @@ describe('ExpensesService', () => {
             category: { not: 'pending' },
             OR: [{ payer_id: ANA }, { transactions: { some: { to_user_id: ANA } } }],
           },
-          orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
+          // El id desempata: con él el cursor de las páginas (M9) no se salta ni repite gastos
+          orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
         }),
       );
     });

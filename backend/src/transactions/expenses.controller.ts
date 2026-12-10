@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -13,17 +14,40 @@ import { CurrentUser } from '../common/current-user.decorator';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpensesService } from './expenses.service';
 
+// `limit` de una página de la lista: un entero de 1 a 100
+export function limiteDePagina(valor: string): number {
+  const limite = Number(valor);
+  if (!Number.isInteger(limite) || limite < 1 || limite > 100) {
+    throw new BadRequestException('limit tiene que ser un número entero entre 1 y 100');
+  }
+  return limite;
+}
+
 @Controller()
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
-  // Lo más reciente primero, con los productos de cada ticket agrupados bajo él
+  // Lo más reciente primero, con los productos de cada ticket agrupados bajo él. Con `limit`
+  // (1-100) devuelve una página { items, next_cursor } y `before` pide la siguiente (M9); sin
+  // él, todo el historial como antes
   @Get('expenses')
   list(
     @Query('apartment_id') apartmentId: string | undefined,
     @CurrentUser() userId: string,
+    @Query('limit') limit?: string,
+    @Query('before') before?: string,
   ) {
-    return this.expensesService.list(apartmentId, userId);
+    if (limit === undefined) return this.expensesService.list(apartmentId, userId);
+    return this.expensesService.list(apartmentId, userId, {
+      limit: limiteDePagina(limit),
+      before: before || undefined,
+    });
+  }
+
+  // M9: un gasto o un ticket suelto (id de gasto o de ticket)
+  @Get('expenses/:id')
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() userId: string) {
+    return this.expensesService.findOne(id, userId);
   }
 
   @Patch('expenses/:id')

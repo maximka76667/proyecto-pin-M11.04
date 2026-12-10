@@ -234,6 +234,18 @@ export default function ChoresScreen() {
   const missing = totalCount - doneCount;
   const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
+  // H32: mis turnos de días que ya pasaron y siguen sin hacer, de cualquier semana. El servidor
+  // los marca como «overdue» cada 15 min; aquí se mira la fecha para no esperar a que pase
+  const todayKey = dateKey(today);
+  const overdueRows = rows
+    .filter(
+      ({ assignment }) =>
+        assignment.user_id === USER_ID &&
+        !DONE.includes(assignment.status) &&
+        dateKey(assignment.due_date) < todayKey,
+    )
+    .sort((a, b) => a.assignment.due_date.localeCompare(b.assignment.due_date));
+  const overdueIds = new Set(overdueRows.map(({ assignment }) => assignment.id));
 
   // Reasignar abre el reparto de la semana que se está viendo (si ya pasó, Reparto empieza en
   // la actual). Solo cambia al cambiar de semana: si cambiara en cada pintado, el botón
@@ -365,7 +377,11 @@ export default function ChoresScreen() {
   const toDo = withKind
     .filter(
       ({ row, kind }) =>
-        kind === 'toVerify' || (kind === 'mine' && !sentSwapAssignmentIds.has(row.assignment.id)),
+        kind === 'toVerify' ||
+        (kind === 'mine' &&
+          !sentSwapAssignmentIds.has(row.assignment.id) &&
+          // Las atrasadas ya salen arriba, en su sección
+          !overdueIds.has(row.assignment.id)),
     )
     // Lo que me piden verificar, primero
     .sort((a, b) => Number(b.kind === 'toVerify') - Number(a.kind === 'toVerify'))
@@ -417,24 +433,25 @@ export default function ChoresScreen() {
               : [{ label: 'Pedir cambio', secondary: true, onPress: () => setSwapTarget(row) }]),
           ]
         : kind === 'toVerify'
-        ? [
-            { label: 'Confirmar', onPress: () => void approve(row) },
-            {
-              label: 'Rechazar',
-              secondary: true,
-              onPress: () => {
-                setRejectError('');
-                setRejecting(row);
+          ? [
+              { label: 'Confirmar', onPress: () => void approve(row) },
+              {
+                label: 'Rechazar',
+                secondary: true,
+                onPress: () => {
+                  setRejectError('');
+                  setRejecting(row);
+                },
               },
-            },
-          ]
-        : undefined;
+            ]
+          : undefined;
     const pill = (
       <TaskPill
         assignment={row.assignment}
         task={row.task}
         names={names}
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
+        late={overdueIds.has(row.assignment.id)}
         expanded={openId === row.assignment.id}
         onToggle={() => toggleExpanded(row.assignment.id)}
         actions={actions}
@@ -442,7 +459,14 @@ export default function ChoresScreen() {
       />
     );
     if (kind === 'mine') {
-      const points = typeof row.task.points === 'number' ? ` · +${row.task.points} pts` : '';
+      // Entregada tarde da la mitad (H32, backend/src/tasks/late-points.ts)
+      const earned =
+        typeof row.task.points === 'number'
+          ? overdueIds.has(row.assignment.id)
+            ? Math.floor(row.task.points / 2)
+            : row.task.points
+          : null;
+      const points = earned !== null ? ` · +${earned} pts` : '';
       return (
         <SwipeRow
           key={row.assignment.id}
@@ -523,6 +547,15 @@ export default function ChoresScreen() {
         <View style={styles.list}>
           {loading ? <TasksSkeleton /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          {overdueRows.length > 0 ? (
+            <TaskSection
+              title="Atrasadas"
+              count={overdueRows.length}
+              tone="danger"
+              note="Entregarla ahora da la mitad de puntos">
+              {overdueRows.map((row) => renderRow(row))}
+            </TaskSection>
+          ) : null}
           {toDo.length > 0 ? (
             <TaskSection title="Te toca a ti" count={toDo.length}>
               {toDo.map((row, index) => renderRow(row, index === 0))}
@@ -713,12 +746,18 @@ function TaskSection({
   children,
   collapsed,
   onToggle,
+  tone,
+  note,
 }: {
   title: string;
   count: number;
   children: ReactNode;
   collapsed?: boolean;
   onToggle?: () => void;
+  // «danger»: el título en rojo (las atrasadas, H32)
+  tone?: 'danger';
+  // Una línea bajo el título
+  note?: string;
 }) {
   const label = `${title} · ${count}`;
   return (
@@ -740,9 +779,14 @@ function TaskSection({
         </Pressable>
       ) : (
         <View style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{label}</Text>
+          <Text
+            accessibilityRole="header"
+            style={[styles.groupLabel, tone === 'danger' && styles.groupLabelDanger]}>
+            {label}
+          </Text>
         </View>
       )}
+      {note ? <Text style={styles.groupNote}>{note}</Text> : null}
       {collapsed ? null : children}
     </View>
   );
@@ -850,6 +894,7 @@ function TaskPill({
   task,
   names,
   dueToday,
+  late = false,
   expanded,
   onToggle,
   actions,
@@ -859,6 +904,8 @@ function TaskPill({
   task: Task;
   names: Map<string, string>;
   dueToday: boolean;
+  /** Atrasada (H32): entregarla ahora da la mitad de los puntos */
+  late?: boolean;
   expanded: boolean;
   onToggle: () => void;
   actions?: PillAction[];
@@ -927,7 +974,11 @@ function TaskPill({
   const description = task.description?.trim();
   const facts = [
     assignment.due_time ? assignment.due_time.slice(0, 5) : null,
-    typeof task.points === 'number' ? `${task.points} pts` : null,
+    typeof task.points === 'number'
+      ? late
+        ? `${Math.floor(task.points / 2)} de ${task.points} pts (atrasada)`
+        : `${task.points} pts`
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1255,6 +1306,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: C.secondary,
   },
+  groupLabelDanger: { color: C.error },
+  groupNote: { fontFamily: FONT, fontSize: 12, lineHeight: 16, color: C.secondary },
   taskPill: {
     justifyContent: 'center',
     // Unos 20 por la izquierda, como en el diseño, y un poco más por la derecha, donde está la flecha

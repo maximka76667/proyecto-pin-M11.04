@@ -23,6 +23,7 @@ import type {
   MoneyNotice,
   ReceiptNotice,
 } from '../transactions/expense.events';
+import type { MiembroAviso } from '../apartments/apartment.events';
 import {
   AVISOS_CREADOS,
   AvisosCreados,
@@ -49,6 +50,8 @@ const AVISO_SELECT = {
   created_at: true,
 } satisfies Prisma.NotificationSelect;
 
+// El recordatorio «Tarea próxima a vencer» sale 3 horas antes de que empiece el turno (H47)
+const ANTELACION_RECORDATORIO_MINUTOS = 3 * 60;
 // Como mucho se devuelven los avisos más recientes
 const MAX_AVISOS = 100;
 // Avisos que piden dinero al deudor: se dan por atendidos al borrar el gasto o al quedar en paz
@@ -168,9 +171,6 @@ export class NotificationsService {
     category?: NotificationCategory,
   ) {
     await asegurarMiembro(this.prisma, apartmentId, userId);
-    if (withReminders && category !== 'finances') {
-      await this.crearRecordatorios(apartmentId, userId);
-    }
 
     return this.prisma.notification.findMany({
       where: this.delUsuario(apartmentId, userId, withReminders, category),
@@ -188,9 +188,6 @@ export class NotificationsService {
     category?: NotificationCategory,
   ) {
     await asegurarMiembro(this.prisma, apartmentId, userId);
-    if (withReminders && category !== 'finances') {
-      await this.crearRecordatorios(apartmentId, userId);
-    }
 
     const count = await this.prisma.notification.count({
       where: {
@@ -235,6 +232,62 @@ export class NotificationsService {
       }
       throw error;
     }
+  }
+
+  // M5: todos los avisos sin leer del usuario en su piso pasan a leídos. Solo los suyos y solo
+  // de ese piso, igual que la lista
+  async markAllAsRead(apartmentId: string, userId: string) {
+    await asegurarMiembro(this.prisma, apartmentId, userId);
+    const { count } = await this.prisma.notification.updateMany({
+      where: { user_id: userId, apartment_id: apartmentId, is_read: false },
+      data: { is_read: true },
+    });
+    return { count };
+  }
+
+  // ─── Avisos de los miembros de la casa (M10) ─────────────────────────────────────────────
+
+  // Alguien entra con el código: aviso al resto de la casa
+  async memberJoined(miembro: MiembroAviso) {
+    await this.sinInterrumpir('avisar del miembro nuevo', () =>
+      this.avisarALaCasa(miembro, {
+        type: NotificationType.member_joined,
+        title: 'Nuevo miembro',
+        body: `${miembro.user_name} se ha unido a la casa.`,
+      }),
+    );
+  }
+
+  // Alguien sale, o el administrador le saca: aviso a quienes se quedan
+  async memberLeft(miembro: MiembroAviso & { expulsado: boolean }) {
+    await this.sinInterrumpir('avisar del miembro que sale', () =>
+      this.avisarALaCasa(miembro, {
+        type: NotificationType.member_left,
+        title: 'Un miembro ha salido',
+        body: miembro.expulsado
+          ? `${miembro.user_name} ya no está en la casa.`
+          : `${miembro.user_name} ha salido de la casa.`,
+      }),
+    );
+  }
+
+  private async avisarALaCasa(
+    miembro: MiembroAviso,
+    aviso: { type: NotificationType; title: string; body: string },
+  ) {
+    const resto = await this.prisma.userApartment.findMany({
+      where: { apartment_id: miembro.apartment_id, user_id: { not: miembro.user_id } },
+      select: { user_id: true },
+    });
+    const avisos = resto.map(({ user_id }) => ({
+      user_id,
+      apartment_id: miembro.apartment_id,
+      ...aviso,
+      reference_id: null,
+    }));
+    if (avisos.length === 0) return;
+    await this.prisma.notification.createMany({ data: avisos });
+    this.anunciar(avisos);
   }
 
   // ─── Avisos que crean las tareas y los intercambios ─────────────────────────────────────
@@ -752,51 +805,46 @@ export class NotificationsService {
   }
 
 
-  // Recordatorios de vencimiento. No hay ningún proceso programado: se crean aquí, al
-  // consultar los avisos, para las tareas del usuario que empiezan en las próximas 24 horas.
-  // La restricción única (user_id, type, assignment_id) junto con skipDuplicates hace que cada
-  // tarea avise una sola vez, aunque lleguen dos consultas a la vez
-  private async crearRecordatorios(apartmentId: string, userId: string) {
+  // Recordatorios de vencimiento (H47). Los crea solo el proceso programado (RecordatoriosCron,
+  // cada 15 minutos) para los turnos sin hacer que empiezan en las próximas 3 horas, de quienes
+  // tienen activado «Recordatorios de tareas» y siguen en la casa. Se guardan y se anuncian
+  // (AVISOS_CREADOS → push). La restricción única (user_id, type, assignment_id) con
+  // skipDuplicates hace que cada turno avise una sola vez, aunque el proceso pase varias veces
+  async crearRecordatoriosParaTodos() {
     await this.sinInterrumpir('crear los recordatorios de vencimiento', async () => {
       const ahora = this.ahoraEnCasa();
       const asignaciones = await this.prisma.taskAssignment.findMany({
         where: {
-          user_id: userId,
-          task: { apartment_id: apartmentId },
-          status: {
-            notIn: [AssignmentStatus.completed, AssignmentStatus.rejected],
-          },
+          status: { in: [AssignmentStatus.pending, AssignmentStatus.accepted] },
           due_date: {
             in: [
               new Date(`${ahora.hoy}T00:00:00.000Z`),
               new Date(`${ahora.manana}T00:00:00.000Z`),
             ],
           },
+          user: { chore_reminders: true, deleted_at: null },
         },
         select: {
           id: true,
+          user_id: true,
           due_date: true,
           due_time: true,
           start_minute: true,
-          task: { select: { id: true, title: true } },
+          task: { select: { id: true, title: true, apartment_id: true } },
         },
       });
 
       const recordatorios = asignaciones.flatMap((asignacion) => {
         const dia = asignacion.due_date.toISOString().slice(0, 10);
         const inicio = minutoDeInicio(asignacion);
-        // Dentro de las próximas 24 horas: lo que queda de hoy, o mañana hasta esta misma hora
-        const cuando =
-          dia === ahora.hoy && inicio >= ahora.minuto
-            ? 'hoy'
-            : dia === ahora.manana && inicio <= ahora.minuto
-              ? 'mañana'
-              : null;
-        if (!cuando) return [];
+        const faltan =
+          dia === ahora.hoy ? inicio - ahora.minuto : inicio + 24 * 60 - ahora.minuto;
+        if (faltan < 0 || faltan > ANTELACION_RECORDATORIO_MINUTOS) return [];
+        const cuando = dia === ahora.hoy ? 'hoy' : 'mañana';
         return [
           {
-            user_id: userId,
-            apartment_id: apartmentId,
+            user_id: asignacion.user_id,
+            apartment_id: asignacion.task.apartment_id,
             type: NotificationType.task_due_soon,
             title: 'Tarea próxima a vencer',
             body: `«${asignacion.task.title}» vence ${cuando} a las ${aHora(inicio)}.`,
@@ -805,12 +853,14 @@ export class NotificationsService {
           },
         ];
       });
-      if (recordatorios.length === 0) return;
+      const paraMiembros = await this.soloMiembros(recordatorios);
+      if (paraMiembros.length === 0) return;
 
-      await this.prisma.notification.createMany({
-        data: recordatorios,
+      const creados = await this.prisma.notification.createManyAndReturn({
+        data: paraMiembros,
         skipDuplicates: true,
       });
+      this.anunciar(creados);
     });
   }
 

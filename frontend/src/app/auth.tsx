@@ -19,12 +19,7 @@ import * as Linking from 'expo-linking';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, hasAuthToken, setAuthToken } from '@/lib/api';
-import {
-  clearVerifier,
-  exchangeCode,
-  readVerifier,
-  saveVerifier,
-} from '@/lib/auth-exchange';
+import { clearVerifier, exchangeCode, readVerifier, saveVerifier } from '@/lib/auth-exchange';
 import { reiniciarPush } from '@/lib/push';
 import {
   HOUSEHOLD_NAME_MESSAGE,
@@ -141,7 +136,8 @@ export default function Auth() {
       const kind = fromEmail ? 'register' : 'google';
       const verifier = await readVerifier(kind);
       if (!verifier) {
-        if (!fromEmail && !cancelled) setError('No se pudo conectar con Google. Vuelve a intentarlo.');
+        if (!fromEmail && !cancelled)
+          setError('No se pudo conectar con Google. Vuelve a intentarlo.');
         router.setParams({ code: undefined });
         return;
       }
@@ -458,6 +454,19 @@ export default function Auth() {
                 onPress={submit}
                 loading={loading}
               />
+              {/* M11: lo que se guarda y cómo borrarlo, antes de crear la cuenta */}
+              <Pressable
+                onPress={() => router.push('/privacy' as Href)}
+                disabled={loading}
+                hitSlop={8}
+                accessibilityRole="link"
+                style={styles.privacy}>
+                <Text style={styles.linkText}>
+                  {isLogin
+                    ? 'Política de privacidad'
+                    : 'Al registrarte aceptas la política de privacidad'}
+                </Text>
+              </Pressable>
               {isLogin ? (
                 <>
                   <View style={styles.divider}>
@@ -782,6 +791,7 @@ const styles = StyleSheet.create({
   fieldHint: { fontFamily: FONT, fontSize: 12, lineHeight: 18, color: C.secondary },
   forgot: { alignSelf: 'flex-end', marginTop: -8 },
   linkText: { fontFamily: FONT, fontSize: 12, fontWeight: '400', lineHeight: 22, color: C.text },
+  privacy: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   error: {
     fontFamily: FONT,
     fontSize: 14,

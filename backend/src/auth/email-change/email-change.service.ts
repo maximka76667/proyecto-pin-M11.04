@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -18,7 +17,6 @@ import type { ChangeEmailDto } from './dto/change-email.dto';
 const EMAIL_CHANGE_HOURS = 24;
 // Lo que dura el enlace "No he sido yo" del aviso al correo antiguo
 export const EMAIL_REVERT_DAYS = 7;
-const EMAIL_IN_USE = 'Este correo electrónico ya está en uso';
 const SAME_EMAIL = 'Ese ya es tu correo';
 const GOOGLE_ACCOUNT = 'Tu cuenta inicia sesión con Google: tu correo es el de Google';
 export const EMAIL_CHANGE_SENT =
@@ -58,20 +56,25 @@ export class EmailChangeService {
 
     const newEmail = dto.new_email;
     if (newEmail === user.email) throw new BadRequestException(SAME_EMAIL);
-    // Solo bloquea una cuenta que alguien ha demostrado que es suya (verificada o de Google), igual
-    // que en el registro. Una sin verificar no: si no, quien registrase un correo ajeno impediría a
-    // su dueño ponérselo. Al confirmar, esa cuenta sin verificar se borra
+    // H51: la respuesta es la misma esté libre u ocupado el correo, como en el registro. Con un 409
+    // cualquiera con sesión podía comprobar qué correos tienen cuenta en JOMIS.
+    // Solo cuenta como ocupado el de una cuenta que alguien ha demostrado que es suya (verificada
+    // o de Google). Una sin verificar no: si no, quien registrase un correo ajeno impediría a su
+    // dueño ponérselo. Al confirmar, esa cuenta sin verificar se borra
     const taken = await this.prisma.user.findUnique({
       where: { email: newEmail },
       select: { id: true, email_verified_at: true, google_subject: true },
     });
     if (taken && (taken.email_verified_at || taken.google_subject)) {
-      throw new ConflictException(EMAIL_IN_USE);
+      // No se crea ningún enlace: a esa dirección le llega un aviso, sin enlaces ni datos de
+      // quien lo ha intentado, y quien lo pidió ve lo mismo que si hubiera salido bien
+      void this.mail.sendEmailChangeTakenNotice(newEmail);
+      return { message: EMAIL_CHANGE_SENT };
     }
     // Un correo que otra cuenta acaba de dejar y todavía puede recuperar con "No he sido yo".
-    // El propio usuario sí puede volver a su correo de antes
+    // El propio usuario sí puede volver a su correo de antes. Tampoco se dice nada
     const reserved = await this.reservedBy(newEmail);
-    if (reserved && reserved !== user.id) throw new ConflictException(EMAIL_IN_USE);
+    if (reserved && reserved !== user.id) return { message: EMAIL_CHANGE_SENT };
 
     // Un solo enlace pendiente: pedir otro cambio anula el anterior
     const rawToken = randomBytes(32).toString('hex');
@@ -94,6 +97,24 @@ export class EmailChangeService {
       `${this.backendUrl()}/auth/confirm-email-change?token=${encodeURIComponent(rawToken)}`,
     );
     return { message: EMAIL_CHANGE_SENT };
+  }
+
+  // M8: el cambio de correo que está esperando a que se pulse el enlace, si lo hay
+  async pendingChange(userId: string) {
+    const pending = await this.prisma.emailChangeToken.findFirst({
+      where: { user_id: userId, consumed_at: null, expires_at: { gt: new Date() } },
+      select: { new_email: true, expires_at: true },
+      orderBy: { created_at: 'desc' },
+    });
+    return { pending: pending ?? null };
+  }
+
+  // M8: anula el cambio pendiente. El enlace que ya se mandó deja de valer
+  async cancelChange(userId: string) {
+    const { count } = await this.prisma.emailChangeToken.deleteMany({
+      where: { user_id: userId, consumed_at: null },
+    });
+    return { cancelled: count > 0 };
   }
 
   async confirmChange(token: string): Promise<EmailChangeResult> {

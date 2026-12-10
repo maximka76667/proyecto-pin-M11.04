@@ -71,6 +71,122 @@ export interface TicketDeLista {
   items: GastoItem[];
 }
 
+// M9: una página de la lista de gastos. `before` es el next_cursor de la página anterior
+export interface Pagina {
+  limit: number;
+  before?: string;
+}
+export interface PaginaDeGastos {
+  items: (GastoDeLista | TicketDeLista)[];
+  next_cursor: string | null;
+}
+
+const persona = { select: { id: true, full_name: true } } as const;
+const GASTO_SELECT = {
+  id: true,
+  version: true,
+  type: true,
+  concept: true,
+  category: true,
+  total_amount: true,
+  date: true,
+  created_at: true,
+  payer_participates: true,
+  payer_id: true,
+  payer: persona,
+  receipt: {
+    select: { id: true, version: true, total_amount: true, date: true },
+  },
+  transactions: {
+    select: { id: true, amount: true, toUser: persona },
+    orderBy: { created_at: 'asc' },
+  },
+} satisfies Prisma.ExpenseSelect;
+type FilaDeGasto = Prisma.ExpenseGetPayload<{ select: typeof GASTO_SELECT }>;
+
+// Lo más reciente primero. El id desempata, para que la paginación no repita ni salte filas
+const ORDEN_DE_GASTOS: Prisma.ExpenseOrderByWithRelationInput[] = [
+  { date: 'desc' },
+  { created_at: 'desc' },
+  { id: 'desc' },
+];
+
+type Cursor = { d: string; c: string; i: string; r?: string };
+const escribirCursor = (cursor: Cursor) =>
+  Buffer.from(JSON.stringify(cursor)).toString('base64url');
+function leerCursor(valor: string | undefined): Cursor | null {
+  if (!valor) return null;
+  try {
+    const cursor = JSON.parse(Buffer.from(valor, 'base64url').toString('utf8')) as Cursor;
+    const uuid = /^[0-9a-f-]{36}$/i;
+    if (
+      typeof cursor.d === 'string' &&
+      typeof cursor.c === 'string' &&
+      uuid.test(cursor.i) &&
+      (cursor.r === undefined || uuid.test(cursor.r)) &&
+      !Number.isNaN(Date.parse(cursor.d)) &&
+      !Number.isNaN(Date.parse(cursor.c))
+    ) {
+      return cursor;
+    }
+  } catch {
+    // cae abajo
+  }
+  throw new BadRequestException('El cursor de la página no es válido');
+}
+
+// Las filas de gasto en el orden de la lista, con los productos de cada ticket agrupados bajo él
+function agrupar(gastos: FilaDeGasto[], userId: string): (GastoDeLista | TicketDeLista)[] {
+  const lista: (GastoDeLista | TicketDeLista)[] = [];
+  const tickets = new Map<string, TicketDeLista>();
+  for (const gasto of gastos) {
+    const paidByCurrentUser = gasto.payer_id === userId;
+    const item: GastoItem = {
+      id: gasto.id,
+      version: gasto.version,
+      type: gasto.type,
+      concept: gasto.concept,
+      category: gasto.category,
+      total_amount: gasto.total_amount,
+      date: gasto.date,
+      payer_participates: gasto.payer_participates,
+      payer: gasto.payer,
+      paidByCurrentUser,
+      // Las liquidaciones solo se gestionan desde el flujo de saldar deudas
+      canEdit: paidByCurrentUser && gasto.type !== ExpenseType.SETTLEMENT,
+      shares: gasto.transactions.map((deuda) => ({
+        transaction_id: deuda.id,
+        user: deuda.toUser,
+        amount: deuda.amount,
+      })),
+    };
+
+    if (!gasto.receipt) {
+      lista.push({ ...item, kind: 'expense' });
+      continue;
+    }
+    const existente = tickets.get(gasto.receipt.id);
+    if (existente) {
+      existente.items.push(item);
+      continue;
+    }
+    const ticket: TicketDeLista = {
+      kind: 'receipt',
+      id: gasto.receipt.id,
+      version: gasto.receipt.version,
+      total_amount: gasto.receipt.total_amount,
+      date: gasto.receipt.date,
+      payer: gasto.payer,
+      paidByCurrentUser,
+      canEdit: paidByCurrentUser,
+      items: [item],
+    };
+    tickets.set(gasto.receipt.id, ticket);
+    lista.push(ticket);
+  }
+  return lista;
+}
+
 // Editar y borrar gastos y tickets. Toda escritura comprueba `version` en el propio where, así
 // que si dos personas editan a la vez una de las dos recibe 409 en lugar de pisar a la otra.
 // Los balances salen solo de las deudas (Transaction): aquí se reescriben en el sitio, sin
@@ -85,95 +201,116 @@ export class ExpensesService {
 
   // Los gastos que ve una persona: los que pagó y aquellos de los que debe algo. Los avisos de
   // pago pendientes no cuentan hasta que el acreedor los confirma. Los productos de un mismo
-  // ticket se agrupan bajo el ticket; el que paga ve todos y cada deudor solo los suyos
+  // ticket se agrupan bajo el ticket; el que paga ve todos y cada deudor solo los suyos.
+  //
+  // M9: con `page` devuelve solo una página ({ items, next_cursor }); sin ella, todo el historial
+  // como antes. Un ticket nunca queda partido entre dos páginas
   async list(
     apartmentId: string | undefined,
     userId: string,
-  ): Promise<(GastoDeLista | TicketDeLista)[]> {
+  ): Promise<(GastoDeLista | TicketDeLista)[]>;
+  async list(
+    apartmentId: string | undefined,
+    userId: string,
+    page: Pagina,
+  ): Promise<PaginaDeGastos>;
+  async list(
+    apartmentId: string | undefined,
+    userId: string,
+    page?: Pagina,
+  ): Promise<(GastoDeLista | TicketDeLista)[] | PaginaDeGastos> {
     // UT1017 (PA-1017.01): los gastos de una casa solo los pide alguien de esa casa. Antes quien
     // no era del piso recibía 200 con una lista vacía
     if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
-    const persona = { select: { id: true, full_name: true } };
-    const gastos = await this.prisma.expense.findMany({
-      where: {
-        ...(apartmentId ? { apartment_id: apartmentId } : {}),
-        category: { not: TransactionCategory.pending },
-        OR: [
-          { payer_id: userId },
-          { transactions: { some: { to_user_id: userId } } },
-        ],
-      },
-      select: {
-        id: true,
-        version: true,
-        type: true,
-        concept: true,
-        category: true,
-        total_amount: true,
-        date: true,
-        payer_participates: true,
-        payer_id: true,
-        payer: persona,
-        receipt: {
-          select: { id: true, version: true, total_amount: true, date: true },
-        },
-        transactions: {
-          select: { id: true, amount: true, toUser: persona },
-          orderBy: { created_at: 'asc' },
-        },
-      },
-      orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
-    });
-
-    const lista: (GastoDeLista | TicketDeLista)[] = [];
-    const tickets = new Map<string, TicketDeLista>();
-    for (const gasto of gastos) {
-      const paidByCurrentUser = gasto.payer_id === userId;
-      const item: GastoItem = {
-        id: gasto.id,
-        version: gasto.version,
-        type: gasto.type,
-        concept: gasto.concept,
-        category: gasto.category,
-        total_amount: gasto.total_amount,
-        date: gasto.date,
-        payer_participates: gasto.payer_participates,
-        payer: gasto.payer,
-        paidByCurrentUser,
-        // Las liquidaciones solo se gestionan desde el flujo de saldar deudas
-        canEdit: paidByCurrentUser && gasto.type !== ExpenseType.SETTLEMENT,
-        shares: gasto.transactions.map((deuda) => ({
-          transaction_id: deuda.id,
-          user: deuda.toUser,
-          amount: deuda.amount,
-        })),
-      };
-
-      if (!gasto.receipt) {
-        lista.push({ ...item, kind: 'expense' });
-        continue;
-      }
-      const existente = tickets.get(gasto.receipt.id);
-      if (existente) {
-        existente.items.push(item);
-        continue;
-      }
-      const ticket: TicketDeLista = {
-        kind: 'receipt',
-        id: gasto.receipt.id,
-        version: gasto.receipt.version,
-        total_amount: gasto.receipt.total_amount,
-        date: gasto.receipt.date,
-        payer: gasto.payer,
-        paidByCurrentUser,
-        canEdit: paidByCurrentUser,
-        items: [item],
-      };
-      tickets.set(gasto.receipt.id, ticket);
-      lista.push(ticket);
+    const visibles = this.visiblesPara(apartmentId, userId);
+    if (!page) {
+      const gastos = await this.prisma.expense.findMany({
+        where: visibles,
+        select: GASTO_SELECT,
+        orderBy: ORDEN_DE_GASTOS,
+      });
+      return agrupar(gastos, userId);
     }
-    return lista;
+
+    const cursor = leerCursor(page.before);
+    const condiciones: Prisma.ExpenseWhereInput[] = [visibles];
+    if (cursor) {
+      const fecha = new Date(cursor.d);
+      const creado = new Date(cursor.c);
+      condiciones.push({
+        OR: [
+          { date: { lt: fecha } },
+          { date: fecha, created_at: { lt: creado } },
+          { date: fecha, created_at: creado, id: { lt: cursor.i } },
+        ],
+      });
+      // Los productos del último ticket de la página anterior ya salieron enteros
+      if (cursor.r) {
+        condiciones.push({ OR: [{ receipt_id: null }, { receipt_id: { not: cursor.r } }] });
+      }
+    }
+    const filas = await this.prisma.expense.findMany({
+      where: { AND: condiciones },
+      select: GASTO_SELECT,
+      orderBy: ORDEN_DE_GASTOS,
+      take: page.limit + 1,
+    });
+    const hayMas = filas.length > page.limit;
+    const pagina = filas.slice(0, page.limit);
+    const ultima = pagina.at(-1);
+    // El ticket de la última fila se completa con el resto de sus productos, para no partirlo
+    if (ultima?.receipt) {
+      const yaEstan = new Set(pagina.map(({ id }) => id));
+      const resto = await this.prisma.expense.findMany({
+        where: { AND: [visibles, { receipt_id: ultima.receipt.id }] },
+        select: GASTO_SELECT,
+        orderBy: ORDEN_DE_GASTOS,
+      });
+      pagina.push(...resto.filter(({ id }) => !yaEstan.has(id)));
+    }
+    return {
+      items: agrupar(pagina, userId),
+      next_cursor:
+        hayMas && ultima
+          ? escribirCursor({
+              d: ultima.date.toISOString(),
+              c: ultima.created_at.toISOString(),
+              i: ultima.id,
+              ...(ultima.receipt ? { r: ultima.receipt.id } : {}),
+            })
+          : null,
+    };
+  }
+
+  // M9: un gasto o un ticket suelto, con la misma forma que en la lista. Lo usan el editor y la
+  // app al abrir un gasto antiguo desde un aviso, que con la lista paginada puede no estar cargado.
+  // `id` es el de un gasto o el de un ticket
+  async findOne(id: string, userId: string): Promise<GastoDeLista | TicketDeLista> {
+    const visibles = this.visiblesPara(undefined, userId);
+    const primera = await this.prisma.expense.findFirst({
+      where: { AND: [visibles, { OR: [{ id }, { receipt_id: id }] }] },
+      select: { ...GASTO_SELECT, apartment_id: true },
+    });
+    if (!primera) throw new NotFoundException('No se encontró el gasto');
+    await asegurarMiembro(this.prisma, primera.apartment_id, userId);
+
+    const filas = primera.receipt
+      ? await this.prisma.expense.findMany({
+          where: { AND: [visibles, { receipt_id: primera.receipt.id }] },
+          select: GASTO_SELECT,
+          orderBy: ORDEN_DE_GASTOS,
+        })
+      : [primera];
+    return agrupar(filas, userId)[0];
+  }
+
+  private visiblesPara(apartmentId: string | undefined, userId: string): Prisma.ExpenseWhereInput {
+    return {
+      ...(apartmentId ? { apartment_id: apartmentId } : {}),
+      category: { not: TransactionCategory.pending },
+      OR: [{ payer_id: userId }, { transactions: { some: { to_user_id: userId } } }],
+    };
   }
 
   async update(id: string, dto: UpdateExpenseDto, userId: string) {

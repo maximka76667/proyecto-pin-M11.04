@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -32,7 +32,9 @@ import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import { useCachedQuery } from '@/lib/query-cache';
 import {
   ExpenseListEntry,
+  ExpensePage,
   expenseCategory,
+  expensesPageUrl,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
@@ -117,16 +119,16 @@ export const expensesKey = () => `expenses:${APARTMENT_ID}`;
 
 // La lista de gastos y el saldo personal en la casa activa, a la vez (antes iban uno detrás del otro)
 export async function loadExpenses(): Promise<ExpensesData> {
-  const [transactions, summary] = await Promise.all([
-    api('GET', `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`) as Promise<
-      ExpenseListEntry[]
-    >,
+  // M9: aquí solo se enseñan los dos últimos; la lista entera está en Movimientos, por páginas.
+  // Antes se pedía todo el historial cada vez que se abría la pestaña
+  const [page, summary] = await Promise.all([
+    api('GET', expensesPageUrl(APARTMENT_ID, 10)) as Promise<ExpensePage>,
     api(
       'GET',
       `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
     ) as Promise<PersonalSummary>,
   ]);
-  return { transactions, summary };
+  return { transactions: page.items, summary };
 }
 
 export default function Transactions() {
@@ -158,7 +160,27 @@ export default function Transactions() {
   const linkedId = expenseId
     ? (transactions.find((candidate) => containsTransaction(candidate, expenseId))?.id ?? null)
     : null;
-  const selected = transactions.find(({ id }) => id === (selectedId ?? linkedId)) ?? null;
+  // M9: el gasto del aviso puede ser más antiguo que los de la primera página: se pide aparte
+  const [linkedEntry, setLinkedEntry] = useState<ExpenseListEntry | null>(null);
+  const linkedMissing = Boolean(expenseId) && !loading && linkedId === null;
+  useEffect(() => {
+    if (!linkedMissing || !expenseId) return;
+    let active = true;
+    void (api('GET', `/expenses/${encodeURIComponent(expenseId)}`) as Promise<ExpenseListEntry>)
+      .then((entry) => {
+        if (active) setLinkedEntry(entry);
+      })
+      // Ya no existe o era un pago: no se abre nada
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [expenseId, linkedMissing]);
+  const fallbackEntry =
+    expenseId && linkedEntry && containsTransaction(linkedEntry, expenseId) ? linkedEntry : null;
+  const selected =
+    transactions.find(({ id }) => id === (selectedId ?? linkedId)) ??
+    (selectedId === null ? fallbackEntry : null);
   // Tras guardar, editar, borrar o liquidar: se vuelve a pedir todo al servidor
   const reloadAfterChange = () => {
     setRefreshKey((key) => key + 1);

@@ -183,6 +183,24 @@ export class MailService implements OnModuleInit {
     );
   }
 
+  // Alguien con otra cuenta ha intentado cambiar su correo a esta dirección, que ya tiene cuenta
+  // (H51). La app le responde como si se hubiera mandado el enlace, así que es este aviso el que
+  // le cuenta al dueño qué ha pasado. Sin enlaces ni datos de quien lo intentó
+  async sendEmailChangeTakenNotice(to: string) {
+    if (!this.transporter) {
+      this.logger.warn('Gmail no está configurado: no se ha avisado del intento de cambio de correo');
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Alguien ha intentado usar tu correo en JOMIS',
+      emailChangeTakenText(),
+      emailChangeTakenHtml(),
+      'el aviso de intento de cambio de correo',
+    );
+  }
+
   private async send(to: string, subject: string, text: string, html: string, what: string) {
     try {
       await this.transporter!.sendMail({ from: this.from, to, subject, text, html });
@@ -414,5 +432,23 @@ function registrationAttemptHtml() {
     'Ya tienes una cuenta',
     `${REGISTRATION_ATTEMPT.map((text) => paragraph(text)).join('\n        ')}
         ${note(REGISTRATION_ATTEMPT_NOTE)}`,
+  );
+}
+
+const EMAIL_CHANGE_TAKEN = [
+  'Alguien ha intentado poner este correo en otra cuenta de JOMIS, pero ya tienes una cuenta con él, así que no se ha cambiado nada.',
+  'Tu cuenta sigue igual: entra con tu correo y tu contraseña, o con Google si la creaste así.',
+];
+const EMAIL_CHANGE_TAKEN_NOTE = 'Si no has sido tú, no tienes que hacer nada: nadie ha entrado en tu cuenta.';
+
+function emailChangeTakenText() {
+  return [...EMAIL_CHANGE_TAKEN, '', EMAIL_CHANGE_TAKEN_NOTE].join('\n');
+}
+
+function emailChangeTakenHtml() {
+  return layout(
+    'Tu correo ya tiene cuenta',
+    `${EMAIL_CHANGE_TAKEN.map((text) => paragraph(text)).join('\n        ')}
+        ${note(EMAIL_CHANGE_TAKEN_NOTE)}`,
   );
 }

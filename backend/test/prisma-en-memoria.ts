@@ -446,6 +446,21 @@ export function crearPrismaEnMemoria() {
           return { count };
         }),
       ),
+      // Como createMany, pero devuelve las filas que ha insertado (las repetidas no, con skipDuplicates)
+      createManyAndReturn: jest.fn((args: { data: Fila | Fila[]; skipDuplicates?: boolean }) =>
+        perezosa(() => {
+          const insertadas: Fila[] = [];
+          for (const data of ([] as Fila[]).concat(args.data)) {
+            try {
+              insertadas.push({ ...insertar(modelo, data) });
+            } catch (error) {
+              const repetida = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+              if (!(args.skipDuplicates && repetida)) throw error;
+            }
+          }
+          return insertadas;
+        }),
+      ),
       upsert: jest.fn((args: Args) =>
         perezosa(() => {
           tocar(args.where);

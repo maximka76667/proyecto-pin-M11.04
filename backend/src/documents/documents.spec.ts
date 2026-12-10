@@ -7,7 +7,7 @@ import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsController } from './documents.controller';
-import { DocumentsService } from './documents.service';
+import { DocumentsService, SOLO_QUIEN_LO_SUBIO } from './documents.service';
 import { DocumentsStorageService } from './documents-storage.service';
 
 const PNG = readFileSync(join(__dirname, '../../test/avatars/avatar.png'));
@@ -37,9 +37,12 @@ describe('UT1023 · documentos de la casa', () => {
   let app: INestApplication<App>;
   let filas: Fila[];
   let miembros: Set<string>;
+  // Admin de la casa (landlord_id): puede borrar o cambiar el archivo de cualquiera (H39)
+  let admin: string | null;
 
   const prisma = {
     userApartment: { findUnique: jest.fn() },
+    apartment: { findUnique: jest.fn() },
     apartmentDocument: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -59,6 +62,8 @@ describe('UT1023 · documentos de la casa', () => {
     jest.resetAllMocks();
     filas = [];
     miembros = new Set([`${ALEX}:${PISO}`]);
+    admin = null;
+    prisma.apartment.findUnique.mockImplementation(() => Promise.resolve({ landlord_id: admin }));
 
     prisma.userApartment.findUnique.mockImplementation(({ where }) => {
       const k = where.user_id_apartment_id;
@@ -143,6 +148,8 @@ describe('UT1023 · documentos de la casa', () => {
       mime_type: 'application/pdf',
       size_bytes: 100,
       url: null,
+      // Por defecto lo subió quien hace la petición (ALEX)
+      created_by: ALEX,
       ...extra,
     });
   };
@@ -336,12 +343,34 @@ describe('UT1023 · documentos de la casa', () => {
       await request(app.getHttpServer()).patch(`/documents/${DOC}`).expect(400);
     });
 
-    it('cualquier miembro puede editar aunque no lo subiera, un ajeno no', async () => {
+    it('cualquier miembro puede renombrarlo aunque no lo subiera, un ajeno no', async () => {
       sembrar({ created_by: BEA });
       await request(app.getHttpServer()).patch(`/documents/${DOC}`).field('name', 'Mío').expect(200);
 
       miembros.clear();
       await request(app.getHttpServer()).patch(`/documents/${DOC}`).field('name', 'X').expect(403);
+    });
+
+    // H39: el archivo solo lo cambia quien lo subió o el admin
+    it('quien no lo subió ni es admin no puede cambiar el archivo: 403 y todo queda igual', async () => {
+      sembrar({ created_by: BEA });
+      const res = await request(app.getHttpServer())
+        .patch(`/documents/${DOC}`)
+        .attach('file', pdf(300), { filename: 'v2.pdf', contentType: 'application/pdf' })
+        .expect(403);
+
+      expect(res.body.message).toBe(SOLO_QUIEN_LO_SUBIO);
+      expect(storage.upload).not.toHaveBeenCalled();
+      expect(prisma.apartmentDocument.update).not.toHaveBeenCalled();
+    });
+
+    it('el admin puede cambiar el archivo de un documento que subió otro', async () => {
+      sembrar({ created_by: BEA });
+      admin = ALEX;
+      await request(app.getHttpServer())
+        .patch(`/documents/${DOC}`)
+        .attach('file', pdf(300), { filename: 'v2.pdf', contentType: 'application/pdf' })
+        .expect(200);
     });
 
     it('404 si el documento no existe', async () => {
@@ -361,6 +390,17 @@ describe('UT1023 · documentos de la casa', () => {
       sembrar();
       storage.remove.mockRejectedValue(new Error('storage caído'));
       await request(app.getHttpServer()).delete(`/documents/${DOC}`).expect(200);
+    });
+
+    it('un miembro que no lo subió ni es admin no puede borrarlo (H39); el admin sí', async () => {
+      sembrar({ created_by: BEA });
+      const res = await request(app.getHttpServer()).delete(`/documents/${DOC}`).expect(403);
+      expect(res.body.message).toBe(SOLO_QUIEN_LO_SUBIO);
+      expect(filas).toHaveLength(1);
+
+      admin = ALEX;
+      await request(app.getHttpServer()).delete(`/documents/${DOC}`).expect(200);
+      expect(filas).toHaveLength(0);
     });
 
     it('un ajeno no puede borrar', async () => {

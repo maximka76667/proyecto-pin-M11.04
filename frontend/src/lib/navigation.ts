@@ -9,8 +9,9 @@ import type { NavigationIconName } from '@/components/navigation-icon';
 export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
 
 // Páginas que se abren con un enlace y valen para cualquiera, con sesión o sin ella, con casa o
-// sin ella: el balance compartido no pide instalar ni entrar en la app (H19)
-export const PUBLIC_PATHS = ['/shared-balance'];
+// sin ella: el balance compartido no pide instalar ni entrar en la app (H19), y la política de
+// privacidad se lee antes de registrarse (M11)
+export const PUBLIC_PATHS = ['/shared-balance', '/privacy'];
 
 // Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña y el correo también, para poder
 // cerrar sesión y cuidar la cuenta
@@ -60,6 +61,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/documents': 'Documentos',
   '/change-password': 'Cambiar contraseña',
   '/change-email': 'Cambiar correo',
+  '/privacy': 'Política de privacidad',
 };
 
 export function pageTitle(pathname: string): string {
@@ -128,7 +130,6 @@ export function showsBottomNav(pathname: string): boolean {
 export function isTabActive(href: string, pathname: string): boolean {
   return (
     href === pathname ||
-    (href === '/chores' &&
-      (pathname.startsWith('/chores') || pathname === '/task-preferences'))
+    (href === '/chores' && (pathname.startsWith('/chores') || pathname === '/task-preferences'))
   );
 }

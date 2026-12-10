@@ -1,5 +1,13 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,7 +16,7 @@ import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
-import { fetchUnreadCount } from '@/lib/notifications';
+import { fetchUnreadCount, onUnreadChanged } from '@/lib/notifications';
 import { getCached } from '@/lib/query-cache';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
@@ -99,6 +107,9 @@ export function BottomNav() {
   // Avisos sin leer, sobre la pestaña Inicio (donde están los avisos): antes no se veían en
   // ninguna parte fuera de Inicio (H48). Se vuelve a pedir al cambiar de pantalla
   const [unread, setUnread] = useState(0);
+  // Sube cuando hay que volver a pedir el número sin cambiar de pantalla (M1, M5)
+  const [unreadTick, setUnreadTick] = useState(0);
+  useEffect(() => onUnreadChanged(() => setUnreadTick((tick) => tick + 1)), []);
   useEffect(() => {
     let active = true;
     if (!hasHousehold || !onTabPage || !hasAuthToken()) return;
@@ -110,7 +121,21 @@ export function BottomNav() {
     return () => {
       active = false;
     };
+  }, [pathname, hasHousehold, onTabPage, unreadTick]);
+
+  // M4: en Android, «atrás» en una pestaña que no es Inicio vuelve a Inicio antes de salir de la
+  // app. Cambiar de pestaña no apila historial, así que sin esto «atrás» cerraba la app desde
+  // Tareas o Gastos. Solo si no hay ninguna pantalla debajo a la que volver
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !hasHousehold || !onTabPage || pathname === '/') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace('/');
+      return true;
+    });
+    return () => subscription.remove();
   }, [pathname, hasHousehold, onTabPage]);
+
   const badgeFor = (href: string) => (href === '/' ? unread : 0);
   const labelFor = (tab: (typeof tabs)[number]) => {
     const count = badgeFor(tab.href);

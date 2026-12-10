@@ -19,6 +19,12 @@ model User {
   email_verified_at          DateTime?
   // Cuándo terminó u omitió el tutorial de bienvenida (UT1148). Null = todavía no lo ha visto
   tutorial_completed_at      DateTime?
+  // Recordatorios «Tarea próxima a vencer» (H47). Los crea el proceso programado cada 15 min
+  chore_reminders            Boolean                   @default(true)
+  // Cuenta eliminada por su dueño (M11): se anonimiza y no puede volver a entrar
+  deleted_at                 DateTime?
+  // Nombre de la casa de la que le ha sacado el administrador (M10). Se enseña una vez al entrar
+  removed_from_house         String?
   user_apartments            UserApartment[]
   landlord_apartments        Apartment[]               @relation("LandlordApartments")
   createdTransactions        Transaction[]             @relation("CreatedTransactions")
@@ -273,6 +279,9 @@ model TaskAssignment {
   due_date     DateTime          @db.Date
   start_minute Int               @default(540)
   due_time     String?           @db.VarChar(5)
+  // Cuándo la entregó su dueño (H32): entregar después de su día da la mitad de los puntos,
+  // aunque se verifique más tarde
+  submitted_at DateTime?
   task         Task              @relation(fields: [task_id], references: [id])
   user         User              @relation(fields: [user_id], references: [id])
   // Verificación: otro miembro del piso confirma o rechaza la tarea antes de darla por completada
@@ -388,6 +397,9 @@ enum NotificationType {
   payment_marked
   payment_confirmed
   payment_rejected
+  // Miembros de la casa (M10)
+  member_joined
+  member_left
 }
 
 model GoogleCalendarConnection {
@@ -491,8 +503,8 @@ model AvailabilityFreeSlot {
   @@index([user_id, day_of_week])
 }
 
-// Documentos compartidos del piso. Cualquier miembro puede verlos, subirlos, editarlos y
-// borrarlos: created_by / updated_by solo sirven para mostrar quién fue, no restringen nada
+// Documentos compartidos del piso. Cualquier miembro puede verlos, subirlos y renombrarlos.
+// Borrarlos o sustituir su archivo solo puede quien lo subió (created_by) o el administrador (H39)
 enum DocumentKind {
   file
   link

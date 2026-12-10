@@ -45,6 +45,7 @@ export class UsersService {
           full_name: true,
           avatar_url: true,
           password_hash: true,
+          chore_reminders: true,
           user_apartments: {
             select: {
               joined_at: true,
@@ -94,6 +95,7 @@ export class UsersService {
       full_name: user.full_name,
       avatar_url: user.avatar_url ?? null,
       has_password: Boolean(user.password_hash),
+      chore_reminders: user.chore_reminders ?? true,
       apartments: user.user_apartments.map(({ joined_at, apartment }: any) => ({
         id: apartment.id,
         name: apartment.name,
@@ -121,6 +123,9 @@ export class UsersService {
     const data: Prisma.UserUpdateInput = {
       ...(updateUserDto.full_name !== undefined && {
         full_name: updateUserDto.full_name,
+      }),
+      ...(updateUserDto.chore_reminders !== undefined && {
+        chore_reminders: updateUserDto.chore_reminders,
       }),
     };
 

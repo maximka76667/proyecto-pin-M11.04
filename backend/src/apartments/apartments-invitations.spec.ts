@@ -16,6 +16,8 @@ describe('Invitaciones de apartamentos (PA-997.01 y PA-997.02)', () => {
       update: jest.fn(),
     },
     userApartment: { findUnique: jest.fn(), findFirst: jest.fn(), upsert: jest.fn() },
+    // Al unirse se borra el aviso «Te han sacado de…» de una casa anterior (M10)
+    user: { updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
 

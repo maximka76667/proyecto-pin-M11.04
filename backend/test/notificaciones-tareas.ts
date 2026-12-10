@@ -105,6 +105,9 @@ const nuevoUsuario = (id: string, full_name: string) => ({
   is_landlord: false,
   password_hash: null,
   google_subject: null,
+  // Recordatorios 3 h antes del turno (H47), activados como en una cuenta nueva
+  chore_reminders: true,
+  deleted_at: null,
 });
 const nuevoPiso = (id: string, name: string) => ({
   id,
@@ -316,6 +319,10 @@ export function prepararNotificaciones() {
     return (respuesta.body as { count: number }).count;
   }
 
+  // H47: lo que hace el proceso programado cada 15 min (RecordatoriosCron): crear los
+  // recordatorios de los turnos que empiezan en las próximas 3 horas
+  const pasaElProceso = () => app.get(NotificationsService).crearRecordatoriosParaTodos();
+
   const marcarLeido = (usuario: string, id: string) => como(usuario).patch(`/notifications/${id}/read`);
 
   const asignar = (usuario: string, tarea: string, personas: string[], dia = VIERNES, hora = '16:00') =>
@@ -345,5 +352,6 @@ export function prepararNotificaciones() {
     aceptar,
     rechazar,
     cancelar,
+    pasaElProceso,
   };
 }

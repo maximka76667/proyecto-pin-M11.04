@@ -87,7 +87,8 @@ const nuevaAsignacion = (id: string, task_id: string, user_id: string, due_time:
   task_id,
   user_id,
   status: 'pending',
-  due_date: new Date('2026-11-12T00:00:00.000Z'),
+  // Un día que aún no ha llegado: a tiempo, puntos completos (H32)
+  due_date: new Date('2099-11-12T00:00:00.000Z'),
   start_minute: 540,
   due_time,
   verifier_id: null,

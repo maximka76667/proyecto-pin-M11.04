@@ -1,6 +1,4 @@
 import type { Href } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
 
@@ -20,7 +18,10 @@ export type NotificationType =
   | 'expense_deleted'
   | 'payment_marked'
   | 'payment_confirmed'
-  | 'payment_rejected';
+  | 'payment_rejected'
+  // Miembros de la casa (M10)
+  | 'member_joined'
+  | 'member_left';
 
 // Filtros del panel: todas, solo las de tareas o solo las de gastos
 export type NotificationCategory = 'all' | 'tasks' | 'finances';
@@ -44,6 +45,10 @@ export type AppNotification = {
 // de la tarea. Los de gastos abren la lista de gastos, y los de pagos abren allí la tarjeta
 // personal para pagar o confirmar pagos.
 export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>): Href | null {
+  // Alguien ha entrado o salido de la casa: la lista de miembros (M10)
+  if (item.type === 'member_joined' || item.type === 'member_left') {
+    return { pathname: '/members' };
+  }
   if (item.type === 'swap_requested' || item.type === 'swap_accepted') {
     return { pathname: '/chores/swaps', params: { swapId: item.reference_id ?? undefined } };
   }
@@ -75,68 +80,49 @@ export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>
   return { pathname: '/chores', params: { taskId: item.reference_id } };
 }
 
-// Donde el perfil guarda el interruptor «Recordatorios de tareas» (UT1020)
-export const CHORE_REMINDERS_KEY = 'room8_chore_reminders';
-
-// El interruptor se guarda en el navegador (localStorage) o en el móvil (SecureStore, que es lo
-// único que hay instalado y tiene lectura síncrona). Antes solo se guardaba en la web y en el
-// móvil no tenía ningún efecto (H20). Sin nada guardado, encendidos
-export function choreRemindersEnabled() {
-  try {
-    const saved =
-      Platform.OS === 'web'
-        ? typeof window !== 'undefined'
-          ? window.localStorage.getItem(CHORE_REMINDERS_KEY)
-          : null
-        : SecureStore.getItem(CHORE_REMINDERS_KEY);
-    if (saved !== null) return saved === 'true';
-  } catch {
-    // Almacenamiento bloqueado: se quedan encendidos
-  }
-  return true;
-}
-
-export function setChoreRemindersEnabled(enabled: boolean) {
-  try {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(enabled));
-      }
-    } else {
-      SecureStore.setItem(CHORE_REMINDERS_KEY, String(enabled));
-    }
-  } catch {
-    // Almacenamiento bloqueado: el interruptor vale hasta cerrar la app
-  }
-}
-
-// Con los recordatorios apagados, el backend ni crea ni devuelve los avisos de vencimiento
-function query(apartmentId: string, reminders: boolean, category: NotificationCategory = 'all') {
+// El interruptor «Recordatorios de tareas» (UT1020) se guarda en el servidor (User.chore_reminders,
+// PATCH /users/me) desde H47: es el servidor quien crea los recordatorios y manda la push, así que
+// tiene que saber si los quieres. Antes vivía en el dispositivo y solo filtraba la lista
+function query(apartmentId: string, category: NotificationCategory = 'all') {
   return (
     `apartment_id=${encodeURIComponent(apartmentId)}` +
-    (reminders ? '' : '&reminders=false') +
     (category === 'all' ? '' : `&category=${category}`)
   );
 }
 
 export function fetchNotifications(
   apartmentId: string,
-  {
-    category = 'all',
-    reminders = choreRemindersEnabled(),
-  }: { category?: NotificationCategory; reminders?: boolean } = {},
+  { category = 'all' }: { category?: NotificationCategory } = {},
 ) {
-  return api('GET', `/notifications?${query(apartmentId, reminders, category)}`) as Promise<
-    AppNotification[]
-  >;
+  return api('GET', `/notifications?${query(apartmentId, category)}`) as Promise<AppNotification[]>;
 }
 
-export async function fetchUnreadCount(apartmentId: string, reminders = choreRemindersEnabled()) {
-  const { count } = (await api(
-    'GET',
-    `/notifications/unread-count?${query(apartmentId, reminders)}`,
-  )) as { count: number };
+export async function fetchUnreadCount(apartmentId: string) {
+  const { count } = (await api('GET', `/notifications/unread-count?${query(apartmentId)}`)) as {
+    count: number;
+  };
   return count;
+}
+
+// El número de avisos sin leer de la barra (H48) se vuelve a pedir al cambiar de pantalla. Esto
+// lo pide también sin cambiar: al marcar todos como leídos (M5) o al volver a la app (M1)
+const unreadListeners = new Set<() => void>();
+export function onUnreadChanged(listener: () => void) {
+  unreadListeners.add(listener);
+  return () => {
+    unreadListeners.delete(listener);
+  };
+}
+export function unreadChanged() {
+  unreadListeners.forEach((listener) => listener());
+}
+
+// M5: todos los avisos sin leer de la casa pasan a leídos
+export function markAllNotificationsRead(apartmentId: string) {
+  return api(
+    'PATCH',
+    `/notifications/read-all?apartment_id=${encodeURIComponent(apartmentId)}`,
+  ) as Promise<{ count: number }>;
 }
 
 export function markNotificationRead(id: string) {

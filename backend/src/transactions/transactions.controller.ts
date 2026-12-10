@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { limiteDePagina } from './expenses.controller';
 import { CurrentUser } from '../common/current-user.decorator';
 import { LimitePorIp } from '../common/limite-por-ip.guard';
 import { TransactionsService } from './transactions.service';
@@ -38,12 +39,19 @@ export class TransactionsController {
     return this.transactionsService.createFromReceipt(dto, userId);
   }
 
+  // Con `limit` (1-100) devuelve una página { items, next_cursor }; `before` pide la siguiente (M9)
   @Get()
   findUsersTransactions(
     @Query('apartment_id') apartmentId: string | undefined,
     @CurrentUser() userId: string,
+    @Query('limit') limit?: string,
+    @Query('before') before?: string,
   ) {
-    return this.transactionsService.findUsersTransactions(apartmentId, userId);
+    return this.transactionsService.findUsersTransactions(
+      apartmentId,
+      userId,
+      limit === undefined ? undefined : { limit: limiteDePagina(limit), before: before || undefined },
+    );
   }
 
   // Ruta pública (sin sesión): límite por IP para que nadie la use para probar códigos ni para

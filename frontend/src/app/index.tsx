@@ -44,14 +44,14 @@ import {
   type ApartmentNote,
 } from '@/lib/notes';
 import {
-  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
   type AppNotification,
   type NotificationType,
 } from '@/lib/notifications';
-import { getCached, prefetch, setCached } from '@/lib/query-cache';
+import { getCached, prefetch, setCached, useCachedQuery } from '@/lib/query-cache';
+import { dateKey } from '@/lib/week';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { initialOf } from '@/lib/members';
 
@@ -173,6 +173,8 @@ const notificationIcons: Record<NotificationType, NoteIconName> = {
   payment_marked: 'credit-card-clock-outline',
   payment_confirmed: 'cash-check',
   payment_rejected: 'cash-remove',
+  member_joined: 'account-plus-outline',
+  member_left: 'account-minus-outline',
 };
 
 function primaryLinkLabel(type: NotificationType): string {
@@ -248,9 +250,28 @@ function prefetchTabs() {
 
 // Avisos sin leer y notas de la casa, guardados en la caché (lib/query-cache.ts) para que Inicio
 // los enseñe al momento la próxima vez, mientras se vuelven a pedir
-const notificationsKey = (apartmentId: string) =>
-  `notifications:${apartmentId}:${choreRemindersEnabled()}`;
+const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`;
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
+
+// H32: lo justo de GET /tasks para contar mis turnos atrasados. La clave es la de Tareas
+// (app/chores.tsx, tasksKey), así que comparten la caché y la precarga de prefetchTabs
+type OverdueTask = { assignments: { user_id: string; status: string; due_date: string }[] };
+const fetchHomeTasks = (apartmentId: string) =>
+  api('GET', `/tasks?apartment_id=${encodeURIComponent(apartmentId)}`) as Promise<OverdueTask[]>;
+const PENDING_STATUSES = ['pending', 'accepted', 'overdue'];
+
+function countOverdue(tasks: OverdueTask[] | undefined, userId: string) {
+  if (!Array.isArray(tasks)) return 0;
+  const today = dateKey(new Date());
+  return tasks
+    .flatMap((task) => task.assignments ?? [])
+    .filter(
+      (item) =>
+        item.user_id === userId &&
+        PENDING_STATUSES.includes(item.status) &&
+        dateKey(item.due_date) < today,
+    ).length;
+}
 
 export default function Welcome() {
   const { inviteCode, verified, householdSetupFailed, inviteNotice } = useLocalSearchParams<{
@@ -416,6 +437,12 @@ function Home({
   const toast = useToast();
   const showToast = toast.show;
 
+  // H32: aviso de turnos atrasados, con un enlace a Calendario
+  const { data: homeTasks } = useCachedQuery(`tasks:${apartmentId}`, () =>
+    fetchHomeTasks(apartmentId),
+  );
+  const overdueCount = countOverdue(homeTasks, userId);
+
   useEffect(() => {
     if (!inviteNotice) return;
     showToast(
@@ -445,7 +472,8 @@ function Home({
       if (showSpinner) setNotificationsLoading(true);
       try {
         const items = await fetchNotifications(apartmentId);
-        if (seq !== notificationsLoadSeq.current || changes !== notificationsChanges.current) return;
+        if (seq !== notificationsLoadSeq.current || changes !== notificationsChanges.current)
+          return;
         setNotifications((items ?? []).filter((item) => !item.is_read));
       } catch (error) {
         if (seq === notificationsLoadSeq.current) setNotificationsError(errorMessage(error));
@@ -732,6 +760,28 @@ function Home({
           <Text style={styles.homeSubtitle}>Te damos la bienvenida a tu JOM</Text>
         </View>
 
+        {overdueCount > 0 ? (
+          <HoverPressable
+            accessibilityRole="link"
+            onPress={() => router.push('/chores' as Href)}
+            style={({ pressed, hovered }) => [
+              styles.overdueCard,
+              hovered && styles.overdueCardHover,
+              pressed && { opacity: 0.8 },
+            ]}>
+            <MaterialCommunityIcons name="calendar-alert" size={22} color={C.error} />
+            <View style={styles.overdueText}>
+              <Text style={styles.overdueTitle}>
+                {overdueCount === 1
+                  ? 'Tienes 1 tarea atrasada'
+                  : `Tienes ${overdueCount} tareas atrasadas`}
+              </Text>
+              <Text style={styles.overdueBody}>Entregarla ahora da la mitad de puntos</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={C.secondary} />
+          </HoverPressable>
+        ) : null}
+
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
         <View style={styles.section}>
           <SectionHeading
@@ -749,7 +799,10 @@ function Home({
           ) : notificationsError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notificationsError}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void loadNotifications(true)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadNotifications(true)}
+                hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -785,7 +838,10 @@ function Home({
           ) : notesError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void loadNotes(true)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadNotes(true)}
+                hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -981,8 +1037,7 @@ function Home({
           ? (() => {
               const { theme, icon } = resolveNoteVisual(previewNote);
               const isAuthor = previewNote.created_by === userId;
-              const initial =
-                initialOf(previewNote.creator.full_name, 'J');
+              const initial = initialOf(previewNote.creator.full_name, 'J');
               return (
                 <Animated.View style={[styles.previewBackdrop, { opacity: previewAnim }]}>
                   <Pressable
@@ -1116,8 +1171,7 @@ function Home({
                   {notes.map((note) => {
                     const { theme, icon } = resolveNoteVisual(note);
                     const isAuthor = note.created_by === userId;
-                    const initial =
-                      initialOf(note.creator.full_name, 'J');
+                    const initial = initialOf(note.creator.full_name, 'J');
                     return (
                       <Pressable
                         key={note.id}
@@ -2292,6 +2346,22 @@ const styles = StyleSheet.create({
     gap: 40,
   },
   header: { gap: 0 },
+  overdueCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.error,
+    backgroundColor: C.surface,
+  },
+  overdueCardHover: { backgroundColor: C.segment },
+  overdueText: { flex: 1, gap: 2 },
+  overdueTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },
+  overdueBody: { fontFamily: FONT, fontSize: 12, color: C.secondary },
   homeTitle: {
     fontFamily: FONT,
     fontSize: 40,

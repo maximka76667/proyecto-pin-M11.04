@@ -1,9 +1,13 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { EmailField, PasswordField } from '@/components/password-field';
 import { PasswordScreen } from '@/components/password-screen';
-import { api, ApiError, hasAuthToken } from '@/lib/api';
+import { ExpensePalette as C } from '@/constants/expense-palette';
+import { api, errorMessage, hasAuthToken } from '@/lib/api';
 import { describeApiError, PASSWORD_MESSAGES, validateEmail } from '@/lib/password-policy';
 
 type Errors = { email?: string; current?: string };
@@ -13,8 +17,17 @@ const EMAIL_MESSAGES = new Set([
   'Introduce un correo electrónico válido',
   'El correo electrónico no puede superar los 254 caracteres',
   'Ese ya es tu correo',
-  'Este correo electrónico ya está en uso',
 ]);
+
+// GET /auth/change-email (M8)
+type PendingChange = { new_email: string; expires_at: string };
+
+const FECHA = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 // "Cambiar correo" desde Mi cuenta. El correo no cambia aquí: se manda un enlace a la dirección
 // nueva y cambia al pulsarlo. Hasta entonces se sigue entrando con el actual
@@ -25,6 +38,10 @@ export default function ChangeEmailScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [generalError, setGeneralError] = useState('');
   const [loading, setLoading] = useState(false);
+  // M8: el cambio que espera a que se pulse el enlace, para verlo y poder anularlo
+  const [pending, setPending] = useState<PendingChange | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelNotice, setCancelNotice] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -41,11 +58,31 @@ export default function ChangeEmailScreen() {
           else setCurrentEmail(me.email ?? '');
         })
         .catch(() => undefined);
+      void (api('GET', '/auth/change-email') as Promise<{ pending: PendingChange | null }>)
+        .then(({ pending: current }) => {
+          if (active) setPending(current);
+        })
+        .catch(() => undefined);
       return () => {
         active = false;
       };
     }, []),
   );
+
+  // M8: anula el cambio pendiente; el enlace que se mandó deja de valer
+  const cancelPending = async () => {
+    setCancelling(true);
+    setGeneralError('');
+    try {
+      await api('DELETE', '/auth/change-email');
+      setPending(null);
+      setCancelNotice('Cambio cancelado. El enlace que te mandamos ya no sirve.');
+    } catch (error) {
+      setGeneralError(errorMessage(error));
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -80,11 +117,8 @@ export default function ChangeEmailScreen() {
       setPassword('');
       router.dismissTo({ pathname: '/profile', params: { notice: 'email-change-sent' } } as Href);
     } catch (error) {
-      // 409: el correo ya es de otra cuenta. Va bajo su campo, como los demás errores del correo
-      if (error instanceof ApiError && error.status === 409) {
-        setErrors({ email: error.message });
-        return;
-      }
+      // Ya no hay 409 si el correo es de otra cuenta (H51): el backend responde igual que si
+      // hubiera mandado el enlace, para no revelar qué correos tienen cuenta
       const { fields, general } = describeApiError(
         error,
         'No se ha podido cambiar el correo. Inténtalo más tarde.',
@@ -114,6 +148,29 @@ export default function ChangeEmailScreen() {
       onSubmit={submit}
       loading={loading}
       onCancel={goBack}>
+      {pending ? (
+        <View style={styles.pending}>
+          <Text style={styles.pendingText}>
+            {`Tienes un cambio pendiente a ${pending.new_email}. El enlace vale hasta el ${FECHA.format(new Date(pending.expires_at))}. Si pides otro, el anterior deja de valer.`}
+          </Text>
+          <HoverPressable
+            accessibilityRole="button"
+            onPress={() => void cancelPending()}
+            disabled={cancelling}
+            aria-busy={cancelling}
+            style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+            {cancelling ? (
+              <LoadingIndicator color={C.text} />
+            ) : (
+              <Text style={styles.cancelText}>Cancelar cambio</Text>
+            )}
+          </HoverPressable>
+        </View>
+      ) : cancelNotice ? (
+        <Text style={styles.pendingText} accessibilityLiveRegion="polite">
+          {cancelNotice}
+        </Text>
+      ) : null}
       <EmailField
         label="Correo nuevo"
         placeholder="Introduce tu correo nuevo"
@@ -137,3 +194,22 @@ export default function ChangeEmailScreen() {
     </PasswordScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  pending: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: C.surface,
+  },
+  pendingText: { fontFamily: 'Aspekta', fontSize: 14, lineHeight: 20, color: C.textSecondary },
+  cancel: {
+    minHeight: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.segment,
+  },
+  cancelText: { fontFamily: 'Aspekta', fontSize: 15, fontWeight: '600', color: C.text },
+  pressed: { opacity: 0.75 },
+});

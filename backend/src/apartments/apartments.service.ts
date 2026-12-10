@@ -4,8 +4,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
 import { DocumentsStorageService } from '../documents/documents-storage.service';
@@ -14,6 +16,7 @@ import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
 import { INVALID_INVITE_CODE, isInviteCode } from './invite-code';
+import { MIEMBRO_UNIDO, MiembroUnido } from './apartment.events';
 
 export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 // Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
@@ -42,7 +45,11 @@ export class ApartmentsService {
   // inyecta para que los módulos que ya usan ApartmentsService no tengan que darlo también
   private readonly documentsStorage = new DocumentsStorageService();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Opcional: sin él (p. ej. en los tests que no lo dan) no se emiten eventos ni hay avisos
+    @Optional() private readonly events?: EventEmitter2,
+  ) {}
 
   async create(createApartmentDto: CreateApartmentDto, currentUserId: string) {
     const { name, address } = createApartmentDto;
@@ -62,6 +69,11 @@ export class ApartmentsService {
 
         await transaction.userApartment.create({
           data: { user_id: currentUserId, apartment_id: apartment.id },
+        });
+        // Ya tiene casa: el aviso «Te han sacado de…» de una anterior deja de tener sentido (M10)
+        await transaction.user.updateMany({
+          where: { id: currentUserId, removed_from_house: { not: null } },
+          data: { removed_from_house: null },
         });
 
         return apartment;
@@ -117,6 +129,7 @@ export class ApartmentsService {
       throw new ConflictException(SAL_ANTES_DE_UNIRTE);
     }
 
+    const yaEraMiembro = pisoActual === apartment.id;
     let user: { id: string; full_name: string };
     try {
       ({ user } = await this.prisma.userApartment.upsert({
@@ -135,6 +148,23 @@ export class ApartmentsService {
         where: { id: currentUserId },
         select: { id: true, full_name: true },
       });
+    }
+
+    if (!yaEraMiembro) {
+      // Ya tiene casa: el aviso «Te han sacado de…» de una anterior deja de tener sentido
+      await this.prisma.user.updateMany({
+        where: { id: currentUserId, removed_from_house: { not: null } },
+        data: { removed_from_house: null },
+      });
+      // M10: el resto de la casa recibe «X se ha unido a la casa»
+      await this.events?.emitAsync(
+        MIEMBRO_UNIDO,
+        new MiembroUnido({
+          apartment_id: apartment.id,
+          user_id: user.id,
+          user_name: user.full_name,
+        }),
+      );
     }
 
     return { apartment, user };

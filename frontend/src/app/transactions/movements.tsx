@@ -3,6 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
+import { HoverPressable } from '@/components/hover-pressable';
+import { LoadingIndicator } from '@/components/loading-indicator';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,7 +17,9 @@ import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
 import {
   ExpenseListEntry,
+  ExpensePage,
   expenseCategory,
+  expensesPageUrl,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
@@ -23,6 +27,14 @@ import {
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
+// M9: los movimientos llegan de 30 en 30 («Cargar más»); antes se pedía todo el historial
+const PAGE_SIZE = 30;
+
+// Une la página nueva a lo que ya había sin repetir ninguna entrada
+function appendPage(current: ExpenseListEntry[], next: ExpenseListEntry[]) {
+  const seen = new Set(current.map(({ id }) => id));
+  return [...current, ...next.filter(({ id }) => !seen.has(id))];
+}
 const categoryLabels: Record<string, string> = {
   supplies: 'Compra',
   utilities: 'Suministros',
@@ -59,6 +71,9 @@ export default function Movements() {
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -104,11 +119,11 @@ export default function Movements() {
         setLoading(true);
         setError('');
         try {
-          const result = (await api(
-            'GET',
-            `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
-          )) as ExpenseListEntry[];
-          if (active) setEntries(result);
+          const page = (await api('GET', expensesPageUrl(APARTMENT_ID, PAGE_SIZE))) as ExpensePage;
+          if (!active) return;
+          setEntries(page.items);
+          setNextCursor(page.next_cursor);
+          setMoreError('');
         } catch (e) {
           if (active) setError(errorMessage(e));
         } finally {
@@ -123,6 +138,24 @@ export default function Movements() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]),
   );
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const page = (await api(
+        'GET',
+        expensesPageUrl(APARTMENT_ID, PAGE_SIZE, nextCursor),
+      )) as ExpensePage;
+      setEntries((current) => appendPage(current, page.items));
+      setNextCursor(page.next_cursor);
+    } catch (e) {
+      setMoreError(errorMessage(e));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const groups: { key: string; date: string; entries: ExpenseListEntry[] }[] = [];
   for (const entry of entries) {
@@ -197,9 +230,7 @@ export default function Movements() {
                       </Text>
                     </View>
                     <View style={styles.rowMeta}>
-                      <Text style={styles.amount}>
-                        {signedAmount(balance).replace(' €', '€')}
-                      </Text>
+                      <Text style={styles.amount}>{signedAmount(balance).replace(' €', '€')}</Text>
                       <Text numberOfLines={1} style={styles.paidBy}>
                         {entry.paidByCurrentUser
                           ? 'pagado por ti'
@@ -212,6 +243,27 @@ export default function Movements() {
             </View>
           </View>
         ))}
+        {nextCursor && !loading ? (
+          <View style={styles.more}>
+            {moreError ? <Text style={styles.error}>{moreError}</Text> : null}
+            <HoverPressable
+              accessibilityRole="button"
+              onPress={() => void loadMore()}
+              disabled={loadingMore}
+              aria-busy={loadingMore}
+              style={({ pressed, hovered }) => [
+                styles.moreButton,
+                hovered && styles.moreButtonHover,
+                pressed && styles.pressed,
+              ]}>
+              {loadingMore ? (
+                <LoadingIndicator color={C.text} />
+              ) : (
+                <Text style={styles.moreText}>Cargar más</Text>
+              )}
+            </HoverPressable>
+          </View>
+        ) : null}
       </ScrollView>
       <ExpenseSheet
         entry={selected}
@@ -400,4 +452,16 @@ const styles = StyleSheet.create({
     backgroundColor: ExpensePalette.danger,
   },
   deleteButtonText: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text },
+  more: { gap: 8, marginTop: 20, alignItems: 'center' },
+  moreButton: {
+    minHeight: 44,
+    minWidth: 160,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.segment,
+  },
+  moreButtonHover: { backgroundColor: C.border },
+  moreText: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },
 });

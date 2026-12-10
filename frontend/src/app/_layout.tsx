@@ -25,7 +25,9 @@ import {
 import { demoSafeAreaTop } from '@/lib/demo-frame';
 import { pageTitle, routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
-import { getCached } from '@/lib/query-cache';
+import { onAppReturn } from '@/lib/app-return';
+import { unreadChanged } from '@/lib/notifications';
+import { getCached, revalidateAll } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 import { installAutofillStyle } from '@/lib/web-autofill';
 
@@ -166,6 +168,17 @@ export default function RootLayout() {
     // routeChecked solo sirve para no decidir dos veces con el usuario guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, tokenLoaded, urlAuthReturn, urlInviteCode]);
+
+  // M1: al volver a la app, lo que está a la vista se vuelve a pedir, y el número de avisos
+  useEffect(
+    () =>
+      onAppReturn(() => {
+        if (!hasAuthToken()) return;
+        revalidateAll();
+        unreadChanged();
+      }),
+    [],
+  );
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar

@@ -44,7 +44,7 @@ export type ReceiptEntry = {
 export type ExpenseListEntry = ExpenseEntry | ReceiptEntry;
 
 export function expenseCategory(entry: ExpenseListEntry): string {
-  return entry.kind === 'receipt' ? entry.items[0]?.category ?? 'other' : entry.category;
+  return entry.kind === 'receipt' ? (entry.items[0]?.category ?? 'other') : entry.category;
 }
 
 const toCents = (amount: string) => Math.round(Number(amount) * 100) || 0;
@@ -74,6 +74,14 @@ export function sharingIds(item: ExpenseItem): string[] {
 }
 
 // Finds an expense by id, among the manual ones and inside the receipts
+// GET /expenses con limit (M9): una página y el cursor de la siguiente (null si no hay más)
+export type ExpensePage = { items: ExpenseListEntry[]; next_cursor: string | null };
+
+export function expensesPageUrl(apartmentId: string, limit: number, before?: string | null) {
+  const params = `apartment_id=${encodeURIComponent(apartmentId)}&limit=${limit}`;
+  return `/expenses?${params}${before ? `&before=${encodeURIComponent(before)}` : ''}`;
+}
+
 export function findExpense(list: ExpenseListEntry[], id: string): ExpenseItem | null {
   for (const entry of list) {
     if (entry.kind === 'expense') {
