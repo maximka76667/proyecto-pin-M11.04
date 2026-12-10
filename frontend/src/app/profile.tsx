@@ -238,14 +238,8 @@ export default function ProfileScreen() {
     }
   };
 
-  // M11: con casa, antes hay que salir de ella (y para eso no deber nada ni que te deban)
-  const openDeleteAccount = () => {
-    if (household) {
-      showNotice('Para eliminar tu cuenta, sal antes de la casa con «Abandonar la casa»', 'info');
-      return;
-    }
-    setDeleteAccountOpen(true);
-  };
+  // M11: con casa, eliminar la cuenta también te saca de ella, con las reglas de abandonarla
+  const openDeleteAccount = () => setDeleteAccountOpen(true);
 
   const handlePickPhoto = async () => {
     try {
@@ -789,6 +783,7 @@ export default function ProfileScreen() {
       <DeleteAccountSheet
         visible={deleteAccountOpen}
         hasPassword={profile.has_password}
+        householdName={household?.name ?? null}
         onClose={() => setDeleteAccountOpen(false)}
         onDeleted={() => {
           setDeleteAccountOpen(false);

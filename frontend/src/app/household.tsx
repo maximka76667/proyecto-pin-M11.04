@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteAccountSheet } from '@/components/delete-account-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
 import { api, CURRENT_USER_KEY, errorMessage, getCurrentUser, type CurrentUser } from '@/lib/api';
@@ -50,6 +51,8 @@ export default function Household() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // M11: sin casa, Perfil no está a mano; eliminar la cuenta se abre desde aquí
+  const [deleteAccount, setDeleteAccount] = useState<{ hasPassword: boolean } | null>(null);
   // M10: si el admin le ha sacado de una casa, se le dice al llegar aquí (antes no se enteraba)
   const [removedFrom, setRemovedFrom] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState(false);
@@ -65,6 +68,17 @@ export default function Household() {
       active = false;
     };
   }, []);
+
+  // La hoja necesita saber si la cuenta tiene contraseña o solo entra con Google
+  const openDeleteAccount = async () => {
+    setError('');
+    try {
+      const me = (await api('GET', '/users/me')) as { has_password: boolean };
+      setDeleteAccount({ hasPassword: me.has_password });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
 
   const dismissRemoval = async () => {
     setDismissing(true);
@@ -257,7 +271,25 @@ export default function Household() {
           style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </Pressable>
+        <Pressable
+          onPress={() => void openDeleteAccount()}
+          disabled={loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.logout, styles.deleteAccount, pressed && styles.pressed]}>
+          <Text style={styles.deleteAccountText}>Eliminar mi cuenta</Text>
+        </Pressable>
       </ScrollView>
+
+      <DeleteAccountSheet
+        visible={deleteAccount !== null}
+        hasPassword={deleteAccount?.hasPassword ?? true}
+        onClose={() => setDeleteAccount(null)}
+        onDeleted={() => {
+          setDeleteAccount(null);
+          // La sesión ya no existe en el servidor: se limpia el dispositivo y vuelve al login
+          logout();
+        }}
+      />
 
       <ConfirmDialog
         visible={confirmLogout}
@@ -446,6 +478,12 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 15,
     color: Theme.textSecondary,
+  },
+  deleteAccount: { marginTop: 0 },
+  deleteAccountText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    color: Theme.textError,
   },
   pressed: {
     opacity: 0.85,

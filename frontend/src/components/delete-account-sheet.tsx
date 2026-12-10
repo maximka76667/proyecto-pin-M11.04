@@ -12,16 +12,20 @@ const FONT = 'Aspekta';
 
 // M11 · Eliminar mi cuenta. Se pide la contraseña, o escribir ELIMINAR en las cuentas que solo
 // entran con Google. El backend borra lo personal y deja «Usuario eliminado» en los gastos y
-// turnos antiguos de la casa (DELETE /users/me). Quien sigue en una casa tiene que salir antes:
-// Perfil ya no abre esta hoja en ese caso
+// turnos antiguos de la casa (DELETE /users/me). Quien sigue en una casa sale antes de ella con
+// las reglas de «Abandonar la casa» (sin cuentas pendientes; el admin da antes su rol). Se abre
+// desde Perfil y, sin casa, desde /household
 export function DeleteAccountSheet({
   visible,
   hasPassword,
+  householdName = null,
   onClose,
   onDeleted,
 }: {
   visible: boolean;
   hasPassword: boolean;
+  /** La casa en la que vive, si vive en una: al eliminar la cuenta sale de ella */
+  householdName?: string | null;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -63,6 +67,11 @@ export function DeleteAccountSheet({
           onClose={close}
           disabled={deleting}
         />
+        {householdName ? (
+          <Text style={styles.text}>
+            {`Saldrás de «${householdName}», como al abandonarla: no puedes tener cuentas pendientes con nadie y, si eres el administrador y hay más gente, antes tienes que dar tu rol.`}
+          </Text>
+        ) : null}
         <Text style={styles.text}>
           Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los
           gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede

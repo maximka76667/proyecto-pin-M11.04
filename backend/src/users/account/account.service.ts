@@ -7,14 +7,19 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import {
+  ANTES_DA_EL_ROL,
+  ApartmentMembershipService,
+  CON_DEUDAS,
+} from '../../apartments/apartment-membership.service';
 import { SESSION_EXPIRED } from '../../common/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TransactionsService } from '../../transactions/transactions.service';
 import { UsersService } from '../users.service';
 import type { DeleteAccountDto } from './delete-account.dto';
 
-export const SAL_ANTES_DE_LA_CASA =
-  'Sal antes de la casa: luego podrás eliminar tu cuenta';
+export const DA_EL_ROL_ANTES =
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa';
 export const CON_CUENTAS_PENDIENTES =
   'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta';
 export const CONTRASENA_INCORRECTA = 'La contraseña no es correcta';
@@ -35,15 +40,18 @@ const VENTANA_MS = 15 * 60 * 1000;
 // calendario, disponibilidad, preferencias, avisos, notas y foto) y quedan solo «Usuario
 // eliminado» y un correo inventado que nadie puede usar para entrar.
 //
-// Antes hay que salir de la casa, y salir ya exige no deber ni que le deban nada ni tener pagos
-// sin confirmar (ApartmentMembershipService.leave). Así una cuenta eliminada siempre está a 0
-// con todo el mundo. Por si acaso, aquí se vuelve a comprobar en cada casa de su historial
+// Si sigue en una casa, primero sale de ella con las mismas reglas que «Abandonar la casa»
+// (ApartmentMembershipService.leave): sin deber ni que le deban nada ni pagos sin confirmar, y el
+// administrador da antes su rol si hay más gente (si está solo, la casa se borra). Así una cuenta
+// eliminada siempre está a 0 con todo el mundo. Por si acaso, aquí se vuelve a comprobar en cada
+// casa de su historial
 @Injectable()
 export class AccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly transactions: TransactionsService,
     private readonly users: UsersService,
+    private readonly membership: ApartmentMembershipService,
   ) {}
 
   private readonly fallos = new Map<string, { cuenta: number; hasta: number }>();
@@ -79,16 +87,35 @@ export class AccountService {
       where: { user_id: userId },
       select: { apartment_id: true },
     });
-    if (casa) throw new ConflictException(SAL_ANTES_DE_LA_CASA);
 
+    // Casas en las que vivió antes: ahí no puede quedar nada pendiente. Se mira antes de sacarle
+    // de la casa actual, para no dejarle fuera de ella con la cuenta sin eliminar
     const casasConHistorial = await this.prisma.transaction.findMany({
-      where: { OR: [{ from_user_id: userId }, { to_user_id: userId }] },
+      where: {
+        OR: [{ from_user_id: userId }, { to_user_id: userId }],
+        ...(casa ? { apartment_id: { not: casa.apartment_id } } : {}),
+      },
       select: { apartment_id: true },
       distinct: ['apartment_id'],
     });
     for (const { apartment_id } of casasConHistorial) {
       if (await this.transactions.tieneCuentasPendientes(apartment_id, userId)) {
         throw new ConflictException(CON_CUENTAS_PENDIENTES);
+      }
+    }
+
+    // Sale de su casa como en «Abandonar la casa» (avisa a los demás de que ya no está). Los
+    // motivos para no dejarle salir se cuentan en términos de eliminar la cuenta
+    if (casa) {
+      try {
+        await this.membership.leave(casa.apartment_id, userId);
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          const motivo = error.message;
+          if (motivo === CON_DEUDAS) throw new ConflictException(CON_CUENTAS_PENDIENTES);
+          if (motivo === ANTES_DA_EL_ROL) throw new ConflictException(DA_EL_ROL_ANTES);
+        }
+        throw error;
       }
     }
 

@@ -252,9 +252,16 @@ const TAREAS_CON_ATRASADA = [
 const CASA = { id: APARTMENT_ID, name: 'Piso Centro', members_count: 3, is_admin: true };
 
 // M11: la hoja de eliminar la cuenta se abre desde Perfil; aquí se pinta sola, abierta
+// Con casa: dice también que saldrá de ella, como al abandonarla
 function HojaEliminarCuenta() {
   return (
-    <DeleteAccountSheet visible hasPassword onClose={() => undefined} onDeleted={() => undefined} />
+    <DeleteAccountSheet
+      visible
+      hasPassword
+      householdName="Piso Centro"
+      onClose={() => undefined}
+      onDeleted={() => undefined}
+    />
   );
 }
 
