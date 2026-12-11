@@ -1,22 +1,21 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Overlay, Theme } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import {
+  formatDayShortMonth,
+  getAppLanguage,
+  translateText,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
@@ -29,11 +28,11 @@ export type SwapCandidate = {
   task: { id: string; title: string };
 };
 
-export function formatSwapSlot(assignment: { due_date: string; due_time: string | null }) {
-  const day = new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES', {
-    day: 'numeric',
-    month: 'short',
-  });
+export function formatSwapSlot(
+  assignment: { due_date: string; due_time: string | null },
+  language: AppLanguage = getAppLanguage(),
+) {
+  const day = formatDayShortMonth(new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`), language);
   return `${day}${assignment.due_time ? ` · ${assignment.due_time}` : ''}`;
 }
 
@@ -49,6 +48,7 @@ type Props = {
 // rechaza el cambio (por disponibilidad, otro intercambio pendiente, etc.), el aviso con el motivo
 // se enseña aquí mismo sin cerrar la ventana
 export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested }: Props) {
+  const language = useAppLanguage();
   const [candidates, setCandidates] = useState<SwapCandidate[]>([]);
   const [loading, setLoading] = useState(Boolean(visible && assignment));
   const [loadError, setLoadError] = useState('');
@@ -147,7 +147,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
           {assignment ? (
             <Text style={styles.subtitle}>
               Elige la tarea de un compañero para cambiarla por «{taskTitle}» (
-              {formatSwapSlot(assignment)}).
+              {formatSwapSlot(assignment, language)}).
             </Text>
           ) : null}
 
@@ -168,7 +168,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
                 setSwapError('');
               }}
               disabled={sendingId !== null}
-              accessibilityLabel="Ignorar el calendario"
+              accessibilityLabel={translateText('Ignorar el calendario', language)}
               trackColor={{ false: C.segment, true: C.accent }}
               thumbColor={ignoreCalendar ? C.onPrimary : C.text}
               // En la web el círculo encendido usa activeThumbColor y no thumbColor
@@ -229,7 +229,7 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
                         {candidate.task.title}
                       </Text>
                       <Text style={styles.candidateMeta} numberOfLines={1}>
-                        {`${candidate.user.full_name} · ${formatSwapSlot(candidate)}`}
+                        {`${candidate.user.full_name} · ${formatSwapSlot(candidate, language)}`}
                       </Text>
                     </View>
                     {isSending ? (

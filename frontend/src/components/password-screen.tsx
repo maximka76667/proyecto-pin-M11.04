@@ -1,16 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { BackButton, BACK_IN_ROW } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text } from '@/components/localized-ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';

@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { Pressable, Text } from '@/components/localized-ui';
 import { ScanProgress, ScanStep } from '@/components/scan-progress';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis } from '@/constants/theme';
 import { ApiError, apiUpload, ConnectionError, ScannedTicket } from '@/lib/api';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 type Source = 'camera' | 'library';
@@ -73,6 +75,7 @@ export function TicketScanner({
   onScanningChange?: (scanning: boolean) => void;
   compact?: boolean;
 }) {
+  const language = useAppLanguage();
   // null = not scanning; otherwise which reader the app is waiting for
   const [step, setStep] = useState<ScanStep | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -85,11 +88,17 @@ export function TicketScanner({
           // Si ya se denegó, el móvil no vuelve a preguntar: solo se puede activar en sus ajustes
           if (!permission.canAskAgain && Platform.OS !== 'web') {
             Alert.alert(
-              'Permiso de cámara',
-              'Para hacer la foto del ticket, activa el permiso de la cámara en los ajustes.',
+              translateText('Permiso de cámara', language),
+              translateText(
+                'Para hacer la foto del ticket, activa el permiso de la cámara en los ajustes.',
+                language,
+              ),
               [
-                { text: 'Cancelar', style: 'cancel' },
-                { text: 'Abrir ajustes', onPress: () => void Linking.openSettings() },
+                { text: translateText('Cancelar', language), style: 'cancel' },
+                {
+                  text: translateText('Abrir ajustes', language),
+                  onPress: () => void Linking.openSettings(),
+                },
               ],
             );
           }

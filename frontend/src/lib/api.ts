@@ -9,6 +9,7 @@ import {
   readStoredTokenSync,
   saveStoredToken,
 } from '@/lib/auth-storage';
+import { hydrateAppLanguage, translateText } from '@/lib/i18n';
 import {
   clearCache,
   fetchQuery,
@@ -101,6 +102,7 @@ export type CurrentUser = {
   is_landlord: boolean;
   // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
   tutorial_completed_at: string | null;
+  preferred_language?: string;
   user_apartments: { apartment_id: string }[];
 };
 
@@ -147,6 +149,7 @@ export async function getCurrentUser({
   );
   const previousUserId = USER_ID;
   setCurrentSessionIds(user.id, user.user_apartments[0]?.apartment_id);
+  hydrateAppLanguage(user.preferred_language);
   // Recién iniciada la sesión se guardó con el id anterior: se vuelve a guardar con el suyo para
   // encontrarlo al recargar la página
   if (previousUserId !== user.id) setCached(CURRENT_USER_KEY, () => user);
@@ -322,5 +325,6 @@ async function readResponse(response: Response) {
 }
 
 export function errorMessage(e: unknown) {
-  return e instanceof Error ? e.message : 'Error al conectar';
+  const raw = e instanceof Error ? e.message : 'Error al conectar';
+  return translateText(raw);
 }

@@ -24,6 +24,7 @@ import HouseAvailabilityScreen from '@/app/availability/house';
 import ChoresScreen from '@/app/chores';
 import DocumentsScreen from '@/app/documents';
 import NotificationsScreen from '@/app/notifications';
+import ProfileScreen from '@/app/profile';
 import PlanScreen from '@/app/chores/plan';
 import HouseChoresScreen from '@/app/chores/tasks';
 import Welcome from '@/app/index';
@@ -36,6 +37,7 @@ import { BottomNav } from '@/components/bottom-nav';
 import { SwapModal } from '@/components/swap-modal';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
+import { setAppLanguage } from '@/lib/i18n';
 
 import {
   AVISOS,
@@ -43,6 +45,7 @@ import {
   COMPAÑEROS,
   INICIO,
   NOTAS_DE_SOBRA,
+  PERFIL_RESPUESTAS,
   PREFERENCIAS_TAREAS,
   RANKING,
   SALDAR,
@@ -103,6 +106,8 @@ jest.mock('@/lib/api', () => {
     getCurrentUser: () => api('GET', '/auth/me'),
   };
 });
+
+jest.mock('@/lib/session', () => ({ logout: jest.fn() }));
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -266,6 +271,28 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/notifications',
     respuestas: { '/notifications': AVISOS },
     esperar: 'Beto quiere cambiar una tarea',
+  },
+  {
+    nombre: 'Perfil',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    respuestas: PERFIL_RESPUESTAS,
+    esperar: 'Piso Centro',
+  },
+  {
+    nombre: 'Perfil · selector de idioma',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    respuestas: PERFIL_RESPUESTAS,
+    esperar: 'Piso Centro',
+    pasos: async () => {
+      await pulsar('Idioma');
+      await screen.findByText('English');
+      await screen.findByText('Euskara');
+      await screen.findByText('Valencià');
+      await screen.findByText('Polski');
+      await screen.findByText('Русский');
+    },
   },
   {
     nombre: 'Dinero',
@@ -508,10 +535,11 @@ const PANTALLAS: Pantalla[] = [
 
 function prepararServidor(respuestas: Record<string, unknown> = {}) {
   const prefijos = Object.keys(respuestas).sort((a, b) => b.length - a.length);
-  jest.mocked(api).mockImplementation(async (_metodo: string, ruta: string) => {
+  jest.mocked(api).mockImplementation(async (metodo: string, ruta: string) => {
     const prefijo = prefijos.find((p) => ruta.startsWith(p));
     if (prefijo === undefined) throw new Error(`Ruta no prevista en la prueba: ${ruta}`);
-    return respuestas[prefijo];
+    const respuesta = respuestas[prefijo];
+    return typeof respuesta === 'function' ? respuesta(metodo, ruta) : respuesta;
   });
 }
 
@@ -572,6 +600,7 @@ function sinPendientes(nombre: string, fallos: string[]) {
 
 describe.each(PANTALLAS)('RNF-02 · Método 3 · $nombre en la versión nativa', (pantalla) => {
   beforeEach(() => {
+    setAppLanguage('es');
     mockNavegacion.ruta = pantalla.ruta;
     mockNavegacion.params = pantalla.params ?? {};
     jest.clearAllMocks();

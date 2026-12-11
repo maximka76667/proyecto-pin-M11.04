@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { TimeField } from '@/components/time-field';
 import { WeekPicker } from '@/components/week-picker';
@@ -14,6 +15,7 @@ import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, Theme, ToastColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -96,6 +98,7 @@ export function AssignModal({
   // Modo edición: devuelve la nueva asignación al padre sin guardarla todavía en el servidor
   onSelect?: (pick: ManualAssignmentPick) => void;
 }) {
+  const language = useAppLanguage();
   const [weekStart, setWeekStart] = useState(() =>
     lockedWeek ? startOfWeek(lockedWeek) : startOfWeek(initial ? toDate(initial.date) : new Date()),
   );
@@ -333,7 +336,7 @@ export function AssignModal({
                   setWarning('');
                   setError('');
                 }}
-                accessibilityLabel="Ignorar el calendario"
+                accessibilityLabel={translateText('Ignorar el calendario', language)}
                 trackColor={{ false: C.segment, true: C.accent }}
                 thumbColor={ignoreCalendar ? C.onPrimary : C.text}
                 // En la web el círculo encendido usa activeThumbColor y no thumbColor

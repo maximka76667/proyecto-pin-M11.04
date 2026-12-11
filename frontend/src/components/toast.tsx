@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname } from 'expo-router';
 import { Portal, Snackbar } from 'react-native-paper';
 
 import { BOTTOM_NAV_SPACE, DESKTOP_MIN_WIDTH } from '@/components/bottom-nav';
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C, Theme, ToastColors } from '@/constants/theme';
 import { showsBottomNav } from '@/lib/navigation';
 

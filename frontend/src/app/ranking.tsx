@@ -1,16 +1,18 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Glass, Overlay, RankingColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { useAppLanguage } from '@/lib/i18n';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/month';
 
 const FONT = 'Aspekta';
@@ -78,6 +80,7 @@ function MonthArrow({
 }
 
 export default function RankingScreen() {
+  const language = useAppLanguage();
   const [month, setMonth] = useState(currentMonth);
   const [data, setData] = useState<RankingResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -157,7 +160,7 @@ export default function RankingScreen() {
             onPress={() => setMonth((current) => shiftMonth(current, -1))}>
             {({ progress }) => <MonthArrow progress={progress} direction={-1} />}
           </HoverPressable>
-          <Text style={styles.monthTitle}>{monthLabel(month)}</Text>
+          <Text style={styles.monthTitle}>{monthLabel(month, language)}</Text>
           <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Mes siguiente"

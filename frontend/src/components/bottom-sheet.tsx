@@ -3,15 +3,14 @@ import type { ComponentProps, ReactNode } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 
 import { useSheetDrag } from '@/components/sheet-drag';
 import { ExpensePalette as C } from '@/constants/expense-palette';

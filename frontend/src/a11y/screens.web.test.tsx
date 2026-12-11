@@ -10,6 +10,7 @@ import HouseAvailabilityScreen, { GOOGLE_DESCONECTADO } from '@/app/availability
 import ChoresScreen from '@/app/chores';
 import DocumentsScreen from '@/app/documents';
 import NotificationsScreen from '@/app/notifications';
+import ProfileScreen from '@/app/profile';
 import RankingScreen from '@/app/ranking';
 import { BottomNav } from '@/components/bottom-nav';
 import { SwapModal } from '@/components/swap-modal';
@@ -22,6 +23,7 @@ import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { api } from '@/lib/api';
+import { setAppLanguage } from '@/lib/i18n';
 import { resetTutorial, setTabRect, startTour, TOUR_STEPS } from '@/lib/tutorial';
 import {
   aviso,
@@ -46,6 +48,7 @@ import {
   NOTAS_DE_SOBRA,
   NUEVA_NOTA,
   otroDia,
+  PERFIL_RESPUESTAS,
   PREFERENCIAS_TAREAS,
   RANKING,
   SALDAR,
@@ -99,6 +102,8 @@ jest.mock('@/lib/api', () => {
     getCurrentUser: () => api('GET', '/auth/me'),
   };
 });
+
+jest.mock('@/lib/session', () => ({ logout: jest.fn() }));
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -864,6 +869,51 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/notifications',
     respuestas: { '/notifications': AVISOS },
     esperar: 'Beto quiere cambiar una tarea',
+  },
+  {
+    nombre: 'Perfil',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    respuestas: PERFIL_RESPUESTAS,
+    esperar: 'Piso Centro',
+    despues: () => setAppLanguage('es'),
+  },
+  {
+    nombre: 'Perfil · selector de idioma',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    respuestas: PERFIL_RESPUESTAS,
+    esperar: 'Piso Centro',
+    despues: () => setAppLanguage('es'),
+    pasos: async () => {
+      await pulsar('Idioma');
+      await esperarDialogo();
+      await screen.findByText('English');
+      await screen.findByText('Euskara');
+      await screen.findByText('Valencià');
+      await screen.findByText('Polski');
+      await screen.findByText('Русский');
+      // WCAG 4.1.2: el idioma activo se anuncia como pulsado (aria-pressed)
+      expect(estadoDe(screen.getByRole('button', { name: 'Español' }))).toBe('true');
+      expect(estadoDe(screen.getByRole('button', { name: 'English' }))).toBe('false');
+    },
+  },
+  {
+    nombre: 'Perfil · cambiar idioma a inglés',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    respuestas: PERFIL_RESPUESTAS,
+    esperar: 'Piso Centro',
+    despues: () => setAppLanguage('es'),
+    pasos: async () => {
+      await pulsar('Idioma');
+      await esperarDialogo();
+      await pulsar('English');
+      await screen.findByText('PROFILE');
+      expect(jest.mocked(api)).toHaveBeenCalledWith('PATCH', '/users/me', {
+        preferred_language: 'en',
+      });
+    },
   },
   {
     nombre: 'Preferencias · guardar',

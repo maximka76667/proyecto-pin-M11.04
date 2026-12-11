@@ -5,15 +5,14 @@ import {
   Animated,
   Easing,
   LayoutAnimation,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Pressable, Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { HoverPressable } from '@/components/hover-pressable';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -30,6 +29,7 @@ import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, TextOnColor } from '@/constants/theme';
 import { GlassCircle } from '@/components/glass-circle';
 import { api, errorMessage } from '@/lib/api';
+import { localizedMissingParts, useAppLanguage } from '@/lib/i18n';
 import { useCachedQuery } from '@/lib/query-cache';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -114,16 +114,6 @@ type SwapRequest = {
 // que faltan) y lo de después
 type MessageParts = [before: string, highlight: string, after: string];
 
-// Lo que queda por hacer, con el número en cifras para leerlo de un vistazo
-function missingParts(total: number, missing: number): MessageParts {
-  // Nada asignado: lo que toca es repartir
-  if (total === 0) return ['Reparte las ', 'tareas', ' de la semana'];
-  // Todo hecho
-  if (missing === 0) return ['¡Semana ', 'completada', '!'];
-  if (missing === 1) return ['Queda ', '1', ' tarea más'];
-  return ['Quedan ', String(missing), ' tareas más'];
-}
-
 // Tareas en la caché (lib/query-cache.ts): Inicio las precarga para que al pulsar la pestaña ya
 // estén. Pedir antes las verificaciones pendientes hace que el servidor pase a otra persona las que
 // han caducado, así que se hace antes de leer las tareas (si falla, se sigue igual)
@@ -147,6 +137,7 @@ export async function loadTasks(): Promise<Task[]> {
 }
 
 export default function ChoresScreen() {
+  const language = useAppLanguage();
   const today = new Date();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
   const [selectedDay, setSelectedDay] = useState(() => dateKey(today));
@@ -587,7 +578,7 @@ export default function ChoresScreen() {
 
         <StatusCard
           percent={percent}
-          message={missingParts(totalCount, missing)}
+          message={localizedMissingParts(totalCount, missing, language)}
           loading={loading}
           onReassign={openPlan}
         />
@@ -1022,11 +1013,12 @@ function SwapPill({
   onReject?: () => void;
   disabled?: boolean;
 }) {
+  const language = useAppLanguage();
   const received = direction === 'received';
   const otherName = firstName(received ? request.from_user.full_name : request.to_user.full_name);
   const summary = received
-    ? `${request.from_user.full_name} te ofrece ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de tu ${request.to_assignment.task.title} (${formatSwapSlot(request.to_assignment)}).`
-    : `Ofreces ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment)}) a cambio de ${request.to_assignment.task.title} de ${request.to_user.full_name} (${formatSwapSlot(request.to_assignment)}).`;
+    ? `${request.from_user.full_name} te ofrece ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment, language)}) a cambio de tu ${request.to_assignment.task.title} (${formatSwapSlot(request.to_assignment, language)}).`
+    : `Ofreces ${request.from_assignment.task.title} (${formatSwapSlot(request.from_assignment, language)}) a cambio de ${request.to_assignment.task.title} de ${request.to_user.full_name} (${formatSwapSlot(request.to_assignment, language)}).`;
 
   const actions: PillAction[] = received
     ? [

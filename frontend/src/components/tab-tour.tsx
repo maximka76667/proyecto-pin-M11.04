@@ -1,7 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname } from 'expo-router';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+
+import { Pressable, Text } from '@/components/localized-ui';
 
 import { Overlay, Theme } from '@/constants/theme';
 import { finishTutorial, nextTourStep, TOUR_STEPS, useTutorial } from '@/lib/tutorial';

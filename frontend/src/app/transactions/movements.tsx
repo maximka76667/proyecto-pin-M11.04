@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +14,7 @@ import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-pa
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
+import { formatDayLongMonth, getAppLanguage, useAppLanguage } from '@/lib/i18n';
 import {
   ExpenseListEntry,
   expenseCategory,
@@ -46,7 +48,7 @@ function balanceFor(entry: ExpenseListEntry) {
 }
 
 function dateLabel(date: string) {
-  return new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  return formatDayLongMonth(new Date(date), getAppLanguage());
 }
 
 function dateKey(date: string) {
@@ -55,6 +57,7 @@ function dateKey(date: string) {
 }
 
 export default function Movements() {
+  useAppLanguage();
   const customIcons = useExpenseIcons();
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);

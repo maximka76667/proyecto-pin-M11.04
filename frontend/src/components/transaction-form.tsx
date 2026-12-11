@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   ChipGroup,
   ChoiceChip,
@@ -13,12 +13,14 @@ import {
   type IconOption,
 } from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { api, errorMessage, Member, TransactionCategory } from '@/lib/api';
 import { defaultExpenseIcon, type ExpenseIconName } from '@/lib/expense-icons';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 import { limitTransactionAmountInput } from '@/lib/transaction-amount';
 
 const MAX_TRANSACTION_AMOUNT = 10000;
@@ -86,6 +88,7 @@ export function TransactionForm({
   allowDebtorChange = true,
   presentation = 'screen',
 }: Props) {
+  const language = useAppLanguage();
   const [amount, setAmount] = useState(initialValues?.amount ?? '');
   const [concept, setConcept] = useState(initialValues?.concept ?? '');
   const initialCategory: TransactionCategory = initialValues?.category ?? 'supplies';
@@ -259,7 +262,7 @@ export function TransactionForm({
               <ChoiceChip
                 key={member.id}
                 role="checkbox"
-                label={`${member.id === USER_ID ? 'Yo' : member.full_name}${
+                label={`${member.id === USER_ID ? translateText('Yo', language) : member.full_name}${
                   selected && perPerson ? ` (${perPerson} €)` : ''
                 }`}
                 icon={

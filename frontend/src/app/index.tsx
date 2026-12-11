@@ -4,20 +4,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 import {
   Animated,
   Easing,
-  Modal,
   PanResponder,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { useSkeletonPulse } from '@/components/skeleton';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -52,6 +49,7 @@ import {
   type NotificationType,
 } from '@/lib/notifications';
 import { getCached, prefetch, setCached } from '@/lib/query-cache';
+import { intlLocaleFor, translateText, useAppLanguage } from '@/lib/i18n';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 
 const FONT = 'Aspekta';
@@ -336,6 +334,8 @@ function Home({
   userId: string;
   apartmentId: string;
 }) {
+  const language = useAppLanguage();
+  const locale = intlLocaleFor(language);
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
   // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
   const [cachedNotifications] = useState(() =>
@@ -646,7 +646,7 @@ function Home({
     }
   };
 
-  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase('es-ES') ?? '';
+  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase(locale) ?? '';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -669,7 +669,7 @@ function Home({
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Bienvenido/a  a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Bienvenido/a a tu JOM</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
@@ -912,7 +912,7 @@ function Home({
               const { theme, icon } = resolveNoteVisual(previewNote);
               const isAuthor = previewNote.created_by === userId;
               const initial =
-                previewNote.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+                previewNote.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
               return (
                 <Animated.View style={[styles.previewBackdrop, { opacity: previewAnim }]}>
                   <Pressable
@@ -1044,7 +1044,7 @@ function Home({
                     const { theme, icon } = resolveNoteVisual(note);
                     const isAuthor = note.created_by === userId;
                     const initial =
-                      note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+                      note.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
                     return (
                       <Pressable
                         key={note.id}
@@ -1166,6 +1166,7 @@ function Home({
 // Dos cabeceras de detrás y la notificación de delante entera: icono, título, «×», tres líneas
 // y los dos botones, con las mismas medidas que la pila de verdad
 function NotificationsLoadingSkeleton() {
+  const language = useAppLanguage();
   const pulse = useSkeletonPulse();
   const header = (
     <View style={styles.notificationHeader}>
@@ -1179,7 +1180,7 @@ function NotificationsLoadingSkeleton() {
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Cargando notificaciones"
+      accessibilityLabel={translateText('Cargando notificaciones', language)}
       aria-busy
       style={{ opacity: pulse }}>
       {[0, 1].map((i) => (
@@ -1219,11 +1220,12 @@ function NotificationsLoadingSkeleton() {
 
 // Tres notas solapadas como en la pila de verdad: texto, círculo del autor y su nombre
 function NotesLoadingSkeleton() {
+  const language = useAppLanguage();
   const pulse = useSkeletonPulse();
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Cargando notas"
+      accessibilityLabel={translateText('Cargando notas', language)}
       aria-busy
       style={[styles.notesFanStage, { opacity: pulse }]}>
       {[2, 1, 0].map((i) => (
@@ -1807,6 +1809,8 @@ function NotesHorizontalDeck({
   onPreviewFront: (note: ApartmentNote) => void;
   onSwipeLockChange: (locked: boolean) => void;
 }) {
+  const language = useAppLanguage();
+  const locale = intlLocaleFor(language);
   const [stageWidth, setStageWidth] = useState(340);
   // Único valor animado unificado: -1 (swipe derecha), 0 (reposo), +1 (swipe izquierda / 2ª tarjeta), +2 (3ª tarjeta)
   const [shiftProgress] = useState(() => new Animated.Value(0));
@@ -1996,7 +2000,7 @@ function NotesHorizontalDeck({
 
   const renderCardContent = (note: ApartmentNote) => {
     const { theme, icon } = resolveNoteVisual(note);
-    const initial = note.creator.full_name.trim().charAt(0).toLocaleUpperCase('es-ES') || 'J';
+    const initial = note.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
     return (
       <>
         <Text numberOfLines={4} style={styles.noteContent}>

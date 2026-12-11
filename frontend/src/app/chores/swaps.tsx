@@ -1,17 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
+import { formatDayShortMonth, useAppLanguage, type AppLanguage } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
@@ -37,12 +39,9 @@ type SwapRequest = {
 };
 
 // "8 dic · 09:30"
-function slot(assignment: SwapAssignment) {
+function slot(assignment: SwapAssignment, language: AppLanguage) {
   const [year, month, day] = assignment.due_date.slice(0, 10).split('-').map(Number);
-  const date = new Date(year, month - 1, day).toLocaleDateString('es-ES', {
-    month: 'short',
-    day: 'numeric',
-  });
+  const date = formatDayShortMonth(new Date(year, month - 1, day), language);
   return `${date}${assignment.due_time ? ` · ${assignment.due_time.slice(0, 5)}` : ''}`;
 }
 
@@ -62,6 +61,7 @@ function SwapCard({
   highlighted: boolean;
   actions?: CardAction[];
 }) {
+  const language = useAppLanguage();
   const received = request.to_user_id === USER_ID;
   const other = received ? request.from_user.full_name : request.to_user.full_name;
   // Lo mío y lo del otro, sea quien sea el que la pidió
@@ -90,7 +90,7 @@ function SwapCard({
           <Text style={styles.sideTask} numberOfLines={2}>
             {mine.task.title}
           </Text>
-          <Text style={styles.sideSlot}>{slot(mine)}</Text>
+          <Text style={styles.sideSlot}>{slot(mine, language)}</Text>
         </View>
         <MaterialCommunityIcons name="arrow-left-right" size={18} color={C.secondary} />
         <View style={styles.side}>
@@ -98,7 +98,7 @@ function SwapCard({
           <Text style={styles.sideTask} numberOfLines={2}>
             {theirs.task.title}
           </Text>
-          <Text style={styles.sideSlot}>{slot(theirs)}</Text>
+          <Text style={styles.sideSlot}>{slot(theirs, language)}</Text>
         </View>
       </View>
       {request.ignore_calendar && !done ? (

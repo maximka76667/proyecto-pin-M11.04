@@ -1,18 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputProps,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, type TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 import { Theme } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { extractInviteCode } from '@/lib/invite-code';

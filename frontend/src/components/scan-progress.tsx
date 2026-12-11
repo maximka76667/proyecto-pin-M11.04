@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Platform, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Theme as Jomis } from '@/constants/theme';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
@@ -23,6 +25,7 @@ const NAME_WIDTHS = ['62%', '78%', '50%', '70%', '58%'] as const;
 // Placeholder product rows (same shape as the rows of the review screen) while the ticket is
 // being read, with the real step on top. Use key={step} so the "slow" timer restarts per step
 export function ScanProgress({ step, imageUri }: { step: ScanStep; imageUri?: string | null }) {
+  const language = useAppLanguage();
   const [slow, setSlow] = useState(false);
   const opacity = usePulse();
 
@@ -34,7 +37,7 @@ export function ScanProgress({ step, imageUri }: { step: ScanStep; imageUri?: st
   return (
     <View
       accessibilityRole="progressbar"
-      accessibilityLabel={MESSAGES[step]}
+      accessibilityLabel={translateText(MESSAGES[step], language)}
       accessibilityLiveRegion="polite"
       style={styles.container}>
       {imageUri ? (

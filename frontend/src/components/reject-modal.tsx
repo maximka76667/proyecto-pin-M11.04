@@ -1,15 +1,7 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+
+import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';

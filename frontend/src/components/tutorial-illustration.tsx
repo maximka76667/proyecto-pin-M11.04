@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
-import { StyleSheet, Text, View, type TextProps } from 'react-native';
+import { StyleSheet, View, type TextProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Text } from '@/components/localized-ui';
 import { PersonColors, Theme, tone, type PersonColor } from '@/constants/theme';
+import { useAppLanguage, WEEKDAY_SHORT_BY_LANGUAGE } from '@/lib/i18n';
 
 // Ilustraciones de las pantallas de bienvenida del tutorial (UT1148). Las tres comparten la
 // estética del diseño JOMIS (tarjetas oscuras con borde gris, Aspekta, flechas a mano alzada e
@@ -169,6 +171,8 @@ function Label({ style, ...props }: TextProps) {
 // ---------- Pantalla 1: el diseño original ----------
 
 export function HomeIllustration({ width }: IllustrationProps) {
+  const language = useAppLanguage();
+  const weekdays = WEEKDAY_SHORT_BY_LANGUAGE[language];
   return (
     <ScaledCanvas width={width}>
       <View style={styles.frame} />
@@ -214,8 +218,8 @@ export function HomeIllustration({ width }: IllustrationProps) {
         <View style={styles.gap10}>
           <Label style={styles.size22}>Disponibilidad</Label>
           <View style={styles.row8}>
-            {DAY_COLORS.map(([day, color]) => (
-              <Avatar key={day} initial={day} color={color} size={40} />
+            {DAY_COLORS.map(([dayIndex, color]) => (
+              <Avatar key={dayIndex} initial={weekdays[dayIndex]} color={color} size={40} />
             ))}
           </View>
         </View>
@@ -225,11 +229,11 @@ export function HomeIllustration({ width }: IllustrationProps) {
 }
 
 // Disponibilidad de cada día, con el color de quien está libre
-const DAY_COLORS: [string, PersonColor][] = [
-  ['L', 'pink'],
-  ['M', 'yellow'],
-  ['J', 'orange'],
-  ['S', 'blue'],
+const DAY_COLORS: [number, PersonColor][] = [
+  [0, 'pink'],
+  [1, 'yellow'],
+  [3, 'orange'],
+  [5, 'blue'],
 ];
 
 function CardHead({ icon, date, tint }: { icon: Icon; date: string; tint?: PersonColor }) {
@@ -403,16 +407,16 @@ function PersonShare({
 
 // ---------- Pantalla 3: la semana, la lista de tareas y los turnos ----------
 
-const WEEK: { day: string; tasks: number }[] = [
-  { day: 'L', tasks: 1 },
-  { day: 'M', tasks: 0 },
-  { day: 'X', tasks: 2 },
-  { day: 'J', tasks: 0 },
-  { day: 'V', tasks: 1 },
-  { day: 'S', tasks: 2 },
-  { day: 'D', tasks: 0 },
+const WEEK: { dayIndex: number; tasks: number }[] = [
+  { dayIndex: 0, tasks: 1 },
+  { dayIndex: 1, tasks: 0 },
+  { dayIndex: 2, tasks: 2 },
+  { dayIndex: 3, tasks: 0 },
+  { dayIndex: 4, tasks: 1 },
+  { dayIndex: 5, tasks: 2 },
+  { dayIndex: 6, tasks: 0 },
 ];
-const TODAY = 'X';
+const TODAY_INDEX = 2;
 
 const CHORES: { title: string; who: string; color: PersonColor; done: boolean }[] = [
   { title: 'Sacar basura', who: 'M', color: 'pink', done: true },
@@ -421,6 +425,8 @@ const CHORES: { title: string; who: string; color: PersonColor; done: boolean }[
 ];
 
 export function ChoresIllustration({ width }: IllustrationProps) {
+  const language = useAppLanguage();
+  const weekdays = WEEKDAY_SHORT_BY_LANGUAGE[language];
   return (
     <ScaledCanvas width={width}>
       <Scribbles
@@ -436,9 +442,9 @@ export function ChoresIllustration({ width }: IllustrationProps) {
 
       <Card box={{ left: 40, top: 34, width: 762, height: 158 }}>
         <View style={styles.week}>
-          {WEEK.map(({ day, tasks }) => (
-            <View key={day} style={styles.weekDay}>
-              <Avatar initial={day} active={day === TODAY} size={58} />
+          {WEEK.map(({ dayIndex, tasks }) => (
+            <View key={dayIndex} style={styles.weekDay}>
+              <Avatar initial={weekdays[dayIndex]} active={dayIndex === TODAY_INDEX} size={58} />
               <View style={styles.taskDots}>
                 {Array.from({ length: tasks }, (_, dot) => (
                   <View key={dot} style={styles.taskDot} />
