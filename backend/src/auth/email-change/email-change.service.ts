@@ -292,6 +292,9 @@ export class EmailChangeService {
             email: revert.old_email,
             email_verified_at: new Date(),
             password_hash: unusablePassword,
+            // Quien cambió el correo pudo entrar con Google y vincular el suyo: sin esto seguiría
+            // entrando. El dueño lo vuelve a vincular al entrar con un Google de su correo
+            google_subject: null,
           },
         });
         // Los enlaces de cambios POSTERIORES a este (los que haya encadenado quien entró) dejan de

@@ -8,7 +8,7 @@ import {
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
 import { fechaEnCasa } from '../common/app-time-zone';
-import { puntosPorEntrega } from '../tasks/late-points';
+import { ENTREGA_ADELANTADA, entregaAdelantada, puntosPorEntrega } from '../tasks/late-points';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -63,6 +63,9 @@ export class PointsService {
     // anulada ya no se hace y no puede dar puntos
     if (assignment.task.status === TaskStatus.cancelled) {
       throw new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha');
+    }
+    if (entregaAdelantada(assignment.due_date)) {
+      throw new ConflictException(ENTREGA_ADELANTADA);
     }
     const otherMembers = await this.prisma.userApartment.count({
       where: { apartment_id: assignment.task.apartment_id, user_id: { not: userId } },

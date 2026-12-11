@@ -39,6 +39,8 @@ import {
   calcularMinimosPagos,
   Pago,
 } from './balance-calculator';
+import { casaPedidaOActual } from './casa-actual';
+import { fechaDeCursor } from './fecha-de-cursor';
 
 // Lo confirmado, sin los avisos de pago. Solo para la lista de movimientos: en las deudas un aviso
 // cuenta ya como pagado (calcularAllBalances)
@@ -305,7 +307,10 @@ export class TransactionsService {
     // no era del piso recibía 200 con una lista vacía
     if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
-    const filtro = this.userTransactionsFilter(apartmentId, userId);
+    const filtro = this.userTransactionsFilter(
+      await casaPedidaOActual(this.prisma, apartmentId, userId),
+      userId,
+    );
     const cursor = page ? leerCursorDeMovimientos(page.before) : null;
     const transactions = await this.prisma.transaction.findMany({
       where: cursor
@@ -887,9 +892,9 @@ function leerCursorDeMovimientos(valor: string | undefined) {
       i: string;
     };
     if (
-      /^[0-9a-f-]{36}$/i.test(cursor.i) &&
-      !Number.isNaN(Date.parse(cursor.d)) &&
-      !Number.isNaN(Date.parse(cursor.c))
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor.i) &&
+      fechaDeCursor(cursor.d) &&
+      fechaDeCursor(cursor.c)
     ) {
       return cursor;
     }

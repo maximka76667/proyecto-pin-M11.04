@@ -16,6 +16,7 @@ import { TransactionCategory } from '@prisma/client';
 import { CATEGORIAS_DE_GASTO } from '../categorias';
 import { IsRealDate } from '../../common/validators/real-date.validator';
 import { FECHA_NO_VALIDA, IsNotFutureDate } from './not-future-date.validator';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,6 +43,7 @@ export class UpdateExpenseDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @IsSingleLineText()
   concept?: string;
 
   @IsOptional()

@@ -23,6 +23,8 @@ import {
 import { MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
 import { centsToAmount, splitExpense } from './expense-split';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { casaPedidaOActual } from './casa-actual';
+import { fechaDeCursor } from './fecha-de-cursor';
 
 const CAMBIADO =
   'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar';
@@ -131,14 +133,15 @@ function leerCursor(valor: string | undefined): Cursor | null {
   if (!valor) return null;
   try {
     const cursor = JSON.parse(Buffer.from(valor, 'base64url').toString('utf8')) as Cursor;
-    const uuid = /^[0-9a-f-]{36}$/i;
+    // UUID de verdad (antes valían 36 guiones) y fechas que Postgres acepta: si no, daban 500
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (
       typeof cursor.d === 'string' &&
       typeof cursor.c === 'string' &&
       uuid.test(cursor.i) &&
       (cursor.r === undefined || uuid.test(cursor.r)) &&
-      !Number.isNaN(Date.parse(cursor.d)) &&
-      !Number.isNaN(Date.parse(cursor.c))
+      fechaDeCursor(cursor.d) &&
+      fechaDeCursor(cursor.c)
     ) {
       return cursor;
     }
@@ -236,7 +239,8 @@ export class ExpensesService {
     // no era del piso recibía 200 con una lista vacía
     if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
-    const visibles = this.visiblesPara(apartmentId, userId);
+    const casa = await casaPedidaOActual(this.prisma, apartmentId, userId);
+    const visibles = this.visiblesPara(casa, userId);
     if (!page) {
       const gastos = await this.prisma.expense.findMany({
         where: visibles,
@@ -306,7 +310,8 @@ export class ExpensesService {
   ): Promise<PaginaNumeradaDeGastos> {
     if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
-    const visibles = this.visiblesPara(apartmentId, userId);
+    const casa = await casaPedidaOActual(this.prisma, apartmentId, userId);
+    const visibles = this.visiblesPara(casa, userId);
     const dias: Prisma.DateTimeFilter = {};
     if (opciones.desde) dias.gte = new Date(`${opciones.desde}T00:00:00.000Z`);
     if (opciones.hasta) dias.lte = new Date(`${opciones.hasta}T00:00:00.000Z`);
@@ -407,7 +412,13 @@ export class ExpensesService {
         'Select at least one person other than the payer to share the expense',
       );
     }
-    if (dto.participant_ids) {
+    // Con otro importe o con otras personas, todos los que deban tienen que vivir aún en la casa:
+    // si no, el pagador podía subir un gasto viejo y cargarle una deuda a quien ya se fue, que no
+    // puede verla ni saldarla. Cambiar solo el concepto, la categoría o la fecha sí se deja
+    const cambiaElReparto =
+      dto.participant_ids !== undefined ||
+      totalCents !== Math.round(Number(expense.total_amount) * 100);
+    if (cambiaElReparto) {
       await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()]);
     }
 

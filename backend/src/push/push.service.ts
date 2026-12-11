@@ -8,6 +8,9 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 // Máximo de mensajes por petición que admite Expo
 const LOTE = 100;
 const ESPERA_MAXIMA_MS = 10_000;
+// Móviles por cuenta. Sin tope, una cuenta podía registrar miles de tokens inventados y cada aviso
+// suyo se convertía en miles de envíos a Expo. Se quedan los últimos registrados
+const MAXIMO_DE_MOVILES = 10;
 
 type MensajePush = {
   to: string;
@@ -32,11 +35,24 @@ export class PushService {
   // El móvil queda asociado a quien acaba de iniciar sesión en él. Si el token era de otra
   // cuenta (dos personas que comparten móvil), pasa a esta: la anterior ya cerró sesión allí
   async registrar(userId: string, token: string) {
+    // created_at hace de «último registro»: volver a iniciar sesión en un móvil lo pone el primero
     await this.prisma.pushToken.upsert({
       where: { token },
       create: { user_id: userId, token },
-      update: { user_id: userId },
+      update: { user_id: userId, created_at: new Date() },
     });
+
+    const sobrantes = await this.prisma.pushToken.findMany({
+      where: { user_id: userId },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      skip: MAXIMO_DE_MOVILES,
+      select: { id: true },
+    });
+    if (sobrantes.length > 0) {
+      await this.prisma.pushToken.deleteMany({
+        where: { id: { in: sobrantes.map((fila) => fila.id) } },
+      });
+    }
   }
 
   // Al cerrar sesión. Solo borra el token si es del usuario: nadie puede quitarle las

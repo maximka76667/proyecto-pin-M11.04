@@ -296,7 +296,9 @@ export class ScannerService {
         `tokens: prompt ${uso?.promptTokenCount ?? '?'}, ` +
         `thinking ${uso?.thoughtsTokenCount ?? 0}, output ${uso?.candidatesTokenCount ?? '?'})`,
     );
-    this.logger.debug(`Gemini raw response: ${(respuesta.text ?? '').slice(0, 2000)}`);
+    // Solo el tamaño: el texto es el ticket de alguien (qué compra, dónde, a veces su nombre o su
+    // tarjeta) y no debe acabar en los logs del servidor
+    this.logger.debug(`Gemini raw response: ${(respuesta.text ?? '').length} caracteres`);
     return respuesta.text;
   }
 }

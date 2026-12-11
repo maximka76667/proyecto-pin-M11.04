@@ -7,9 +7,11 @@ import {
   Post,
   UploadedFile,
   UseFilters,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { UsersService } from './users.service';
 import { ImagenDemasiadoGrandeFilter, PESO_MAXIMO_AVATAR } from './avatar-image';
@@ -35,6 +37,8 @@ export class UsersController {
   @Post('me/avatar')
   // Con el límite, multer corta la subida en 5 MB en vez de cargar el archivo entero en
   // memoria; el filtro convierte su 413 en el 400 que pide la PA-1016.06
+  // El guard da el 401 antes de que FileInterceptor lea la imagen en memoria
+  @UseGuards(AuthenticatedGuard)
   @UseFilters(ImagenDemasiadoGrandeFilter)
   @UseInterceptors(
     FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_AVATAR, files: 1 } }),

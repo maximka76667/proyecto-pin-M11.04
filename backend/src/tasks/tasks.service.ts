@@ -426,6 +426,19 @@ export class TasksService {
     await asegurarMiembro(this.prisma, task.apartment_id, userId);
     // PA-1010.01: una tarea con un intercambio pendiente no se puede borrar.
     await this.assertNoPendingSwapForAssignments(await this.assignmentIdsOfTask(id));
+    // Tampoco con un turno esperando verificación: se perdía la entrega (y sus puntos) de quien ya
+    // la hizo, y el verificador veía desaparecer el aviso sin más. Primero se verifica o rechaza
+    if (typeof this.prisma.taskAssignment.findFirst === 'function') {
+      const enVerificacion = await this.prisma.taskAssignment.findFirst({
+        where: { task_id: id, status: AssignmentStatus.waiting_verification },
+        select: { id: true },
+      });
+      if (enVerificacion) {
+        throw new ConflictException(
+          'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla',
+        );
+      }
+    }
 
     try {
       const [, tareaBorrada] = await this.prisma.$transaction([
@@ -758,6 +771,13 @@ export class TasksService {
     }
     if (category === null) {
       throw new BadRequestException('La categoría es obligatoria');
+    }
+    // Con null llegaban hasta Prisma y daban un 500: la duración y los puntos no se pueden borrar
+    if (duration_minutes === null) {
+      throw new BadRequestException('La duración es obligatoria');
+    }
+    if (points === null) {
+      throw new BadRequestException('Los puntos son obligatorios');
     }
 
     const data: Prisma.TaskUpdateInput = {};

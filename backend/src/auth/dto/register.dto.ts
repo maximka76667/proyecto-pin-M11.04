@@ -21,6 +21,7 @@ import {
   PASSWORD_PATTERN,
   SAFE_EMAIL_PATTERN,
 } from '../password/password-policy';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class RegisterDto {
   @IsEmail({}, { message: PASSWORD_MESSAGES.invalidEmail })
@@ -32,6 +33,7 @@ export class RegisterDto {
   // El mismo límite que al editar el perfil (H31): antes se podía entrar con 100 y no guardar
   // después el nombre sin recortarlo
   @MaxLength(50, { message: NOMBRE_LARGO })
+  @IsSingleLineText()
   full_name!: string;
 
   // La misma regla que la app y que el cambio de contraseña de la UT1015:
@@ -55,6 +57,7 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   @MaxLength(300)
+  @IsSingleLineText()
   household_address?: string;
 
   @IsOptional()

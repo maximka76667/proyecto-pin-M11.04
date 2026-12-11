@@ -42,7 +42,9 @@ export function splitExpense(
     const cents = baseCents + (position < remainder ? 1 : 0);
     if (id === payerId) {
       payerCents += cents;
-    } else {
+    } else if (cents > 0) {
+      // Con unos pocos céntimos entre muchos, a alguien le tocan 0: no se le crea una deuda (ni
+      // un «Aviso de cobro») de 0,00 €
       debts.set(id, cents);
     }
   });

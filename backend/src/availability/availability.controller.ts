@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, Put, Query, Post, Delete, Res, Headers, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
+import { enUnaLinea } from '../common/validators/single-line-text.validator';
 import { AvailabilityService } from './availability.service';
 import { CompleteGoogleDto } from './dto/complete-google.dto';
 import { ReplaceAvailabilityDto } from './dto/replace-availability.dto';
@@ -58,7 +59,9 @@ export class AvailabilityController {
             callback.searchParams.set('calendar_code', calendarCode);
             response.redirect(callback.toString());
         } catch (error) {
-            this.logger.warn(`Google Calendar authorization failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+            // El texto puede venir de la URL (?error=…): sin saltos de línea ni caracteres de control, para que nadie añada líneas falsas al log
+            const motivo = error instanceof Error ? error.message : 'unknown error';
+            this.logger.warn(`Google Calendar authorization failed: ${enUnaLinea(String(motivo)).slice(0, 200)}`);
             response.redirect(this.googleCallbackUrl(callbackUri, '0'));
         }
     }

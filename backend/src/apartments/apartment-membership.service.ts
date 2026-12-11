@@ -3,12 +3,14 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { asegurarMiembro } from '../common/membership';
+import { DocumentsStorageService } from '../documents/documents-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { todayKey } from '../tasks/planner/calendar-time';
 import { TransactionsService } from '../transactions/transactions.service';
@@ -32,6 +34,10 @@ const TURNOS_SIN_HACER: AssignmentStatus[] = [
 
 @Injectable()
 export class ApartmentMembershipService {
+  private readonly logger = new Logger(ApartmentMembershipService.name);
+  // Como en ApartmentsService: sin estado, se crea aquí para no tener que darlo en cada módulo
+  private readonly documentsStorage = new DocumentsStorageService();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly transactions: TransactionsService,
@@ -214,8 +220,16 @@ export class ApartmentMembershipService {
 
   // La última persona sale de la casa: se borra entera. Lo que el esquema no borra en cascada
   // (gastos, tickets, tareas y sus turnos) va antes, en este orden; al borrar los turnos caen sus
-  // avisos e intercambios, y al borrar la casa, los miembros, puntos, notas y documentos
+  // avisos e intercambios, y al borrar la casa, los miembros, puntos, notas y documentos. Los
+  // archivos de los documentos están en Storage y no caen con la fila: se apuntan antes y se
+  // borran después, como en ApartmentsService.remove (antes se quedaban allí huérfanos)
   private async eliminarCasa(apartmentId: string) {
+    const documentos = this.prisma.apartmentDocument
+      ? await this.prisma.apartmentDocument.findMany({
+          where: { apartment_id: apartmentId, storage_path: { not: null } },
+          select: { storage_path: true },
+        })
+      : [];
     await this.prisma.$transaction(async (tx) => {
       await tx.transaction.deleteMany({ where: { apartment_id: apartmentId } });
       await tx.expense.deleteMany({ where: { apartment_id: apartmentId } });
@@ -224,6 +238,17 @@ export class ApartmentMembershipService {
       await tx.task.deleteMany({ where: { apartment_id: apartmentId } });
       await tx.apartment.delete({ where: { id: apartmentId } });
     });
+
+    const rutas = documentos.flatMap((d) => (d.storage_path ? [d.storage_path] : []));
+    const resultados = await Promise.allSettled(
+      rutas.map((ruta) => this.documentsStorage.remove(ruta)),
+    );
+    const fallidos = resultados.filter((r) => r.status === 'rejected').length;
+    if (fallidos > 0) {
+      this.logger.warn(
+        `Casa borrada al salir: ${fallidos} de ${rutas.length} archivos no se han podido borrar de Storage`,
+      );
+    }
   }
 
   // PA-1017.05: el administrador da su rol a otro miembro y pasa a ser un miembro más

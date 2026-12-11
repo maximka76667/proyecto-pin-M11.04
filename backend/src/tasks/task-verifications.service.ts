@@ -9,7 +9,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { monthKey } from '../points/points.service';
 import { fechaEnCasa } from '../common/app-time-zone';
-import { puntosPorEntrega } from './late-points';
+import { ENTREGA_ADELANTADA, entregaAdelantada, puntosPorEntrega } from './late-points';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   VERIFICACION_CONFIRMADA,
@@ -71,6 +71,9 @@ export class TaskVerificationsService {
     // Una tarea anulada ya no se hace: aunque su asignación siga pendiente, no se puede enviar
     if (assignment.task.status === TaskStatus.cancelled) {
       throw new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha');
+    }
+    if (entregaAdelantada(assignment.due_date)) {
+      throw new ConflictException(ENTREGA_ADELANTADA);
     }
 
     // Igual que al completar con puntos: una tarea con un intercambio pendiente queda bloqueada

@@ -18,9 +18,34 @@ import { AuthService } from './auth.service';
 import { ExchangeDto } from './dto/exchange.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Origen de una URL para la CSP: «https://web» o, para la app nativa, su esquema («jomis:»)
+function cspSource(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return /^https?:$/.test(parsed.protocol) ? parsed.origin : parsed.protocol;
+  } catch {
+    return null;
+  }
+}
+
+// El formulario lleva el token y la vuelta a la app tal cual llegaron en el enlace (escapados);
+// el POST vuelve a comprobar que la vuelta es la permitida antes de redirigir
+function verifyForm(token: string, redirectUri: string | undefined) {
+  // Relativa a la página (/auth/verify-email): vale aunque el backend esté bajo un prefijo
+  return `<form method="post" action="verify-email" style="margin:24px 0 0">
+<input type="hidden" name="token" value="${escapeHtml(token)}">
+${redirectUri ? `<input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}">` : ''}
+<button type="submit" style="width:100%;min-height:48px;padding:12px 24px;border:1px solid #C1D636;border-radius:999px;background:#E7FE54;color:#000000;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer">Confirmar mi correo</button>
+</form>`;
+}
 
 @Controller('auth')
 export class AuthController {
@@ -35,12 +60,45 @@ export class AuthController {
     return this.auth.register(dto);
   }
 
+  // Abrir el enlace del correo NO verifica nada: enseña un botón. Los escáneres de correo abren
+  // los enlaces solos, y como cada enlace lleva la contraseña de quien se registró (decisión del
+  // 2026-12-08), un escáner podía dejar la cuenta de otra persona con la contraseña de un intruso
+  // que registró su correo. Igual que «No he sido yo» (email-change.controller.ts)
   @Get('verify-email')
-  async verifyEmail(
-    @Query('token') token: string,
-    @Query('redirect_uri') redirectUri: string | undefined,
+  verifyEmailPage(
+    @Query('token') token: unknown,
+    @Query('redirect_uri') redirectUri: unknown,
     @Res() response: Response,
   ) {
+    const page =
+      typeof token === 'string' && token
+        ? verificationPage(
+            'Confirma tu correo',
+            'Pulsa el botón para terminar de crear tu cuenta de JOMIS.',
+            verifyForm(token, typeof redirectUri === 'string' ? redirectUri : undefined),
+          )
+        : verificationPage(
+            'Este enlace no es válido o ha caducado',
+            'Para recibir otro, vuelve a registrarte en JOMIS con el mismo correo.',
+          );
+    // La CSP general solo deja enviar formularios a esta misma web, y Chrome aplica form-action
+    // también a la redirección que sigue al POST: aquí se añade la vuelta permitida a la app
+    const appTarget = cspSource(this.auth.emailVerificationRedirectUri());
+    if (appTarget) {
+      response.setHeader(
+        'Content-Security-Policy',
+        `default-src 'none';style-src 'unsafe-inline';form-action 'self' ${appTarget};frame-ancestors 'none';base-uri 'none'`,
+      );
+    }
+    response.status(200).type('html').send(page);
+  }
+
+  // El botón de la página de arriba: aquí sí se verifica
+  @Post('verify-email')
+  @HttpCode(200)
+  async verifyEmail(@Body() dto: VerifyEmailDto, @Res() response: Response) {
+    const token = dto.token;
+    const redirectUri = dto.redirect_uri;
     const result = token ? await this.auth.verifyEmail(token) : 'invalid';
     // Un enlace ya usado y sin caducar también vuelve a la app con un código nuevo (B9): así el
     // clic de la persona funciona aunque un escáner de correo lo haya abierto antes
@@ -50,7 +108,9 @@ export class AuthController {
     ) {
       // Ni la sesión ni los datos del hogar van en la URL: la app canjea `code` con el verifier
       // que guardó al registrarse (POST /auth/exchange). Sin código, solo avisa de que inicie sesión
+      // 303: tras el POST del botón, el navegador abre la app con un GET
       return response.redirect(
+        303,
         `${redirectUri}?${result.code ? `code=${encodeURIComponent(result.code)}&` : ''}verified=1`,
       );
     }

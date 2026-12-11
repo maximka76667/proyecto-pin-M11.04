@@ -1,5 +1,6 @@
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, MaxLength } from 'class-validator';
 import { TaskCategory, TaskFrequency } from '@prisma/client';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +14,7 @@ export class CreateTaskDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @IsSingleLineText()
   title: string;
 
   @IsOptional()

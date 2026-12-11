@@ -158,14 +158,23 @@ export class PasswordService {
   //   - un cambio de correo pendiente. Sin esto, confirmaría el enlace después y se quedaría la
   //     cuenta, porque la recuperación pasaría a su correo;
   //   - los tokens push, para que su móvil deje de recibir los avisos. Los dispositivos del dueño
-  //     vuelven a registrar el suyo al entrar de nuevo
+  //     vuelven a registrar el suyo al entrar de nuevo;
+  //   - la cuenta de Google vinculada: si la vinculó quien entró (cambiando antes el correo al
+  //     suyo), seguiría entrando con Google. El dueño la vuelve a vincular solo al entrar con un
+  //     Google de su mismo correo (loginWithGoogle la enlaza por correo verificado);
+  //   - los enlaces de verificación pendientes, que llevan la contraseña de quien se registró
   private revokeAccess(userId: string, passwordHash: string) {
+    const verificationLinks = this.prisma.emailVerificationToken;
     return [
-      this.prisma.user.update({ where: { id: userId }, data: { password_hash: passwordHash } }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { password_hash: passwordHash, google_subject: null },
+      }),
       this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
       this.prisma.passwordResetCode.deleteMany({ where: { user_id: userId } }),
       this.prisma.emailChangeToken.deleteMany({ where: { user_id: userId } }),
       this.prisma.pushToken.deleteMany({ where: { user_id: userId } }),
+      ...(verificationLinks ? [verificationLinks.deleteMany({ where: { user_id: userId } })] : []),
     ];
   }
 

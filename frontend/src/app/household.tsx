@@ -22,6 +22,7 @@ import {
   normalizeHouseholdName,
 } from '@/lib/household-name';
 import { extractInviteCode } from '@/lib/invite-code';
+import { takeLeftHousehold } from '@/lib/left-household';
 import { setCached } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
 
@@ -39,9 +40,9 @@ export default function Household() {
     mode?: string;
     inviteCode?: string;
     householdSetupFailed?: string;
-    // Nombre de la casa que se acaba de abandonar (UT1017), para el aviso de arriba
-    left?: string;
   }>();
+  // Nombre de la casa que se acaba de abandonar (UT1017), para el aviso de arriba
+  const [leftName] = useState(takeLeftHousehold);
   const [mode, setMode] = useState<Mode>(params.mode === 'join' ? 'join' : 'create');
 
   const [householdName, setHouseholdName] = useState('');
@@ -151,9 +152,9 @@ export default function Household() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {params.left ? (
+        {leftName ? (
           <View style={styles.notice} accessibilityLiveRegion="polite">
-            <Text style={styles.noticeText}>Has abandonado {params.left}</Text>
+            <Text style={styles.noticeText}>Has abandonado {leftName}</Text>
           </View>
         ) : removedFrom ? (
           <View style={[styles.notice, styles.removedNotice]} accessibilityLiveRegion="polite">

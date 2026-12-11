@@ -37,6 +37,12 @@ export function configureApp(app: INestApplication) {
       },
     }),
   );
+  // Las respuestas llevan sesiones, correos, deudas y nombres: ningún navegador ni proxy
+  // intermedio debe guardarlas (en un ordenador compartido se verían con «Atrás» o en la caché)
+  app.use((_request: unknown, response: { setHeader(name: string, value: string): void }, next: () => void) => {
+    response.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.enableCors({ origin: allowedOrigins() });
   app.useGlobalPipes(
     new ValidationPipe({

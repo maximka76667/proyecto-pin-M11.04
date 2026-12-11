@@ -118,6 +118,9 @@ export default function Documents() {
     // En la web el navegador bloquea las pestañas que se abren tras una petición asíncrona:
     // se abre una en blanco ya, dentro del toque, y se rellena cuando llega el enlace
     const tab = Platform.OS === 'web' ? window.open('', '_blank') : null;
+    // Con 'noopener' window.open devuelve null y no se podría rellenar: se corta a mano, para que
+    // la página del documento (de fuera de JOMIS) no pueda tocar esta pestaña con window.opener
+    if (tab) tab.opener = null;
     try {
       const access: DocumentAccess = await api('GET', `/documents/${doc.id}/access`);
       if (Platform.OS === 'web') {

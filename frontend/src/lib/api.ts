@@ -9,6 +9,7 @@ import {
   readStoredTokenSync,
   saveStoredToken,
 } from '@/lib/auth-storage';
+import { clearIconStores } from '@/lib/icon-store';
 import {
   clearCache,
   fetchQuery,
@@ -123,6 +124,9 @@ export function setAuthToken(token: string | null) {
   // Otra sesión (cerrar sesión, caducar o entrar con otra cuenta): fuera los datos guardados de la
   // anterior (lib/query-cache.ts)
   if (token !== authToken) clearCache();
+  // Los iconos elegidos (lib/icon-store.ts) son de la cuenta que sale: al cerrar sesión, caducar o
+  // entrar con otra. Al entrar desde cero no hay nada de otra cuenta que borrar
+  if (authToken !== null && token !== authToken) clearIconStores();
   authToken = token;
   if (token) sessionExpiring = false;
   void (token ? saveStoredToken(token) : clearStoredToken());
@@ -275,6 +279,14 @@ export async function api(
   return result;
 }
 
+// Las subidas también cierran la sesión si el token que llevaban la sigue siendo y el backend lo
+// rechaza: antes solo lo hacía api() y una subida con la sesión caducada se quedaba en un error suelto
+function expireOn401(sentToken: string | null) {
+  return (response: Response) => {
+    if (response.status === 401 && sentToken && sentToken === authToken) handleSessionExpired();
+  };
+}
+
 // Uploads a file as multipart/form-data in the given field.
 // No Content-Type header: fetch sets it with the multipart boundary
 export async function apiUpload(
@@ -286,12 +298,14 @@ export async function apiUpload(
   const form = new FormData();
   const part = await getUploadBlob(upload);
   form.append(field, part, upload.name);
+  const sentToken = authToken;
   const headers: Record<string, string> = {};
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
     `${API_URL}${path}`,
     { method: 'POST', headers, body: form },
     timeoutMs,
+    expireOn401(sentToken),
   );
   markAllStale();
   return result;
@@ -314,12 +328,14 @@ export async function apiMultipart(
     const part = await getUploadBlob(upload.file);
     form.append(upload.field, part, upload.file.name);
   }
+  const sentToken = authToken;
   const headers: Record<string, string> = {};
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
     `${API_URL}${path}`,
     { method, headers, body: form },
     timeoutMs,
+    expireOn401(sentToken),
   );
   markAllStale();
   return result;

@@ -5,12 +5,14 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import {
   NOMBRE_DE_CASA,
   NOMBRE_DE_CASA_MENSAJE,
   normalizarNombreDeCasa,
 } from './apartment-name';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class CreateApartmentDto {
   @Transform(normalizarNombreDeCasa)
@@ -21,6 +23,8 @@ export class CreateApartmentDto {
 
   @IsString()
   @IsNotEmpty()
+  @IsSingleLineText()
+  @MaxLength(300)
   address: string;
 
   @IsOptional()

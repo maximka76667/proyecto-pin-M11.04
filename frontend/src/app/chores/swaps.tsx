@@ -162,7 +162,9 @@ function Section({
 // Intercambios: las solicitudes pendientes (también están en Tareas) y el historial de los
 // cambios hechos. Se llega desde el botón de Tareas, Inicio y los avisos (swapId la resalta)
 export default function SwapsInboxScreen() {
-  const { noticeText, swapId } = useLocalSearchParams<{ noticeText?: string; swapId?: string }>();
+  // Sin texto de aviso por la URL: lo que viniera en ella se enseñaba tal cual dentro de la app
+  // (un enlace podía poner cualquier mensaje). Ninguna pantalla lo usaba
+  const { swapId } = useLocalSearchParams<{ swapId?: string }>();
   const [requests, setRequests] = useState<SwapRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -342,13 +344,10 @@ export default function SwapsInboxScreen() {
         <BottomNavSpacer overlap={54} />
       </ScrollView>
       <Toast
-        visible={toast.visible || Boolean(noticeText)}
-        tone={toast.visible ? toast.tone : 'success'}
-        onDismiss={() => {
-          toast.hide();
-          if (noticeText) router.setParams({ noticeText: undefined });
-        }}>
-        {toast.visible ? toast.text : (noticeText ?? '')}
+        visible={toast.visible}
+        tone={toast.tone}
+        onDismiss={toast.hide}>
+        {toast.text}
       </Toast>
     </SafeAreaView>
   );
