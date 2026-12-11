@@ -10,10 +10,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CountPill } from '@/components/count-pill';
 import { Toast, useToast } from '@/components/toast';
 import { HoverPressable } from '@/components/hover-pressable';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -29,8 +31,8 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, TextOnColor } from '@/constants/theme';
 import { GlassCircle } from '@/components/glass-circle';
-import { api, errorMessage } from '@/lib/api';
-import { useCachedQuery } from '@/lib/query-cache';
+import { api, errorMessage, type Member } from '@/lib/api';
+import { getCached, useCachedQuery } from '@/lib/query-cache';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 
@@ -124,6 +126,14 @@ function missingParts(total: number, missing: number): MessageParts {
   return ['Quedan ', String(missing), ' tareas más'];
 }
 
+// Si la persona ya no está en la casa, según los miembros que Perfil guarda en la caché (Inicio
+// los precarga). Sin datos se da por miembro, que es lo normal
+function hasLeftHouse(userId: string) {
+  const members = getCached<{ members: Member[] }>(`profile:${APARTMENT_ID}`)?.members;
+  if (!members?.length) return false;
+  return !members.some((member) => member.id === userId);
+}
+
 // Tareas en la caché (lib/query-cache.ts): Inicio las precarga para que al pulsar la pestaña ya
 // estén. Pedir antes las verificaciones pendientes hace que el servidor pase a otra persona las que
 // han caducado, así que se hace antes de leer las tareas (si falla, se sigue igual)
@@ -161,7 +171,14 @@ export default function ChoresScreen() {
   const toast = useToast();
   // Al volver de aplicar el reparto de la semana: cuántas tareas se han asignado
   // Desde un aviso de una tarea (taskId) se abre su hoja
-  const { planned, taskId } = useLocalSearchParams<{ planned?: string; taskId?: string }>();
+  // Desde el aviso «Tarea atrasada» (H32) llega overdueTask con la tarea: se abre el día de mi
+  // turno atrasado más antiguo de esa tarea (ver más abajo)
+  const { planned, taskId, overdueTask } = useLocalSearchParams<{
+    planned?: string;
+    taskId?: string;
+    overdueTask?: string;
+  }>();
+  const [openedOverdueTask, setOpenedOverdueTask] = useState<string | undefined>(undefined);
   const plannedText = planned
     ? `Reparto aplicado: ${planned} ${planned === '1' ? 'tarea asignada' : 'tareas asignadas'}.`
     : '';
@@ -225,6 +242,38 @@ export default function ChoresScreen() {
   const missing = totalCount - doneCount;
   const percent = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const dayRows = rows.filter(({ assignment }) => dateKey(assignment.due_date) === selectedDay);
+  // H32: mis turnos del día elegido que ya pasó y siguen sin hacer. Salen en su día, en
+  // «Atrasadas», no en todos los días. El servidor los marca como «overdue» cada 15 min; aquí se
+  // mira la fecha para no esperar a que pase
+  const todayKey = dateKey(today);
+  const overdueRows = dayRows.filter(
+    ({ assignment }) =>
+      assignment.user_id === USER_ID &&
+      !DONE.includes(assignment.status) &&
+      dateKey(assignment.due_date) < todayKey,
+  );
+  const overdueIds = new Set(overdueRows.map(({ assignment }) => assignment.id));
+
+  // Aviso «Tarea atrasada»: cuando ya están las tareas, se abre el día (y su semana) de mi turno
+  // atrasado más antiguo de esa tarea. Se ajusta al pintar (no en un efecto) y una vez por aviso
+  const overdueTaskDay = rows
+    .filter(
+      ({ task, assignment }) =>
+        task.id === overdueTask &&
+        assignment.user_id === USER_ID &&
+        !DONE.includes(assignment.status) &&
+        dateKey(assignment.due_date) < todayKey,
+    )
+    .map(({ assignment }) => dateKey(assignment.due_date))
+    .sort()[0];
+  if (overdueTask !== openedOverdueTask && (!overdueTask || overdueTaskDay)) {
+    setOpenedOverdueTask(overdueTask);
+    if (overdueTaskDay) {
+      const [year, month, date] = overdueTaskDay.split('-').map(Number);
+      setSelectedDay(overdueTaskDay);
+      setWeekStart(startOfWeek(new Date(year, month - 1, date)));
+    }
+  }
 
   // Reasignar abre el reparto de la semana que se está viendo (si ya pasó, Reparto empieza en
   // la actual). Solo cambia al cambiar de semana: si cambiara en cada pintado, el botón
@@ -293,13 +342,18 @@ export default function ChoresScreen() {
     setBusy(true);
     setRejectError('');
     try {
-      await api(
+      const result = (await api(
         'POST',
         `/tasks/assignments/${encodeURIComponent(rejecting.assignment.id)}/reject`,
         { reason },
-      );
+      )) as { status?: string } | null;
       setRejecting(null);
-      toast.show('Tarea rechazada. Le hemos enviado tu motivo.');
+      // Si quien la hizo ya no vive en la casa, el backend quita el turno en vez de devolvérselo
+      toast.show(
+        result?.status === 'removed'
+          ? 'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.'
+          : 'Tarea rechazada. Le hemos enviado tu motivo.',
+      );
       await reloadTasks();
     } catch (e) {
       setRejectError(errorMessage(e));
@@ -351,7 +405,11 @@ export default function ChoresScreen() {
   const toDo = withKind
     .filter(
       ({ row, kind }) =>
-        kind === 'toVerify' || (kind === 'mine' && !sentSwapAssignmentIds.has(row.assignment.id)),
+        kind === 'toVerify' ||
+        (kind === 'mine' &&
+          !sentSwapAssignmentIds.has(row.assignment.id) &&
+          // Las atrasadas ya salen arriba, en su sección
+          !overdueIds.has(row.assignment.id)),
     )
     // Lo que me piden verificar, primero
     .sort((a, b) => Number(b.kind === 'toVerify') - Number(a.kind === 'toVerify'))
@@ -394,25 +452,34 @@ export default function ChoresScreen() {
     // Lo mismo que los gestos, con botones: verificar sin deslizar (RNF-02, hallazgo 18;
     // WCAG 2.5.1). Deslizar sigue funcionando igual
     const actions: PillAction[] | undefined =
-      kind === 'toVerify'
+      kind === 'mine'
         ? [
-            { label: 'Confirmar', onPress: () => void approve(row) },
-            {
-              label: 'Rechazar',
-              secondary: true,
-              onPress: () => {
-                setRejectError('');
-                setRejecting(row);
-              },
-            },
+            // Lo mismo que deslizar, con botones (H4, WCAG 2.5.1)
+            { label: 'Marcar como hecha', onPress: () => void markDone(row) },
+            ...(sentSwapAssignmentIds.has(row.assignment.id)
+              ? []
+              : [{ label: 'Pedir cambio', secondary: true, onPress: () => setSwapTarget(row) }]),
           ]
-        : undefined;
+        : kind === 'toVerify'
+          ? [
+              { label: 'Confirmar', onPress: () => void approve(row) },
+              {
+                label: 'Rechazar',
+                secondary: true,
+                onPress: () => {
+                  setRejectError('');
+                  setRejecting(row);
+                },
+              },
+            ]
+          : undefined;
     const pill = (
       <TaskPill
         assignment={row.assignment}
         task={row.task}
         names={names}
         dueToday={dateKey(row.assignment.due_date) === dateKey(today)}
+        late={overdueIds.has(row.assignment.id)}
         expanded={openId === row.assignment.id}
         onToggle={() => toggleExpanded(row.assignment.id)}
         actions={actions}
@@ -420,7 +487,14 @@ export default function ChoresScreen() {
       />
     );
     if (kind === 'mine') {
-      const points = typeof row.task.points === 'number' ? ` · +${row.task.points} pts` : '';
+      // Entregada tarde da la mitad (H32, backend/src/tasks/late-points.ts)
+      const earned =
+        typeof row.task.points === 'number'
+          ? overdueIds.has(row.assignment.id)
+            ? Math.floor(row.task.points / 2)
+            : row.task.points
+          : null;
+      const points = earned !== null ? ` (+${earned} pts)` : '';
       return (
         <SwipeRow
           key={row.assignment.id}
@@ -501,6 +575,15 @@ export default function ChoresScreen() {
         <View style={styles.list}>
           {loading ? <TasksSkeleton /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          {overdueRows.length > 0 ? (
+            <TaskSection
+              title="Atrasadas"
+              count={overdueRows.length}
+              tone="danger"
+              note="Entregarla ahora da la mitad de puntos">
+              {overdueRows.map((row) => renderRow(row))}
+            </TaskSection>
+          ) : null}
           {toDo.length > 0 ? (
             <TaskSection title="Te toca a ti" count={toDo.length}>
               {toDo.map((row, index) => renderRow(row, index === 0))}
@@ -558,6 +641,8 @@ export default function ChoresScreen() {
                     request={request}
                     expanded={openId === `swap-${request.id}`}
                     onToggle={() => toggleExpanded(`swap-${request.id}`)}
+                    onCancel={() => void respondSwap(request, 'cancel')}
+                    disabled={busy}
                   />
                 </SwipeRow>
               ))}
@@ -597,7 +682,7 @@ export default function ChoresScreen() {
           <ConfigCard
             number="01"
             title="Tareas"
-            description={'Consulta y edita\nlas tareas del hogar'}
+            description={'Consulta y edita\nlas tareas de casa'}
             onPress={() => router.push('/chores/tasks' as Href)}
           />
           <ConfigCard
@@ -625,7 +710,12 @@ export default function ChoresScreen() {
         key={`reject-${rejecting?.assignment.id ?? 'closed'}`}
         visible={rejecting !== null}
         title={rejecting?.task.title ?? ''}
-        owner={rejecting ? firstName(rejecting.assignment.user.full_name) : ''}
+        // Vacío si ya no vive en la casa: no recibirá el motivo y el modal no lo promete (H23)
+        owner={
+          rejecting && !hasLeftHouse(rejecting.assignment.user_id)
+            ? firstName(rejecting.assignment.user.full_name)
+            : ''
+        }
         loading={busy}
         error={rejectError}
         onCancel={() => {
@@ -684,25 +774,36 @@ function TaskSection({
   children,
   collapsed,
   onToggle,
+  tone,
+  note,
 }: {
   title: string;
   count: number;
   children: ReactNode;
   collapsed?: boolean;
   onToggle?: () => void;
+  // «danger»: el título en rojo (las atrasadas, H32)
+  tone?: 'danger';
+  // Una línea bajo el título
+  note?: string;
 }) {
-  const label = `${title} · ${count}`;
+  // El lector de pantalla lee el título y el número juntos; en pantalla el número va en la pastilla
+  const label = `${title}, ${count}`;
   return (
     <View style={styles.group}>
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
+          aria-label={label}
           // aria-expanded y no accessibilityState: en la web react-native-web ya no lee
           // accessibilityState y el lector no sabría si la sección está abierta (RNF-02, hallazgo 14)
           aria-expanded={!collapsed}
           onPress={onToggle}
           style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{label}</Text>
+          <View style={styles.groupTitle}>
+            <Text style={styles.groupLabel}>{title}</Text>
+            <CountPill count={count} />
+          </View>
           <MaterialCommunityIcons
             name={collapsed ? 'chevron-down' : 'chevron-up'}
             size={18}
@@ -711,9 +812,15 @@ function TaskSection({
         </Pressable>
       ) : (
         <View style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{label}</Text>
+          <View accessible accessibilityRole="header" aria-label={label} style={styles.groupTitle}>
+            <Text style={[styles.groupLabel, tone === 'danger' && styles.groupLabelDanger]}>
+              {title}
+            </Text>
+            <CountPill count={count} />
+          </View>
         </View>
       )}
+      {note ? <Text style={styles.groupNote}>{note}</Text> : null}
       {collapsed ? null : children}
     </View>
   );
@@ -821,6 +928,7 @@ function TaskPill({
   task,
   names,
   dueToday,
+  late = false,
   expanded,
   onToggle,
   actions,
@@ -830,6 +938,8 @@ function TaskPill({
   task: Task;
   names: Map<string, string>;
   dueToday: boolean;
+  /** Atrasada (H32): entregarla ahora da la mitad de los puntos */
+  late?: boolean;
   expanded: boolean;
   onToggle: () => void;
   actions?: PillAction[];
@@ -898,10 +1008,14 @@ function TaskPill({
   const description = task.description?.trim();
   const facts = [
     assignment.due_time ? assignment.due_time.slice(0, 5) : null,
-    typeof task.points === 'number' ? `${task.points} pts` : null,
+    typeof task.points === 'number'
+      ? late
+        ? `${Math.floor(task.points / 2)} de ${task.points} pts (atrasada)`
+        : `${task.points} pts`
+      : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
   const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 
   // El marco de la tarjeta no es un botón: solo lo es la cabecera. Los detalles (y sus botones)
@@ -951,6 +1065,12 @@ function TaskPill({
         <View style={styles.taskDetails}>
           {description ? <Text style={[styles.detailText, detailColor]}>{description}</Text> : null}
           {facts ? <Text style={[styles.detailText, detailColor]}>{facts}</Text> : null}
+          {/* El motivo del último rechazo, mientras siga por hacer (H6) */}
+          {kind === 'mine' && assignment.rejection_reason ? (
+            <Text style={[styles.detailText, detailColor]}>
+              Rechazada: {assignment.rejection_reason}
+            </Text>
+          ) : null}
           {actions?.length ? (
             <View style={styles.detailActions}>
               {actions.map((action) => (
@@ -1012,6 +1132,7 @@ function SwapPill({
   onToggle,
   onAccept,
   onReject,
+  onCancel,
   disabled,
 }: {
   direction: 'received' | 'sent';
@@ -1020,6 +1141,7 @@ function SwapPill({
   onToggle: () => void;
   onAccept?: () => void;
   onReject?: () => void;
+  onCancel?: () => void;
   disabled?: boolean;
 }) {
   const received = direction === 'received';
@@ -1033,7 +1155,9 @@ function SwapPill({
         ...(onAccept ? [{ label: 'Aceptar cambio', onPress: onAccept }] : []),
         ...(onReject ? [{ label: 'Rechazar cambio', secondary: true, onPress: onReject }] : []),
       ]
-    : [];
+    : onCancel
+      ? [{ label: 'Cancelar solicitud', secondary: true, onPress: onCancel }]
+      : [];
 
   return (
     <View
@@ -1115,6 +1239,8 @@ function ConfigCard({
 }) {
   // 0 en reposo y 1 con el ratón encima o pulsada
   const [active] = useState(() => new Animated.Value(0));
+  // adjustsFontSizeToFit no hace nada en la web: a 320 px se cortaba «Disponibili…» (H28)
+  const narrow = useWindowDimensions().width < 360;
   const to = (value: number) =>
     Animated.timing(active, {
       toValue: value,
@@ -1150,7 +1276,7 @@ function ConfigCard({
           adjustsFontSizeToFit
           minimumFontScale={0.7}
           numberOfLines={1}
-          style={styles.cardTitle}>
+          style={[styles.cardTitle, narrow && styles.cardTitleNarrow]}>
           {title}
         </Text>
         <Text style={styles.cardDescription}>{description}</Text>
@@ -1206,6 +1332,7 @@ const styles = StyleSheet.create({
   skeletonChip: { width: 44, height: 12 },
   group: { gap: 8 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  groupTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   groupLabel: {
     fontFamily: FONT,
     fontSize: 12,
@@ -1214,6 +1341,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: C.secondary,
   },
+  groupLabelDanger: { color: C.error },
+  groupNote: { fontFamily: FONT, fontSize: 12, lineHeight: 16, color: C.secondary },
   taskPill: {
     justifyContent: 'center',
     // Unos 20 por la izquierda, como en el diseño, y un poco más por la derecha, donde está la flecha
@@ -1407,6 +1536,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardNumber: { fontFamily: FONT, fontSize: 40, fontWeight: '300', color: C.text },
   cardTitle: { marginTop: 6, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
+  cardTitleNarrow: { fontSize: 14 },
   cardDescription: {
     marginTop: 'auto',
     fontFamily: FONT,

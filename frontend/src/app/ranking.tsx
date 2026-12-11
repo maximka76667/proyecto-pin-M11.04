@@ -11,7 +11,7 @@ import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Glass, Overlay, RankingColors } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
-import { currentMonth, monthLabel, shiftMonth } from '@/lib/month';
+import { currentMonth, monthLabel, shiftMonth, upperFirst } from '@/lib/month';
 
 const FONT = 'Aspekta';
 
@@ -157,7 +157,7 @@ export default function RankingScreen() {
             onPress={() => setMonth((current) => shiftMonth(current, -1))}>
             {({ progress }) => <MonthArrow progress={progress} direction={-1} />}
           </HoverPressable>
-          <Text style={styles.monthTitle}>{monthLabel(month)}</Text>
+          <Text style={styles.monthTitle}>{upperFirst(monthLabel(month))}</Text>
           <HoverPressable
             accessibilityRole="button"
             accessibilityLabel="Mes siguiente"
@@ -185,8 +185,9 @@ export default function RankingScreen() {
                 const isLast = index === data.ranking.length - 1;
                 const isRight = index % 2 === 0;
                 const cardColor = RankingColors[index % RankingColors.length];
-                const displayName = row.isCurrentUser ? `Yo · ${row.full_name}` : row.full_name;
-                const pointsText = `${row.points} ${row.points === 1 ? 'punto' : 'puntos'} en total`;
+                const displayName = row.isCurrentUser ? `${row.full_name} (tú)` : row.full_name;
+                // Son los puntos del mes elegido arriba, no los de siempre: antes decía «en total» (F5)
+                const pointsText = `${row.points} ${row.points === 1 ? 'punto' : 'puntos'} ${isCurrentMonth ? 'este mes' : 'ese mes'}`;
 
                 return (
                   <View
@@ -268,7 +269,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '400',
     color: C.text,
-    textTransform: 'capitalize',
   },
   disabled: { opacity: 0.3 },
   loading: { alignItems: 'center', paddingVertical: 40 },

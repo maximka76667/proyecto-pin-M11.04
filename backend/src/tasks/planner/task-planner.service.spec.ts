@@ -101,8 +101,8 @@ describe('TaskPlannerService', () => {
         points: 30,
       });
       expect(plan.points).toEqual([
-        { user_id: ANA, user_name: 'Ana', before: 60, after: 60 },
-        { user_id: LUIS, user_name: 'Luis', before: 0, after: 30 },
+        { user_id: ANA, user_name: 'Ana', before: 60, after: 60, available: true },
+        { user_id: LUIS, user_name: 'Luis', before: 0, after: 30, available: true },
       ]);
     });
 
@@ -170,8 +170,8 @@ describe('TaskPlannerService', () => {
 
       expect(plan.assignments[0].user_id).toBe(LUIS);
       expect(plan.points).toEqual([
-        { user_id: ANA, user_name: 'Ana', before: 40, after: 40 },
-        { user_id: LUIS, user_name: 'Luis', before: 0, after: 30 },
+        { user_id: ANA, user_name: 'Ana', before: 40, after: 40, available: true },
+        { user_id: LUIS, user_name: 'Luis', before: 0, after: 30, available: true },
       ]);
     });
 
@@ -793,8 +793,8 @@ describe('TaskPlannerService', () => {
       expect(plan.assignments).toEqual([]);
       expect(plan.unassigned).toEqual([]);
       expect(plan.points).toEqual([
-        { user_id: ANA, user_name: 'Ana', before: 60, after: 60 },
-        { user_id: LUIS, user_name: 'Luis', before: 0, after: 0 },
+        { user_id: ANA, user_name: 'Ana', before: 60, after: 60, available: true },
+        { user_id: LUIS, user_name: 'Luis', before: 0, after: 0, available: true },
       ]);
     });
 

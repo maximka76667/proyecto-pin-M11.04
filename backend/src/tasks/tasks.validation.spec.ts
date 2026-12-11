@@ -169,7 +169,7 @@ describe('Validación de tareas', () => {
       .expect(400);
 
     expect(response.body.message).toContain(
-      'user_ids should not be empty',
+      'El campo «user_ids» no puede estar vacío',
     );
     expect(prisma.task.findUnique).not.toHaveBeenCalled();
   });

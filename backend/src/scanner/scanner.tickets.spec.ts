@@ -11,6 +11,8 @@ import { TransactionsController } from '../transactions/transactions.controller'
 import { TransactionsService } from '../transactions/transactions.service';
 import { ScannerController } from './scanner.controller';
 import { ScannerService } from './scanner.service';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
 
 const generateContent = jest.fn();
 jest.mock('@google/genai', () => ({
@@ -42,9 +44,12 @@ describe('Flujo de escaneo de tickets con imágenes reales', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      // El límite de lecturas por persona se monta, pero no cuenta en estos tests
+      imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 3600000, limit: 20 }], skipIf: () => true })],
       controllers: [ScannerController, TransactionsController],
       providers: [
         ScannerService,
+        PasswordThrottlerGuard,
         TransactionsService,
         {
           provide: ConfigService,

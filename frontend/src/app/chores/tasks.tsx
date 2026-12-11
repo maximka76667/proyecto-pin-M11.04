@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AssignModal } from '@/components/assign-modal';
 import { TaskFormSheet, type TaskFormTarget } from '@/components/chore-form';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
 import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
@@ -23,6 +25,7 @@ import {
   ChoreSheet,
   FREQUENCY_LABELS,
   choreCategoryInfo,
+  type ChoreAssignment,
   type HouseChore,
 } from '@/components/chore-sheet';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -54,6 +57,10 @@ export default function HouseChoresScreen() {
   const [message, setMessage] = useState('');
   // Hoja de crear o editar tarea
   const [formTarget, setFormTarget] = useState<TaskFormTarget | null>(null);
+  // M7: asignar la tarea a mano, o quitar uno de sus turnos
+  const [assignTask, setAssignTask] = useState<HouseChore | null>(null);
+  const [turnToRemove, setTurnToRemove] = useState<ChoreAssignment | null>(null);
+  const [removingTurn, setRemovingTurn] = useState(false);
   // 0 en reposo, 1 con el ratón encima o pulsado (el botón «+» de añadir tarea, como en Gastos)
   const [addActive] = useState(() => new Animated.Value(0));
   const animateAdd = (value: number) =>
@@ -99,6 +106,23 @@ export default function HouseChoresScreen() {
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
 
+  // M7: quitar un turno. El servidor no deja quitar uno hecho o con un intercambio pendiente
+  // (409): su mensaje sale tal cual
+  const confirmRemoveTurn = async () => {
+    if (!turnToRemove || removingTurn) return;
+    setRemovingTurn(true);
+    try {
+      await api('DELETE', `/tasks/assignments/${encodeURIComponent(turnToRemove.id)}`);
+      setMessage('Turno quitado.');
+      await loadTasks(true);
+    } catch (e) {
+      setMessage(errorMessage(e));
+    } finally {
+      setRemovingTurn(false);
+      setTurnToRemove(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!taskToDelete || deleting) return;
     setDeleting(true);
@@ -137,7 +161,7 @@ export default function HouseChoresScreen() {
               <Text accessibilityRole="header" style={styles.title}>
                 TAREAS
               </Text>
-              <Text style={styles.subtitle}>Personaliza las tareas necesarias en el hogar</Text>
+              <Text style={styles.subtitle}>Personaliza las tareas necesarias en casa</Text>
             </View>
             <HoverPressable
               accessibilityRole="button"
@@ -241,6 +265,38 @@ export default function HouseChoresScreen() {
           setDeleteError('');
           setTaskToDelete(chore);
         }}
+        showAssignments
+        onAssign={(chore) => {
+          setSelectedId(null);
+          setAssignTask(chore);
+        }}
+        onDeleteAssignment={(assignment) => setTurnToRemove(assignment)}
+      />
+
+      <AssignModal
+        key={assignTask?.id ?? 'ninguna'}
+        task={assignTask}
+        onClose={() => setAssignTask(null)}
+        onAssigned={(count) => {
+          setAssignTask(null);
+          setMessage(count === 1 ? 'Tarea asignada.' : `Tarea asignada a ${count} personas.`);
+          void loadTasks(true);
+        }}
+      />
+
+      <ConfirmDialog
+        visible={turnToRemove !== null}
+        icon="calendar-remove-outline"
+        title="¿Quitar este turno?"
+        message={
+          turnToRemove
+            ? `${turnToRemove.user?.full_name ?? 'Esta persona'} dejará de tener este turno. La tarea se conserva.`
+            : ''
+        }
+        confirmLabel="Quitar turno"
+        loading={removingTurn}
+        onCancel={() => setTurnToRemove(null)}
+        onConfirm={() => void confirmRemoveTurn()}
       />
 
       <Modal
@@ -263,7 +319,7 @@ export default function HouseChoresScreen() {
           <View style={styles.confirmCard} accessibilityViewIsModal>
             <Text style={styles.confirmTitle}>Eliminar tarea</Text>
             <Text style={styles.confirmMessage}>
-              {`“${taskToDelete?.title ?? ''}” se eliminará para todas las personas del hogar.${taskToDelete?.assignments && taskToDelete.assignments.length > 0 ? ' También se eliminarán sus asignaciones.' : ''}`}
+              {`“${taskToDelete?.title ?? ''}” se eliminará para todas las personas de la casa.${taskToDelete?.assignments && taskToDelete.assignments.length > 0 ? ' También se eliminarán sus asignaciones.' : ''}`}
             </Text>
             {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
             <View style={styles.confirmActions}>

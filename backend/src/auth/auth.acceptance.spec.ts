@@ -41,6 +41,13 @@ describe('Pruebas de aceptación de autenticación y contraseñas', () => {
     passwordResetCode: {
       deleteMany: jest.fn(),
     },
+    // Cambiar la contraseña también anula un cambio de correo pendiente y los tokens push
+    emailChangeToken: {
+      deleteMany: jest.fn(),
+    },
+    pushToken: {
+      deleteMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
   const config = {

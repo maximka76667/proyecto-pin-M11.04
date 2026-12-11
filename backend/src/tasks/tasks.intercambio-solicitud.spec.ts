@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TaskSwapsService } from './task-swaps.service';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
+import { fijarHoy } from '../../test/fijar-hoy';
 
 // UT1010 · intercambio (swap) de tareas: pedir el cambio a un compañero (PA-1010.01) y el
 // rechazo por falta de disponibilidad (PA-1010.04). Aceptar, rechazar y cancelar una
@@ -224,6 +225,10 @@ class ModuloDePrueba implements NestModule {
 }
 
 describe('UT1010 · Solicitud de intercambio (POST /tasks/swap-requests)', () => {
+  // Los turnos de los datos son del 10 al 13 de noviembre de 2026: «hoy» es antes, porque un
+  // turno de un día que ya ha pasado no se puede cambiar (H42)
+  fijarHoy(new Date('2026-11-09T08:00:00.000Z'));
+
   let app: INestApplication<App>;
   const zonaHorariaOriginal = process.env.CALENDAR_TIME_ZONE;
 

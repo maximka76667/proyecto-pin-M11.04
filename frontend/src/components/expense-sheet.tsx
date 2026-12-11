@@ -7,6 +7,8 @@ import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-pa
 import { useExpenseIcons } from '@/lib/expense-icons';
 import {
   balanceText,
+  formatEuros,
+  settlementText,
   categoryLabel,
   describePayerShare,
   describeShare,
@@ -37,7 +39,7 @@ type Props = {
   onDelete: (target: DeleteTarget) => void;
 };
 
-const money = (amount: string | number) => `${Number(amount).toFixed(2)} €`;
+const money = (amount: string | number) => formatEuros(amount);
 const FONT = 'Aspekta';
 const C = ExpensePalette;
 
@@ -122,7 +124,7 @@ function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
           {title}
         </Text>
         <Text style={styles.meta}>
-          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
+          {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} el{' '}
           {new Date(entry.date).toLocaleDateString('es-ES')}
         </Text>
       </View>
@@ -150,7 +152,11 @@ function SheetContent({
         showsVerticalScrollIndicator={false}>
         <View style={[styles.mine, { backgroundColor: tone.background, borderColor: tone.border }]}>
           <Text style={styles.mineLabel}>PARA TI</Text>
-          <Text style={styles.mineText}>{balanceText(myCents)}</Text>
+          <Text style={styles.mineText}>
+            {entry.kind !== 'receipt' && entry.type === 'SETTLEMENT'
+              ? settlementText(entry, userId)
+              : balanceText(myCents)}
+          </Text>
         </View>
 
         {entry.kind === 'receipt' ? (
@@ -167,6 +173,8 @@ function SheetContent({
                 {item.canEdit ? (
                   <View style={styles.cardActions}>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Editar ${item.concept || categoryLabel(item.category)}`}
                       onPress={() => onEdit(item.id)}
                       hitSlop={6}
                       style={styles.cardAction}>
@@ -174,6 +182,8 @@ function SheetContent({
                       <Text style={styles.cardActionText}>Editar</Text>
                     </Pressable>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar ${item.concept || categoryLabel(item.category)}`}
                       onPress={() => onDelete(itemTarget(item))}
                       hitSlop={6}
                       style={styles.cardAction}>

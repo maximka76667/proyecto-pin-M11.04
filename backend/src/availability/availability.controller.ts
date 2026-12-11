@@ -1,7 +1,9 @@
 import { BadRequestException, Body, Controller, Get, Param, Put, Query, Post, Delete, Res, Headers, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/current-user.decorator';
+import { enUnaLinea } from '../common/validators/single-line-text.validator';
 import { AvailabilityService } from './availability.service';
+import { CompleteGoogleDto } from './dto/complete-google.dto';
 import { ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 import { GoogleCalendarService } from './google-calendar.service';
 
@@ -25,7 +27,7 @@ export class AvailabilityController {
     getHousehold(@Param('id') id: string, @CurrentUser() userId: string) {
         // Regex permisiva: los ids de seed no son UUID estrictos
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-            throw new BadRequestException('Validation failed (uuid is expected)');
+            throw new BadRequestException('El identificador no es válido');
         }
         return this.availabilityService.getHousehold(id, userId);
     }
@@ -33,7 +35,7 @@ export class AvailabilityController {
     @Get('calendar')
     getCalendar(@Query('apartment_id') apartmentId: string, @Query('from') from: string, @Query('to') to: string, @CurrentUser() userId: string) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(apartmentId ?? '')) {
-            throw new BadRequestException('Validation failed (apartment_id must be a UUID)');
+            throw new BadRequestException('El identificador de la casa no es válido');
         }
         return this.availabilityService.getCalendar(apartmentId, userId, from, to);
     }
@@ -51,10 +53,15 @@ export class AvailabilityController {
         const callbackUri = this.googleCalendar.callbackUriFromState(state);
         try {
             if (oauthError || !code) throw new BadRequestException(oauthError ?? 'Google did not return an authorization code');
-            await this.googleCalendar.completeAuthorization(code, state);
-            response.redirect(this.googleCallbackUrl(callbackUri, '1'));
+            // Aún no se guarda nada: la app termina la conexión con su sesión (google/complete)
+            const { calendarCode } = await this.googleCalendar.completeAuthorization(code, state);
+            const callback = new URL(callbackUri);
+            callback.searchParams.set('calendar_code', calendarCode);
+            response.redirect(callback.toString());
         } catch (error) {
-            this.logger.warn(`Google Calendar authorization failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+            // El texto puede venir de la URL (?error=…): sin saltos de línea ni caracteres de control, para que nadie añada líneas falsas al log
+            const motivo = error instanceof Error ? error.message : 'unknown error';
+            this.logger.warn(`Google Calendar authorization failed: ${enUnaLinea(String(motivo)).slice(0, 200)}`);
             response.redirect(this.googleCallbackUrl(callbackUri, '0'));
         }
     }
@@ -63,6 +70,11 @@ export class AvailabilityController {
         const callback = new URL(callbackUri);
         callback.searchParams.set('connected', connected);
         return callback.toString();
+    }
+
+    @Post('google/complete')
+    completeGoogle(@CurrentUser() userId: string, @Body() dto: CompleteGoogleDto) {
+        return this.googleCalendar.finishConnection(userId, dto.calendar_code, dto.nonce);
     }
 
     @Post('google/sync')

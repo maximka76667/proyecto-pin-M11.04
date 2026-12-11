@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Palette, Radius } from '@/constants/onboarding';
 import { api, errorMessage } from '@/lib/api';
+import { formatEuros } from '@/lib/expenses';
 
 type PublicBalance = {
   apartment: { name: string };
@@ -25,6 +26,12 @@ export default function SharedBalance() {
     const loadBalance = async () => {
       setLoading(true);
       setError('');
+      // Sin código no se llama a la API: antes salía el «Cannot GET …» del servidor (H19)
+      if (!inviteCode?.trim()) {
+        setError('Falta el código de invitación en el enlace. Pide a tu casa que te lo vuelva a enviar.');
+        setLoading(false);
+        return;
+      }
       try {
         const data = await api(
           'GET',
@@ -51,8 +58,8 @@ export default function SharedBalance() {
           <View style={styles.logo}>
             <MaterialCommunityIcons name="home-heart" size={28} color={Palette.onPrimary} />
           </View>
-          <Text style={styles.eyebrow}>ROOM8 · BALANCE COMPARTIDO</Text>
-          <Text style={styles.title}>{balance?.apartment.name ?? 'Balance del hogar'}</Text>
+          <Text style={styles.eyebrow}>BALANCE COMPARTIDO EN JOMIS</Text>
+          <Text style={styles.title}>{balance?.apartment.name ?? 'Balance de la casa'}</Text>
           <Text style={styles.subtitle}>Consulta el balance sin instalar la aplicación.</Text>
         </View>
 
@@ -74,7 +81,7 @@ export default function SharedBalance() {
                       <Text style={styles.debtor}>{payment.deudor}</Text>
                       <Text style={styles.arrow}>debe a {payment.acreedor}</Text>
                     </View>
-                    <Text style={styles.amount}>{payment.monto.toFixed(2)} €</Text>
+                    <Text style={styles.amount}>{formatEuros(payment.monto)}</Text>
                   </View>
                 ))}
               </View>
@@ -91,7 +98,7 @@ export default function SharedBalance() {
               })
             }
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-            <Text style={styles.buttonText}>Unirme a este hogar</Text>
+            <Text style={styles.buttonText}>Unirme a esta casa</Text>
             <MaterialCommunityIcons name="arrow-right" size={18} color={Palette.onPrimary} />
           </Pressable>
         ) : null}

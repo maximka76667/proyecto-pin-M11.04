@@ -1,7 +1,7 @@
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { type ReactNode, useEffect, useState } from 'react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
@@ -23,9 +23,11 @@ import {
   loadAuthToken,
 } from '@/lib/api';
 import { demoSafeAreaTop } from '@/lib/demo-frame';
-import { routeForUser, routeWithoutSession } from '@/lib/navigation';
+import { pageTitle, routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
-import { getCached } from '@/lib/query-cache';
+import { onAppReturn } from '@/lib/app-return';
+import { unreadChanged } from '@/lib/notifications';
+import { getCached, revalidateAll } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome } from '@/lib/tutorial';
 import { installAutofillStyle } from '@/lib/web-autofill';
 
@@ -48,12 +50,26 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
-  // Token que trae la URL al volver del enlace de verificación o de Google (lo guarda auth.tsx), y
-  // código del enlace de invitación (/household?mode=join&inviteCode=…)
-  const { token: urlToken, inviteCode: urlInviteCode } = useGlobalSearchParams<{
-    token?: string;
+
+  // En la web, el título de la pestaña cambia con la pantalla (H34)
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title = pageTitle(pathname);
+    }
+  }, [pathname]);
+  // Código que trae la URL al volver del enlace de verificación o de Google, o el error de Google
+  // (los gestiona auth.tsx). Antes se leía `token`, que el backend ya no manda: con una sesión
+  // iniciada se saltaba a Inicio y el código se perdía (F1)
+  const {
+    code: urlCode,
+    google_error: urlGoogleError,
+    inviteCode: urlInviteCode,
+  } = useGlobalSearchParams<{
+    code?: string;
+    google_error?: string;
     inviteCode?: string;
   }>();
+  const urlAuthReturn = urlCode || urlGoogleError;
   const [routeChecked, setRouteChecked] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
 
@@ -72,10 +88,10 @@ export default function RootLayout() {
     let active = true;
     // Las reglas de a dónde redirigir están en lib/navigation.ts (UT1698)
 
-    // Llega una sesión nueva por la URL: auth.tsx la guarda y decide a dónde ir. Si aquí se
+    // Llega una sesión nueva por la URL: auth.tsx canjea el código y decide a dónde ir. Si aquí se
     // comprobara la sesión que ya había en el navegador (otra cuenta), se saltaría a Inicio con
-    // esa cuenta antes de leer el token, y la nueva no vería ni su hogar ni el tutorial (UT1148)
-    if (pathname === '/auth' && urlToken) {
+    // esa cuenta antes de canjearlo, y la nueva no vería ni su hogar ni el tutorial (UT1148)
+    if (pathname === '/auth' && urlAuthReturn) {
       void Promise.resolve().then(() => {
         if (active) setRouteChecked(true);
       });
@@ -117,6 +133,12 @@ export default function RootLayout() {
         tutorialPending: isTutorialPending(user),
       });
       if (target) {
+        // Un enlace de invitación con la sesión de alguien que ya tiene casa: Inicio lo explica
+        // en vez de llevarle allí sin decir nada (H37)
+        if (pathname === '/household' && urlInviteCode && user.user_apartments.length > 0) {
+          router.replace({ pathname: '/', params: { inviteNotice: '1' } });
+          return;
+        }
         router.replace(target as Href);
         return;
       }
@@ -145,7 +167,18 @@ export default function RootLayout() {
     };
     // routeChecked solo sirve para no decidir dos veces con el usuario guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, tokenLoaded, urlToken, urlInviteCode]);
+  }, [pathname, tokenLoaded, urlAuthReturn, urlInviteCode]);
+
+  // M1: al volver a la app, lo que está a la vista se vuelve a pedir, y el número de avisos
+  useEffect(
+    () =>
+      onAppReturn(() => {
+        if (!hasAuthToken()) return;
+        revalidateAll();
+        unreadChanged();
+      }),
+    [],
+  );
 
   // Tocar una notificación push abre su pantalla. Espera a que el Stack esté montado, porque
   // antes no se puede navegar

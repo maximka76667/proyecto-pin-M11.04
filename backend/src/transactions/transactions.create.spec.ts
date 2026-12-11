@@ -7,7 +7,7 @@ import { configureApp } from '../app.setup';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { TransactionsController } from './transactions.controller';
-import { TransactionsService } from './transactions.service';
+import { SOLO_TU_EN_EL_GASTO, TransactionsService } from './transactions.service';
 
 // UT998: un estudiante registra un gasto (importe, concepto y quién lo debe).
 // Envía peticiones HTTP reales usando la misma validación que la aplicación,
@@ -23,8 +23,9 @@ describe('POST /transactions (UT998)', () => {
     $transaction: jest.fn(),
   };
 
-  // Por orden de id: payer < debtor < debtor2
-  const payer = '3f0c9a4e-8b1d-4c2a-9e7f-5a6b7c8d9e0f';
+  // Por orden de id: payer < debtor < debtor2. El pagador es quien hace la petición: el usuario
+  // que devuelve @CurrentUser() en los tests (solo se pueden apuntar gastos pagados por uno mismo)
+  const payer = '22222222-2222-2222-2222-222222222222';
   const debtor = '8b7c6d5e-4f3a-4210-9b8c-7d6e5f4a3210';
   const debtor2 = '9c6c7f97-5938-4d4f-8920-9921a9f873fc';
   const apartment = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';
@@ -184,7 +185,7 @@ describe('POST /transactions (UT998)', () => {
       .send(sinPagador)
       .expect(400);
 
-    expect(response.body.message).toContain('from_user_id must be a UUID');
+    expect(response.body.message).toContain('El campo «from_user_id» no tiene el formato correcto');
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
@@ -202,13 +203,13 @@ describe('POST /transactions (UT998)', () => {
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
 
-  it('no crea una deuda cuando el pagador es la única persona seleccionada', async () => {
+  it('rechaza el gasto cuando el pagador es la única persona seleccionada', async () => {
     const response = await request(app.getHttpServer())
       .post('/transactions')
       .send({ ...validBody, to_user_id: payer })
-      .expect(201);
+      .expect(400);
 
-    expect(response.body).toEqual([]);
+    expect(response.body.message).toBe(SOLO_TU_EN_EL_GASTO);
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
@@ -305,6 +306,6 @@ describe('POST /transactions (UT998)', () => {
       .send(validBody)
       .expect(400);
 
-    expect(response.body.message).toBe('Apartment or user not found');
+    expect(response.body.message).toBe('No se ha encontrado la casa o la persona');
   });
 });

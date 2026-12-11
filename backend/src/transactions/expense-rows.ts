@@ -17,6 +17,8 @@ export interface ExpenseInput {
   date?: Date;
   // Quién reparte el gasto; puede incluir al que paga. Vacío = queda a cuenta del que paga
   participantIds: string[];
+  // Productos de un ticket: céntimos sobrantes ya repartidos en los productos anteriores (H17)
+  splitOffset?: number;
 }
 
 export interface ExpenseRows {
@@ -34,6 +36,7 @@ export function buildExpenseRows(input: ExpenseInput): ExpenseRows {
     input.totalCents,
     input.payerId,
     input.participantIds,
+    input.splitOffset,
   );
   const expenseId = randomUUID();
 

@@ -16,6 +16,8 @@ describe('Creación de apartamentos', () => {
     },
     user: {
       findUnique: jest.fn(),
+      // Al crear la casa se borra el aviso «Te han sacado de…» de una anterior (M10)
+      updateMany: jest.fn(),
     },
     userApartment: {
       create: jest.fn(),
@@ -80,7 +82,7 @@ describe('Creación de apartamentos', () => {
       .expect(400);
 
     expect(response.body.message).toContain(
-      'El nombre debe tener entre 3 y 50 caracteres y solo contener letras y números',
+      "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -",
     );
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -97,6 +99,7 @@ describe('Creación de apartamentos', () => {
       callback({
         apartment: { create: prisma.apartment.create },
         userApartment: { create: prisma.userApartment.create },
+        user: { updateMany: prisma.user.updateMany },
       }),
     );
 

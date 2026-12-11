@@ -18,7 +18,9 @@ import {
   freeWithin,
   toIntervals,
 } from '@/lib/house-availability';
+import { upperFirst } from '@/lib/month';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
 // Lo libre se pinta en verde (como lo mío en Tareas) y las tareas en rosa (como lo de otras
@@ -81,7 +83,7 @@ function MemberCard({ member, events }: { member: HouseMember; events: CalendarE
   const free = freeWithin(toIntervals(events));
   const tasks = toIntervals(events.filter((event) => event.kind === 'task'));
   const freeRanges = atLeast(free, MIN_FREE_MINUTES);
-  const initial = member.full_name.trim().charAt(0).toUpperCase() || '?';
+  const initial = initialOf(member.full_name);
 
   return (
     <View style={styles.card}>
@@ -233,11 +235,13 @@ export default function HouseAvailabilityScreen() {
         ) : (
           <>
             <Text style={styles.date}>
-              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('es-ES', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
+              {upperFirst(
+                new Date(`${selectedDate}T00:00:00`).toLocaleDateString('es-ES', {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                }),
+              )}
             </Text>
 
             <View style={styles.legend}>
@@ -305,7 +309,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '500',
     color: C.text,
-    textTransform: 'capitalize',
   },
   legend: { flexDirection: 'row', gap: 18 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

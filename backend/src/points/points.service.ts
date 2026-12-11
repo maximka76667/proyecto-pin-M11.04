@@ -5,15 +5,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignmentStatus, Prisma } from '@prisma/client';
+import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
+import { fechaEnCasa } from '../common/app-time-zone';
+import { ENTREGA_ADELANTADA, entregaAdelantada, puntosPorEntrega } from '../tasks/late-points';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// "YYYY-MM" en UTC: el mes en el que se ganan los puntos
+// "YYYY-MM" en la zona horaria de la casa (España por defecto): el mes en el que se ganan los
+// puntos. Antes era UTC, y lo ganado entre las 00:00 y las 02:00 del día 1 contaba para el mes
+// anterior, mientras la app ya enseñaba el nuevo (F5)
 export function monthKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  return fechaEnCasa(date).slice(0, 7);
 }
 
 @Injectable()
@@ -32,7 +36,8 @@ export class PointsService {
         id: true,
         user_id: true,
         status: true,
-        task: { select: { apartment_id: true, points: true } },
+        due_date: true,
+        task: { select: { apartment_id: true, points: true, status: true } },
       },
     });
     if (!assignment) {
@@ -53,6 +58,14 @@ export class PointsService {
     }
     if (assignment.status === AssignmentStatus.waiting_verification) {
       throw new ConflictException('Esta tarea está esperando que otro miembro la verifique');
+    }
+    // La misma regla que al marcarla como hecha (TaskVerificationsService.submit): una tarea
+    // anulada ya no se hace y no puede dar puntos
+    if (assignment.task.status === TaskStatus.cancelled) {
+      throw new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha');
+    }
+    if (entregaAdelantada(assignment.due_date)) {
+      throw new ConflictException(ENTREGA_ADELANTADA);
     }
     const otherMembers = await this.prisma.userApartment.count({
       where: { apartment_id: assignment.task.apartment_id, user_id: { not: userId } },
@@ -80,12 +93,14 @@ export class PointsService {
       );
     }
 
-    const points = assignment.task.points;
+    // H32: hecha después de su día, la mitad de los puntos
+    const entregadaEn = new Date();
+    const points = puntosPorEntrega(assignment.task.points, assignment.due_date, entregadaEn);
     try {
       await this.prisma.$transaction([
         this.prisma.taskAssignment.update({
           where: { id: assignmentId },
-          data: { status: AssignmentStatus.completed },
+          data: { status: AssignmentStatus.completed, submitted_at: entregadaEn },
         }),
         this.prisma.taskPoints.create({
           data: {

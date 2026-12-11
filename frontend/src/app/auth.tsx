@@ -18,7 +18,14 @@ import * as Linking from 'expo-linking';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { ExpensePalette } from '@/constants/expense-palette';
-import { api, errorMessage, setAuthToken } from '@/lib/api';
+import { api, errorMessage, hasAuthToken, setAuthToken } from '@/lib/api';
+import { clearVerifier, exchangeCode, readVerifier, saveVerifier } from '@/lib/auth-exchange';
+import { reiniciarPush } from '@/lib/push';
+import {
+  HOUSEHOLD_NAME_MESSAGE,
+  isValidHouseholdName,
+  normalizeHouseholdName,
+} from '@/lib/household-name';
 import { extractInviteCode } from '@/lib/invite-code';
 import {
   PASSWORD_HINT,
@@ -63,8 +70,8 @@ function validateAuthForm(
   if (passwordError) errors.password = passwordError;
   if (mode === 'register' && houseMode === 'create') {
     if (!values.householdName.trim()) errors.householdName = PASSWORD_MESSAGES.required;
-    else if (!/^[A-Za-z0-9]{3,50}$/.test(values.householdName.trim().replace(/\s+/g, ''))) {
-      errors.householdName = 'Usa entre 3 y 50 letras o números.';
+    else if (!isValidHouseholdName(values.householdName)) {
+      errors.householdName = HOUSEHOLD_NAME_MESSAGE;
     }
     if (!values.address.trim()) errors.address = PASSWORD_MESSAGES.required;
   }
@@ -76,8 +83,7 @@ function validateAuthForm(
 
 export default function Auth() {
   const params = useLocalSearchParams<{
-    token?: string;
-    household_setup_failed?: string;
+    code?: string;
     google_error?: string;
     expired?: string;
     reset?: string;
@@ -113,25 +119,63 @@ export default function Auth() {
     setVerificationPending(false);
   };
 
+  // Vuelta del enlace del correo (?code=…&verified=1) o de Google en la web (?code=…): la URL solo
+  // trae un código, que se canjea por la sesión con el verifier guardado al empezar. Sin verifier
+  // (enlace abierto en otro dispositivo) se queda en esta pantalla con el aviso de «verificado»
+  const code = params.code;
+  const fromEmail = Boolean(params.verified);
   useEffect(() => {
-    if (params.token) {
-      setAuthToken(params.token);
-      if (params.household_setup_failed === '1') {
-        // Se registró para unirse, pero el código ya no lleva a ninguna casa: directo a unirse con
-        // el aviso. Si fuera a Inicio, el tutorial se pondría delante y el aviso se perdería, y
-        // acabaría en «Crear» sin saber por qué. El tutorial sale después, al entrar en la casa
-        router.replace({
-          pathname: '/household',
-          params: { mode: 'join', householdSetupFailed: '1' },
-        });
-      } else {
-        router.replace('/');
-      }
-    } else if (params.google_error) {
+    if (params.google_error) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacciona a un parámetro de la URL
       setError('No se pudo conectar con Google.');
+      return;
     }
-  }, [params.google_error, params.token, params.household_setup_failed]);
+    if (!code) return;
+    let cancelled = false;
+    void (async () => {
+      const kind = fromEmail ? 'register' : 'google';
+      const verifier = await readVerifier(kind);
+      if (!verifier) {
+        if (!fromEmail && !cancelled)
+          setError('No se pudo conectar con Google. Vuelve a intentarlo.');
+        router.setParams({ code: undefined });
+        return;
+      }
+      setLoading(true);
+      try {
+        const result = await exchangeCode(code, verifier);
+        if (cancelled) return;
+        void clearVerifier(kind);
+        // Ya había otra sesión en este dispositivo (el layout deja llegar aquí el código aunque la
+        // haya, F1): el push se vuelve a registrar y pasa a la cuenta nueva
+        if (hasAuthToken()) reiniciarPush();
+        setAuthToken(result.token);
+        if (result.household?.status === 'failed') {
+          // Se registró para unirse, pero el código ya no lleva a ninguna casa: directo a unirse con
+          // el aviso. Si fuera a Inicio, el tutorial se pondría delante y el aviso se perdería, y
+          // acabaría en «Crear» sin saber por qué. El tutorial sale después, al entrar en la casa
+          router.replace({
+            pathname: '/household',
+            params: { mode: 'join', householdSetupFailed: '1' },
+          });
+        } else if (fromEmail) {
+          router.replace({ pathname: '/', params: { verified: '1' } });
+        } else {
+          router.replace('/');
+        }
+      } catch (e) {
+        if (cancelled) return;
+        // El email ya está confirmado aunque el canje falle (p. ej. caducado): basta con entrar
+        if (!fromEmail) setError(errorMessage(e));
+        router.setParams({ code: undefined });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [code, fromEmail, params.google_error]);
 
   const submit = async () => {
     const errors = validateAuthForm(mode, houseMode, {
@@ -156,7 +200,7 @@ export default function Auth() {
               household_mode: houseMode,
               ...(houseMode === 'create'
                 ? {
-                    household_name: householdName.trim().replace(/\s+/g, ''),
+                    household_name: normalizeHouseholdName(householdName),
                     household_address: address.trim(),
                   }
                 : // Vale pegar el enlace de invitación entero: se envía solo su código
@@ -165,6 +209,9 @@ export default function Auth() {
           : {}),
       });
       if (mode === 'register') {
+        // La respuesta es la misma tenga o no cuenta ese correo (no se revela cuáles existen).
+        // El verifier sirve para entrar directamente al pulsar el enlace en este dispositivo
+        if (typeof result?.verifier === 'string') await saveVerifier('register', result.verifier);
         setVerificationPending(true);
       } else {
         setAuthToken(result.token);
@@ -177,7 +224,14 @@ export default function Auth() {
         );
       }
     } catch (e) {
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      // Sin el enlace (caducado a las 24 h o perdido) no había forma de pedir otro (H50):
+      // volver a registrarse con el mismo correo manda uno nuevo
+      setError(
+        message.startsWith('Tienes que confirmar tu email')
+          ? `${message}. Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.`
+          : message,
+      );
     } finally {
       setLoading(false);
     }
@@ -195,6 +249,8 @@ export default function Auth() {
         )}`,
       );
       if (Platform.OS === 'web') {
+        // La página se va a Google y vuelve a /auth?code=…: el efecto de arriba hace el canje
+        await saveVerifier('google', result.verifier);
         window.location.assign(result.url);
       } else {
         const browserResult = await WebBrowser.openAuthSessionAsync(result.url, callbackUri);
@@ -202,13 +258,13 @@ export default function Auth() {
           setError('La conexión con Google se ha cancelado.');
           return;
         }
-        const returnedUrl = new URL(browserResult.url);
-        const token = returnedUrl.searchParams.get('token');
-        if (!token) {
+        const returnedCode = new URL(browserResult.url).searchParams.get('code');
+        if (!returnedCode) {
           setError('Google no devolvió una sesión válida.');
           return;
         }
-        setAuthToken(token);
+        const session = await exchangeCode(returnedCode, result.verifier);
+        setAuthToken(session.token);
         router.replace('/');
       }
     } catch (e) {
@@ -319,6 +375,7 @@ export default function Auth() {
                   value={name}
                   onChangeText={edit('name', setName)}
                   error={fieldErrors.name}
+                  maxLength={50}
                   autoComplete="name"
                   textContentType="name"
                 />
@@ -354,7 +411,7 @@ export default function Auth() {
                 <>
                   <AuthInput
                     label="Nombre de tu JOM"
-                    placeholder="p. ej. PisoValencia"
+                    placeholder="p. ej. Piso Valencia"
                     value={householdName}
                     onChangeText={edit('householdName', setHouseholdName)}
                     error={fieldErrors.householdName}
@@ -397,6 +454,19 @@ export default function Auth() {
                 onPress={submit}
                 loading={loading}
               />
+              {/* M11: lo que se guarda y cómo borrarlo, antes de crear la cuenta */}
+              <Pressable
+                onPress={() => router.push('/privacy' as Href)}
+                disabled={loading}
+                hitSlop={8}
+                accessibilityRole="link"
+                style={styles.privacy}>
+                <Text style={styles.linkText}>
+                  {isLogin
+                    ? 'Política de privacidad'
+                    : 'Al registrarte aceptas la política de privacidad'}
+                </Text>
+              </Pressable>
               {isLogin ? (
                 <>
                   <View style={styles.divider}>
@@ -721,6 +791,7 @@ const styles = StyleSheet.create({
   fieldHint: { fontFamily: FONT, fontSize: 12, lineHeight: 18, color: C.secondary },
   forgot: { alignSelf: 'flex-end', marginTop: -8 },
   linkText: { fontFamily: FONT, fontSize: 12, fontWeight: '400', lineHeight: 22, color: C.text },
+  privacy: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   error: {
     fontFamily: FONT,
     fontSize: 14,

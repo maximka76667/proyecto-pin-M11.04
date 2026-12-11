@@ -75,6 +75,8 @@ describe('UsersService', () => {
         full_name: 'Alex Morgan',
         avatar_url: null,
         has_password: true,
+        // Recordatorios 3 h antes del turno (H47): activados si no los ha quitado
+        chore_reminders: true,
         apartments: [
           {
             id: 'apt-1',

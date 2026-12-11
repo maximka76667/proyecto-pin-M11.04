@@ -315,7 +315,8 @@ export const ProfileColors = {
   sheet: B.jet,
   // Borde de las tarjetas de Miembros y texto del rol debajo del nombre
   memberCardBorder: B.steel,
-  memberRole: B.pewter,
+  // Más claro que pewter: sobre la tarjeta de Miembros daba 4,4:1 y AA pide 4,5:1 (H35)
+  memberRole: '#A8A8A8',
   // Botón «Hacer admin» de Miembros
   adminButton: PersonColors.blue,
   adminButtonBorder: B.denim,

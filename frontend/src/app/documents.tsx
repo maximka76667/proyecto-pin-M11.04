@@ -63,14 +63,13 @@ const FONT = 'Aspekta';
 
 type Source = 'file' | 'link';
 
+// "Subido por Ana el 3 dic 2026 (1,2 MB)" o "Enlace de Google subido por Ana el 3 dic 2026"
 function documentMeta(doc: ApartmentDocument) {
-  return [
-    doc.creator ? `Subido por ${doc.creator.full_name}` : 'Subido',
-    formatDate(doc.created_at),
-    doc.kind === 'link' ? 'Enlace de Google' : formatSize(doc.size_bytes),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const who = doc.creator ? ` por ${doc.creator.full_name}` : '';
+  const when = ` el ${formatDate(doc.created_at)}`;
+  if (doc.kind === 'link') return `Enlace de Google subido${who}${when}`;
+  const size = formatSize(doc.size_bytes);
+  return `Subido${who}${when}${size ? ` (${size})` : ''}`;
 }
 
 export default function Documents() {
@@ -119,6 +118,9 @@ export default function Documents() {
     // En la web el navegador bloquea las pestañas que se abren tras una petición asíncrona:
     // se abre una en blanco ya, dentro del toque, y se rellena cuando llega el enlace
     const tab = Platform.OS === 'web' ? window.open('', '_blank') : null;
+    // Con 'noopener' window.open devuelve null y no se podría rellenar: se corta a mano, para que
+    // la página del documento (de fuera de JOMIS) no pueda tocar esta pestaña con window.opener
+    if (tab) tab.opener = null;
     try {
       const access: DocumentAccess = await api('GET', `/documents/${doc.id}/access`);
       if (Platform.OS === 'web') {
@@ -221,7 +223,8 @@ export default function Documents() {
             </HoverPressable>
           </View>
           <Text style={styles.subtitle}>
-            Los ven y pueden editarlos todos los de la casa. PDF, JPG, PNG o enlaces de Google.
+            Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los
+            subió o el admin. PDF, JPG, PNG o enlaces de Google.
           </Text>
         </View>
 
@@ -303,11 +306,7 @@ export default function Documents() {
         style={styles.menuSheet}
         header={
           menuDoc ? (
-            <SheetTitle
-              eyebrow="DOCUMENTO"
-              title={menuDoc.name}
-              subtitle={documentMeta(menuDoc)}
-            />
+            <SheetTitle eyebrow="DOCUMENTO" title={menuDoc.name} subtitle={documentMeta(menuDoc)} />
           ) : null
         }>
         {menuDoc ? (
@@ -322,25 +321,28 @@ export default function Documents() {
                 void download(target);
               }}
             />
+            {/* H39: sin permiso, solo se puede renombrar */}
             <SheetActionRow
               icon="pencil-outline"
-              label="Modificar"
+              label={canManage(menuDoc) ? 'Modificar' : 'Renombrar'}
               onPress={() => {
                 const target = menuDoc;
                 setMenuDoc(null);
                 setEditing(target);
               }}
             />
-            <SheetActionRow
-              icon="trash-can-outline"
-              label="Eliminar"
-              destructive
-              onPress={() => {
-                const target = menuDoc;
-                setMenuDoc(null);
-                setToDelete(target);
-              }}
-            />
+            {canManage(menuDoc) ? (
+              <SheetActionRow
+                icon="trash-can-outline"
+                label="Eliminar"
+                destructive
+                onPress={() => {
+                  const target = menuDoc;
+                  setMenuDoc(null);
+                  setToDelete(target);
+                }}
+              />
+            ) : null}
             <SheetCloseButton onPress={() => setMenuDoc(null)} />
           </View>
         ) : null}
@@ -372,6 +374,10 @@ export default function Documents() {
   );
 }
 
+// H39: borrar o cambiar el archivo, quien lo subió o el admin. Sin el dato (servidor antiguo),
+// se deja como antes y el servidor decide
+const canManage = (doc: ApartmentDocument) => doc.can_manage !== false;
+
 function DocumentFormSheet({
   target,
   onClose,
@@ -386,7 +392,9 @@ function DocumentFormSheet({
     <BottomSheet
       visible={target !== null}
       onClose={onClose}
-      label={doc ? 'Modificar documento' : 'Nuevo documento'}
+      label={
+        doc ? (canManage(doc) ? 'Modificar documento' : 'Renombrar documento') : 'Nuevo documento'
+      }
       style={styles.formSheet}
       keyboard
       animationType="slide">
@@ -417,6 +425,8 @@ function DocumentFormBody({
   const [link, setLink] = useState(doc?.kind === 'link' ? (doc.url ?? '') : '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Sin permiso sobre el archivo (H39) solo se cambia el nombre
+  const onlyRename = doc !== null && !canManage(doc);
 
   const pick = async () => {
     const result = await DocumentPicker.getDocumentAsync({
@@ -479,7 +489,9 @@ function DocumentFormBody({
       showsVerticalScrollIndicator={false}>
       <FormHeader
         eyebrow="DOCUMENTO"
-        title={doc ? 'Modificar documento' : 'Nuevo documento'}
+        title={
+          doc ? (onlyRename ? 'Renombrar documento' : 'Modificar documento') : 'Nuevo documento'
+        }
         onClose={onClose}
         disabled={saving}
       />
@@ -493,62 +505,70 @@ function DocumentFormBody({
         accessibilityLabel="Nombre del documento"
       />
 
-      <FieldLabel>Tipo</FieldLabel>
-      <ChipGroup>
-        <ChoiceChip
-          label="Archivo"
-          icon="paperclip"
-          selected={source === 'file'}
-          onPress={() => {
-            setSource('file');
-            setError('');
-          }}
-        />
-        <ChoiceChip
-          label="Enlace de Google"
-          icon="google-drive"
-          selected={source === 'link'}
-          onPress={() => {
-            setSource('link');
-            setError('');
-          }}
-        />
-      </ChipGroup>
-
-      {source === 'file' ? (
-        <View style={styles.block}>
-          <Pressable
-            onPress={() => void pick()}
-            style={({ pressed }) => [styles.pickButton, pressed && styles.pressed]}
-            accessibilityRole="button">
-            <MaterialCommunityIcons name="paperclip" size={20} color={C.accent} />
-            <Text style={styles.pickText} numberOfLines={1}>
-              {picked
-                ? picked.name
-                : doc?.kind === 'file'
-                  ? 'Cambiar archivo (opcional)'
-                  : 'Elegir PDF, JPG, PNG o WebP'}
-            </Text>
-          </Pressable>
-          <Text style={styles.small}>Máximo 10 MB.</Text>
-        </View>
+      {onlyRename ? (
+        <Text style={styles.small}>
+          Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.
+        </Text>
       ) : (
-        <View style={styles.block}>
-          <FieldLabel>Enlace</FieldLabel>
-          <FieldInput
-            value={link}
-            onChangeText={setLink}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            placeholder="https://docs.google.com/…"
-            accessibilityLabel="Enlace de Google"
-          />
-          <Text style={styles.small}>
-            Comparte el documento en Google con tus compañeros (acceso a «cualquiera con el enlace»
-            o a sus cuentas), si no, no podrán abrirlo.
-          </Text>
-        </View>
+        <>
+          <FieldLabel>Tipo</FieldLabel>
+          <ChipGroup>
+            <ChoiceChip
+              label="Archivo"
+              icon="paperclip"
+              selected={source === 'file'}
+              onPress={() => {
+                setSource('file');
+                setError('');
+              }}
+            />
+            <ChoiceChip
+              label="Enlace de Google"
+              icon="google-drive"
+              selected={source === 'link'}
+              onPress={() => {
+                setSource('link');
+                setError('');
+              }}
+            />
+          </ChipGroup>
+
+          {source === 'file' ? (
+            <View style={styles.block}>
+              <Pressable
+                onPress={() => void pick()}
+                style={({ pressed }) => [styles.pickButton, pressed && styles.pressed]}
+                accessibilityRole="button">
+                <MaterialCommunityIcons name="paperclip" size={20} color={C.accent} />
+                <Text style={styles.pickText} numberOfLines={1}>
+                  {picked
+                    ? picked.name
+                    : doc?.kind === 'file'
+                      ? 'Cambiar archivo (opcional)'
+                      : 'Elegir PDF, JPG, PNG o WebP'}
+                </Text>
+              </Pressable>
+              <Text style={styles.small}>Máximo 10 MB.</Text>
+            </View>
+          ) : (
+            <View style={styles.block}>
+              <FieldLabel>Enlace</FieldLabel>
+              <FieldInput
+                value={link}
+                onChangeText={setLink}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                placeholder="https://docs.google.com/…"
+                accessibilityLabel="Enlace de Google"
+              />
+              <Text style={styles.small}>
+                Comparte el documento en Google con tus compañeros (acceso a «cualquiera con el
+                enlace» o a sus cuentas), si no, no podrán abrirlo.
+              </Text>
+            </View>
+          )}
+        </>
       )}
 
       <FormError>{error}</FormError>

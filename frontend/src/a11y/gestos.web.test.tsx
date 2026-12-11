@@ -222,7 +222,13 @@ const GESTOS: Gesto[] = [
     hacer: async () => {
       await arrastrar(screen.getByLabelText('Reasignar. Desliza hacia la izquierda'), 340, 0);
       // Confirma al terminar su animación de 280 ms, no al soltar
-      await waitFor(() => expect(navegacion().push).toHaveBeenCalledWith('/chores/plan'));
+      // Con la semana que se está viendo, para que el plan abra esa misma (H10)
+      await waitFor(() =>
+        expect(navegacion().push).toHaveBeenCalledWith({
+          pathname: '/chores/plan',
+          params: { week: expect.any(String) },
+        }),
+      );
     },
   },
 ];

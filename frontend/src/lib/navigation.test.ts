@@ -2,6 +2,7 @@ import {
   isTabActive,
   NAV_EXTRA_PAGES,
   NAV_TABS,
+  pageTitle,
   routeForUser,
   routeWithoutSession,
   showsBottomNav,
@@ -134,6 +135,15 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
   it('sin sesión, el login y recuperar la contraseña no redirigen', () => {
     expect(routeWithoutSession('/auth')).toBeNull();
     expect(routeWithoutSession('/forgot-password')).toBeNull();
+  });
+
+  // M11: la política de privacidad se lee antes de registrarse y desde Perfil
+  it('la política de privacidad se abre con sesión o sin ella, con casa o sin ella', () => {
+    expect(routeWithoutSession('/privacy')).toBeNull();
+    for (const estado of [CON_HOGAR, SIN_HOGAR, RECORRIDO]) {
+      expect(routeForUser('/privacy', estado)).toBeNull();
+    }
+    expect(pageTitle('/privacy')).toBe('Política de privacidad | JOMIS');
   });
 
   it('con sesión, el login y recuperar la contraseña llevan a Inicio', () => {

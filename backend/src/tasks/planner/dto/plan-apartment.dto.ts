@@ -4,7 +4,6 @@ import {
   IsArray,
   IsBoolean,
   IsOptional,
-  IsUUID,
   Matches,
   ValidateNested,
 } from 'class-validator';
@@ -13,18 +12,19 @@ import {
   TASK_TIME_MESSAGE,
   TASK_TIME_PATTERN,
 } from '../../dto/task-time';
+import { UUID_REGEX } from '../../../common/uuid';
+import { IsRealDate } from '../../../common/validators/real-date.validator';
 
 // Una asignación de la propuesta, ya editada por la persona
 export class PlanItemDto {
-  @IsUUID()
+  // Como el resto de DTOs: @IsUUID() rechazaba los ids de la semilla
+  @Matches(UUID_REGEX, { message: 'task_id debe ser un UUID válido' })
   task_id: string;
 
-  @IsUUID()
+  @Matches(UUID_REGEX, { message: 'user_id debe ser un UUID válido' })
   user_id: string;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'La fecha debe tener el formato AAAA-MM-DD',
-  })
+  @IsRealDate({ message: 'La fecha debe ser un día real con el formato AAAA-MM-DD' })
   date: string;
 
   @Transform(normalizeTaskTime)
@@ -34,7 +34,7 @@ export class PlanItemDto {
 
 // POST /tasks/plan/validate: las asignaciones tal como están en pantalla
 export class ValidatePlanDto {
-  @IsUUID()
+  @Matches(UUID_REGEX, { message: 'apartment_id debe ser un UUID válido' })
   apartment_id: string;
 
   @IsArray()
@@ -49,15 +49,13 @@ export class ValidatePlanDto {
   ignore_calendar?: boolean;
   // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'La semana debe tener el formato AAAA-MM-DD',
-  })
+  @IsRealDate({ message: 'La semana debe ser un día real con el formato AAAA-MM-DD' })
   week_start?: string;
 }
 
 // POST /tasks/plan/apply: sin `assignments` se aplica el reparto automático tal cual
 export class ApplyPlanDto {
-  @IsUUID()
+  @Matches(UUID_REGEX, { message: 'apartment_id debe ser un UUID válido' })
   apartment_id: string;
 
   @IsOptional()
@@ -73,8 +71,6 @@ export class ApplyPlanDto {
   ignore_calendar?: boolean;
   // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'La semana debe tener el formato AAAA-MM-DD',
-  })
+  @IsRealDate({ message: 'La semana debe ser un día real con el formato AAAA-MM-DD' })
   week_start?: string;
 }

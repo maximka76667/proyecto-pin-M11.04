@@ -3,7 +3,11 @@
 // en esa versión. Mismas funciones que push.ts, sin hacer nada
 export async function registrarPush() {}
 
-export function quitarPush() {}
+export async function quitarPush(_sessionToken: string | null) {}
+
+export function reiniciarPush() {}
+
+export function volverARegistrarPush() {}
 
 export function escucharToques() {
   return () => undefined;

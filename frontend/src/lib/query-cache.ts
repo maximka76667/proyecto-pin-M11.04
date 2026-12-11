@@ -147,6 +147,17 @@ export function markAllStale() {
   });
 }
 
+// Pantallas a la vista que vuelven a pedir sus datos con revalidateAll (una por useCachedQuery
+// con el foco)
+const revalidators = new Set<() => void>();
+
+// M1: al volver a la app (desde otra app o desde otra pestaña del navegador) lo guardado puede
+// ser viejo: todo pasa a «por actualizar» y lo que está a la vista se vuelve a pedir sin ruedita
+export function revalidateAll() {
+  markAllStale();
+  revalidators.forEach((revalidate) => revalidate());
+}
+
 // Al cerrar sesión o cambiar de cuenta: no queda nada de la cuenta en el navegador
 export function clearCache() {
   generation += 1;
@@ -211,10 +222,16 @@ export function useCachedQuery<T>(key: string | null, fetcher: () => Promise<T>)
     [key],
   );
 
-  // Cada vez que se abre la pantalla se piden los datos frescos, sin ruedita si ya hay algo
+  // Cada vez que se abre la pantalla se piden los datos frescos, sin ruedita si ya hay algo.
+  // Mientras tiene el foco, revalidateAll (M1) también los vuelve a pedir
   useFocusEffect(
     useCallback(() => {
       void load(false);
+      const revalidate = () => void load(false);
+      revalidators.add(revalidate);
+      return () => {
+        revalidators.delete(revalidate);
+      };
     }, [load]),
   );
 

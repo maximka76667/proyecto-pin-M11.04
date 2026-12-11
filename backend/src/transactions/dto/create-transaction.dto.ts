@@ -10,14 +10,15 @@ import {
   Matches,
   IsUUID,
   IsIn,
-  IsDateString,
   MaxLength,
 
 } from 'class-validator';
 
 import { TransactionCategory } from '@prisma/client';
 import { CATEGORIAS_DE_GASTO } from '../categorias';
-import { IsNotFutureDate } from './not-future-date.validator';
+import { IsRealDate } from '../../common/validators/real-date.validator';
+import { FECHA_NO_VALIDA, IsNotFutureDate } from './not-future-date.validator';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 // Accepts RFC 4122 UUIDs and general PostgreSQL 32-hex UUIDs (e.g. seed data)
 const UUID_REGEX =
@@ -66,6 +67,7 @@ export class CreateTransactionDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @IsSingleLineText()
   concept?: string;
 
   @IsEnum(TransactionCategory)
@@ -75,7 +77,8 @@ export class CreateTransactionDto {
 
   // Día en que ocurrió el gasto (YYYY-MM-DD). Si no se envía, la base de datos pone hoy.
   @IsOptional()
-  @IsDateString()
+  // Un día que existe: @IsDateString daba por buena 2026-11-31 y se guardaba como 1 de diciembre (H40)
+  @IsRealDate({ message: FECHA_NO_VALIDA })
   @IsNotFutureDate()
   date?: string;
 }

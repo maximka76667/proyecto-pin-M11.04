@@ -15,13 +15,16 @@ export const centsToAmount = (cents: number) => (cents / 100).toFixed(2);
 
 // Reparte un gasto entre las personas que lo comparten (puede incluir al que paga).
 // El reparto es exacto: lo que deben los demás más la parte del pagador suman siempre
-// `totalCents`. Los céntimos sobrantes van de uno en uno a las primeras personas por orden de
-// id, así el resultado es el mismo en el servidor y en la vista previa de la app.
+// `totalCents`. Los céntimos sobrantes van de uno en uno por orden de id, empezando en la
+// posición `offset`, así el resultado es el mismo en el servidor y en la vista previa de la app.
+// Un ticket reparte producto a producto: pasa en `offset` los céntimos sobrantes que ya lleva
+// repartidos, para que no caigan siempre del mismo lado y se acumulen (H17).
 // Sin participantes, el gasto queda entero a cuenta del que paga y no genera deuda.
 export function splitExpense(
   totalCents: number,
   payerId: string,
   participantIds: string[],
+  offset = 0,
 ): ExpenseSplit {
   const people = [...new Set(participantIds)].sort();
   const debts = new Map<string, number>();
@@ -34,10 +37,14 @@ export function splitExpense(
   const remainder = totalCents % people.length;
   let payerCents = 0;
   people.forEach((id, index) => {
-    const cents = baseCents + (index < remainder ? 1 : 0);
+    // Posición contando desde `offset`: las `remainder` primeras se llevan un céntimo más
+    const position = (((index - offset) % people.length) + people.length) % people.length;
+    const cents = baseCents + (position < remainder ? 1 : 0);
     if (id === payerId) {
       payerCents += cents;
-    } else {
+    } else if (cents > 0) {
+      // Con unos pocos céntimos entre muchos, a alguien le tocan 0: no se le crea una deuda (ni
+      // un «Aviso de cobro») de 0,00 €
       debts.set(id, cents);
     }
   });

@@ -17,7 +17,7 @@ import { UsersService } from '../users/users.service';
 import { ExpensesController } from './expenses.controller';
 import { ExpensesService } from './expenses.service';
 import { TransactionsController } from './transactions.controller';
-import { TransactionsService } from './transactions.service';
+import { PAYER_MUST_BE_YOU, TransactionsService } from './transactions.service';
 
 // RNF-01 · Seguridad y aislamiento por hogar. Ana vive en el piso A y no tiene ninguna relación
 // con el piso B. Cada test manda una petición de Ana contra un dato del piso B y comprueba que
@@ -357,13 +357,18 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
     );
   });
 
-  // Fuera de los 12 endpoints y de su recuento: es la segunda comprobación de POST /transactions.
-  // Beto sí es del piso A, así que pasa la primera (403); lo que falla es meter en su gasto a
-  // alguien de otro hogar
+  // Fuera de los 12 endpoints y de su recuento: son las comprobaciones siguientes de POST
+  // /transactions. Beto sí es del piso A, así que pasa la primera; lo que falla es poner a otro de
+  // pagador (solo se apuntan gastos pagados por uno mismo) o meter a alguien de otro hogar
   it.each([
-    ['un pagador de otro hogar', { from_user_id: CARLA, to_user_id: ANA }],
-    ['un deudor de otro hogar', { from_user_id: BETO, to_user_id: DANI }],
-  ])('POST /transactions con %s responde 400 y no guarda nada', async (_, personas) => {
+    ['otro de pagador', { from_user_id: CARLA, to_user_id: ANA }, 403, PAYER_MUST_BE_YOU],
+    [
+      'un deudor de otro hogar',
+      { from_user_id: BETO, to_user_id: DANI },
+      400,
+      'All participants must belong to the apartment',
+    ],
+  ])('POST /transactions con %s se rechaza y no guarda nada', async (_, personas, estado, mensaje) => {
     const todo = () =>
       structuredClone({
         Receipt: db.filasDe('Receipt'),
@@ -381,7 +386,7 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
     });
 
     expect(todo()).toEqual(antes);
-    expect(respuesta.status).toBe(400);
-    expect(respuesta.body.message).toBe('All participants must belong to the apartment');
+    expect(respuesta.status).toBe(estado);
+    expect(respuesta.body.message).toBe(mensaje);
   });
 });

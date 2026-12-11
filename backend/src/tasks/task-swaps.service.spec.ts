@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { TasksService } from './tasks.service';
 import { TaskSwapsService } from './task-swaps.service';
+import { fijarHoy } from '../../test/fijar-hoy';
 
 const DUE_DATE = new Date('2026-11-10T00:00:00.000Z');
 
@@ -64,6 +65,10 @@ function pendingRequest(overrides: Record<string, unknown> = {}) {
 }
 
 describe('TaskSwapsService', () => {
+  // Los turnos de los datos son del 10 al 13 de noviembre de 2026: «hoy» es antes, porque un
+  // turno de un día que ya ha pasado no se puede cambiar (H42)
+  fijarHoy(new Date('2026-11-09T08:00:00.000Z'));
+
   let service: TaskSwapsService;
 
   const prisma = {

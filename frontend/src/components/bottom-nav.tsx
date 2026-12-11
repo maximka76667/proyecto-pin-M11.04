@@ -1,12 +1,22 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HoverPressable } from '@/components/hover-pressable';
 import { NavigationIcon } from '@/components/navigation-icon';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { APARTMENT_ID } from '@/constants/dev-session';
 import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
+import { fetchUnreadCount, onUnreadChanged } from '@/lib/notifications';
 import { getCached } from '@/lib/query-cache';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
@@ -86,13 +96,52 @@ export function BottomNav() {
         if (!active) return;
         setHasHousehold(user.user_apartments.length > 0);
       })
-      .catch(() => {
-        if (active) setHasHousehold(false);
-      });
+      // Un fallo de red o del servidor no dice nada sobre si tiene casa: la barra se queda como
+      // estaba en vez de desaparecer (F4). Un 401 ya lo gestiona api(), que vuelve al login
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, [pathname, onTabPage]);
+
+  // Avisos sin leer, sobre la pestaña Inicio (donde están los avisos): antes no se veían en
+  // ninguna parte fuera de Inicio (H48). Se vuelve a pedir al cambiar de pantalla
+  const [unread, setUnread] = useState(0);
+  // Sube cuando hay que volver a pedir el número sin cambiar de pantalla (M1, M5)
+  const [unreadTick, setUnreadTick] = useState(0);
+  useEffect(() => onUnreadChanged(() => setUnreadTick((tick) => tick + 1)), []);
+  useEffect(() => {
+    let active = true;
+    if (!hasHousehold || !onTabPage || !hasAuthToken()) return;
+    void fetchUnreadCount(APARTMENT_ID)
+      .then((count) => {
+        if (active) setUnread(count);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [pathname, hasHousehold, onTabPage, unreadTick]);
+
+  // M4: en Android, «atrás» en una pestaña que no es Inicio vuelve a Inicio antes de salir de la
+  // app. Cambiar de pestaña no apila historial, así que sin esto «atrás» cerraba la app desde
+  // Tareas o Gastos. Solo si no hay ninguna pantalla debajo a la que volver
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !hasHousehold || !onTabPage || pathname === '/') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace('/');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [pathname, hasHousehold, onTabPage]);
+
+  const badgeFor = (href: string) => (href === '/' ? unread : 0);
+  const labelFor = (tab: (typeof tabs)[number]) => {
+    const count = badgeFor(tab.href);
+    if (count === 0) return tab.label;
+    return `${tab.label}, ${count === 1 ? '1 aviso sin leer' : `${count} avisos sin leer`}`;
+  };
 
   if (!hasHousehold || !onTabPage) return null;
 
@@ -110,7 +159,7 @@ export function BottomNav() {
               }}
               onLayout={() => measureTab(index)}
               accessibilityRole="tab"
-              accessibilityLabel={tab.label}
+              accessibilityLabel={labelFor(tab)}
               aria-selected={active}
               onPress={() => {
                 if (tab.href === pathname) return;
@@ -135,6 +184,7 @@ export function BottomNav() {
                     <NavigationIcon name={tab.icon} color={C.text} size={1.1} />
                     <Text style={styles.railLabel}>{tab.label}</Text>
                   </View>
+                  <UnreadBadge count={badgeFor(tab.href)} style={styles.railBadge} />
                 </>
               )}
             </HoverPressable>
@@ -160,7 +210,7 @@ export function BottomNav() {
             onLayout={() => measureTab(index)}
             accessibilityRole="tab"
             // Solo lleva un icono: sin etiqueta, el lector de pantalla lee el glifo (PA-1698.03)
-            accessibilityLabel={tab.label}
+            accessibilityLabel={labelFor(tab)}
             aria-selected={active}
             // cambiar de pestaña no apila historial
             onPress={() => {
@@ -173,6 +223,7 @@ export function BottomNav() {
             <View style={[styles.tabIcon, active ? styles.expenseActiveIcon : null]}>
               <NavigationIcon name={tab.icon} color={C.text} size={1.2} />
             </View>
+            <UnreadBadge count={badgeFor(tab.href)} style={styles.barBadge} />
           </Pressable>
         );
       })}
@@ -180,7 +231,41 @@ export function BottomNav() {
   );
 }
 
+// El número va en la etiqueta de la pestaña: la burbuja no se lee por separado
+function UnreadBadge({ count, style }: { count: number; style: object }) {
+  if (count <= 0) return null;
+  return (
+    <View
+      style={[styles.badge, style]}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      aria-hidden>
+      <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  badge: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.accent,
+  },
+  // Centrado: el texto ocupa todo el alto de la burbuja
+  badgeText: {
+    fontFamily: 'Aspekta',
+    fontSize: 11,
+    lineHeight: 18,
+    fontWeight: '700',
+    color: C.onPrimary,
+    includeFontPadding: false,
+  },
+  barBadge: { position: 'absolute', top: 8, left: '50%', marginLeft: 6 },
+  railBadge: { marginLeft: 'auto', marginRight: 12 },
   bar: {
     position: 'absolute',
     left: 0,

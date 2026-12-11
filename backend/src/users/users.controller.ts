@@ -3,36 +3,29 @@ import {
   Controller,
   Delete,
   Get,
-  Param,
   Patch,
   Post,
   UploadedFile,
   UseFilters,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { UsersService } from './users.service';
 import { ImagenDemasiadoGrandeFilter, PESO_MAXIMO_AVATAR } from './avatar-image';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
-  }
-
-  // Debe ir antes de @Get(':id'): si no, ':id' capturaría "me"
   @Get('me')
   getProfile(@CurrentUser() userId: string) {
     return this.usersService.getProfile(userId);
   }
 
-  // Debe ir antes de @Patch(':id'): si no, ':id' capturaría "me"
   @Patch('me')
   updateProfile(
     @CurrentUser() userId: string,
@@ -44,6 +37,8 @@ export class UsersController {
   @Post('me/avatar')
   // Con el límite, multer corta la subida en 5 MB en vez de cargar el archivo entero en
   // memoria; el filtro convierte su 413 en el 400 que pide la PA-1016.06
+  // El guard da el 401 antes de que FileInterceptor lea la imagen en memoria
+  @UseGuards(AuthenticatedGuard)
   @UseFilters(ImagenDemasiadoGrandeFilter)
   @UseInterceptors(
     FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_AVATAR, files: 1 } }),
@@ -65,25 +60,5 @@ export class UsersController {
   @Post('me/tutorial')
   completeTutorial(@CurrentUser() userId: string) {
     return this.usersService.completeTutorial(userId);
-  }
-
-  @Get()
-  findAll() {
-    return this.usersService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.update(+id, updateUserDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(+id);
   }
 }

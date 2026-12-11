@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
 
+# El CI solo lee el código: el token de GitHub no puede escribir en el repositorio
+permissions:
+  contents: read
+
 # Un push nuevo a la misma rama cancela la ejecución anterior que aún no ha terminado
 concurrency:
   group: ci-${{ github.ref }}

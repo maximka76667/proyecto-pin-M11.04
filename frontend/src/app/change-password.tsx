@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { PasswordField } from '@/components/password-field';
 import { PasswordScreen } from '@/components/password-screen';
 import { api, hasAuthToken, setAuthToken } from '@/lib/api';
+import { volverARegistrarPush } from '@/lib/push';
 import {
   describeApiError,
   hasErrors,
@@ -73,6 +74,8 @@ export default function ChangePasswordScreen() {
       // El backend invalida los tokens anteriores y devuelve uno nuevo para este
       // dispositivo, así que la sesión aquí sigue activa (PA-1015.02)
       if (result.token) setAuthToken(result.token);
+      // También ha borrado los tokens push de la cuenta: este móvil vuelve a registrar el suyo
+      volverARegistrarPush();
       setCurrent('');
       setNext('');
       setConfirm('');

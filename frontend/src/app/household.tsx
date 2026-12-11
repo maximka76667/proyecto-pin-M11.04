@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,10 +12,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteAccountSheet } from '@/components/delete-account-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { Theme } from '@/constants/theme';
-import { api, errorMessage } from '@/lib/api';
+import { api, CURRENT_USER_KEY, errorMessage, getCurrentUser, type CurrentUser } from '@/lib/api';
+import {
+  HOUSEHOLD_NAME_MESSAGE,
+  isValidHouseholdName,
+  normalizeHouseholdName,
+} from '@/lib/household-name';
 import { extractInviteCode } from '@/lib/invite-code';
+import { takeLeftHousehold } from '@/lib/left-household';
+import { setCached } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
 
 // Crear o unirse a un hogar con el diseño JOMIS (UT1708). Llega aquí quien no tiene casa: al
@@ -32,9 +40,9 @@ export default function Household() {
     mode?: string;
     inviteCode?: string;
     householdSetupFailed?: string;
-    // Nombre de la casa que se acaba de abandonar (UT1017), para el aviso de arriba
-    left?: string;
   }>();
+  // Nombre de la casa que se acaba de abandonar (UT1017), para el aviso de arriba
+  const [leftName] = useState(takeLeftHousehold);
   const [mode, setMode] = useState<Mode>(params.mode === 'join' ? 'join' : 'create');
 
   const [householdName, setHouseholdName] = useState('');
@@ -44,6 +52,49 @@ export default function Household() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // M11: sin casa, Perfil no está a mano; eliminar la cuenta se abre desde aquí
+  const [deleteAccount, setDeleteAccount] = useState<{ hasPassword: boolean } | null>(null);
+  // M10: si el admin le ha sacado de una casa, se le dice al llegar aquí (antes no se enteraba)
+  const [removedFrom, setRemovedFrom] = useState<string | null>(null);
+  const [dismissing, setDismissing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser({ fresh: true })
+      .then((user) => {
+        if (active) setRemovedFrom(user.removed_from_house ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // La hoja necesita saber si la cuenta tiene contraseña o solo entra con Google
+  const openDeleteAccount = async () => {
+    setError('');
+    try {
+      const me = (await api('GET', '/users/me')) as { has_password: boolean };
+      setDeleteAccount({ hasPassword: me.has_password });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const dismissRemoval = async () => {
+    setDismissing(true);
+    try {
+      await api('POST', '/users/me/removal-notice/dismiss');
+      setCached<CurrentUser | undefined>(CURRENT_USER_KEY, (user) =>
+        user ? { ...user, removed_from_house: null } : user,
+      );
+      setRemovedFrom(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setDismissing(false);
+    }
+  };
 
   const changeMode = (newMode: Mode) => {
     setMode(newMode);
@@ -52,7 +103,11 @@ export default function Household() {
 
   const createHousehold = async () => {
     if (!householdName.trim() || !address.trim()) {
-      setError('Completa el nombre y la dirección del hogar.');
+      setError('Completa el nombre y la dirección de la casa.');
+      return;
+    }
+    if (!isValidHouseholdName(householdName)) {
+      setError(HOUSEHOLD_NAME_MESSAGE);
       return;
     }
 
@@ -60,7 +115,7 @@ export default function Household() {
     setError('');
     try {
       await api('POST', '/apartments', {
-        name: householdName.trim().replace(/\s+/g, ''),
+        name: normalizeHouseholdName(householdName),
         address: address.trim(),
       });
       router.replace('/');
@@ -97,19 +152,39 @@ export default function Household() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {params.left ? (
+        {leftName ? (
           <View style={styles.notice} accessibilityLiveRegion="polite">
-            <Text style={styles.noticeText}>Has abandonado {params.left}</Text>
+            <Text style={styles.noticeText}>Has abandonado {leftName}</Text>
+          </View>
+        ) : removedFrom ? (
+          <View style={[styles.notice, styles.removedNotice]} accessibilityLiveRegion="polite">
+            <Text style={styles.noticeText}>{`Te han sacado de «${removedFrom}»`}</Text>
+            <Text style={styles.removedText}>
+              El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra
+              con un código.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void dismissRemoval()}
+              disabled={dismissing}
+              aria-busy={dismissing}
+              style={({ pressed }) => [styles.removedButton, pressed && { opacity: 0.75 }]}>
+              {dismissing ? (
+                <LoadingIndicator color={Theme.text} />
+              ) : (
+                <Text style={styles.removedButtonText}>Entendido</Text>
+              )}
+            </Pressable>
           </View>
         ) : null}
 
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>Configuremos tu hogar</Text>
+          <Text style={styles.eyebrow}>Configuremos tu casa</Text>
           <Text style={styles.title} accessibilityRole="header">
             ¿Con quién vives?
           </Text>
           <Text style={styles.subtitle}>
-            Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.
+            Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.
           </Text>
         </View>
 
@@ -117,7 +192,7 @@ export default function Household() {
           {(
             [
               { value: 'create', label: 'Crear nuevo' },
-              { value: 'join', label: 'Unirme a un hogar' },
+              { value: 'join', label: 'Unirme a una casa' },
             ] as const
           ).map((option) => {
             const selected = option.value === mode;
@@ -138,7 +213,7 @@ export default function Household() {
           {mode === 'create' ? (
             <>
               <DarkField
-                label="Nombre del hogar"
+                label="Nombre de la casa"
                 placeholder="p. ej. Piso Centro"
                 value={householdName}
                 onChangeText={setHouseholdName}
@@ -197,7 +272,25 @@ export default function Household() {
           style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </Pressable>
+        <Pressable
+          onPress={() => void openDeleteAccount()}
+          disabled={loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.logout, styles.deleteAccount, pressed && styles.pressed]}>
+          <Text style={styles.deleteAccountText}>Eliminar mi cuenta</Text>
+        </Pressable>
       </ScrollView>
+
+      <DeleteAccountSheet
+        visible={deleteAccount !== null}
+        hasPassword={deleteAccount?.hasPassword ?? true}
+        onClose={() => setDeleteAccount(null)}
+        onDeleted={() => {
+          setDeleteAccount(null);
+          // La sesión ya no existe en el servidor: se limpia el dispositivo y vuelve al login
+          logout();
+        }}
+      />
 
       <ConfirmDialog
         visible={confirmLogout}
@@ -251,6 +344,22 @@ const styles = StyleSheet.create({
     borderColor: Theme.lime,
     backgroundColor: Theme.surface,
   },
+  removedNotice: { gap: 10, borderColor: Theme.textError },
+  removedText: {
+    fontFamily: FONT,
+    color: Theme.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  removedButton: {
+    minHeight: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Theme.roundButton,
+  },
+  removedButtonText: { fontFamily: FONT, color: Theme.text, fontSize: 15, fontWeight: '600' },
   noticeText: {
     fontFamily: FONT,
     color: Theme.text,
@@ -370,6 +479,12 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     fontSize: 15,
     color: Theme.textSecondary,
+  },
+  deleteAccount: { marginTop: 0 },
+  deleteAccountText: {
+    fontFamily: FONT,
+    fontSize: 15,
+    color: Theme.textError,
   },
   pressed: {
     opacity: 0.85,

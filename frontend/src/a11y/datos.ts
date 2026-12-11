@@ -297,6 +297,14 @@ export const MOVIMIENTOS = [
   { kind: 'expense', ...gasto('g3', null, 'payment', '20.00', BETO_PERSONA, [{ user: YO, amount: '20.00' }], 'SETTLEMENT') },
 ];
 
+// Lo que contesta el servidor a los gastos (M9): la lista va por páginas (?limit=…) y cada gasto
+// se puede pedir suelto (GET /expenses/:id, al editarlo). Se busca por el prefijo más largo
+export const GASTOS_RESPUESTAS = {
+  // Sirve a Gastos (next_cursor) y a Movimientos (páginas numeradas: tres, para ver la barra)
+  '/expenses?': { items: MOVIMIENTOS, next_cursor: null, page: 1, total_pages: 3, total: 45 },
+  '/expenses/': MOVIMIENTOS[0],
+};
+
 // Dinero: los mismos movimientos y mi balance, que sale de ellos: Beto me debe su parte de la cena
 export const MI_BALANCE = {
   miResumen: { esDeudor: false, monto: 15, conceptos: ['Cena del viernes'] },
@@ -414,7 +422,7 @@ export const INICIO = { '/auth/me': USUARIO, '/notifications': AVISOS, '/notes':
 // Dinero con la tarjeta de saldar cuentas: lo que contesta el servidor, también al avisar de un
 // pago (POST …/settle) y al confirmarlo o rechazarlo (POST /transactions/<aviso>/confirm|reject)
 export const SALDAR = {
-  '/expenses': MOVIMIENTOS,
+  ...GASTOS_RESPUESTAS,
   '/transactions/': MI_BALANCE,
   [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
   [`/transactions/${APARTMENT_ID}/settle`]: {},

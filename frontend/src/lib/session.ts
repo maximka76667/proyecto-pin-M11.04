@@ -1,22 +1,28 @@
 import { router, type Href } from 'expo-router';
 
 import { clearCurrentSessionIds } from '@/constants/dev-session';
-import { api, setAuthToken } from '@/lib/api';
+import { api, getAuthToken, setAuthToken } from '@/lib/api';
 import { quitarPush } from '@/lib/push';
 import { resetTutorial } from '@/lib/tutorial';
 
 // Cierre de sesión (PA-1015.05 y PA-1015.06).
-// 1. Avisa al backend para que anule la sesión allí y el token deje de valer aunque alguien lo
-//    hubiera copiado. No se espera la respuesta y se ignora cualquier error: con la sesión ya
+// 1. Este móvil deja de recibir las notificaciones push de la cuenta y, después, se avisa al
+//    backend para que anule la sesión allí y el token deje de valer aunque alguien lo hubiera
+//    copiado. Van en ese orden porque quitar el token push necesita la sesión viva; antes salían a
+//    la vez y, si el logout llegaba primero, el DELETE daba 401 y el móvil seguía recibiendo los
+//    avisos. No se espera a ninguna de las dos y se ignora cualquier error: con la sesión ya
 //    caducada o sin conexión el cierre funciona igual y no muestra nada.
 // 2. Borra el token del dispositivo (SecureStore en el móvil) y los ids de la sesión.
 // 3. Vacía la pila de pantallas para que "atrás" no vuelva a ninguna pantalla de la sesión.
 export function logout() {
   try {
-    // api() lee el token al construir la petición, así que sale antes de borrarlo
-    void api('POST', '/auth/logout').catch(() => undefined);
-    // Este móvil deja de recibir las notificaciones push de la cuenta (también antes de borrarlo)
-    quitarPush();
+    // Las dos peticiones salen con el token de la sesión que se cierra, aunque ya se haya borrado
+    const sessionToken = getAuthToken();
+    void quitarPush(sessionToken).then(() =>
+      sessionToken
+        ? api('POST', '/auth/logout', undefined, { token: sessionToken }).catch(() => undefined)
+        : undefined,
+    );
     setAuthToken(null);
     clearCurrentSessionIds();
     resetTutorial();

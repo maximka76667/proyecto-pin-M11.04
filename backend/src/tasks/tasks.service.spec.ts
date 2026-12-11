@@ -45,6 +45,9 @@ describe('TasksService', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
     },
+    notification: {
+      updateMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
 
@@ -529,9 +532,11 @@ describe('TasksService', () => {
     prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'user-1' });
     prisma.taskAssignment.deleteMany.mockResolvedValue({ count: 2 });
     prisma.task.delete.mockResolvedValue({ id: 'task-1', title: 'Old task' });
+    prisma.notification.updateMany.mockResolvedValue({ count: 1 });
     prisma.$transaction.mockResolvedValue([
       { count: 2 },
       { id: 'task-1', title: 'Old task' },
+      { count: 1 },
     ]);
 
     await expect(service.remove('task-1', 'user-1')).resolves.toEqual({
@@ -542,12 +547,22 @@ describe('TasksService', () => {
     expect(prisma.$transaction).toHaveBeenCalledWith([
       expect.any(Promise),
       expect.any(Promise),
+      expect.any(Promise),
     ]);
     expect(prisma.taskAssignment.deleteMany).toHaveBeenCalledWith({
       where: { task_id: 'task-1' },
     });
     expect(prisma.task.delete).toHaveBeenCalledWith({
       where: { id: 'task-1' },
+    });
+    // En la misma transacción se cierran sus avisos «Tarea por verificar» (H7)
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: {
+        type: 'verification_requested',
+        reference_id: 'task-1',
+        is_read: false,
+      },
+      data: { is_read: true },
     });
   });
 

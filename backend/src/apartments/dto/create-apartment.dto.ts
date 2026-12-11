@@ -1,27 +1,30 @@
+import { Transform } from 'class-transformer';
 import {
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Matches,
+  MaxLength,
 } from 'class-validator';
+import {
+  NOMBRE_DE_CASA,
+  NOMBRE_DE_CASA_MENSAJE,
+  normalizarNombreDeCasa,
+} from './apartment-name';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class CreateApartmentDto {
+  @Transform(normalizarNombreDeCasa)
   @IsString()
   @IsNotEmpty({ message: 'Nombre obligatorio' })
-  @Length(3, 50, {
-    message:
-      'El nombre debe tener entre 3 y 50 caracteres y solo contener letras y números',
-  })
-  @Matches(/^[A-Za-z0-9]+$/, {
-    message:
-      'El nombre debe tener entre 3 y 50 caracteres y solo contener letras y números',
-  })
+  @Matches(NOMBRE_DE_CASA, { message: NOMBRE_DE_CASA_MENSAJE })
   name: string;
 
   @IsString()
   @IsNotEmpty()
+  @IsSingleLineText()
+  @MaxLength(300)
   address: string;
 
   @IsOptional()

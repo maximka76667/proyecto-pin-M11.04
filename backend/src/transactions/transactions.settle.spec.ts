@@ -275,10 +275,10 @@ describe('Saldar deudas con peticiones simultáneas', () => {
       expect(base.opcionesTransacciones).toEqual([
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       ]);
-      // Si la comprobación o la creación se hicieran fuera de la transacción,
-      // Postgres no podría detectar la otra petición simultánea
+      // Si la comprobación (el saldo del deudor) o la creación se hicieran fuera de la
+      // transacción, Postgres no podría detectar la otra petición simultánea
       expect(base.registro).toEqual(
-        expect.arrayContaining(['tx.findFirst', 'tx.expense.create', 'tx.createMany']),
+        expect.arrayContaining(['tx.aggregate', 'tx.expense.create', 'tx.createMany']),
       );
       expect(base.registro).not.toContain('findFirst');
       expect(base.registro).not.toContain('expense.create');
@@ -404,7 +404,9 @@ describe('Saldar deudas con peticiones simultáneas', () => {
 
       expect(categoriaDe(base.filas, 'aviso-previo')).toBe(TransactionCategory.payment);
       expect(categoriaDe(base.gastos, LIQUIDACION)).toBe(TransactionCategory.payment);
-      // La escritura con condiciones va la primera; la liquidación se toca después
+      // La escritura con condiciones va la primera y la liquidación se toca después. Ya no se
+      // leen saldos: el aviso contaba como pagado desde que se hizo, así que confirmarlo no
+      // cambia el balance de nadie
       expect(base.registro.filter((paso) => paso.startsWith('tx.'))).toEqual([
         'tx.update',
         'tx.expense.update',
@@ -425,4 +427,115 @@ describe('Saldar deudas con peticiones simultáneas', () => {
     });
   });
 
+});
+
+// Quien avisa de un pago no sigue debiendo mientras el acreedor lo confirma: el aviso cuenta ya
+// como pagado en el balance y en las deudas, también los avisos que se hicieron antes de este
+// cambio (el balance se calcula cada vez a partir de las filas). Si se rechaza, la deuda vuelve
+describe('Un aviso de pago pendiente cuenta ya como pagado', () => {
+  // Después del aviso, Vicente paga una compra y Joan le debe 5,60 €. Es el caso de la app: la
+  // deuda vieja ya está avisada y solo queda el dinero nuevo, a favor de Vicente
+  function compraDeVicente(): Fila {
+    return {
+      id: 'gasto-2',
+      apartment_id: PISO,
+      from_user_id: VICENTE,
+      to_user_id: JOAN,
+      amount: '5.60',
+      category: TransactionCategory.supplies,
+    };
+  }
+
+  // Otro gasto de Joan por Vicente, apuntado después del aviso
+  function otroGastoDeJoan(): Fila {
+    return {
+      id: 'gasto-3',
+      apartment_id: PISO,
+      from_user_id: JOAN,
+      to_user_id: VICENTE,
+      amount: '10.00',
+      category: TransactionCategory.supplies,
+    };
+  }
+
+  const conAvisoYCompra = () =>
+    preparar([gastoDeJoan(), avisoDeVicente(), compraDeVicente()], [liquidacionPendiente()]);
+
+  it('con un aviso ya guardado y un gasto nuevo después, a quien avisó le deben solo el dinero nuevo', async () => {
+    const { service } = await conAvisoYCompra();
+
+    const deVicente = await service.getPersonalSummary(PISO, VICENTE);
+    const deJoan = await service.getPersonalSummary(PISO, JOAN);
+
+    // Sin contar el aviso, Vicente aún debería 42,95 − 5,60 = 37,35 €
+    expect(deVicente.miResumen).toEqual(
+      expect.objectContaining({ esDeudor: false, monto: 5.6 }),
+    );
+    expect(deJoan.miResumen).toEqual(expect.objectContaining({ esDeudor: true, monto: 5.6 }));
+  });
+
+  it('en las deudas sale el dinero nuevo por pagar y, aparte, el aviso pendiente de confirmar', async () => {
+    const { service } = await conAvisoYCompra();
+
+    const deudas = await service.getSettleUp(PISO, VICENTE);
+
+    expect(deudas).toEqual([
+      expect.objectContaining({
+        deudorId: JOAN,
+        acreedorId: VICENTE,
+        monto: 5.6,
+        estado: 'por_pagar',
+        pagoPendienteId: null,
+        rol: 'acreedor',
+        acciones: [],
+      }),
+      expect.objectContaining({
+        deudorId: VICENTE,
+        acreedorId: JOAN,
+        monto: 42.95,
+        estado: 'pendiente_confirmacion',
+        pagoPendienteId: 'aviso-previo',
+        rol: 'deudor',
+        acciones: [],
+      }),
+    ]);
+  });
+
+  it('confirmar el aviso no cambia el balance ni da conflicto', async () => {
+    const { service } = await conAvisoYCompra();
+
+    await expect(service.confirmPayment('aviso-previo', JOAN)).resolves.toBeDefined();
+
+    const deVicente = await service.getPersonalSummary(PISO, VICENTE);
+    expect(deVicente.miResumen).toEqual(
+      expect.objectContaining({ esDeudor: false, monto: 5.6 }),
+    );
+  });
+
+  it('rechazar el aviso lo borra y la deuda vuelve', async () => {
+    const { service } = await conAvisoYCompra();
+
+    await service.rejectPayment('aviso-previo', JOAN);
+
+    const deVicente = await service.getPersonalSummary(PISO, VICENTE);
+    expect(deVicente.miResumen).toEqual(
+      expect.objectContaining({ esDeudor: true, monto: 37.35 }),
+    );
+  });
+
+  it('una deuda nueva después del aviso se puede avisar; repetir ese aviso da 409', async () => {
+    const { service, base } = await preparar(
+      [gastoDeJoan(), avisoDeVicente(), otroGastoDeJoan()],
+      [liquidacionPendiente()],
+    );
+    const pagoNuevo = { acreedor_id: JOAN, amount: '10.00' };
+
+    await service.markAsPaid(PISO, VICENTE, pagoNuevo);
+    const [repetido] = await Promise.allSettled([service.markAsPaid(PISO, VICENTE, pagoNuevo)]);
+
+    esConflicto(repetido, YA_AVISADO);
+    expect(base.avisosPendientes().map((aviso) => aviso.amount)).toEqual(['42.95', '10.00']);
+    const deVicente = await service.getPersonalSummary(PISO, VICENTE);
+    expect(deVicente.miResumen).toEqual(expect.objectContaining({ esDeudor: false, monto: 0 }));
+  });
 });

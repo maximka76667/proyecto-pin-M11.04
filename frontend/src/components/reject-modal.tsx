@@ -68,7 +68,9 @@ export function RejectModal({ visible, title, owner, loading, error, onCancel, o
             style={styles.input}
           />
           <Text style={styles.hint}>
-            {`Mínimo ${MIN_REASON} caracteres. ${owner} recibirá tu motivo.`}
+            {owner
+              ? `Mínimo ${MIN_REASON} caracteres. ${owner} recibirá tu motivo.`
+              : `Mínimo ${MIN_REASON} caracteres.`}
           </Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.actions}>

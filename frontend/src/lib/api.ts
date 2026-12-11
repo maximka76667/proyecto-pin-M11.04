@@ -9,6 +9,7 @@ import {
   readStoredTokenSync,
   saveStoredToken,
 } from '@/lib/auth-storage';
+import { clearIconStores } from '@/lib/icon-store';
 import {
   clearCache,
   fetchQuery,
@@ -102,6 +103,8 @@ export type CurrentUser = {
   // Null hasta que termina u omite el tutorial de bienvenida (UT1148)
   tutorial_completed_at: string | null;
   user_apartments: { apartment_id: string }[];
+  // M10: nombre de la casa de la que le han sacado, hasta que pulsa «Entendido»
+  removed_from_house?: string | null;
 };
 
 // En la web el token se lee al arrancar; en el móvil llega de SecureStore con loadAuthToken()
@@ -121,6 +124,9 @@ export function setAuthToken(token: string | null) {
   // Otra sesión (cerrar sesión, caducar o entrar con otra cuenta): fuera los datos guardados de la
   // anterior (lib/query-cache.ts)
   if (token !== authToken) clearCache();
+  // Los iconos elegidos (lib/icon-store.ts) son de la cuenta que sale: al cerrar sesión, caducar o
+  // entrar con otra. Al entrar desde cero no hay nada de otra cuenta que borrar
+  if (authToken !== null && token !== authToken) clearIconStores();
   authToken = token;
   if (token) sessionExpiring = false;
   void (token ? saveStoredToken(token) : clearStoredToken());
@@ -128,6 +134,12 @@ export function setAuthToken(token: string | null) {
 
 export function hasAuthToken() {
   return Boolean(authToken);
+}
+
+// El token de la sesión actual, para las peticiones que tienen que salir con él después de
+// borrarlo (cerrar sesión: lib/session.ts y lib/push.ts)
+export function getAuthToken() {
+  return authToken;
 }
 setSessionCheck(hasAuthToken);
 
@@ -207,21 +219,42 @@ async function sendWithTimeout(
 // En estas rutas un 401 significa "credenciales incorrectas", no "sesión caducada"
 const CREDENTIAL_PATHS = ['/auth/login', '/auth/register'];
 
+// Lo que otros módulos tienen que olvidar cuando la sesión caduca. Se registra desde fuera porque
+// esos módulos (lib/push.ts) importan este, y al revés sería una importación circular
+const sessionExpiredListeners = new Set<() => void>();
+export function onSessionExpired(listener: () => void) {
+  sessionExpiredListeners.add(listener);
+}
+
 // Sesión caducada o revocada (p. ej. se cambió la contraseña en otro dispositivo, PA-1015.02):
 // se borra la sesión local y se vuelve al login con el aviso. Solo una vez aunque fallen
 // varias peticiones a la vez
 function handleSessionExpired() {
   if (sessionExpiring) return;
   sessionExpiring = true;
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // Nada debe impedir volver al login
+    }
+  }
   setAuthToken(null);
   clearCurrentSessionIds();
   if (router.canDismiss()) router.dismissAll();
   router.replace({ pathname: '/auth', params: { expired: '1' } } as Href);
 }
 
-// Sends the request and throws an Error with the backend message if it fails
-export async function api(method: string, path: string, body?: object) {
-  const sentToken = authToken;
+// Sends the request and throws an Error with the backend message if it fails.
+// options.token manda la petición con ese token en vez del actual (null: sin token). Lo usa el
+// cierre de sesión, que borra el token local antes de que salgan sus últimas peticiones
+export async function api(
+  method: string,
+  path: string,
+  body?: object,
+  options?: { token: string | null },
+) {
+  const sentToken = options ? options.token : authToken;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
@@ -246,6 +279,14 @@ export async function api(method: string, path: string, body?: object) {
   return result;
 }
 
+// Las subidas también cierran la sesión si el token que llevaban la sigue siendo y el backend lo
+// rechaza: antes solo lo hacía api() y una subida con la sesión caducada se quedaba en un error suelto
+function expireOn401(sentToken: string | null) {
+  return (response: Response) => {
+    if (response.status === 401 && sentToken && sentToken === authToken) handleSessionExpired();
+  };
+}
+
 // Uploads a file as multipart/form-data in the given field.
 // No Content-Type header: fetch sets it with the multipart boundary
 export async function apiUpload(
@@ -257,12 +298,14 @@ export async function apiUpload(
   const form = new FormData();
   const part = await getUploadBlob(upload);
   form.append(field, part, upload.name);
+  const sentToken = authToken;
   const headers: Record<string, string> = {};
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
     `${API_URL}${path}`,
     { method: 'POST', headers, body: form },
     timeoutMs,
+    expireOn401(sentToken),
   );
   markAllStale();
   return result;
@@ -285,12 +328,14 @@ export async function apiMultipart(
     const part = await getUploadBlob(upload.file);
     form.append(upload.field, part, upload.file.name);
   }
+  const sentToken = authToken;
   const headers: Record<string, string> = {};
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   const result = await sendWithTimeout(
     `${API_URL}${path}`,
     { method, headers, body: form },
     timeoutMs,
+    expireOn401(sentToken),
   );
   markAllStale();
   return result;
@@ -310,14 +355,38 @@ async function getUploadBlob(upload: UploadFile): Promise<Blob> {
   return new ExpoFile(upload.uri);
 }
 
-async function readResponse(response: Response) {
+// Lo que se enseña cuando la respuesta no es de la API (p. ej. la página HTML de error de un proxy
+// o de Vercel con un 502): antes response.json() fallaba con un SyntaxError incomprensible (F6)
+export const UNEXPECTED_RESPONSE_ERROR = 'El servidor no ha respondido bien. Inténtalo de nuevo';
+
+// Devuelve el JSON tal cual (any, como response.json()): cada llamada lo tipa con lo que espera
+async function readResponse(response: Response): Promise<any> {
   // 204 No Content (p. ej. POST /push/tokens): no hay cuerpo que leer
   if (response.status === 204) return null;
-  const data = await response.json();
+  const contentType = response.headers.get('content-type') ?? '';
+  let data: { message?: unknown } | null = null;
+  let emptyBody = false;
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  } else {
+    // Un handler que no devuelve nada responde sin cuerpo: eso sí es una respuesta correcta
+    emptyBody = (await response.text().catch(() => '')).trim() === '';
+  }
+  if (response.ok && emptyBody) return null;
   if (!response.ok) {
-    const message = Array.isArray(data.message) ? data.message.join('\n') : data.message;
+    const raw = data?.message;
+    const message = Array.isArray(raw)
+      ? raw.join('\n')
+      : typeof raw === 'string' && raw
+        ? raw
+        : UNEXPECTED_RESPONSE_ERROR;
     throw new ApiError(message, response.status);
   }
+  if (data === null) throw new ApiError(UNEXPECTED_RESPONSE_ERROR, response.status);
   return data;
 }
 

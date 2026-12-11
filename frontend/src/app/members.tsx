@@ -20,12 +20,15 @@ import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
+import { HoverPressable } from '@/components/hover-pressable';
+import { RenameHouseSheet } from '@/components/rename-house-sheet';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { ProfileColors, Theme } from '@/constants/theme';
 import { api, errorMessage, hasAuthToken, type Member } from '@/lib/api';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
+import { markAllStale } from '@/lib/query-cache';
 
 const FONT = 'Aspekta';
 
@@ -68,12 +71,15 @@ export default function MembersScreen() {
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => {
       active = false;
-      subscription.remove();
+      // En la web, sin matchMedia (navegadores antiguos), react-native-web no devuelve suscripción
+      subscription?.remove();
     };
   }, []);
   const [toAdmin, setToAdmin] = useState<Member | null>(null);
   const [toRemove, setToRemove] = useState<Member | null>(null);
   const [sending, setSending] = useState(false);
+  // M6: el administrador cambia el nombre de la casa
+  const [renaming, setRenaming] = useState(false);
   const toast = useToast();
 
   const load = useCallback(() => {
@@ -219,6 +225,25 @@ export default function MembersScreen() {
             JOMIS
           </Text>
           <Text style={styles.subtitle}>Anota con quién compartes casa</Text>
+          {household ? (
+            <View style={styles.houseRow}>
+              <Text style={styles.houseName} numberOfLines={2}>
+                {household.name}
+              </Text>
+              {isAdmin ? (
+                <HoverPressable
+                  accessibilityRole="button"
+                  onPress={() => setRenaming(true)}
+                  style={({ pressed, hovered }) => [
+                    styles.renameButton,
+                    hovered && styles.renameHover,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={styles.renameText}>Cambiar nombre</Text>
+                </HoverPressable>
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
         {error ? (
@@ -315,7 +340,7 @@ export default function MembersScreen() {
                           {member.full_name}
                         </Text>
                         <Text style={styles.role} numberOfLines={1}>
-                          {member.isCurrentUser ? `${role} · Tú` : role}
+                          {member.isCurrentUser ? `${role} (tú)` : role}
                         </Text>
                       </View>
                     </Pressable>
@@ -391,6 +416,21 @@ export default function MembersScreen() {
         onConfirm={removeMember}
       />
 
+      {household ? (
+        <RenameHouseSheet
+          visible={renaming}
+          apartmentId={household.id}
+          currentName={household.name}
+          onClose={() => setRenaming(false)}
+          onRenamed={(name) => {
+            setRenaming(false);
+            setHousehold((current) => (current ? { ...current, name } : current));
+            // Perfil e Inicio enseñan el nombre: lo vuelven a pedir al abrirse
+            markAllStale();
+            toast.show('Nombre de la casa cambiado');
+          }}
+        />
+      ) : null}
       <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide} duration={3000}>
         {toast.text}
       </Toast>
@@ -463,6 +503,23 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: C.text,
   },
+  houseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  houseName: { flexShrink: 1, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
+  renameButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    justifyContent: 'center',
+    backgroundColor: C.segment,
+  },
+  renameHover: { backgroundColor: C.border },
+  renameText: { fontFamily: FONT, fontSize: 13, fontWeight: '600', color: C.text },
   errorContainer: { marginTop: 48, alignItems: 'center', gap: 14 },
   error: { fontFamily: FONT, fontSize: 15, color: C.error, textAlign: 'center' },
 

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -8,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { localEnd } from './availability.service';
+import { asegurarRangoDeCalendario } from './calendar-range';
 
 // PA-1703.05: lo que lee el usuario cuando Google falla al sincronizar (token caducado o
 // retirado, Google caído, tiempo agotado o sin red)
@@ -22,7 +24,13 @@ class GoogleRequestError extends Error {
 }
 
 type GoogleEvent = { id?: string; calendarId?: string; summary?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string } };
-type OAuthState = { userId: string; expires: number; callbackUri: string };
+type OAuthState = { userId: string; expires: number; callbackUri: string; challenge: string };
+// Lo que lleva cifrado el código que vuelve a la app tras dar permiso en Google: de quién empezó
+// la conexión, el refresh token, el sha256 del nonce que recibió la app y la caducidad
+type CalendarCode = { u: string; t: string; c: string; e: number };
+const CALENDAR_CODE_MINUTES = 5;
+export const CALENDAR_CODE_INVALID = 'La conexión con Google Calendar ha caducado. Vuelve a intentarlo';
+export const CALENDAR_CODE_OTHER_USER = 'Esta conexión con Google Calendar la empezó otra cuenta';
 
 @Injectable()
 export class GoogleCalendarService {
@@ -39,9 +47,13 @@ export class GoogleCalendarService {
       .then((connection) => ({ configured: this.isConfigured(), connected: Boolean(connection), connected_at: connection?.connected_at ?? null }));
   }
 
+  // Devuelve también un nonce que la app guarda: al volver de Google lo manda junto al código para
+  // terminar la conexión (finishConnection). El token solo se guarda en la cuenta que tiene la
+  // sesión abierta, y solo si esa misma app empezó la conexión
   authorizationUrl(userId: string, origin?: string) {
     this.requireConfig();
-    const state = this.signState(userId, this.resolveCallbackUri(origin));
+    const nonce = randomBytes(32).toString('hex');
+    const state = this.signState(userId, this.resolveCallbackUri(origin), this.hash(nonce));
     const params = new URLSearchParams({
       client_id: this.config.getOrThrow('GOOGLE_CLIENT_ID'),
       redirect_uri: this.config.getOrThrow('GOOGLE_REDIRECT_URI'),
@@ -51,12 +63,16 @@ export class GoogleCalendarService {
       prompt: 'consent',
       state,
     });
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };
+    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, nonce };
   }
 
+  // El callback de Google no tiene sesión: aquí no se guarda nada. Se canjea el código de Google y
+  // el refresh token vuelve cifrado a la app, que con su sesión llama a finishConnection. Si un
+  // atacante manda su enlace de conexión a otra persona, el código vuelve al navegador de esa
+  // persona, su sesión no es la del atacante y no se guarda nada
   async completeAuthorization(code: string, state: string) {
     this.requireConfig();
-    const { userId, callbackUri } = this.verifyState(state);
+    const { userId, callbackUri, challenge } = this.verifyState(state);
     const body = new URLSearchParams({
       code,
       client_id: this.config.getOrThrow('GOOGLE_CLIENT_ID'),
@@ -66,24 +82,63 @@ export class GoogleCalendarService {
     });
     const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15_000) });
     const token = await response.json() as { refresh_token?: string; error?: string };
-    if (!response.ok || !token.refresh_token) throw new BadRequestException(token.error ?? 'Google did not return offline access');
-    await this.prisma.googleCalendarConnection.upsert({
-      where: { user_id: userId },
-      create: { user_id: userId, refresh_token: this.encrypt(token.refresh_token) },
-      update: { refresh_token: this.encrypt(token.refresh_token), connected_at: new Date() },
-    });
-    return { callbackUri };
+    if (!response.ok || !token.refresh_token) throw new BadRequestException('Google no ha dado acceso al calendario. Vuelve a conectarlo');
+    const calendarCode: CalendarCode = {
+      u: userId,
+      t: token.refresh_token,
+      c: challenge,
+      e: Date.now() + CALENDAR_CODE_MINUTES * 60_000,
+    };
+    return { callbackUri, calendarCode: this.encrypt(JSON.stringify(calendarCode)) };
   }
 
-  callbackUriFromState(state: string) {
-    return this.verifyState(state).callbackUri;
+  // POST /availability/google/complete: la app, con su sesión, termina la conexión
+  async finishConnection(userId: string, calendarCode: string, nonce: string) {
+    this.requireConfig();
+    let data: CalendarCode;
+    try {
+      data = JSON.parse(this.decrypt(calendarCode)) as CalendarCode;
+    } catch {
+      throw new BadRequestException(CALENDAR_CODE_INVALID);
+    }
+    if (!data?.u || !data.t || !data.c || !(data.e > Date.now()) || !this.sameText(this.hash(nonce), data.c)) {
+      throw new BadRequestException(CALENDAR_CODE_INVALID);
+    }
+    if (data.u !== userId) throw new ForbiddenException(CALENDAR_CODE_OTHER_USER);
+    await this.prisma.googleCalendarConnection.upsert({
+      where: { user_id: userId },
+      create: { user_id: userId, refresh_token: this.encrypt(data.t) },
+      update: { refresh_token: this.encrypt(data.t), connected_at: new Date() },
+    });
+    return { connected: true };
+  }
+
+  // A dónde vuelve el navegador tras Google. Un state caducado pero bien firmado sigue diciendo qué
+  // app empezó la conexión. Sin un state firmado (falta o está manipulado) no se sabe: se vuelve a
+  // la app móvil, la de por defecto, con connected=0. Antes, un callback sin state daba un 500
+  callbackUriFromState(state: unknown) {
+    try {
+      const { callbackUri } = this.readSignedState(state);
+      if (callbackUri) return callbackUri;
+    } catch {
+      // se usa la de por defecto
+    }
+    return this.resolveCallbackUri();
   }
 
   async disconnect(userId: string) {
     const connection = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId } });
     if (connection) {
-      const token = this.decrypt(connection.refresh_token);
-      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+      // Desconectar siempre borra la conexión de aquí, aunque Google no responda o rechace la
+      // revocación (token ya caducado o revocado desde la cuenta de Google). Antes, un fallo de
+      // red daba 500 y la cuenta se quedaba conectada
+      try {
+        const token = this.decrypt(connection.refresh_token);
+        const res = await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+        if (!res.ok) this.logger.warn(`Google Calendar disconnect: revoke answered ${res.status}; connection removed anyway`);
+      } catch (error) {
+        this.logger.warn(`Google Calendar disconnect: revoke failed (${error instanceof Error ? error.name : 'unknown'}); connection removed anyway`);
+      }
     }
     return this.forgetConnection(userId);
   }
@@ -98,7 +153,7 @@ export class GoogleCalendarService {
   }
 
   async sync(userId: string, from: string, to: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) throw new BadRequestException('Invalid calendar date range');
+    asegurarRangoDeCalendario(from, to);
     const connection = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId } });
     if (!connection) return { blocks: [] };
     try {
@@ -210,7 +265,7 @@ export class GoogleCalendarService {
   }
 
   async getMyEvents(userId: string, from: string, to: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) throw new BadRequestException('Invalid calendar date range');
+    asegurarRangoDeCalendario(from, to);
     const connected = await this.prisma.googleCalendarConnection.findUnique({ where: { user_id: userId }, select: { user_id: true } });
     if (!connected) return { events: [] };
     const blocks = await this.prisma.googleBusyBlock.findMany({
@@ -314,25 +369,38 @@ export class GoogleCalendarService {
   }
 
   private signingKey() { return this.config.getOrThrow('GOOGLE_TOKEN_ENCRYPTION_KEY'); }
-  private signState(userId: string, callbackUri: string) {
-    const payload = Buffer.from(JSON.stringify({ userId, expires: Date.now() + 10 * 60_000, nonce: randomBytes(16).toString('hex'), callbackUri })).toString('base64url');
+  private hash(value: string) { return createHash('sha256').update(value).digest('hex'); }
+  private sameText(a: string, b: string) {
+    const left = Buffer.from(a);
+    const right = Buffer.from(b);
+    return left.length === right.length && timingSafeEqual(left, right);
+  }
+  private signState(userId: string, callbackUri: string, challenge: string) {
+    const payload = Buffer.from(JSON.stringify({ userId, expires: Date.now() + 10 * 60_000, nonce: randomBytes(16).toString('hex'), callbackUri, challenge })).toString('base64url');
     const signature = createHmac('sha256', this.signingKey()).update(payload).digest('base64url');
     return `${payload}.${signature}`;
   }
-  private verifyState(state: string) {
+  private verifyState(state: unknown) {
+    const data = this.readSignedState(state);
+    if (data.expires < Date.now() || !data.userId || !data.callbackUri || !data.challenge) throw new BadRequestException('La conexión con Google ha caducado. Vuelve a intentarlo');
+    return data;
+  }
+  // Comprueba la firma y lee el contenido, sin mirar si ha caducado
+  private readSignedState(state: unknown): OAuthState {
+    // ?state=a&state=b llega como array
+    if (typeof state !== 'string') throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     const [payload, signature] = state.split('.');
-    if (!payload || !signature) throw new BadRequestException('Invalid OAuth state');
+    if (!payload || !signature) throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     const expected = createHmac('sha256', this.signingKey()).update(payload).digest();
     let received: Buffer;
-    try { received = Buffer.from(signature, 'base64url'); } catch { throw new BadRequestException('Invalid OAuth state'); }
-    if (expected.length !== received.length || !timingSafeEqual(expected, received)) throw new BadRequestException('Invalid OAuth state');
+    try { received = Buffer.from(signature, 'base64url'); } catch { throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo'); }
+    if (expected.length !== received.length || !timingSafeEqual(expected, received)) throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     let data: OAuthState;
     try {
       data = JSON.parse(Buffer.from(payload, 'base64url').toString()) as OAuthState;
     } catch {
-      throw new BadRequestException('Invalid OAuth state');
+      throw new BadRequestException('La conexión con Google no es válida. Vuelve a intentarlo');
     }
-    if (data.expires < Date.now() || !data.userId || !data.callbackUri) throw new BadRequestException('OAuth state expired');
     return data;
   }
   private encrypt(value: string) {

@@ -8,6 +8,11 @@ import type { NavigationIconName } from '@/components/navigation-icon';
 // Sin sesión solo se puede estar en el login o recuperando la contraseña
 export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
 
+// Páginas que se abren con un enlace y valen para cualquiera, con sesión o sin ella, con casa o
+// sin ella: el balance compartido no pide instalar ni entrar en la app (H19), y la política de
+// privacidad se lee antes de registrarse (M11)
+export const PUBLIC_PATHS = ['/shared-balance', '/privacy'];
+
 // Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña y el correo también, para poder
 // cerrar sesión y cuidar la cuenta
 export const NO_HOUSEHOLD_PATHS = [
@@ -25,7 +30,43 @@ export const TUTORIAL_PATHS = ['/tutorial', '/household'];
 
 // Sin sesión: a dónde llevar al usuario, o null si puede quedarse
 export function routeWithoutSession(pathname: string): string | null {
-  return SIGNED_OUT_PATHS.includes(pathname) ? null : '/auth';
+  return SIGNED_OUT_PATHS.includes(pathname) || PUBLIC_PATHS.includes(pathname) ? null : '/auth';
+}
+
+// Título de la pestaña del navegador en cada pantalla (H34): antes todas tenían el <title> vacío
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'Inicio',
+  '/auth': 'Entrar',
+  '/forgot-password': 'Recuperar la contraseña',
+  '/tutorial': 'Bienvenida',
+  '/household': 'Tu casa',
+  '/notifications': 'Avisos',
+  '/chores': 'Tareas',
+  '/chores/tasks': 'Tareas de la casa',
+  '/chores/plan': 'Repartir la semana',
+  '/chores/swaps': 'Intercambios',
+  '/task-preferences': 'Preferencias de tareas',
+  '/ranking': 'Ranking',
+  '/availability': 'Disponibilidad',
+  '/availability/house': 'Disponibilidad de la casa',
+  '/transactions': 'Dinero',
+  '/transactions/movements': 'Movimientos',
+  '/transactions/new': 'Nuevo gasto',
+  '/transactions/edit': 'Editar gasto',
+  '/transactions/settle-up': 'Saldar deudas',
+  '/escanearticket': 'Escanear ticket',
+  '/shared-balance': 'Balance compartido',
+  '/profile': 'Perfil',
+  '/members': 'Miembros',
+  '/documents': 'Documentos',
+  '/change-password': 'Cambiar contraseña',
+  '/change-email': 'Cambiar correo',
+  '/privacy': 'Política de privacidad',
+};
+
+export function pageTitle(pathname: string): string {
+  const title = PAGE_TITLES[pathname];
+  return title ? `${title} | JOMIS` : 'JOMIS';
 }
 
 export type RouteUserState = {
@@ -41,6 +82,7 @@ export function routeForUser(pathname: string, user: RouteUserState): string | n
   // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
   // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
   if (pathname === '/auth' || pathname === '/forgot-password') return '/';
+  if (PUBLIC_PATHS.includes(pathname)) return null;
   // Primera vez que entra (UT1148): antes de nada, las pantallas de bienvenida
   if (user.showWelcome && !TUTORIAL_PATHS.includes(pathname)) return '/tutorial';
   // Ya lo ha terminado u omitido: no se puede volver a él
@@ -73,7 +115,6 @@ export const NAV_EXTRA_PAGES: string[] = [
   '/notifications',
   '/chores/plan',
   '/chores/swaps',
-  '/chores/verify',
   '/task-preferences',
 ];
 
@@ -89,7 +130,6 @@ export function showsBottomNav(pathname: string): boolean {
 export function isTabActive(href: string, pathname: string): boolean {
   return (
     href === pathname ||
-    (href === '/chores' &&
-      (pathname.startsWith('/chores') || pathname === '/task-preferences'))
+    (href === '/chores' && (pathname.startsWith('/chores') || pathname === '/task-preferences'))
   );
 }

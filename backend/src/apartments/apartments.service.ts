@@ -2,26 +2,54 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
-import { defaultFreeWeek } from '../availability/default-availability';
+import { DocumentsStorageService } from '../documents/documents-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
 import { INVALID_INVITE_CODE, isInviteCode } from './invite-code';
+import { MIEMBRO_UNIDO, MiembroUnido } from './apartment.events';
 
 export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 // Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
 export const SAL_ANTES_DE_CREAR = 'Sal de tu piso antes de crear otro';
 export const SAL_ANTES_DE_UNIRTE = 'Sal de tu piso antes de unirte a otro';
+export const CASA_CON_MIEMBROS =
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella';
+
+// P2002 al guardar la pertenencia: el índice único de UserApartment.user_id (o su clave
+// primaria) ya tiene esa persona. Pasa cuando dos peticiones a la vez pasan las dos la
+// comprobación de pisoDe(); la base de datos deja entrar solo a una
+function pertenenciaRepetida(error: unknown) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = error.meta?.target;
+  return Array.isArray(target)
+    ? target.includes('user_id')
+    : typeof target === 'string' && target.startsWith('UserApartment_');
+}
 
 @Injectable()
 export class ApartmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(ApartmentsService.name);
+  // Sin estado ni dependencias (lee la configuración en cada llamada). Se crea aquí y no se
+  // inyecta para que los módulos que ya usan ApartmentsService no tengan que darlo también
+  private readonly documentsStorage = new DocumentsStorageService();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    // Opcional: sin él (p. ej. en los tests que no lo dan) no se emiten eventos ni hay avisos
+    @Optional() private readonly events?: EventEmitter2,
+  ) {}
 
   async create(createApartmentDto: CreateApartmentDto, currentUserId: string) {
     const { name, address } = createApartmentDto;
@@ -42,10 +70,18 @@ export class ApartmentsService {
         await transaction.userApartment.create({
           data: { user_id: currentUserId, apartment_id: apartment.id },
         });
+        // Ya tiene casa: el aviso «Te han sacado de…» de una anterior deja de tener sentido (M10)
+        await transaction.user.updateMany({
+          where: { id: currentUserId, removed_from_house: { not: null } },
+          data: { removed_from_house: null },
+        });
 
         return apartment;
       });
     } catch (error) {
+      if (pertenenciaRepetida(error)) {
+        throw new ConflictException(SAL_ANTES_DE_CREAR);
+      }
       this.handlePrismaError(error);
     }
   }
@@ -64,7 +100,7 @@ export class ApartmentsService {
     }
   }
 
-  async join({ invite_code, full_name }: JoinApartmentDto, currentUserId: string) {
+  async join({ invite_code }: JoinApartmentDto, currentUserId: string) {
     if (typeof invite_code !== 'string') {
       throw new NotFoundException(
         'El código introducido no es válido o ha caducado',
@@ -87,37 +123,51 @@ export class ApartmentsService {
       );
     }
 
-    if (full_name?.trim()) {
-      const legacyGuest = await this.prisma.$transaction(async (transaction) => {
-        const user = await transaction.user.create({
-          data: {
-            full_name: full_name.trim(),
-            email: null,
-            is_landlord: false,
-            availability_free_slots: { create: defaultFreeWeek() },
-          },
-          select: { id: true, full_name: true },
-        });
-        await transaction.userApartment.create({ data: { user_id: user.id, apartment_id: apartment.id } });
-        return user;
-      });
-      return { apartment, user: legacyGuest };
-    }
-
     // Volver a unirse a su propio piso no hace nada; a otro, solo después de salir del suyo
     const pisoActual = await this.pisoDe(currentUserId);
     if (pisoActual && pisoActual !== apartment.id) {
       throw new ConflictException(SAL_ANTES_DE_UNIRTE);
     }
 
-    const membership = await this.prisma.userApartment.upsert({
-      where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartment.id } },
-      create: { user_id: currentUserId, apartment_id: apartment.id },
-      update: {},
-      include: { user: { select: { id: true, full_name: true } } },
-    });
+    const yaEraMiembro = pisoActual === apartment.id;
+    let user: { id: string; full_name: string };
+    try {
+      ({ user } = await this.prisma.userApartment.upsert({
+        where: { user_id_apartment_id: { user_id: currentUserId, apartment_id: apartment.id } },
+        create: { user_id: currentUserId, apartment_id: apartment.id },
+        update: {},
+        include: { user: { select: { id: true, full_name: true } } },
+      }));
+    } catch (error) {
+      if (!pertenenciaRepetida(error)) throw error;
+      // Otra petición le ha metido en una casa mientras tanto: si es esta, ya está dentro
+      if ((await this.pisoDe(currentUserId)) !== apartment.id) {
+        throw new ConflictException(SAL_ANTES_DE_UNIRTE);
+      }
+      user = await this.prisma.user.findUniqueOrThrow({
+        where: { id: currentUserId },
+        select: { id: true, full_name: true },
+      });
+    }
 
-    return { apartment, user: membership.user };
+    if (!yaEraMiembro) {
+      // Ya tiene casa: el aviso «Te han sacado de…» de una anterior deja de tener sentido
+      await this.prisma.user.updateMany({
+        where: { id: currentUserId, removed_from_house: { not: null } },
+        data: { removed_from_house: null },
+      });
+      // M10: el resto de la casa recibe «X se ha unido a la casa»
+      await this.events?.emitAsync(
+        MIEMBRO_UNIDO,
+        new MiembroUnido({
+          apartment_id: apartment.id,
+          user_id: user.id,
+          user_name: user.full_name,
+        }),
+      );
+    }
+
+    return { apartment, user };
   }
 
   // UT1017: la casa del usuario, con cuántas personas viven en ella y si la administra. El
@@ -196,12 +246,47 @@ export class ApartmentsService {
   async remove(id: string, currentUserId: string) {
     await this.asegurarAdministrador(id, currentUserId);
 
+    // Las filas de los documentos se borran en cascada con la casa, pero los archivos del bucket
+    // no: se apuntan antes y se borran después, solo si la casa se ha borrado de verdad
+    const documentos = await this.prisma.apartmentDocument.findMany({
+      where: { apartment_id: id, storage_path: { not: null } },
+      select: { storage_path: true },
+    });
+
+    // Solo con el admin a solas (H49): antes borraba en cascada a todos los miembros, con sus
+    // gastos y deudas sin saldar, sin avisar. La condición va en el propio borrado para que
+    // nadie pueda unirse entre la comprobación y el delete
+    let deleted;
     try {
-      return await this.prisma.apartment.delete({
-        where: { id },
+      const { count } = await this.prisma.apartment.deleteMany({
+        where: {
+          id,
+          user_apartments: { every: { user_id: currentUserId } },
+        },
       });
+      if (count === 0) throw new ConflictException(CASA_CON_MIEMBROS);
+      deleted = { id };
     } catch (error) {
       this.handlePrismaError(error);
+    }
+
+    await this.removeStoredDocuments(
+      documentos.flatMap((d) => (d.storage_path ? [d.storage_path] : [])),
+    );
+    return deleted;
+  }
+
+  // Un archivo que no se puede borrar solo se registra: la casa ya no existe y nadie puede
+  // abrirlo (el bucket es privado y el enlace firmado lo da el servidor)
+  private async removeStoredDocuments(paths: string[]) {
+    const results = await Promise.allSettled(
+      paths.map((path) => this.documentsStorage.remove(path)),
+    );
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+      this.logger.warn(
+        `Casa borrada: ${failed} de ${paths.length} archivos no se han podido borrar de Storage`,
+      );
     }
   }
 
@@ -230,16 +315,14 @@ export class ApartmentsService {
   private handlePrismaError(error: unknown): never {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
-        throw new ConflictException(
-          'This landlord already has an apartment with that name',
-        );
+        throw new ConflictException('Ya tienes una casa con ese nombre');
       }
       if (error.code === 'P2025') {
-        throw new NotFoundException('Apartment not found');
+        throw new NotFoundException('No se ha encontrado la casa');
       }
       if (error.code === 'P2003') {
         throw new ConflictException(
-          'Apartment has transactions or tasks and cannot be deleted',
+          'La casa tiene gastos o tareas y no se puede borrar',
         );
       }
     }

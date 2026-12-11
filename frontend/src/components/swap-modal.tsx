@@ -27,6 +27,9 @@ export type SwapCandidate = {
   due_time: string | null;
   user: { id: string; full_name: string };
   task: { id: string; title: string };
+  // Por qué chocaría con las tareas ya asignadas, o null (H8). Ignorar el calendario no lo salva:
+  // las tareas asignadas nunca se pueden solapar
+  conflict?: string | null;
 };
 
 export function formatSwapSlot(assignment: { due_date: string; due_time: string | null }) {
@@ -34,7 +37,7 @@ export function formatSwapSlot(assignment: { due_date: string; due_time: string 
     day: 'numeric',
     month: 'short',
   });
-  return `${day}${assignment.due_time ? ` · ${assignment.due_time}` : ''}`;
+  return `${day}${assignment.due_time ? ` a las ${assignment.due_time.slice(0, 5)}` : ''}`;
 }
 
 type Props = {
@@ -65,7 +68,8 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
     void (
       api(
         'GET',
-        `/tasks/swap-requests/candidates?apartment_id=${encodeURIComponent(APARTMENT_ID)}`,
+        `/tasks/swap-requests/candidates?apartment_id=${encodeURIComponent(APARTMENT_ID)}` +
+          `&from_assignment_id=${encodeURIComponent(assignment.id)}`,
       ) as Promise<SwapCandidate[]>
     )
       .then((data) => {
@@ -209,15 +213,22 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
               showsVerticalScrollIndicator={false}>
               {candidates.map((candidate) => {
                 const isSending = sendingId === candidate.id;
+                const blocked = Boolean(candidate.conflict);
                 return (
                   <HoverPressable
                     key={candidate.id}
                     accessibilityRole="button"
-                    disabled={sendingId !== null}
+                    accessibilityLabel={
+                      blocked
+                        ? `${candidate.task.title}, ${candidate.user.full_name}, ${formatSwapSlot(candidate)}. No disponible: ${candidate.conflict}`
+                        : undefined
+                    }
+                    aria-disabled={blocked}
+                    disabled={sendingId !== null || blocked}
                     onPress={() => void requestSwap(candidate)}
                     style={({ pressed, hovered }) => [
                       styles.candidate,
-                      hovered && sendingId === null && styles.candidateHover,
+                      hovered && sendingId === null && !blocked && styles.candidateHover,
                       pressed && styles.pressed,
                       sendingId !== null && !isSending && styles.candidateDim,
                     ]}>
@@ -229,11 +240,16 @@ export function SwapModal({ visible, taskTitle, assignment, onClose, onRequested
                         {candidate.task.title}
                       </Text>
                       <Text style={styles.candidateMeta} numberOfLines={1}>
-                        {`${candidate.user.full_name} · ${formatSwapSlot(candidate)}`}
+                        {`${candidate.user.full_name}, ${formatSwapSlot(candidate)}`}
                       </Text>
+                      {blocked ? (
+                        <Text style={styles.candidateConflict}>{candidate.conflict}</Text>
+                      ) : null}
                     </View>
                     {isSending ? (
                       <ActivityIndicator size="small" color={C.accent} />
+                    ) : blocked ? (
+                      <MaterialCommunityIcons name="block-helper" size={18} color={C.secondary} />
                     ) : (
                       <MaterialCommunityIcons name="chevron-right" size={20} color={C.secondary} />
                     )}
@@ -355,6 +371,13 @@ const styles = StyleSheet.create({
   candidateCopy: { flex: 1, gap: 2 },
   candidateTitle: { fontFamily: FONT, fontSize: 15, fontWeight: '600', color: C.text },
   candidateMeta: { fontFamily: FONT, fontSize: 12, fontWeight: '300', color: C.secondary },
+  candidateConflict: {
+    marginTop: 2,
+    fontFamily: FONT,
+    fontSize: 12,
+    lineHeight: 16,
+    color: C.error,
+  },
   cancelButton: {
     minHeight: 44,
     alignItems: 'center',

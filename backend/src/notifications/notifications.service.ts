@@ -12,6 +12,7 @@ import {
   TransactionCategory,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import type {
   SwapAssignment,
   SwapNotice,
@@ -22,6 +23,7 @@ import type {
   MoneyNotice,
   ReceiptNotice,
 } from '../transactions/expense.events';
+import type { MiembroAviso } from '../apartments/apartment.events';
 import {
   AVISOS_CREADOS,
   AvisosCreados,
@@ -48,8 +50,12 @@ const AVISO_SELECT = {
   created_at: true,
 } satisfies Prisma.NotificationSelect;
 
+// El recordatorio «Tarea próxima a vencer» sale 3 horas antes de que empiece el turno (H47)
+const ANTELACION_RECORDATORIO_MINUTOS = 3 * 60;
 // Como mucho se devuelven los avisos más recientes
 const MAX_AVISOS = 100;
+// Avisos que piden dinero al deudor: se dan por atendidos al borrar el gasto o al quedar en paz
+const TIPOS_DE_COBRO = [NotificationType.expense_added, NotificationType.expense_updated];
 
 // Filtros del panel: «Tareas» (UT1019) y «Gastos» (UT1018). Sin filtro salen todos
 export type NotificationCategory = 'tasks' | 'finances';
@@ -58,6 +64,7 @@ const TIPOS_POR_CATEGORIA: Record<NotificationCategory, NotificationType[]> = {
   tasks: [
     NotificationType.task_assigned,
     NotificationType.task_due_soon,
+    NotificationType.task_overdue,
     NotificationType.swap_requested,
     NotificationType.swap_accepted,
     NotificationType.swap_rejected,
@@ -142,9 +149,9 @@ const aHora = (minutos: number) =>
 const minutoDeInicio = (asignacion: { due_time: string | null; start_minute: number }) =>
   asignacion.due_time ? aMinutos(asignacion.due_time) : asignacion.start_minute;
 
-// "12 nov · 18:00"
+// "12 nov a las 18:00"
 const franja = (asignacion: SwapAssignment) =>
-  `${diaCorto(asignacion.due_date)} · ${aHora(minutoDeInicio(asignacion))}`;
+  `${diaCorto(asignacion.due_date)} a las ${aHora(minutoDeInicio(asignacion))}`;
 
 @Injectable()
 export class NotificationsService {
@@ -164,10 +171,7 @@ export class NotificationsService {
     withReminders = true,
     category?: NotificationCategory,
   ) {
-    await this.asegurarMiembro(apartmentId, userId);
-    if (withReminders && category !== 'finances') {
-      await this.crearRecordatorios(apartmentId, userId);
-    }
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     return this.prisma.notification.findMany({
       where: this.delUsuario(apartmentId, userId, withReminders, category),
@@ -184,10 +188,7 @@ export class NotificationsService {
     withReminders = true,
     category?: NotificationCategory,
   ) {
-    await this.asegurarMiembro(apartmentId, userId);
-    if (withReminders && category !== 'finances') {
-      await this.crearRecordatorios(apartmentId, userId);
-    }
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const count = await this.prisma.notification.count({
       where: {
@@ -234,6 +235,62 @@ export class NotificationsService {
     }
   }
 
+  // M5: todos los avisos sin leer del usuario en su piso pasan a leídos. Solo los suyos y solo
+  // de ese piso, igual que la lista
+  async markAllAsRead(apartmentId: string, userId: string) {
+    await asegurarMiembro(this.prisma, apartmentId, userId);
+    const { count } = await this.prisma.notification.updateMany({
+      where: { user_id: userId, apartment_id: apartmentId, is_read: false },
+      data: { is_read: true },
+    });
+    return { count };
+  }
+
+  // ─── Avisos de los miembros de la casa (M10) ─────────────────────────────────────────────
+
+  // Alguien entra con el código: aviso al resto de la casa
+  async memberJoined(miembro: MiembroAviso) {
+    await this.sinInterrumpir('avisar del miembro nuevo', () =>
+      this.avisarALaCasa(miembro, {
+        type: NotificationType.member_joined,
+        title: 'Nuevo miembro',
+        body: `${miembro.user_name} se ha unido a la casa.`,
+      }),
+    );
+  }
+
+  // Alguien sale, o el administrador le saca: aviso a quienes se quedan
+  async memberLeft(miembro: MiembroAviso & { expulsado: boolean }) {
+    await this.sinInterrumpir('avisar del miembro que sale', () =>
+      this.avisarALaCasa(miembro, {
+        type: NotificationType.member_left,
+        title: 'Un miembro ha salido',
+        body: miembro.expulsado
+          ? `${miembro.user_name} ya no está en la casa.`
+          : `${miembro.user_name} ha salido de la casa.`,
+      }),
+    );
+  }
+
+  private async avisarALaCasa(
+    miembro: MiembroAviso,
+    aviso: { type: NotificationType; title: string; body: string },
+  ) {
+    const resto = await this.prisma.userApartment.findMany({
+      where: { apartment_id: miembro.apartment_id, user_id: { not: miembro.user_id } },
+      select: { user_id: true },
+    });
+    const avisos = resto.map(({ user_id }) => ({
+      user_id,
+      apartment_id: miembro.apartment_id,
+      ...aviso,
+      reference_id: null,
+    }));
+    if (avisos.length === 0) return;
+    await this.prisma.notification.createMany({ data: avisos });
+    this.anunciar(avisos);
+  }
+
   // ─── Avisos que crean las tareas y los intercambios ─────────────────────────────────────
 
   // Un compañero asigna una tarea: aviso a cada persona asignada, menos a quien la asigna
@@ -257,7 +314,7 @@ export class NotificationsService {
       if (!tarea) return;
 
       const nombre = quienAsigna?.full_name ?? 'Un compañero';
-      const avisos = destinatarios.map((asignacion) => ({
+      const avisos = await this.soloMiembros(destinatarios.map((asignacion) => ({
         user_id: asignacion.user_id,
         apartment_id: aviso.apartmentId,
         type: NotificationType.task_assigned,
@@ -265,7 +322,8 @@ export class NotificationsService {
         body: `${nombre} te ha asignado «${tarea.title}» para el ${diaCorto(aviso.dueDate)} a las ${aviso.dueTime}.`,
         reference_id: aviso.taskId,
         assignment_id: asignacion.id,
-      }));
+      })));
+      if (avisos.length === 0) return;
       await this.prisma.notification.createMany({ data: avisos });
       this.anunciar(avisos);
     });
@@ -283,8 +341,7 @@ export class NotificationsService {
         body: `${ofrecida.user.full_name} te propone cambiar su «${ofrecida.task.title}» (${franja(ofrecida)}) por tu «${pedida.task.title}» (${franja(pedida)}).`,
         reference_id: swap.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -302,8 +359,9 @@ export class NotificationsService {
         body: `${pedida.user.full_name} ha aceptado el intercambio: ahora te toca «${pedida.task.title}» (${franja(pedida)}) en lugar de «${ofrecida.task.title}».`,
         reference_id: swap.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.solicitudAtendida(swap),
         this.prisma.notification.deleteMany({
           where: {
@@ -312,7 +370,7 @@ export class NotificationsService {
           },
         }),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
@@ -329,11 +387,12 @@ export class NotificationsService {
         body: `${pedida.user.full_name} ha rechazado cambiar su «${pedida.task.title}» por tu «${ofrecida.task.title}». Tu tarea sigue siendo tuya.`,
         reference_id: ofrecida.task.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.solicitudAtendida(swap),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
@@ -367,8 +426,11 @@ export class NotificationsService {
           : `${nombre} ha marcado «${aviso.taskTitle}» como hecha. Te toca confirmarla o rechazarla.`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      // Al reasignar, el verificador anterior ya no puede responder: su aviso se cierra (H7)
+      if (aviso.reassigned) {
+        await this.verificacionAtendida(aviso.taskId, { not: aviso.verifierId });
+      }
+      await this.crear(nuevo);
     });
   }
 
@@ -388,8 +450,8 @@ export class NotificationsService {
             : `${nombre} ha confirmado «${aviso.taskTitle}».`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      await this.verificacionAtendida(aviso.taskId, aviso.verifierId);
+      await this.crear(nuevo);
     });
   }
 
@@ -405,8 +467,8 @@ export class NotificationsService {
         body: `${nombre} ha rechazado «${aviso.taskTitle}»: ${aviso.reason ?? 'sin motivo'}. Cuando esté lista, vuelve a marcarla como hecha.`,
         reference_id: aviso.taskId,
       };
-      await this.prisma.notification.create({ data: nuevo });
-      this.anunciar([nuevo]);
+      await this.verificacionAtendida(aviso.taskId, aviso.verifierId);
+      await this.crear(nuevo);
     });
   }
 
@@ -423,14 +485,15 @@ export class NotificationsService {
 
     await this.sinInterrumpir('avisar del gasto nuevo', async () => {
       const nombre = await this.nombreDe(destinatarios[0].from_user_id);
-      const avisos = destinatarios.map((movimiento) => ({
+      const avisos = await this.soloMiembros(destinatarios.map((movimiento) => ({
         user_id: movimiento.to_user_id,
         apartment_id: movimiento.apartment_id,
         type: NotificationType.expense_added,
         title: 'Aviso de cobro',
         body: `${nombre} solicita ${euros(movimiento.amount)} por ${queGasto(movimiento)}.`,
         reference_id: movimiento.id,
-      }));
+      })));
+      if (avisos.length === 0) return;
       await this.prisma.notification.createMany({ data: avisos });
       this.anunciar(avisos);
     });
@@ -476,8 +539,9 @@ export class NotificationsService {
         body: `${nombre} ha cambiado ${queGasto(despues)}: ahora te toca pagar ${euros(despues.amount)}.`,
         reference_id: despues.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      // El «Aviso de cobro» de antes pedía otro importe: queda atendido y manda el nuevo (H22)
+      await this.cobroAtendido(despues.to_user_id, despues.apartment_id, [despues.id]);
+      await this.crear(aviso);
     });
   }
 
@@ -493,8 +557,10 @@ export class NotificationsService {
         body: `${nombre} ha eliminado ${queGasto(borrado)} (${euros(borrado.amount)}). Ya no le debes ese importe.`,
         reference_id: borrado.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      // Ya no hay nada que cobrar por ese gasto (H22)
+      await this.cobroAtendido(borrado.to_user_id, borrado.apartment_id, [borrado.id]);
+      await this.crear(aviso);
+      await this.cobrosSiEstaEnPaz(borrado.to_user_id, borrado.apartment_id);
     });
   }
 
@@ -523,8 +589,7 @@ export class NotificationsService {
         body: `${nombre} dice que te ha pagado ${euros(pago.amount)}. Confírmalo en Saldar deudas.`,
         reference_id: pago.id,
       };
-      await this.prisma.notification.create({ data: aviso });
-      this.anunciar([aviso]);
+      await this.crear(aviso);
     });
   }
 
@@ -541,11 +606,15 @@ export class NotificationsService {
         body: `${nombre} ha confirmado tu pago de ${euros(pago.amount)}.`,
         reference_id: pago.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.pagoAtendido(pago),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
+      // Con las deudas simplificadas un pago no corresponde a un gasto concreto: los «Aviso de
+      // cobro» del deudor se cierran cuando ya no debe nada en la casa (H22)
+      await this.cobrosSiEstaEnPaz(pago.from_user_id, pago.apartment_id);
     });
   }
 
@@ -561,15 +630,42 @@ export class NotificationsService {
         body: `${nombre} dice que no le ha llegado tu pago de ${euros(pago.amount)}. La deuda sigue pendiente.`,
         reference_id: pago.id,
       };
+      const avisos = await this.soloMiembros([aviso]);
       await this.prisma.$transaction([
-        this.prisma.notification.create({ data: aviso }),
+        ...avisos.map((data) => this.prisma.notification.create({ data })),
         this.pagoAtendido(pago),
       ]);
-      this.anunciar([aviso]);
+      this.anunciar(avisos);
     });
   }
 
   // ─── helpers ────────────────────────────────────────────────────────────────────────────
+
+  // Solo reciben avisos (en la app y en el móvil) quienes siguen viviendo en la casa del aviso.
+  // Quien ha salido o ha sido expulsado puede seguir apareciendo en gastos, turnos o intercambios
+  // de antes, y sin este filtro le llegaban push con nombres, conceptos e importes de su antigua
+  // casa. Se mira la pertenencia justo antes de guardar, no la del momento en que pasó la acción
+  private async soloMiembros<T extends { user_id: string; apartment_id: string }>(
+    avisos: T[],
+  ): Promise<T[]> {
+    if (avisos.length === 0) return avisos;
+    const miembros = await this.prisma.userApartment.findMany({
+      where: {
+        OR: avisos.map(({ user_id, apartment_id }) => ({ user_id, apartment_id })),
+      },
+      select: { user_id: true, apartment_id: true },
+    });
+    const dentro = new Set(miembros.map((m) => `${m.user_id}:${m.apartment_id}`));
+    return avisos.filter((aviso) => dentro.has(`${aviso.user_id}:${aviso.apartment_id}`));
+  }
+
+  // Guarda y anuncia un aviso, si su destinatario sigue en la casa
+  private async crear(aviso: AvisoCreado & { apartment_id: string }) {
+    const [paraMiembro] = await this.soloMiembros([aviso]);
+    if (!paraMiembro) return;
+    await this.prisma.notification.create({ data: paraMiembro });
+    this.anunciar([paraMiembro]);
+  }
 
   // Anuncia los avisos recién guardados para que PushListener los mande al móvil. Va siempre
   // después de guardar, nunca antes: no sale ninguna push de un aviso que no existe
@@ -612,6 +708,69 @@ export class NotificationsService {
     });
   }
 
+  // El verificador ya ha respondido (o ya no le toca): su «Tarea por verificar» no puede seguir
+  // como pendiente aunque haya confirmado desde la lista de tareas y no desde el aviso (H7)
+  private verificacionAtendida(taskId: string, verifier: string | { not: string }) {
+    return this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: verifier },
+          { type: NotificationType.verification_requested },
+          { reference_id: taskId },
+          { is_read: false },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
+  // Los avisos de cobro (y de gasto modificado) de unos gastos concretos ya no piden nada
+  private cobroAtendido(userId: string, apartmentId: string, referenceIds: string[]) {
+    return this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: userId },
+          { apartment_id: apartmentId },
+          { type: { in: TIPOS_DE_COBRO } },
+          { reference_id: { in: referenceIds } },
+          { is_read: false },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
+  // Si la persona ya no debe nada en la casa (lo que ha pagado cubre lo que le toca; como en el
+  // balance, un aviso de pago sin confirmar cuenta ya como pagado), ninguno de sus avisos de
+  // cobro sigue pendiente
+  private async cobrosSiEstaEnPaz(userId: string, apartmentId: string) {
+    const [pagado, debido] = await Promise.all([
+      this.prisma.transaction.aggregate({
+        _sum: { amount: true },
+        where: { apartment_id: apartmentId, from_user_id: userId },
+      }),
+      this.prisma.transaction.aggregate({
+        _sum: { amount: true },
+        where: { apartment_id: apartmentId, to_user_id: userId },
+      }),
+    ]);
+    const saldo =
+      Math.round(Number(pagado._sum.amount ?? 0) * 100) -
+      Math.round(Number(debido._sum.amount ?? 0) * 100);
+    if (saldo < 0) return;
+    await this.prisma.notification.updateMany({
+      where: {
+        AND: [
+          { user_id: userId },
+          { apartment_id: apartmentId },
+          { type: { in: TIPOS_DE_COBRO } },
+          { is_read: false },
+        ],
+      },
+      data: { is_read: true },
+    });
+  }
+
   // El receptor ya ha respondido a la petición (aunque lo haya hecho desde la pantalla de
   // intercambios y no desde el aviso): su aviso de solicitud no puede seguir como pendiente
   private solicitudAtendida(swap: SwapNotice) {
@@ -646,64 +805,47 @@ export class NotificationsService {
     return { AND: condiciones };
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
 
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
-
-  // Recordatorios de vencimiento. No hay ningún proceso programado: se crean aquí, al
-  // consultar los avisos, para las tareas del usuario que empiezan en las próximas 24 horas.
-  // La restricción única (user_id, type, assignment_id) junto con skipDuplicates hace que cada
-  // tarea avise una sola vez, aunque lleguen dos consultas a la vez
-  private async crearRecordatorios(apartmentId: string, userId: string) {
+  // Recordatorios de vencimiento (H47). Los crea solo el proceso programado (RecordatoriosCron,
+  // cada 15 minutos) para los turnos sin hacer que empiezan en las próximas 3 horas, de quienes
+  // tienen activado «Recordatorios de tareas» y siguen en la casa. Se guardan y se anuncian
+  // (AVISOS_CREADOS → push). La restricción única (user_id, type, assignment_id) con
+  // skipDuplicates hace que cada turno avise una sola vez, aunque el proceso pase varias veces
+  async crearRecordatoriosParaTodos() {
     await this.sinInterrumpir('crear los recordatorios de vencimiento', async () => {
       const ahora = this.ahoraEnCasa();
       const asignaciones = await this.prisma.taskAssignment.findMany({
         where: {
-          user_id: userId,
-          task: { apartment_id: apartmentId },
-          status: {
-            notIn: [AssignmentStatus.completed, AssignmentStatus.rejected],
-          },
+          status: { in: [AssignmentStatus.pending, AssignmentStatus.accepted] },
           due_date: {
             in: [
               new Date(`${ahora.hoy}T00:00:00.000Z`),
               new Date(`${ahora.manana}T00:00:00.000Z`),
             ],
           },
+          user: { chore_reminders: true, deleted_at: null },
         },
         select: {
           id: true,
+          user_id: true,
           due_date: true,
           due_time: true,
           start_minute: true,
-          task: { select: { id: true, title: true } },
+          task: { select: { id: true, title: true, apartment_id: true } },
         },
       });
 
       const recordatorios = asignaciones.flatMap((asignacion) => {
         const dia = asignacion.due_date.toISOString().slice(0, 10);
         const inicio = minutoDeInicio(asignacion);
-        // Dentro de las próximas 24 horas: lo que queda de hoy, o mañana hasta esta misma hora
-        const cuando =
-          dia === ahora.hoy && inicio >= ahora.minuto
-            ? 'hoy'
-            : dia === ahora.manana && inicio <= ahora.minuto
-              ? 'mañana'
-              : null;
-        if (!cuando) return [];
+        const faltan =
+          dia === ahora.hoy ? inicio - ahora.minuto : inicio + 24 * 60 - ahora.minuto;
+        if (faltan < 0 || faltan > ANTELACION_RECORDATORIO_MINUTOS) return [];
+        const cuando = dia === ahora.hoy ? 'hoy' : 'mañana';
         return [
           {
-            user_id: userId,
-            apartment_id: apartmentId,
+            user_id: asignacion.user_id,
+            apartment_id: asignacion.task.apartment_id,
             type: NotificationType.task_due_soon,
             title: 'Tarea próxima a vencer',
             body: `«${asignacion.task.title}» vence ${cuando} a las ${aHora(inicio)}.`,
@@ -712,12 +854,67 @@ export class NotificationsService {
           },
         ];
       });
-      if (recordatorios.length === 0) return;
+      const paraMiembros = await this.soloMiembros(recordatorios);
+      if (paraMiembros.length === 0) return;
 
-      await this.prisma.notification.createMany({
-        data: recordatorios,
+      const creados = await this.prisma.notification.createManyAndReturn({
+        data: paraMiembros,
         skipDuplicates: true,
       });
+      this.anunciar(creados);
+    });
+  }
+
+  // H32: aviso «Tarea atrasada» de los turnos que el proceso acaba de marcar como atrasados. Lo
+  // recibe quien tenía el turno (si sigue en la casa y quiere recordatorios) y sale también como
+  // push. Solo los de la última semana: al desplegar no llega un aviso por cada turno olvidado de
+  // hace meses. La restricción única impide repetirlo si el turno vuelve a quedar atrasado
+  async avisarAtrasadas(
+    asignaciones: {
+      id: string;
+      user_id: string;
+      due_date: Date;
+      user: { chore_reminders: boolean };
+      task: { id: string; title: string; points: number | null; apartment_id: string };
+    }[],
+  ) {
+    await this.sinInterrumpir('crear los avisos de tareas atrasadas', async () => {
+      const haceUnaSemana = new Date(`${this.ahoraEnCasa().hoy}T00:00:00.000Z`);
+      haceUnaSemana.setUTCDate(haceUnaSemana.getUTCDate() - 7);
+      const avisos = asignaciones
+        .filter((a) => a.user.chore_reminders && a.due_date >= haceUnaSemana)
+        .map((a) => {
+          const dia = new Intl.DateTimeFormat('es-ES', {
+            timeZone: 'UTC',
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          })
+            .format(a.due_date)
+            // «miércoles, 9 de diciembre» → «miércoles 9 de diciembre»
+            .replace(',', '');
+          const puntos =
+            typeof a.task.points === 'number' && a.task.points > 0
+              ? ` (${Math.floor(a.task.points / 2)} de ${a.task.points})`
+              : '';
+          return {
+            user_id: a.user_id,
+            apartment_id: a.task.apartment_id,
+            type: NotificationType.task_overdue,
+            title: 'Tarea atrasada',
+            body: `«${a.task.title}» era para el ${dia}. Si la entregas ahora ganas la mitad de los puntos${puntos}.`,
+            reference_id: a.task.id,
+            assignment_id: a.id,
+          };
+        });
+      const paraMiembros = await this.soloMiembros(avisos);
+      if (paraMiembros.length === 0) return;
+
+      const creados = await this.prisma.notification.createManyAndReturn({
+        data: paraMiembros,
+        skipDuplicates: true,
+      });
+      this.anunciar(creados);
     });
   }
 

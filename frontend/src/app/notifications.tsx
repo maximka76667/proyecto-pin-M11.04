@@ -17,7 +17,9 @@ import { ApiError, errorMessage } from '@/lib/api';
 import {
   destination,
   fetchNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
+  unreadChanged,
   type AppNotification,
   type NotificationCategory,
   type NotificationType,
@@ -35,6 +37,7 @@ type Look = {
 const looks: Record<NotificationType, Look> = {
   task_assigned: { icon: 'clipboard-account-outline', color: PersonColors.pink },
   task_due_soon: { icon: 'clock-alert-outline', color: PersonColors.yellow },
+  task_overdue: { icon: 'calendar-alert', color: C.error },
   swap_requested: { icon: 'swap-horizontal', color: PersonColors.orange },
   swap_accepted: { icon: 'check-circle-outline', color: C.accent },
   swap_rejected: { icon: 'close-circle-outline', color: C.error },
@@ -47,6 +50,8 @@ const looks: Record<NotificationType, Look> = {
   payment_marked: { icon: 'cash-clock', color: PersonColors.yellow },
   payment_confirmed: { icon: 'cash-check', color: C.accent },
   payment_rejected: { icon: 'cash-remove', color: C.error },
+  member_joined: { icon: 'account-plus-outline', color: C.accent },
+  member_left: { icon: 'account-minus-outline', color: C.secondary },
 };
 
 // Filtros del panel (UT1018)
@@ -64,7 +69,7 @@ const emptyStates: Record<
   all: {
     icon: 'bell-check-outline',
     title: 'No tienes notificaciones nuevas',
-    text: 'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu piso.',
+    text: 'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.',
   },
   tasks: {
     icon: 'clipboard-check-outline',
@@ -180,6 +185,23 @@ export default function NotificationsScreen() {
     }
   };
 
+  // M5: todos a leídos al momento; si el servidor falla, vuelven como estaban
+  const [markingAll, setMarkingAll] = useState(false);
+  const markAllAsRead = async () => {
+    const before = items;
+    setMarkingAll(true);
+    setItems((current) => current.map((item) => ({ ...item, is_read: true })));
+    try {
+      await markAllNotificationsRead(APARTMENT_ID);
+      unreadChanged();
+    } catch {
+      setItems(before);
+      toast.show('No se han podido marcar como leídas. Inténtalo de nuevo', 'error');
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
   // Tocar un aviso lo marca como leído y abre aquello de lo que habla
   const open = (item: AppNotification) => {
     if (!item.is_read) void markAsRead(item.id);
@@ -281,11 +303,28 @@ export default function NotificationsScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            <Text
-              style={[styles.summary, unread > 0 && styles.summaryUnread]}
-              accessibilityLiveRegion="polite">
-              {unreadSummary(unread)}
-            </Text>
+            <View style={styles.summaryRow}>
+              <Text
+                style={[styles.summary, unread > 0 && styles.summaryUnread]}
+                accessibilityLiveRegion="polite">
+                {unreadSummary(unread)}
+              </Text>
+              {unread > 0 ? (
+                <HoverPressable
+                  accessibilityRole="button"
+                  onPress={() => void markAllAsRead()}
+                  disabled={markingAll}
+                  aria-busy={markingAll}
+                  hitSlop={8}
+                  style={({ pressed, hovered }) => [
+                    styles.markAll,
+                    hovered && styles.segmentHover,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={styles.markAllText}>Marcar todas como leídas</Text>
+                </HoverPressable>
+              ) : null}
+            </View>
             {items.map((item) => (
               <NotificationCard
                 key={item.id}
@@ -438,6 +477,20 @@ const styles = StyleSheet.create({
     color: C.secondary,
   },
   summaryUnread: { color: C.accent },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  markAll: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    justifyContent: 'center',
+  },
+  markAllText: { fontFamily: FONT, fontSize: 13, fontWeight: '600', color: C.accent },
   errorBox: { alignItems: 'center', gap: 14, paddingVertical: 32 },
   error: { fontFamily: FONT, fontSize: 14, textAlign: 'center', color: C.error },
   retryButton: {
@@ -463,7 +516,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
   },
-  emptyTitle: { fontFamily: FONT, fontSize: 17, fontWeight: '600', color: C.text, textAlign: 'center' },
+  emptyTitle: {
+    fontFamily: FONT,
+    fontSize: 17,
+    fontWeight: '600',
+    color: C.text,
+    textAlign: 'center',
+  },
   emptyText: {
     fontFamily: FONT,
     fontSize: 14,

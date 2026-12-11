@@ -23,6 +23,8 @@ export function memberRole(member: { id: string }, adminId?: string | null) {
   return member.id === adminId ? 'Administrador' : 'Miembro';
 }
 
-export function initialOf(name: string) {
-  return name.trim().charAt(0).toUpperCase() || '?';
+// La primera letra del nombre, entera: charAt(0) partía un emoji por la mitad y salía «�» (H43)
+export function initialOf(name: string, fallback = '?') {
+  const first = Array.from(name.trim())[0];
+  return first ? first.toLocaleUpperCase('es-ES') : fallback;
 }

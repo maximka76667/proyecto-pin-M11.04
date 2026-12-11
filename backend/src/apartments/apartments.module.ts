@@ -10,5 +10,7 @@ import { ApartmentsController } from './apartments.controller';
   imports: [TransactionsModule],
   controllers: [ApartmentsController, ApartmentMembershipController],
   providers: [ApartmentsService, ApartmentMembershipService],
+  // Eliminar la cuenta (M11) saca antes de la casa con las mismas reglas que abandonarla
+  exports: [ApartmentMembershipService],
 })
 export class ApartmentsModule {}

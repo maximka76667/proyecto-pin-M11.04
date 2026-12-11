@@ -95,7 +95,7 @@ describe('POST /transactions/from-receipt límites de importe y cantidad', () =>
       .send(ticket([producto({ unit_price: '10000.01' })]))
       .expect(400);
 
-    expect(response.body.message).toContain('Receipt total must not exceed 10000.00');
+    expect(response.body.message).toContain('El total del ticket no puede pasar de 10.000,00 €');
     expect(prisma.apartment.findUnique).not.toHaveBeenCalled();
     expect(prisma.transaction.createMany).not.toHaveBeenCalled();
   });

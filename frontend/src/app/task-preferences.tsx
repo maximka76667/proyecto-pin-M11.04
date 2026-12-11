@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -67,6 +67,11 @@ export function TaskPreferencesView({
 }: TaskPreferencesViewProps) {
   const customIcons = useChoreIcons();
   const [apartmentId, setApartmentId] = useState<string | null>(propApartmentId ?? null);
+  // La casa ya resuelta, fuera de las dependencias de loadPreferences: al guardarla en el estado
+  // cambiaba loadPreferences y useFocusEffect repetía el GET (F15)
+  const apartmentIdRef = useRef<string | null>(propApartmentId ?? null);
+  // Hay cambios sin guardar: al volver a la pantalla, la carga no los pisa (F15)
+  const dirtyRef = useRef(false);
   const [tasks, setTasks] = useState<TaskWithPreference[]>([]);
   const [preferences, setPreferences] = useState<Record<string, PreferenceType>>({});
   const [loading, setLoading] = useState(true);
@@ -84,15 +89,16 @@ export function TaskPreferencesView({
     setError('');
 
     try {
-      let targetAptId = propApartmentId ?? apartmentId;
+      let targetAptId = propApartmentId ?? apartmentIdRef.current;
       if (!targetAptId) {
         const user = await getCurrentUser();
         targetAptId = user.user_apartments[0]?.apartment_id ?? null;
+        apartmentIdRef.current = targetAptId;
         setApartmentId(targetAptId);
       }
 
       if (!targetAptId) {
-        setError('No se ha encontrado ningún hogar asociado a tu cuenta.');
+        setError('No se ha encontrado ninguna casa asociada a tu cuenta.');
         setLoading(false);
         return;
       }
@@ -108,13 +114,22 @@ export function TaskPreferencesView({
       for (const t of data) {
         initialPrefs[t.id] = t.preference || 'indifferent';
       }
-      setPreferences(initialPrefs);
+      // Con cambios sin guardar se quedan los elegidos aquí; lo del servidor solo rellena las
+      // tareas nuevas
+      setPreferences((prev) => {
+        if (!dirtyRef.current) return initialPrefs;
+        const merged = { ...initialPrefs };
+        for (const t of data) {
+          if (prev[t.id]) merged[t.id] = prev[t.id];
+        }
+        return merged;
+      });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [apartmentId, propApartmentId]);
+  }, [propApartmentId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -133,6 +148,7 @@ export function TaskPreferencesView({
   };
 
   const handleSelectPreference = (taskId: string, val: PreferenceType) => {
+    dirtyRef.current = true;
     setPreferences((prev) => ({
       ...prev,
       [taskId]: val,
@@ -154,6 +170,7 @@ export function TaskPreferencesView({
       };
 
       await api('PUT', '/tasks/preferences', payload);
+      dirtyRef.current = false;
       toast.show('Preferencias guardadas correctamente');
     } catch (e) {
       setError(errorMessage(e));
@@ -198,7 +215,7 @@ export function TaskPreferencesView({
             />
             <Text style={styles.emptyTitle}>No hay tareas registradas</Text>
             <Text style={styles.emptySubtitle}>
-              Crea tareas para tu hogar en la pantalla de Tareas para poder elegir tus preferencias.
+              Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.
             </Text>
           </View>
         ) : (

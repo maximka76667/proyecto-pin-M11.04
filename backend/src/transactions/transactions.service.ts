@@ -10,6 +10,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { ExpenseType, Prisma, Transaction, TransactionCategory } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import { UsersService } from '../users/users.service';
 import {
   GASTO_CREADO,
@@ -38,9 +39,21 @@ import {
   calcularMinimosPagos,
   Pago,
 } from './balance-calculator';
+import { casaPedidaOActual } from './casa-actual';
+import { fechaDeCursor } from './fecha-de-cursor';
 
-// Un aviso de pago no cuenta en el balance hasta que el acreedor lo confirma
+// Lo confirmado, sin los avisos de pago. Solo para la lista de movimientos: en las deudas un aviso
+// cuenta ya como pagado (calcularAllBalances)
 const SOLO_CONFIRMADAS = { not: TransactionCategory.pending };
+// Importes como en la app: «21,25 €», con coma decimal (H14)
+const FORMATO_EUROS = new Intl.NumberFormat('es-ES', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const euros = (importe: number) => `${FORMATO_EUROS.format(importe)} €`;
+
+export const PAYER_MUST_BE_YOU = 'Solo puedes apuntar gastos que hayas pagado tú';
+export const SOLO_TU_EN_EL_GASTO = 'Elige al menos a otra persona: un gasto solo tuyo no genera deudas';
 
 interface AvisoPago {
   id: string;
@@ -74,7 +87,7 @@ export interface DeudaSettleUp {
   deudor: string;
   acreedorId: string;
   acreedor: string;
-  // si hay un aviso de pago pendiente, es el importe de ese aviso
+  // en un aviso de pago pendiente, el importe de ese aviso
   monto: number;
   estado: 'por_pagar' | 'pendiente_confirmacion';
   pagoPendienteId: string | null;
@@ -104,21 +117,28 @@ export class TransactionsService {
 
     // RNF-01: antes de nada, quien llama tiene que vivir en el piso. Va primero para que a
     // alguien de fuera no le cambie la respuesta según lo que mande (ni siquiera un 400)
-    await this.asegurarMiembro(createTransactionDto.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, createTransactionDto.apartment_id, currentUserId);
 
     if (debtorIds.length === 0) {
       throw new BadRequestException('At least one debtor must be specified');
     }
 
-    const payerId = createTransactionDto.from_user_id;
-    // El pagador lo elige quien llama (puede registrar que pagó un compañero), pero tanto él
-    // como los deudores tienen que ser del mismo piso
+    // El pagador es siempre quien apunta el gasto: la app solo deja repartir lo que has pagado tú.
+    // Aceptar otro dejaba a cualquiera cargar deudas a nombre de un compañero, que no podía
+    // borrarlas (solo las edita quien pagó) ni salir del piso con ellas pendientes
+    if (createTransactionDto.from_user_id !== currentUserId) {
+      throw new ForbiddenException(PAYER_MUST_BE_YOU);
+    }
+    const payerId = currentUserId;
+    // Los deudores tienen que ser del mismo piso
     await this.asegurarParticipantes(createTransactionDto.apartment_id, [
       payerId,
       ...debtorIds,
     ]);
+    // Un gasto solo contigo no genera ninguna deuda. Antes respondía 201 con [] sin guardar nada,
+    // y la app lo daba por apuntado
     if (debtorIds.every((id) => id === payerId)) {
-      return [];
+      throw new BadRequestException(SOLO_TU_EN_EL_GASTO);
     }
 
     // Un gasto manual es un Expense sin ticket (receipt_id vacío) con una deuda por persona.
@@ -162,6 +182,9 @@ export class TransactionsService {
     // el total del ticket pero no genera deuda
     let totalCents = 0;
     let unassignedCents = 0;
+    // Céntimos sobrantes repartidos hasta ahora: rotan entre las personas producto a producto,
+    // igual que la vista previa de receipt-split.tsx (H17)
+    let splitOffset = 0;
     const lines = dto.items.map((item) => {
       const cents = this.itemCents(item) * item.quantity;
       totalCents += cents;
@@ -174,26 +197,26 @@ export class TransactionsService {
       if (ids.length === 0) {
         unassignedCents += cents;
       }
-      return {
-        ids,
-        rows: buildExpenseRows({
-          apartmentId: dto.apartment_id,
-          payerId,
-          receiptId,
-          totalCents: cents,
-          concept: item.name,
-          category: dto.category,
-          date,
-          participantIds: ids,
-        }),
-      };
+      const rows = buildExpenseRows({
+        apartmentId: dto.apartment_id,
+        payerId,
+        receiptId,
+        totalCents: cents,
+        concept: item.name,
+        category: dto.category,
+        date,
+        participantIds: ids,
+        splitOffset,
+      });
+      if (ids.length > 0) splitOffset += cents % ids.length;
+      return { ids, rows };
     });
 
     if (totalCents <= 0) {
-      throw new BadRequestException('Receipt total must be positive');
+      throw new BadRequestException('El total del ticket tiene que ser mayor que 0');
     }
     if (totalCents > MAX_RECEIPT_TOTAL_CENTS) {
-      throw new BadRequestException('Receipt total must not exceed 10000.00');
+      throw new BadRequestException('El total del ticket no puede pasar de 10.000,00 €');
     }
 
     const apartment = await this.prisma.apartment.findUnique({
@@ -274,35 +297,83 @@ export class TransactionsService {
     return Number(whole) * 100 + Number(decimals.padEnd(2, '0'));
   }
 
-  async findUsersTransactions(apartmentId: string | undefined, userId: string) {
+  // M9: con `page` devuelve una página ({ items, next_cursor }); sin ella, todo como antes
+  async findUsersTransactions(
+    apartmentId: string | undefined,
+    userId: string,
+    page?: { limit: number; before?: string },
+  ) {
     // UT1017 (PA-1017.01): las deudas de una casa solo las pide alguien de esa casa. Antes quien
     // no era del piso recibía 200 con una lista vacía
-    if (apartmentId) await this.asegurarMiembro(apartmentId, userId);
+    if (apartmentId) await asegurarMiembro(this.prisma, apartmentId, userId);
 
+    const filtro = this.userTransactionsFilter(
+      await casaPedidaOActual(this.prisma, apartmentId, userId),
+      userId,
+    );
+    const cursor = page ? leerCursorDeMovimientos(page.before) : null;
     const transactions = await this.prisma.transaction.findMany({
-      where: this.userTransactionsFilter(apartmentId, userId),
+      where: cursor
+        ? {
+            AND: [
+              filtro,
+              {
+                OR: [
+                  { date: { lt: new Date(cursor.d) } },
+                  { date: new Date(cursor.d), created_at: { lt: new Date(cursor.c) } },
+                  {
+                    date: new Date(cursor.d),
+                    created_at: new Date(cursor.c),
+                    id: { lt: cursor.i },
+                  },
+                ],
+              },
+            ],
+          }
+        : filtro,
+      // Solo lo que se puede enseñar de cada persona y del piso. Con `fromUser: true` salían la
+      // fila entera del usuario (password_hash, correo, google_subject) y el código de invitación
       include: {
-        apartment: true,
-        fromUser: true,
-        toUser: true,
+        apartment: { select: { id: true, name: true } },
+        fromUser: { select: { id: true, full_name: true } },
+        toUser: { select: { id: true, full_name: true } },
       },
-      // lo más reciente primero; created_at desempata dos gastos del mismo día
-      orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
+      // lo más reciente primero; created_at e id desempatan dos movimientos del mismo día
+      orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
+      ...(page ? { take: page.limit + 1 } : {}),
     });
 
-    return transactions.map((transaction) => ({
-      ...transaction,
-      paidByCurrentUser: transaction.from_user_id === userId,
-    }));
+    const conPagador = (lista: typeof transactions) =>
+      lista.map((transaction) => ({
+        ...transaction,
+        paidByCurrentUser: transaction.from_user_id === userId,
+      }));
+    if (!page) return conPagador(transactions);
+
+    const items = transactions.slice(0, page.limit);
+    const ultima = items.at(-1);
+    return {
+      items: conPagador(items),
+      next_cursor:
+        transactions.length > page.limit && ultima
+          ? Buffer.from(
+              JSON.stringify({
+                d: ultima.date.toISOString(),
+                c: ultima.created_at.toISOString(),
+                i: ultima.id,
+              }),
+            ).toString('base64url')
+          : null,
+    };
   }
 
   private handlePrismaError(error: unknown): never {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') {
-        throw new NotFoundException('Transaction not found');
+        throw new NotFoundException('No se ha encontrado el movimiento');
       }
       if (error.code === 'P2003') {
-        throw new BadRequestException('Apartment or user not found');
+        throw new BadRequestException('No se ha encontrado la casa o la persona');
       }
     }
     throw error;
@@ -313,10 +384,10 @@ export class TransactionsService {
     return calcularMinimosPagos(balances);
   }
 
-  // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero (un aviso
-  // de pago sin confirmar no cuenta en el balance, así que esa deuda sigue en pie), o tiene un
-  // aviso de pago por confirmar, como quien paga o como quien cobra. Quien sale de la casa ya no
-  // ve ni confirma sus pagos, así que nadie podría saldar esa cuenta con él
+  // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero, o tiene un
+  // aviso de pago por confirmar, como quien paga o como quien cobra (el balance ya lo da por
+  // pagado, pero si se rechaza la deuda vuelve). Quien sale de la casa ya no ve ni confirma sus
+  // pagos, así que nadie podría saldar esa cuenta con él
   async tieneCuentasPendientes(apartmentId: string, userId: string): Promise<boolean> {
     const deudas = await this.getPagoMinimo(apartmentId);
     if (deudas.some((pago) => pago.deudorId === userId || pago.acreedorId === userId)) {
@@ -338,7 +409,7 @@ export class TransactionsService {
     userId: string,
   ): Promise<RespuestaMiBalancePersonal> {
     // RNF-01: solo los miembros del piso piden su resumen, como en getSettleUp
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const payments = await this.getPagoMinimo(apartmentId);
     const userNames = await this.getPaymentUserNames(payments);
@@ -384,7 +455,7 @@ export class TransactionsService {
     apartmentId: string,
     userId: string,
   ): Promise<DeudaSettleUp[]> {
-    await this.asegurarMiembro(apartmentId, userId);
+    await asegurarMiembro(this.prisma, apartmentId, userId);
 
     const [deudas, avisos] = await Promise.all([
       this.getPagoMinimo(apartmentId),
@@ -452,11 +523,11 @@ export class TransactionsService {
           monto,
           conceptos: debtsAsDebtor.map(
             (payment) =>
-              `Debes ${payment.monto}€ a ${userNames[payment.acreedorId] ?? payment.acreedorId
+              `Debes ${euros(payment.monto)} a ${userNames[payment.acreedorId] ?? payment.acreedorId
               }`,
           ),
         },
-        mensaje: `En total, debes ${monto.toFixed(2)}€ para saldar cuentas.`,
+        mensaje: `En total, debes ${euros(monto)} para saldar cuentas.`,
       };
     }
 
@@ -468,17 +539,17 @@ export class TransactionsService {
           monto,
           conceptos: debtsAsCreditor.map(
             (payment) =>
-              `${userNames[payment.deudorId] ?? payment.deudorId} te debe ${payment.monto
-              }€`,
+              `${userNames[payment.deudorId] ?? payment.deudorId} te debe ${euros(payment.monto)}`,
           ),
         },
-        mensaje: `En total, tienes ${monto.toFixed(2)}€ pendientes de cobro.`,
+        mensaje: `En total, tienes ${euros(monto)} pendientes de cobro.`,
       };
     }
 
     return {
       miResumen: { esDeudor: false, monto: 0, conceptos: [] },
-      mensaje: 'Estás al día en tus pagos.',
+      // Quien ha pagado gastos y queda a 0 no veía por qué (H44)
+      mensaje: 'Al día: lo que has pagado compensa tu parte.',
     };
   }
 
@@ -487,30 +558,22 @@ export class TransactionsService {
     return parseFloat(total.toFixed(2));
   }
 
+  // Las deudas ya descuentan los avisos de pago (cuentan como pagados), así que cada aviso va en
+  // su propia fila, «pendiente de confirmar», y una deuda con la misma persona es dinero nuevo
+  // (un gasto apuntado después del aviso). Antes el aviso tapaba esa deuda con su importe
   private combinarDeudasConAvisos(
     deudas: Pago[],
     avisos: AvisoPago[],
   ): FilaDeuda[] {
-    const avisosSinAsignar = [...avisos];
-    const filas = deudas.map((deuda) => {
-      const indice = avisosSinAsignar.findIndex(
-        (aviso) =>
-          aviso.from_user_id === deuda.deudorId &&
-          aviso.to_user_id === deuda.acreedorId,
-      );
-      const aviso =
-        indice >= 0 ? avisosSinAsignar.splice(indice, 1)[0] : undefined;
-
-      return {
-        deudorId: deuda.deudorId,
-        acreedorId: deuda.acreedorId,
-        monto: aviso ? Number(aviso.amount) : deuda.monto,
-        pagoPendienteId: aviso?.id ?? null,
-      };
-    });
+    const filas: FilaDeuda[] = deudas.map((deuda) => ({
+      deudorId: deuda.deudorId,
+      acreedorId: deuda.acreedorId,
+      monto: deuda.monto,
+      pagoPendienteId: null,
+    }));
 
     return filas.concat(
-      avisosSinAsignar.map((aviso) => ({
+      avisos.map((aviso) => ({
         deudorId: aviso.from_user_id,
         acreedorId: aviso.to_user_id,
         monto: Number(aviso.amount),
@@ -548,7 +611,7 @@ export class TransactionsService {
     deudorId: string,
     settleDebtDto: SettleDebtDto,
   ) {
-    await this.asegurarMiembro(apartmentId, deudorId);
+    await asegurarMiembro(this.prisma, apartmentId, deudorId);
 
     const deudas = await this.getPagoMinimo(apartmentId);
     const deuda = deudas.find(
@@ -558,6 +621,22 @@ export class TransactionsService {
     );
 
     if (!deuda) {
+      // El aviso ya cuenta como pagado, así que tras avisar no queda deuda: un segundo toque
+      // sobre la misma deuda tiene que decir que ya se avisó, no que no hay nada que pagar
+      const avisoPrevio = await this.prisma.transaction.findFirst({
+        where: {
+          apartment_id: apartmentId,
+          from_user_id: deudorId,
+          to_user_id: settleDebtDto.acreedor_id,
+          category: TransactionCategory.pending,
+        },
+        select: { id: true },
+      });
+      if (avisoPrevio) {
+        throw new ConflictException(
+          'Ya has avisado de este pago; falta que lo confirme',
+        );
+      }
       throw new NotFoundException(
         'No tienes ninguna deuda pendiente con este usuario',
       );
@@ -565,7 +644,7 @@ export class TransactionsService {
 
     if (Math.abs(deuda.monto - Number(settleDebtDto.amount)) > 0.01) {
       throw new ConflictException(
-        'El balance ha cambiado, recarga la pantalla',
+        'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo',
       );
     }
 
@@ -575,17 +654,11 @@ export class TransactionsService {
     try {
       pago = await this.prisma.$transaction(
         async (tx) => {
-          const avisoPrevio = await tx.transaction.findFirst({
-            where: {
-              apartment_id: apartmentId,
-              from_user_id: deudorId,
-              to_user_id: deuda.acreedorId,
-              category: TransactionCategory.pending,
-            },
-            select: { id: true },
-          });
-
-          if (avisoPrevio) {
+          // Los avisos ya cuentan como pagados: si sigue debiendo al menos este importe, el aviso
+          // es por dinero nuevo (p. ej. un gasto apuntado después del primer aviso). Si no, es el
+          // mismo pago otra vez (dos toques seguidos)
+          const saldo = await this.balanceNeto(tx, apartmentId, deudorId);
+          if (saldo > -deuda.monto + 0.005) {
             throw new ConflictException(
               'Ya has avisado de este pago; falta que lo confirme',
             );
@@ -714,18 +787,6 @@ export class TransactionsService {
     return [];
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
 
   // Todos los ids tienen que ser miembros del piso, si no es un 400 (como en createFromReceipt)
   private async asegurarParticipantes(apartmentId: string, userIds: string[]) {
@@ -752,10 +813,10 @@ export class TransactionsService {
     });
 
     if (!aviso) {
-      throw new NotFoundException('Transaction not found');
+      throw new NotFoundException('No se ha encontrado el movimiento');
     }
     // UT1017 (PA-1017.01): también para quien fue de la casa y ya no lo es
-    await this.asegurarMiembro(aviso.apartment_id, userId);
+    await asegurarMiembro(this.prisma, aviso.apartment_id, userId);
     if (aviso.category !== TransactionCategory.pending) {
       throw new ConflictException(
         'Este pago ya no está pendiente de confirmar',
@@ -772,13 +833,13 @@ export class TransactionsService {
     apartmentId: string,
   ): Promise<BalanceUsuario[]> {
     const pagadores = await this.prisma.transaction.findMany({
-      where: { apartment_id: apartmentId, category: SOLO_CONFIRMADAS },
+      where: { apartment_id: apartmentId },
       select: { from_user_id: true },
       distinct: ['from_user_id'],
     });
 
     const deudores = await this.prisma.transaction.findMany({
-      where: { apartment_id: apartmentId, category: SOLO_CONFIRMADAS },
+      where: { apartment_id: apartmentId },
       select: { to_user_id: true },
       distinct: ['to_user_id'],
     });
@@ -788,34 +849,57 @@ export class TransactionsService {
     deudores.forEach((t) => userIdsSet.add(t.to_user_id));
     const userIds = Array.from(userIdsSet);
 
-    const balancePromises = userIds.map(async (userId) => {
-      const ingresoAgg = await this.prisma.transaction.aggregate({
-        _sum: { amount: true },
-        where: {
-          apartment_id: apartmentId,
-          from_user_id: userId,
-          category: SOLO_CONFIRMADAS,
-        },
-      });
-
-      const gastoAgg = await this.prisma.transaction.aggregate({
-        _sum: { amount: true },
-        where: {
-          apartment_id: apartmentId,
-          to_user_id: userId,
-          category: SOLO_CONFIRMADAS,
-        },
-      });
-
-      const totalPagado = Number(ingresoAgg._sum.amount ?? 0);
-      const totalDebido = Number(gastoAgg._sum.amount ?? 0);
-
-      return {
-        userId,
-        balanceNeto: totalPagado - totalDebido,
-      };
-    });
+    const balancePromises = userIds.map(async (userId) => ({
+      userId,
+      balanceNeto: await this.balanceNeto(this.prisma, apartmentId, userId),
+    }));
 
     return Promise.all(balancePromises);
   }
+
+  // Lo que ha pagado menos lo que debe: positivo, le deben; negativo, debe. Un aviso de pago sin
+  // confirmar cuenta ya como pagado (si se rechaza, se borra y la deuda vuelve): quien ha pagado
+  // no ve que sigue debiendo, y un gasto apuntado después se suma o resta sobre lo que queda.
+  // Recibe el cliente para poder leerlo también dentro de una transacción
+  private async balanceNeto(
+    client: Pick<Prisma.TransactionClient, 'transaction'>,
+    apartmentId: string,
+    userId: string,
+  ): Promise<number> {
+    const ingresoAgg = await client.transaction.aggregate({
+      _sum: { amount: true },
+      where: { apartment_id: apartmentId, from_user_id: userId },
+    });
+
+    const gastoAgg = await client.transaction.aggregate({
+      _sum: { amount: true },
+      where: { apartment_id: apartmentId, to_user_id: userId },
+    });
+
+    const totalPagado = Number(ingresoAgg._sum.amount ?? 0);
+    const totalDebido = Number(gastoAgg._sum.amount ?? 0);
+    return totalPagado - totalDebido;
+  }
+}
+
+// M9: el cursor de GET /transactions?limit=…&before=…
+function leerCursorDeMovimientos(valor: string | undefined) {
+  if (!valor) return null;
+  try {
+    const cursor = JSON.parse(Buffer.from(valor, 'base64url').toString('utf8')) as {
+      d: string;
+      c: string;
+      i: string;
+    };
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor.i) &&
+      fechaDeCursor(cursor.d) &&
+      fechaDeCursor(cursor.c)
+    ) {
+      return cursor;
+    }
+  } catch {
+    // cae abajo
+  }
+  throw new BadRequestException('El cursor de la página no es válido');
 }
