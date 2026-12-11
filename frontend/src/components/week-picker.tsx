@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { HoverPressable } from '@/components/hover-pressable';
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Glass } from '@/constants/theme';
-import { DAY_LABELS, addDays, dateKey, formatWeek } from '@/lib/week';
+import { formatWeekdayDayMonth, useAppLanguage } from '@/lib/i18n';
+import { addDays, dateKey, dayLabels, formatWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
 
@@ -80,6 +82,7 @@ export function WeekBar({
   canGoForward?: boolean;
   disabled?: boolean;
 }) {
+  const language = useAppLanguage();
   const prevEnabled = !disabled && canGoBack;
   const nextEnabled = !disabled && canGoForward;
   return (
@@ -95,7 +98,7 @@ export function WeekBar({
         style={!prevEnabled ? styles.weekArrowDisabled : undefined}>
         {({ progress }) => <WeekArrow progress={progress} direction={-1} />}
       </HoverPressable>
-      <Text style={styles.weekTitle}>{formatWeek(weekStart)}</Text>
+      <Text style={styles.weekTitle}>{formatWeek(weekStart, language)}</Text>
       <HoverPressable
         accessibilityRole="button"
         accessibilityLabel="Semana siguiente"
@@ -120,6 +123,7 @@ export function WeekPicker({
   canGoForward = true,
   disabled = false,
 }: Props) {
+  const language = useAppLanguage();
   return (
     <View style={styles.picker}>
       <WeekBar
@@ -131,18 +135,14 @@ export function WeekPicker({
       />
 
       <View style={styles.daysRow}>
-        {DAY_LABELS.map((label, index) => {
+        {dayLabels(language).map((label, index) => {
           const day = addDays(weekStart, index);
           const key = dateKey(day);
           const active = key === selectedDay;
           return (
             <HoverPressable
               key={key}
-              accessibilityLabel={day.toLocaleDateString('es-ES', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
+              accessibilityLabel={formatWeekdayDayMonth(day, language)}
               // Botón con estado «pulsado» y no accessibilityState: en la web react-native-web ya
               // no lee accessibilityState y el lector no sabría qué día se ve (RNF-02, hallazgo 13)
               accessibilityRole="button"

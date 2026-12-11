@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { WeekPicker } from '@/components/week-picker';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
@@ -18,6 +19,7 @@ import {
   freeWithin,
   toIntervals,
 } from '@/lib/house-availability';
+import { formatWeekdayDayMonth, useAppLanguage } from '@/lib/i18n';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -128,6 +130,7 @@ export const GOOGLE_DESCONECTADO =
   'Google Calendar se ha desconectado porque el permiso ha caducado o se ha retirado. Vuelve a conectarlo en Disponibilidad.';
 
 export default function HouseAvailabilityScreen() {
+  const language = useAppLanguage();
   const [members, setMembers] = useState<HouseMember[]>([]);
   const [events, setEvents] = useState<CalendarEntry[]>([]);
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
@@ -233,11 +236,7 @@ export default function HouseAvailabilityScreen() {
         ) : (
           <>
             <Text style={styles.date}>
-              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('es-ES', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
+              {formatWeekdayDayMonth(new Date(`${selectedDate}T00:00:00`), language)}
             </Text>
 
             <View style={styles.legend}>

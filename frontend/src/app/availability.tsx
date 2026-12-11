@@ -2,21 +2,14 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import {
-  Animated,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Toast, useToast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Overlay } from '@/constants/theme';
@@ -30,6 +23,7 @@ import {
   type Day,
   type MyBlock,
 } from '@/lib/availability';
+import { useAppLanguage, WEEKDAY_SHORT_BY_LANGUAGE } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 const CHIP_SELECTED = C.tones.maintenance.border;
@@ -53,6 +47,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AvailabilityScreen() {
+  const language = useAppLanguage();
+  const weekdays = WEEKDAY_SHORT_BY_LANGUAGE[language];
   const { connected: googleCallback } = useLocalSearchParams<{ connected?: string }>();
   const [day, setDay] = useState<Day>(() => DAYS[(new Date().getDay() + 6) % 7].key);
   // Lo último guardado en el servidor: de ahí se conservan las horas que la cuadrícula no enseña
@@ -233,7 +229,7 @@ export default function AvailabilityScreen() {
         </View>
 
         <View style={styles.daysRow}>
-          {DAYS.map((d) => {
+          {DAYS.map((d, index) => {
             const active = d.key === day;
             return (
               <HoverPressable
@@ -268,7 +264,12 @@ export default function AvailabilityScreen() {
                         }),
                       },
                     ]}>
-                    <Text style={[styles.dayText, active && styles.dayTextActive]}>{d.short}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.dayText, active && styles.dayTextActive]}>
+                      {weekdays[index]}
+                    </Text>
                   </Animated.View>
                 )}
               </HoverPressable>

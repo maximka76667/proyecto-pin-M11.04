@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import { HoverPressable } from '@/components/hover-pressable';
+import { Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { Toast, useToast } from '@/components/toast';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -14,6 +15,12 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { PersonColors, Theme } from '@/constants/theme';
 import { ApiError, errorMessage } from '@/lib/api';
+import {
+  formatDayShortMonth,
+  translateText,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 import {
   destination,
   fetchNotifications,
@@ -82,7 +89,7 @@ const emptyStates: Record<
 const defaultLook: Look = { icon: 'bell-outline', color: C.secondary };
 
 // "hace 5 min", "hace 2 h", "ayer"… y, a partir de una semana, la fecha
-function timeAgo(createdAt: string, now: number) {
+function timeAgo(createdAt: string, now: number, language: AppLanguage) {
   const created = new Date(createdAt);
   const minutes = Math.floor((now - created.getTime()) / 60_000);
   if (minutes < 1) return 'ahora';
@@ -92,7 +99,7 @@ function timeAgo(createdAt: string, now: number) {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'ayer';
   if (days < 7) return `hace ${days} días`;
-  return created.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return formatDayShortMonth(created, language);
 }
 
 function unreadSummary(unread: number) {
@@ -323,6 +330,7 @@ function NotificationCard({
   onOpen: (item: AppNotification) => void;
   onMarkRead: (id: string) => void;
 }) {
+  const language = useAppLanguage();
   const look = looks[item.type] ?? defaultLook;
 
   return (
@@ -330,7 +338,7 @@ function NotificationCard({
       <HoverPressable
         onPress={() => onOpen(item)}
         accessibilityRole="button"
-        accessibilityLabel={`${item.is_read ? 'Leída' : 'Sin leer'}. ${item.title}. ${item.body}`}
+        accessibilityLabel={`${translateText(item.is_read ? 'Leída' : 'Sin leer', language)}. ${translateText(item.title, language)}. ${translateText(item.body, language)}`}
         style={({ pressed, hovered }) => [
           styles.cardMain,
           hovered && styles.cardHover,
@@ -349,7 +357,7 @@ function NotificationCard({
             {!item.is_read ? <View style={styles.dot} /> : null}
           </View>
           <Text style={[styles.cardBody, item.is_read && styles.cardBodyRead]}>{item.body}</Text>
-          <Text style={styles.cardTime}>{timeAgo(item.created_at, now)}</Text>
+          <Text style={styles.cardTime}>{timeAgo(item.created_at, now, language)}</Text>
         </View>
       </HoverPressable>
 

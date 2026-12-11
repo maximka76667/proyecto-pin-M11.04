@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { choreCategories, type ChoreCategory, type ChoreFrequency } from '@/components/chore-form';
 import {
@@ -9,8 +9,16 @@ import {
   SheetCloseButton,
   type SheetAction,
 } from '@/components/bottom-sheet';
+import { Pressable, Text } from '@/components/localized-ui';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { useChoreIcons } from '@/lib/chore-icons';
+import {
+  formatWeekdayDayShortMonth,
+  getAppLanguage,
+  translateText,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 const C = ExpensePalette;
@@ -41,21 +49,26 @@ const STATUS_LABELS: Record<string, string> = {
   completed: 'completada',
 };
 
-// "lunes 8 dic · 09:30 a 10:00", o solo la hora si no se sabe cuánto dura
-export function formatAssignmentWhen(dueDate: string, dueTime: string | null, minutes?: number) {
+// "lunes, 8 dic · 09:30 a 10:00", o solo la hora si no se sabe cuánto dura
+export function formatAssignmentWhen(
+  dueDate: string,
+  dueTime: string | null,
+  minutes?: number,
+  language: AppLanguage = getAppLanguage(),
+) {
   const [year, month, day] = dueDate.slice(0, 10).split('-').map(Number);
-  const date = new Date(year, month - 1, day).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  });
+  const date = formatWeekdayDayShortMonth(new Date(year, month - 1, day), language);
   if (!dueTime) return date;
   const start = dueTime.slice(0, 5);
   if (!minutes) return `${date} · ${start}`;
   const [hours, mins] = start.split(':').map(Number);
   const end = hours * 60 + mins + minutes;
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date} · ${start} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+  const range = translateText(
+    `${start} a ${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`,
+    language,
+  );
+  return `${date} · ${range}`;
 }
 
 // Una línea del recuadro «ASIGNACIONES» de la hoja; con onDelete lleva una papelera
@@ -72,6 +85,7 @@ export function sheetAssignments(
   assignments: ChoreAssignment[],
   minutes?: number,
   onDelete?: (assignment: ChoreAssignment) => void,
+  language: AppLanguage = getAppLanguage(),
 ): SheetAssignment[] {
   return assignments
     .filter(({ status }) => status !== 'rejected')
@@ -82,9 +96,9 @@ export function sheetAssignments(
     )
     .map((item) => ({
       id: item.id,
-      who: item.user?.full_name ?? 'Sin nombre',
-      when: formatAssignmentWhen(item.due_date, item.due_time, minutes),
-      status: STATUS_LABELS[item.status] ?? item.status,
+      who: item.user?.full_name ?? translateText('Sin nombre', language),
+      when: formatAssignmentWhen(item.due_date, item.due_time, minutes, language),
+      status: translateText(STATUS_LABELS[item.status] ?? item.status, language),
       onDelete: onDelete ? () => onDelete(item) : undefined,
     }));
 }
@@ -282,6 +296,7 @@ export function ChoreSheet({
   onDeleteAssignment,
   showAssignments = false,
 }: Props) {
+  const language = useAppLanguage();
   const customIcons = useChoreIcons();
   const category = chore ? choreCategoryInfo(chore.category) : null;
   const iconName = chore ? (customIcons[chore.id] ?? category?.icon) : undefined;
@@ -319,7 +334,7 @@ export function ChoreSheet({
       }
       assignments={
         showAssignments && chore?.assignments
-          ? sheetAssignments(chore.assignments, chore.duration_minutes, onDeleteAssignment)
+          ? sheetAssignments(chore.assignments, chore.duration_minutes, onDeleteAssignment, language)
           : undefined
       }
       actions={

@@ -27,6 +27,7 @@ describe('GET /users/me', () => {
     email: 'alex@ejemplo.com',
     full_name: 'Alex Morgan',
     password_hash: '$2b$12$hashquenuncadebesalir',
+    preferred_language: 'es',
     user_apartments: [
       { apartment: { id: piso, name: 'MapleHouse', _count: { user_apartments: 4 } } },
     ],
@@ -62,6 +63,7 @@ describe('GET /users/me', () => {
       email: 'alex@ejemplo.com',
       full_name: 'Alex Morgan',
       avatar_url: null,
+      preferred_language: 'es',
       has_password: true,
       apartments: [{ id: piso, name: 'MapleHouse', invite_code: undefined, members_count: 4 }],
     });
@@ -124,6 +126,36 @@ describe('GET /users/me', () => {
         }),
       );
       expect(response.body.full_name).toBe('Alex Morgan Updated');
+    });
+
+    it.each(['es', 'en', 'eu', 'va', 'pl', 'ru'])(
+      'guarda el idioma preferido %s en la cuenta (UT1030)',
+      async (lang) => {
+        prisma.user.update.mockResolvedValue({});
+        prisma.user.findUnique.mockResolvedValue(usuario({ preferred_language: lang }));
+
+        const response = await request(app.getHttpServer())
+          .patch('/users/me')
+          .send({ preferred_language: lang })
+          .expect(200);
+
+        expect(prisma.user.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: usuarioActual },
+            data: { preferred_language: lang },
+          }),
+        );
+        expect(response.body.preferred_language).toBe(lang);
+      },
+    );
+
+    it('rechaza idiomas no soportados con 400 (UT1030)', async () => {
+      await request(app.getHttpServer())
+        .patch('/users/me')
+        .send({ preferred_language: 'xx' })
+        .expect(400);
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('rechaza un nombre vacío con 400', async () => {

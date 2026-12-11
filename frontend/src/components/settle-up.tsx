@@ -1,15 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Modal, PaperButton, Pressable, Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { LoadingIndicator } from '@/components/loading-indicator';
-import { Button } from 'react-native-paper';
 
 import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { useAppLanguage } from '@/lib/i18n';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
 
@@ -73,6 +74,7 @@ function Avatar({ id, name }: { id: string; name: string }) {
 }
 
 function DebtText({ deuda }: { deuda: Deuda }) {
+  const language = useAppLanguage();
   const pendiente = deuda.estado === 'pendiente_confirmacion';
   const deudor = <Text style={styles.bold}>{deuda.deudor}</Text>;
   const acreedor = <Text style={styles.bold}>{deuda.acreedor}</Text>;
@@ -81,17 +83,135 @@ function DebtText({ deuda }: { deuda: Deuda }) {
   let estado: string | null;
 
   if (deuda.rol === 'deudor') {
-    frase = pendiente ? <>Has pagado a {acreedor}</> : <>Pagas a {acreedor}</>;
+    if (pendiente) {
+      switch (language) {
+        case 'en':
+          frase = <>You paid {acreedor}</>;
+          break;
+        case 'eu':
+          frase = <>Ordaindu diozu: {acreedor}</>;
+          break;
+        case 'va':
+          frase = <>Has pagat a {acreedor}</>;
+          break;
+        case 'pl':
+          frase = <>Zapłacono: {acreedor}</>;
+          break;
+        case 'ru':
+          frase = <>Вы заплатили: {acreedor}</>;
+          break;
+        default:
+          frase = <>Has pagado a {acreedor}</>;
+      }
+    } else {
+      switch (language) {
+        case 'en':
+          frase = <>You pay {acreedor}</>;
+          break;
+        case 'eu':
+          frase = <>Ordaindu behar diozu: {acreedor}</>;
+          break;
+        case 'va':
+          frase = <>Pagues a {acreedor}</>;
+          break;
+        case 'pl':
+          frase = <>Płacisz: {acreedor}</>;
+          break;
+        case 'ru':
+          frase = <>Вы платите: {acreedor}</>;
+          break;
+        default:
+          frase = <>Pagas a {acreedor}</>;
+      }
+    }
     estado = pendiente ? 'Pendiente de que lo confirme' : null;
   } else if (deuda.rol === 'acreedor') {
-    frase = pendiente ? <>{deudor} te ha pagado</> : <>{deudor} te paga</>;
+    if (pendiente) {
+      switch (language) {
+        case 'en':
+          frase = <>{deudor} paid you</>;
+          break;
+        case 'eu':
+          frase = <>{deudor} · ordaindu dizu</>;
+          break;
+        case 'va':
+          frase = <>{deudor} t&apos;ha pagat</>;
+          break;
+        case 'pl':
+          frase = <>{deudor} — zapłacono</>;
+          break;
+        case 'ru':
+          frase = <>{deudor} — оплачено</>;
+          break;
+        default:
+          frase = <>{deudor} te ha pagado</>;
+      }
+    } else {
+      switch (language) {
+        case 'en':
+          frase = <>{deudor} pays you</>;
+          break;
+        case 'eu':
+          frase = <>{deudor} · ordaindu behar dizu</>;
+          break;
+        case 'va':
+          frase = <>{deudor} et paga</>;
+          break;
+        case 'pl':
+          frase = <>{deudor} płaci Ci</>;
+          break;
+        case 'ru':
+          frase = <>{deudor} платит вам</>;
+          break;
+        default:
+          frase = <>{deudor} te paga</>;
+      }
+    }
     estado = pendiente ? 'Confírmalo cuando lo recibas' : 'Esperando su pago';
   } else {
-    frase = (
-      <>
-        {deudor} paga a {acreedor}
-      </>
-    );
+    switch (language) {
+      case 'en':
+        frase = (
+          <>
+            {deudor} pays {acreedor}
+          </>
+        );
+        break;
+      case 'eu':
+        frase = (
+          <>
+            {deudor} → {acreedor}
+          </>
+        );
+        break;
+      case 'va':
+        frase = (
+          <>
+            {deudor} paga a {acreedor}
+          </>
+        );
+        break;
+      case 'pl':
+        frase = (
+          <>
+            {deudor} płaci: {acreedor}
+          </>
+        );
+        break;
+      case 'ru':
+        frase = (
+          <>
+            {deudor} платит: {acreedor}
+          </>
+        );
+        break;
+      default:
+        frase = (
+          <>
+            {deudor} paga a {acreedor}
+          </>
+        );
+    }
     estado = pendiente ? 'Pendiente de confirmar' : null;
   }
 
@@ -111,30 +231,132 @@ function DebtText({ deuda }: { deuda: Deuda }) {
 }
 
 function DialogText({ accion, deuda }: { accion: Accion; deuda: Deuda }) {
+  const language = useAppLanguage();
   const monto = <Text style={styles.bold}>{formatEuros(deuda.monto)}</Text>;
+  const acreedor = <Text style={styles.bold}>{deuda.acreedor}</Text>;
+  const deudor = <Text style={styles.bold}>{deuda.deudor}</Text>;
 
   if (accion === 'marcar_pagado') {
-    return (
-      <Text style={styles.dialogText}>
-        Vas a avisar a <Text style={styles.bold}>{deuda.acreedor}</Text> de que le has pagado{' '}
-        {monto}. Quedará pendiente hasta que lo confirme.
-      </Text>
-    );
+    switch (language) {
+      case 'en':
+        return (
+          <Text style={styles.dialogText}>
+            You will notify {acreedor} that you paid {monto}. It will stay pending until they
+            confirm.
+          </Text>
+        );
+      case 'eu':
+        return (
+          <Text style={styles.dialogText}>
+            {acreedor} jakinaraziko diozu {monto} ordaindu diozula. Zain geratuko da berretsi arte.
+          </Text>
+        );
+      case 'va':
+        return (
+          <Text style={styles.dialogText}>
+            Avisaràs {acreedor} que li has pagat {monto}. Quedarà pendent fins que ho confirme.
+          </Text>
+        );
+      case 'pl':
+        return (
+          <Text style={styles.dialogText}>
+            Powiadomisz {acreedor}, że zapłacono {monto}. Płatność pozostanie oczekująca do czasu
+            potwierdzenia.
+          </Text>
+        );
+      case 'ru':
+        return (
+          <Text style={styles.dialogText}>
+            Вы уведомите {acreedor} об оплате {monto}. Платёж останется в ожидании до подтверждения.
+          </Text>
+        );
+      default:
+        return (
+          <Text style={styles.dialogText}>
+            Vas a avisar a {acreedor} de que le has pagado {monto}. Quedará pendiente hasta que lo
+            confirme.
+          </Text>
+        );
+    }
   }
   if (accion === 'confirmar_pago') {
-    return (
-      <Text style={styles.dialogText}>
-        <Text style={styles.bold}>{deuda.deudor}</Text> te ha pagado {monto}. Tu balance se
-        actualizará.
-      </Text>
-    );
+    switch (language) {
+      case 'en':
+        return (
+          <Text style={styles.dialogText}>
+            {deudor} paid you {monto}. Your balance will update.
+          </Text>
+        );
+      case 'eu':
+        return (
+          <Text style={styles.dialogText}>
+            {deudor}: {monto} ordaindu dizu. Zure balantzea eguneratuko da.
+          </Text>
+        );
+      case 'va':
+        return (
+          <Text style={styles.dialogText}>
+            {deudor} t&apos;ha pagat {monto}. El teu balanç s&apos;actualitzarà.
+          </Text>
+        );
+      case 'pl':
+        return (
+          <Text style={styles.dialogText}>
+            {deudor} — potwierdzasz otrzymanie {monto}. Twój bilans zostanie zaktualizowany.
+          </Text>
+        );
+      case 'ru':
+        return (
+          <Text style={styles.dialogText}>
+            {deudor} — вы подтверждаете получение {monto}. Ваш баланс обновится.
+          </Text>
+        );
+      default:
+        return (
+          <Text style={styles.dialogText}>
+            {deudor} te ha pagado {monto}. Tu balance se actualizará.
+          </Text>
+        );
+    }
   }
-  return (
-    <Text style={styles.dialogText}>
-      Se descartará el aviso de <Text style={styles.bold}>{deuda.deudor}</Text> y la deuda volverá a
-      estar pendiente de pago.
-    </Text>
-  );
+  switch (language) {
+    case 'en':
+      return (
+        <Text style={styles.dialogText}>
+          The notice from {deudor} will be dismissed and the debt will return to pending.
+        </Text>
+      );
+    case 'eu':
+      return (
+        <Text style={styles.dialogText}>
+          {deudor} bidalitako abisua baztertuko da eta zorra ordaintzeko zain geratuko da berriro.
+        </Text>
+      );
+    case 'va':
+      return (
+        <Text style={styles.dialogText}>
+          Es descartarà l&apos;avís de {deudor} i el deute tornarà a estar pendent de pagament.
+        </Text>
+      );
+    case 'pl':
+      return (
+        <Text style={styles.dialogText}>
+          Powiadomienie od {deudor} zostanie odrzucone, a dług wróci do oczekujących.
+        </Text>
+      );
+    case 'ru':
+      return (
+        <Text style={styles.dialogText}>
+          Уведомление от {deudor} будет отклонено, и долг снова станет ожидающим оплаты.
+        </Text>
+      );
+    default:
+      return (
+        <Text style={styles.dialogText}>
+          Se descartará el aviso de {deudor} y la deuda volverá a estar pendiente de pago.
+        </Text>
+      );
+  }
 }
 
 export function SettleUpCard({
@@ -368,19 +590,19 @@ export function SettleUpCard({
             <Text style={styles.dialogTitle}>{dialogo ? TEXTOS[dialogo.accion].titulo : ''}</Text>
             {dialogo ? <DialogText accion={dialogo.accion} deuda={dialogo.deuda} /> : null}
             <View style={styles.dialogActions}>
-              <Button
+              <PaperButton
                 onPress={() => setDialogoVisible(false)}
                 disabled={enviando}
                 textColor={Palette.textSecondary}>
                 Cancelar
-              </Button>
-              <Button
+              </PaperButton>
+              <PaperButton
                 onPress={ejecutar}
                 loading={enviando}
                 disabled={enviando}
                 textColor={dialogo?.accion === 'rechazar_pago' ? Palette.error : Palette.primary}>
                 {dialogo ? TEXTOS[dialogo.accion].confirmar : ''}
-              </Button>
+              </PaperButton>
             </View>
           </View>
         </View>

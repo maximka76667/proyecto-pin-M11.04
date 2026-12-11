@@ -7,26 +7,25 @@ import {
   Animated,
   Easing,
   Image,
-  Modal,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 
+import { BottomSheet, SheetTitle } from '@/components/bottom-sheet';
 import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
+import { LanguageFlag } from '@/components/language-flag';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 import { NotchedCard } from '@/components/notched-card';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SlideButton } from '@/components/slide-button';
@@ -35,6 +34,15 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
 import { ApiError, api, apiUpload, hasAuthToken, type Member } from '@/lib/api';
+import {
+  LANGUAGES,
+  hydrateAppLanguage,
+  languageInfo,
+  setAppLanguage,
+  translateText,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
@@ -68,6 +76,7 @@ type Profile = {
   email: string | null;
   full_name: string;
   avatar_url?: string | null;
+  preferred_language?: string;
   has_password: boolean;
   apartments: {
     id: string;
@@ -119,6 +128,7 @@ export async function loadProfileData(): Promise<ProfileData> {
     (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => [] as HouseholdInfo[]),
     membersOf(APARTMENT_ID),
   ]);
+  hydrateAppLanguage(profile.preferred_language);
   // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
   const household = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
   if (!household) return { profile, household: null, members: [] };
@@ -141,6 +151,9 @@ export default function ProfileScreen() {
   const members = profileQuery.data?.members ?? [];
   const error = profileQuery.error ? 'No se ha podido conectar. Inténtalo de nuevo' : '';
   const loadProfile = profileQuery.reload;
+  const language = useAppLanguage();
+  const [languageSheetOpen, setLanguageSheetOpen] = useState(false);
+  const [savingLanguage, setSavingLanguage] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
@@ -324,13 +337,41 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleSelectLanguage = async (next: AppLanguage) => {
+    setLanguageSheetOpen(false);
+    if (next === language || savingLanguage) return;
+    const previous = language;
+    setAppLanguage(next);
+    setSavingLanguage(true);
+    try {
+      const updated = (await api('PATCH', '/users/me', {
+        preferred_language: next,
+      })) as Profile;
+      profileQuery.setData((current) => ({
+        household: null,
+        members: [],
+        ...current,
+        profile: updated,
+      }));
+      showNotice('Idioma actualizado');
+    } catch {
+      setAppLanguage(previous);
+      showNotice('No se ha podido guardar el idioma. Inténtalo de nuevo.', 'error');
+    } finally {
+      setSavingLanguage(false);
+    }
+  };
+
   const handleInvite = async (apartmentName: string, inviteCode?: string) => {
     if (!inviteCode) {
       showNotice('No se ha encontrado el código de invitación.', 'error');
       return;
     }
 
-    const message = `¡Únete a ${apartmentName} en Room8! Usa el código de invitación: ${inviteCode}`;
+    const message = translateText(
+      `¡Únete a ${apartmentName} en Room8! Usa el código de invitación: ${inviteCode}`,
+      language,
+    );
 
     if (Platform.OS === 'web') {
       try {
@@ -347,7 +388,7 @@ export default function ProfileScreen() {
     try {
       await Share.share({
         message,
-        title: `Invitar a ${apartmentName}`,
+        title: translateText(`Invitar a ${apartmentName}`, language),
       });
       showNotice('Invitación compartida');
     } catch {
@@ -545,13 +586,19 @@ export default function ProfileScreen() {
                 <Switch
                   value={choreReminders}
                   onValueChange={handleToggleReminders}
-                  accessibilityLabel="Recordatorios de tareas"
+                  accessibilityLabel={translateText('Recordatorios de tareas', language)}
                   trackColor={{ false: C.segment, true: C.accent }}
                   thumbColor={choreReminders ? C.onPrimary : C.text}
                   // En la web el círculo encendido usa activeThumbColor y no thumbColor
                   {...({ activeThumbColor: C.onPrimary } as object)}
                 />
               </View>
+              <PillRow
+                leading={<LanguageFlag code={language} size={24} />}
+                label="Idioma"
+                trailingText={languageInfo(language).nativeLabel}
+                onPress={() => setLanguageSheetOpen(true)}
+              />
               {household ? (
                 <PillRow
                   icon="logout"
@@ -676,6 +723,42 @@ export default function ProfileScreen() {
         </View>
       </Modal>
 
+      <BottomSheet
+        visible={languageSheetOpen}
+        onClose={() => setLanguageSheetOpen(false)}
+        label="Seleccionar idioma"
+        style={styles.languageSheet}
+        header={
+          <SheetTitle title="Idioma" subtitle="Elige el idioma de la aplicación" />
+        }>
+        <View style={styles.languageList}>
+          {LANGUAGES.map((item) => {
+            const active = item.code === language;
+            return (
+              <HoverPressable
+                key={item.code}
+                accessibilityRole="button"
+                accessibilityLabel={item.nativeLabel}
+                aria-pressed={active}
+                disabled={savingLanguage}
+                onPress={() => void handleSelectLanguage(item.code)}
+                style={({ pressed, hovered }) => [
+                  styles.languageRow,
+                  active && styles.languageRowActive,
+                  !active && hovered && styles.languageRowHover,
+                  pressed && styles.pressed,
+                ]}>
+                <LanguageFlag code={item.code} size={27} />
+                <Text style={styles.languageLabel}>{item.nativeLabel}</Text>
+                {active ? (
+                  <MaterialCommunityIcons name="check" size={20} color={C.accent} />
+                ) : null}
+              </HoverPressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
       <ConfirmDialog
         visible={confirmLogout}
         icon="power"
@@ -726,12 +809,16 @@ function GlassPill({ children }: { children: ReactNode }) {
 // círculo de cristal que las tarjetas de Tareas, que pasa a lima con el ratón encima o al pulsar
 function PillRow({
   icon,
+  leading,
   label,
+  trailingText,
   onPress,
   danger,
 }: {
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  leading?: ReactNode;
   label: string;
+  trailingText?: string;
   onPress: () => void;
   danger?: boolean;
 }) {
@@ -746,19 +833,26 @@ function PillRow({
   return (
     <HoverPressable
       accessibilityRole="button"
-      accessibilityLabel={icon ? label : undefined}
+      accessibilityLabel={icon || leading ? label : undefined}
       onPress={onPress}
       onHoverIn={() => animate(1)}
       onHoverOut={() => animate(0)}
       onPressIn={() => animate(1)}
       onPressOut={() => animate(0)}
       style={({ pressed }) => [styles.pillRow, pressed && styles.pressed]}>
-      {icon ? (
+      {leading ? (
+        leading
+      ) : icon ? (
         <MaterialCommunityIcons name={icon} size={20} color={danger ? C.error : C.accent} />
       ) : null}
       <Text style={[styles.pillText, danger && { color: C.error }]} numberOfLines={1}>
         {label}
       </Text>
+      {trailingText ? (
+        <Text style={styles.pillValue} numberOfLines={1}>
+          {trailingText}
+        </Text>
+      ) : null}
       <GlassCircle glyph="chevron" size={30} active={active} />
     </HoverPressable>
   );
@@ -918,6 +1012,31 @@ const styles = StyleSheet.create({
   },
   switchRow: { paddingRight: 14 },
   pillText: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
+  pillValue: { fontFamily: FONT, fontSize: 13, fontWeight: '400', color: C.secondary },
+  languageSheet: {
+    maxWidth: 480,
+    paddingHorizontal: 18,
+    paddingBottom: 24,
+    backgroundColor: ProfileColors.sheet,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: C.border,
+  },
+  languageList: { gap: 10, paddingTop: 4 },
+  languageRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  languageRowActive: { borderColor: C.accent, backgroundColor: C.segment },
+  languageRowHover: { borderColor: C.text },
+  languageLabel: { flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: '500', color: C.text },
   skeletonHero: {
     width: '100%',
     borderRadius: 0,

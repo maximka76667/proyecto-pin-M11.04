@@ -1,22 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { ReactNode, useEffect, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-} from 'react-native';
+import { Platform, ScrollView, StyleSheet, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, setAuthToken } from '@/lib/api';
 import { extractInviteCode } from '@/lib/invite-code';

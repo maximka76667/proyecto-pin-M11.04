@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BottomSheet, SheetActionRow, SheetCloseButton } from '@/components/bottom-sheet';
+import { Pressable, Text } from '@/components/localized-ui';
 
 import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-palette';
 import { useExpenseIcons } from '@/lib/expense-icons';
+import { formatNumericDate, useAppLanguage } from '@/lib/i18n';
 import {
   balanceText,
   categoryLabel,
@@ -102,6 +104,7 @@ export function ExpenseSheet({ entry, userId, onClose, onEdit, onDelete }: Props
 
 // La cabecera: el icono, qué es, quién pagó y el importe. Se arrastra junto con el asa
 function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
+  const language = useAppLanguage();
   const customIcons = useExpenseIcons();
   const isReceipt = entry.kind === 'receipt';
   const settlement = !isReceipt && entry.type === 'SETTLEMENT';
@@ -123,7 +126,7 @@ function ExpenseHeader({ entry }: { entry: ExpenseListEntry }) {
         </Text>
         <Text style={styles.meta}>
           {entry.paidByCurrentUser ? 'Pagaste tú' : `Pagó ${entry.payer.full_name}`} ·{' '}
-          {new Date(entry.date).toLocaleDateString('es-ES')}
+          {formatNumericDate(new Date(entry.date), language)}
         </Text>
       </View>
       <Text style={styles.amount}>{money(entry.total_amount)}</Text>

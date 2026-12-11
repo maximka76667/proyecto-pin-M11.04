@@ -489,3 +489,37 @@ export const DOCUMENTOS = [
   },
 ];
 
+// Perfil de la usuaria con su casa y selector de idioma (UT1030)
+export const PERFIL = {
+  id: USER_ID,
+  full_name: 'Ana López',
+  email: 'ana@jomis.test',
+  avatar_url: null,
+  has_password: true,
+  preferred_language: 'es',
+  apartments: [
+    {
+      id: APARTMENT_ID,
+      name: 'Piso Centro',
+      address: 'Calle Mayor 3, Valencia',
+      invite_code: 'ABC123',
+    },
+  ],
+};
+
+export const PERFIL_RESPUESTAS = {
+  '/users/me': (metodo: string) =>
+    metodo === 'PATCH' ? { ...PERFIL, preferred_language: 'en' } : PERFIL,
+  [`/apartments/${APARTMENT_ID}/members`]: COMPAÑEROS,
+  '/apartments': [
+    {
+      id: APARTMENT_ID,
+      name: 'Piso Centro',
+      address: 'Calle Mayor 3, Valencia',
+      members_count: COMPAÑEROS.length,
+      is_admin: true,
+      admin_id: USER_ID,
+    },
+  ],
+};
+

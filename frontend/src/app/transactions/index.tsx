@@ -1,16 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -28,6 +20,13 @@ import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-pa
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
+import {
+  formatDayShortMonth,
+  getAppLanguage,
+  intlLocaleFor,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 import { useCachedQuery } from '@/lib/query-cache';
 import {
   ExpenseListEntry,
@@ -74,9 +73,9 @@ const categoryLabels: Record<string, string> = {
   pending: 'Pendiente',
 };
 
-function formatBalance(amount: number) {
+function formatBalance(amount: number, language: AppLanguage) {
   const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-  return `${sign}${Math.abs(amount).toLocaleString('es-ES', {
+  return `${sign}${Math.abs(amount).toLocaleString(intlLocaleFor(language), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -93,9 +92,7 @@ function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
 }
 
 function shortDate(date: string) {
-  return new Date(date)
-    .toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-    .replace('.', '');
+  return formatDayShortMonth(new Date(date), getAppLanguage());
 }
 
 function entryTitle(entry: ExpenseListEntry) {
@@ -129,6 +126,7 @@ export async function loadExpenses(): Promise<ExpensesData> {
 }
 
 export default function Transactions() {
+  const language = useAppLanguage();
   const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;
@@ -295,6 +293,7 @@ export default function Transactions() {
                 <Text style={styles.balanceAmount}>
                   {formatBalance(
                     summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
+                    language,
                   )}
                 </Text>
               </>

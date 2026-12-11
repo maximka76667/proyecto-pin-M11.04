@@ -7,14 +7,15 @@ import {
   PanResponder,
   Platform,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { GREEN_TRAIL, TrailFill } from '@/components/trail-fill';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Glow } from '@/constants/theme';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 // Cuánto hay que arrastrar, del recorrido total, para que cuente como hecho
@@ -62,6 +63,7 @@ export const SlideButton = memo(function SlideButton({
   onConfirm,
   on,
 }: Props) {
+  const language = useAppLanguage();
   const isSwitch = on !== undefined;
   // Dónde descansa el botón, y adónde va al activarlo
   const rest = on ? -travel : 0;
@@ -220,8 +222,11 @@ export const SlideButton = memo(function SlideButton({
         accessible
         accessibilityRole={isSwitch ? 'switch' : 'button'}
         aria-checked={isSwitch ? on : undefined}
-        accessibilityLabel={`${label}. Desliza hacia la ${on ? 'derecha' : 'izquierda'}`}
-        accessibilityActions={[{ name: 'activate', label }]}
+        accessibilityLabel={translateText(
+          `${label}. Desliza hacia la ${on ? 'derecha' : 'izquierda'}`,
+          language,
+        )}
+        accessibilityActions={[{ name: 'activate', label: translateText(label, language) }]}
         onAccessibilityAction={() => run.finish(TAP_FINISH_MS)}
         // Activarlo sin arrastrar (RNF-02, hallazgo 16; WCAG 2.5.1 y 2.1.1): Intro o Espacio sobre
         // el botón, y las ayudas técnicas, mandan un `click` que no pasa por el gesto. Hace lo mismo

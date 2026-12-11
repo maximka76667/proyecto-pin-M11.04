@@ -88,6 +88,14 @@ export const BaseColors = {
   sage: '#E3EBE4',
   lavender: '#DDD8F5',
   red: '#B3261E',
+
+  // Banderas del selector de idioma (UT1030)
+  flagRed: '#C8102E',
+  flagYellow: '#FCDD09',
+  flagBlue: '#0F47AF',
+  flagNavy: '#012169',
+  flagGreen: '#009B48',
+  flagCrimson: '#DC143C',
 } as const;
 
 // Un color base con transparencia: withAlpha(BaseColors.blue, 0.2) da 'rgba(161, 202, 244, 0.2)'
@@ -347,6 +355,18 @@ export const Trails = {
   confirm: { near: B.mint, far: B.emerald, streak: B.mintPale, label: B.ink },
   // Rechazar
   reject: { near: B.rose, far: B.crimson, streak: B.blush, label: B.ink },
+} as const;
+
+// Colores de las 6 banderas SVG del selector de idioma (UT1030)
+export const FlagColors = {
+  red: B.flagRed,
+  yellow: B.flagYellow,
+  blue: B.flagBlue,
+  navy: B.flagNavy,
+  green: B.flagGreen,
+  crimson: B.flagCrimson,
+  white: B.white,
+  ring: withAlpha(B.white, 0.22),
 } as const;
 
 // ─── Letra y espaciado ──────────────────────────────────────────────────────────────────
