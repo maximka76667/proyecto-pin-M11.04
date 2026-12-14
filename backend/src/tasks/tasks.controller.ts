@@ -14,13 +14,20 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { TasksService } from './tasks.service';
 import { TaskSwapsService } from './task-swaps.service';
 import { CurrentUser } from '../common/current-user.decorator';
+import { esUuid } from '../common/uuid';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { CreateTaskAssignmentDto } from './dto/create-task-assignment.dto';
 import { CreateSwapRequestDto } from './dto/create-swap-request.dto';
 import { TaskAvailabilityQueryDto } from './dto/task-availability-query.dto';
 import { SetTaskPreferencesDto } from './dto/set-task-preferences.dto';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Sin apartment_id, o con uno que no es un UUID, Prisma fallaba y respondía 500
+function exigirApartmentId(apartmentId: unknown): string {
+  if (!esUuid(apartmentId)) {
+    throw new BadRequestException('apartment_id debe ser un UUID válido');
+  }
+  return apartmentId;
+}
 
 @Controller('tasks')
 export class TasksController {
@@ -35,8 +42,14 @@ export class TasksController {
   swapCandidates(
     @Query('apartment_id') apartmentId: string,
     @CurrentUser() userId: string,
+    // El turno propio que se ofrece: si llega, cada candidato dice si chocaría (H8)
+    @Query('from_assignment_id') fromAssignmentId?: string,
   ) {
-    return this.taskSwapsService.listSwappableTasks(apartmentId, userId);
+    return this.taskSwapsService.listSwappableTasks(
+      exigirApartmentId(apartmentId),
+      userId,
+      fromAssignmentId && esUuid(fromAssignmentId) ? fromAssignmentId : undefined,
+    );
   }
 
   @Get('swap-requests')
@@ -44,7 +57,7 @@ export class TasksController {
     @Query('apartment_id') apartmentId: string,
     @CurrentUser() userId: string,
   ) {
-    return this.taskSwapsService.listMySwaps(apartmentId, userId);
+    return this.taskSwapsService.listMySwaps(exigirApartmentId(apartmentId), userId);
   }
 
   @Post('swap-requests')
@@ -86,7 +99,11 @@ export class TasksController {
     @CurrentUser() userId: string,
     @Query('apartment_id') apartmentId?: string,
   ) {
-    return this.tasksService.getUserPreferences(apartmentId, userId);
+    // Es opcional: sin él se usa la casa del usuario
+    return this.tasksService.getUserPreferences(
+      apartmentId ? exigirApartmentId(apartmentId) : undefined,
+      userId,
+    );
   }
 
   @Put('preferences')
@@ -133,8 +150,8 @@ export class TasksController {
     @Query() query: TaskAvailabilityQueryDto,
     @CurrentUser() currentUserId: string,
   ) {
-    if (!UUID_PATTERN.test(taskId)) {
-      throw new BadRequestException('Validation failed (uuid is expected)');
+    if (!esUuid(taskId)) {
+      throw new BadRequestException('El identificador no es válido');
     }
     return this.tasksService.membersAvailability(taskId, query, currentUserId);
   }
@@ -153,10 +170,7 @@ export class TasksController {
     @CurrentUser() userId: string,
   ) {
     // Siempre de una casa (UT1017): sin apartment_id devolvía las tareas de todas
-    if (!apartmentId || !UUID_PATTERN.test(apartmentId)) {
-      throw new BadRequestException('apartment_id debe ser un UUID válido');
-    }
-    return this.tasksService.findAll(apartmentId, userId);
+    return this.tasksService.findAll(exigirApartmentId(apartmentId), userId);
   }
 
   @Get(':id')
@@ -166,7 +180,7 @@ export class TasksController {
         id,
       )
     ) {
-      throw new BadRequestException('Validation failed (uuid is expected)');
+      throw new BadRequestException('El identificador no es válido');
     }
 
     return this.tasksService.findOne(id, userId);

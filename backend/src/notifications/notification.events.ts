@@ -7,8 +7,8 @@ import { NotificationType } from '@prisma/client';
 // Se emite con emit() y no con emitAsync(): la petición no espera a la API de push de Expo, y
 // un envío lento o caído nunca retrasa la acción que creó el aviso.
 //
-// Los recordatorios de vencimiento (task_due_soon) no se anuncian: se crean al abrir la lista
-// de avisos, cuando el usuario ya está dentro de la app.
+// Los recordatorios de vencimiento (task_due_soon) también se anuncian: los crea cada 15 minutos
+// RecordatoriosCron, 3 horas antes del turno, y así llegan al móvil (H47).
 export const AVISOS_CREADOS = 'avisos.creados';
 
 export type AvisoCreado = {

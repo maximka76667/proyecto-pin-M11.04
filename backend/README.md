@@ -38,7 +38,15 @@ con una duración de 30 días. Define también una clave secreta aleatoria y est
 en `backend/.env`:
 
 ```env
+# Mínimo 32 caracteres: con NODE_ENV=production el backend no arranca con una más corta
+# (en desarrollo solo avisa). Lo mismo vale para PASSWORD_RESET_SECRET si se define.
+# Genérala con: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 JWT_SECRET=<secreto-largo-aleatorio>
+# Solo desarrollo: hosts extra desde los que Expo Go puede recibir la vuelta del login con
+# Google (exp://<host>/--/auth/google/callback), separados por comas. Sin ella valen
+# localhost y las IP privadas (10.x, 172.16-31.x, 192.168.x); un túnel *.exp.direct hay que
+# ponerlo aquí con su nombre exacto. En producción nunca se acepta exp://
+EXPO_GO_HOSTS=
 ```
 
 El cliente debe enviar el JWT en cada petición autenticada mediante
@@ -87,10 +95,17 @@ intercambio y su aceptación o rechazo, y las tareas que vencen en las próximas
 - `GET /notifications/unread-count?apartment_id=<piso>`: cuántos quedan sin leer.
 - `PATCH /notifications/:id/read`: marca uno como leído. Responde 403 si el aviso es de otra
   persona.
+- `PATCH /notifications/read-all?apartment_id=<piso>`: marca como leídos todos los del usuario en
+  ese piso y devuelve `{ count }`.
 
 Los avisos de asignación e intercambio se guardan cuando ocurre el evento. Los recordatorios de
-vencimiento no usan ningún proceso programado: se crean al consultar los avisos. Con
-`reminders=false` (interruptor «Recordatorios de tareas» del perfil) ni se crean ni se devuelven.
+vencimiento («Tarea próxima a vencer») los crea un proceso programado (`@nestjs/schedule`,
+`notifications/recordatorios.cron.ts`) cada 15 minutos, 3 horas antes de que empiece el turno, y
+salen también como push. Solo para quien tiene activado «Recordatorios de tareas»
+(`User.chore_reminders`, que la app cambia con `PATCH /users/me`). El mismo proceso marca como
+atrasados (`overdue`) los turnos sin hacer cuyo día ya pasó; entregarlos después de su día da la
+mitad de los puntos (H32). Antes (hasta diciembre de 2026) no había ningún proceso programado y
+los recordatorios se creaban al consultar los avisos, sin push.
 
 ### Notificaciones de gastos (UT1018)
 
@@ -112,7 +127,10 @@ El filtro de Prisma exige a la vez el usuario y el piso (`AND`).
 # Cuántos proxies hay delante de la aplicación (Render, Railway, Nginx…): normalmente 1.
 # Sin esta variable no se confía en X-Forwarded-For, así que el servidor ve la IP del proxy
 # para todos los usuarios y el límite por IP se comparte entre ellos. Nunca uses `true`:
-# aceptaría la cabecera de cualquiera y permitiría saltarse los límites falseándola
+# aceptaría la cabecera de cualquiera y permitiría saltarse los límites falseándola.
+# Obligatoria en producción (el backend no arranca sin ella): si no hay ningún proxy, pon 0.
+# Los límites por IP (login, balance público) se cuentan en la memoria de cada copia del
+# backend: se ponen a cero al reiniciar y, con varias copias, cada una cuenta por su lado
 TRUST_PROXY_HOPS=1
 # Necesaria para que el código de recuperación no se escriba nunca en los registros
 NODE_ENV=production

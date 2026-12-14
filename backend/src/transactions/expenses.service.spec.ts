@@ -41,7 +41,7 @@ describe('ExpensesService', () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
-    userApartment: { findMany: jest.fn(), findUnique: jest.fn() },
+    userApartment: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -263,6 +263,36 @@ describe('ExpensesService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    // Auditoría del 12-12 (M4): sin tocar las personas, subir el importe le cargaba más deuda a
+    // quien ya se fue de la casa, que no puede verla ni saldarla
+    describe('con alguien que ya no vive en la casa entre los deudores', () => {
+      const conExMiembro = () =>
+        gasto({
+          transactions: [
+            { id: 'deuda-ana', to_user_id: ANA },
+            { id: 'deuda-ajeno', to_user_id: AJENO },
+          ],
+        });
+
+      it('cambiar el importe se rechaza sin escribir nada', async () => {
+        prisma.expense.findUnique.mockResolvedValue(conExMiembro());
+
+        await expect(service.update('gasto-1', cambios({ amount: '30.00' }), PAGADOR)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('cambiar solo el concepto sí se deja', async () => {
+        prisma.expense.findUnique.mockResolvedValue(conExMiembro());
+
+        await expect(
+          service.update('gasto-1', cambios({ concept: 'Pizza del viernes' }), PAGADOR),
+        ).resolves.toBeDefined();
+        expect(prisma.$transaction).toHaveBeenCalled();
+      });
     });
 
     it('un gasto manual no puede quedarse sin ningún deudor', async () => {
@@ -493,16 +523,34 @@ describe('ExpensesService', () => {
             category: { not: 'pending' },
             OR: [{ payer_id: ANA }, { transactions: { some: { to_user_id: ANA } } }],
           },
-          orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
+          // El id desempata: con él el cursor de las páginas (M9) no se salta ni repite gastos
+          orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
         }),
       );
     });
 
-    it('sin piso pide los gastos de todos los pisos de la persona', async () => {
+    // Antes, sin piso salían los gastos de todas las casas de la persona, también los de una de la
+    // que ya se fue. Ahora se usa la casa en la que vive
+    it('sin piso pide solo los gastos de la casa en la que vive ahora', async () => {
+      prisma.userApartment.findFirst.mockResolvedValue({ apartment_id: PISO });
+
+      await service.list(undefined, ANA);
+
+      expect(prisma.userApartment.findFirst).toHaveBeenCalledWith({
+        where: { user_id: ANA },
+        select: { apartment_id: true },
+      });
+      const { where } = prisma.expense.findMany.mock.calls[0][0];
+      expect(where).toMatchObject({ apartment_id: PISO });
+    });
+
+    it('sin piso y sin casa no sale ningún gasto: el filtro no coincide con ninguna casa', async () => {
+      prisma.userApartment.findFirst.mockResolvedValue(null);
+
       await service.list(undefined, ANA);
 
       const { where } = prisma.expense.findMany.mock.calls[0][0];
-      expect(where).not.toHaveProperty('apartment_id');
+      expect(where).toMatchObject({ apartment_id: '00000000-0000-0000-0000-000000000000' });
     });
 
     it('un gasto manual sale como gasto con sus partes y su versión', async () => {

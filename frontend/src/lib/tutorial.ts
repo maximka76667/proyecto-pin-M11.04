@@ -1,4 +1,6 @@
+import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 import { api, type CurrentUser } from '@/lib/api';
 
@@ -17,7 +19,7 @@ export const TOUR_STEPS: { href: string; title: string; text: string }[] = [
   {
     href: '/',
     title: 'Inicio',
-    text: 'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.',
+    text: 'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.',
   },
   {
     href: '/availability',
@@ -32,7 +34,7 @@ export const TOUR_STEPS: { href: string; title: string; text: string }[] = [
   {
     href: '/profile',
     title: 'Tú',
-    text: 'Tu perfil, tus avisos, los documentos del piso y la gestión del hogar.',
+    text: 'Tu perfil, tus avisos, los documentos y la gestión de la casa.',
   },
 ];
 
@@ -78,10 +80,45 @@ export function useTutorial() {
   );
 }
 
+// Las pantallas de bienvenida ya vistas se guardan por usuario: solo en memoria, al recargar
+// antes de crear o unirse a la casa el tutorial volvía a empezar (H2)
+const slidesKey = (userId: string) => `jomis_tutorial_slides_${userId}`;
+
+function readSlidesSeen(userId: string) {
+  try {
+    const saved =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined'
+          ? window.localStorage.getItem(slidesKey(userId))
+          : null
+        : SecureStore.getItem(slidesKey(userId));
+    return saved === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveSlidesSeen(userId: string) {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') window.localStorage.setItem(slidesKey(userId), 'true');
+    } else {
+      SecureStore.setItem(slidesKey(userId), 'true');
+    }
+  } catch {
+    // Sin almacenamiento: se recuerda solo hasta cerrar la app
+  }
+}
+
 function syncUser(user: CurrentUser) {
   if (state.userId !== user.id) {
     // Las posiciones de las pestañas no dependen de la cuenta: se conservan
-    setState({ ...initialState, userId: user.id, tabRects: state.tabRects });
+    setState({
+      ...initialState,
+      userId: user.id,
+      slidesSeen: readSlidesSeen(user.id),
+      tabRects: state.tabRects,
+    });
   }
 }
 
@@ -97,6 +134,7 @@ export function shouldShowWelcome(user: CurrentUser) {
 }
 
 export function markSlidesSeen() {
+  if (state.userId) saveSlidesSeen(state.userId);
   setState({ slidesSeen: true });
 }
 

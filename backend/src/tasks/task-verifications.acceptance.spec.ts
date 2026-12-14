@@ -14,6 +14,7 @@ import { crearPrismaEnMemoria, type Fila } from '../../test/prisma-en-memoria';
 import { configureApp } from '../app.setup';
 import { AuthMiddleware } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
+import { fechaEnCasa } from '../common/app-time-zone';
 import { NotificationsListener } from '../notifications/notifications.listener';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -87,7 +88,9 @@ const nuevaAsignacion = (id: string, task_id: string, user_id: string, due_time:
   task_id,
   user_id,
   status: 'pending',
-  due_date: new Date('2026-11-12T00:00:00.000Z'),
+  // Hoy (hora de la casa): a tiempo, puntos completos (H32). Un turno de un día que aún no ha
+  // llegado ya no se puede entregar
+  due_date: new Date(`${fechaEnCasa()}T00:00:00.000Z`),
   start_minute: 540,
   due_time,
   verifier_id: null,

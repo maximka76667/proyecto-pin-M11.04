@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -19,6 +19,8 @@ const PAGE_MESSAGE: Record<EmailChangeResult, string> = {
   used: 'Este enlace ya se ha usado',
   invalid: 'Este enlace no es válido o ha caducado',
   taken: 'Ese correo ya lo usa otra cuenta. Tu correo no ha cambiado',
+  notice_failed:
+    'No hemos podido avisar a tu correo anterior, así que tu correo no ha cambiado. Vuelve a pulsar el enlace dentro de un rato',
 };
 
 export const REVERT_PAGE = {
@@ -33,6 +35,14 @@ export const REVERT_PAGE = {
   invalid: 'Este enlace no es válido o ha caducado',
   taken: 'No hemos podido devolver tu correo porque ya lo usa otra cuenta',
 } as const;
+
+const PAGE_DETAIL: Record<EmailChangeResult, string | undefined> = {
+  confirmed: undefined,
+  used: 'Si ya cambiaste el correo, entra en JOMIS con el nuevo.',
+  invalid: 'Pide un enlace nuevo desde «Cambiar correo» en la aplicación.',
+  taken: 'Elige otro correo desde «Cambiar correo» en la aplicación.',
+  notice_failed: ' ',
+};
 
 const REVERT_MESSAGE: Record<EmailRevertResult, [string, string?]> = {
   reverted: [REVERT_PAGE.reverted, REVERT_PAGE.revertedDetail],
@@ -66,12 +76,27 @@ export class EmailChangeController {
     return this.emailChange.requestChange(userId, dto);
   }
 
+  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo
+  @Get('change-email')
+  pendingEmailChange(@CurrentUser() userId: string) {
+    return this.emailChange.pendingChange(userId);
+  }
+
+  @Delete('change-email')
+  cancelEmailChange(@CurrentUser() userId: string) {
+    return this.emailChange.cancelChange(userId);
+  }
+
   // Lo abre el enlace del correo, en el navegador: responde una página, no JSON
   @Get('confirm-email-change')
   @Throttle({ account: { limit: 20, ttl: FIFTEEN_MINUTES } })
   async confirmEmailChange(@Query('token') token: unknown, @Res() response: Response) {
     const result = typeof token === 'string' && token ? await this.emailChange.confirmChange(token) : 'invalid';
-    response.status(200).type('html').send(verificationPage(PAGE_MESSAGE[result]));
+    // Solo el cambio hecho manda «volver a la app»; si no ha salido, qué hacer ahora (H26)
+    response
+      .status(200)
+      .type('html')
+      .send(verificationPage(PAGE_MESSAGE[result], PAGE_DETAIL[result]));
   }
 
   // Enlace "No he sido yo" del aviso al correo antiguo. Abrirlo NO deshace nada: enseña un botón.

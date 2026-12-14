@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -41,7 +41,6 @@ import {
   type ApartmentNote,
 } from '@/lib/notes';
 import {
-  choreRemindersEnabled,
   destination,
   fetchNotifications,
   markNotificationRead,
@@ -51,6 +50,13 @@ import {
 import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { intlLocaleFor, translateText, useAppLanguage } from '@/lib/i18n';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
+import { initialOf } from '@/lib/members';
+import {
+  insertMention,
+  mentionQuery,
+  mentionSuggestions,
+  type MentionCandidate,
+} from '@/lib/note-mentions';
 
 const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
@@ -158,6 +164,7 @@ function resolveNoteVisual(note: ApartmentNote): {
 const notificationIcons: Record<NotificationType, NoteIconName> = {
   task_assigned: 'clipboard-text-outline',
   task_due_soon: 'clock-alert-outline',
+  task_overdue: 'calendar-alert',
   swap_requested: 'swap-horizontal',
   swap_accepted: 'check-circle-outline',
   swap_rejected: 'close-circle-outline',
@@ -170,6 +177,9 @@ const notificationIcons: Record<NotificationType, NoteIconName> = {
   payment_marked: 'credit-card-clock-outline',
   payment_confirmed: 'cash-check',
   payment_rejected: 'cash-remove',
+  member_joined: 'account-plus-outline',
+  member_left: 'account-minus-outline',
+  note_mention: 'at',
 };
 
 function primaryLinkLabel(type: NotificationType): string {
@@ -184,10 +194,13 @@ function primaryLinkLabel(type: NotificationType): string {
       return 'Saldar deudas';
     case 'payment_confirmed':
       return 'Ver pagos';
+    case 'note_mention':
+      return 'Ver nota';
     case 'swap_accepted':
       return 'Ver intercambios';
     case 'task_assigned':
     case 'task_due_soon':
+    case 'task_overdue':
     case 'swap_rejected':
     case 'verification_approved':
     case 'verification_rejected':
@@ -245,20 +258,25 @@ function prefetchTabs() {
 
 // Avisos sin leer y notas de la casa, guardados en la caché (lib/query-cache.ts) para que Inicio
 // los enseñe al momento la próxima vez, mientras se vuelven a pedir
-const notificationsKey = (apartmentId: string) =>
-  `notifications:${apartmentId}:${choreRemindersEnabled()}`;
+const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`;
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
 
 export default function Welcome() {
-  const { inviteCode, verified, householdSetupFailed } = useLocalSearchParams<{
+  const { inviteCode, verified, householdSetupFailed, inviteNotice, noteId } = useLocalSearchParams<{
+    noteId?: string;
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
+    inviteNotice?: string;
   }>();
   // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
   // detrás; si no, se espera a /auth/me como siempre
   const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
   const [checked, setChecked] = useState(() => knownHomeUser() !== null);
+  // Sin conexión o con el servidor caído, Inicio se quedaba en blanco (F3): ahora enseña el error
+  // con «Reintentar», que sube retryKey para volver a pedir /auth/me
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -267,7 +285,8 @@ export default function Welcome() {
         return;
       }
       let active = true;
-      void getCurrentUser()
+      // Tras pulsar «Reintentar» se pide siempre al servidor, sin la respuesta guardada
+      void getCurrentUser({ fresh: retryKey > 0 })
         .then((currentUser) => {
           if (!active) return;
           // Tutorial de bienvenida (UT1148). Misma regla que el layout, antes que la del hogar
@@ -283,6 +302,7 @@ export default function Welcome() {
             return;
           }
           setUser(currentUser);
+          setLoadError('');
           // Con hogar y sin terminar el tutorial: toca el recorrido por la barra
           if (isTutorialPending(currentUser)) startTour();
         })
@@ -291,7 +311,8 @@ export default function Welcome() {
             router.replace('/auth' as Href);
             return;
           }
-          if (active) setUser(null);
+          // Si ya se veía Inicio con el usuario guardado, se sigue viendo; si no, sale el error
+          if (active) setLoadError(errorMessage(error));
         })
         .finally(() => {
           if (active) setChecked(true);
@@ -299,7 +320,7 @@ export default function Welcome() {
       return () => {
         active = false;
       };
-    }, [householdSetupFailed, inviteCode, verified]),
+    }, [householdSetupFailed, inviteCode, verified, retryKey]),
   );
 
   if (!checked) {
@@ -319,7 +340,29 @@ export default function Welcome() {
         name={user.full_name}
         userId={user.id}
         apartmentId={user.user_apartments[0].apartment_id || APARTMENT_ID}
+        inviteNotice={inviteNotice === '1'}
+        focusNoteId={noteId}
       />
+    );
+  }
+  if (loadError) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" />
+        <View style={[styles.loading, styles.loadError]}>
+          <Text style={styles.errorText}>{loadError}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoadError('');
+              setChecked(false);
+              setRetryKey((key) => key + 1);
+            }}
+            style={styles.loadErrorRetry}>
+            <Text style={styles.retryText}>Reintentar</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
   return null;
@@ -329,10 +372,16 @@ function Home({
   name,
   userId,
   apartmentId,
+  inviteNotice,
+  focusNoteId,
 }: {
   name: string;
   userId: string;
   apartmentId: string;
+  // Llega de un enlace de invitación teniendo ya casa (H37, ver _layout.tsx)
+  inviteNotice: boolean;
+  // Llega del aviso «Te han etiquetado en una nota»: se abre esa nota en cuanto esté cargada
+  focusNoteId?: string;
 }) {
   const language = useAppLanguage();
   const locale = intlLocaleFor(language);
@@ -361,6 +410,13 @@ function Home({
   const [selectedIcon, setSelectedIcon] = useState<NoteIconName | null>('heart-outline');
   const [composerError, setComposerError] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  // Compañeros para etiquetar con @ en la nota: se piden al abrir la ventana de nota nueva
+  const [mentionMembers, setMentionMembers] = useState<MentionCandidate[]>([]);
+  const mentionText = mentionQuery(noteContent);
+  const mentionOptions = useMemo(
+    () => (mentionText === null ? [] : mentionSuggestions(mentionMembers, mentionText, userId)),
+    [mentionMembers, mentionText, userId],
+  );
 
   const [previewNote, setPreviewNote] = useState<ApartmentNote | null>(null);
   const [previewAnim] = useState(() => new Animated.Value(0));
@@ -383,20 +439,42 @@ function Home({
   const toast = useToast();
   const showToast = toast.show;
 
+  useEffect(() => {
+    if (!inviteNotice) return;
+    showToast(
+      'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.',
+      'info',
+    );
+    router.setParams({ inviteNotice: undefined });
+  }, [inviteNotice, showToast]);
+
   // El indicador de carga solo sale la primera vez (el estado empieza en true) y al pulsar
   // «Reintentar». Al volver a Inicio desde otra sección se recarga sin quitar lo que ya se ve,
   // para que no parpadee (PA-1700.05 y PA-1700.07)
+  //
+  // Respuestas viejas (F3): solo cuenta la última carga, y una carga que empezó antes de un cambio
+  // hecho aquí (quitar un aviso, publicar o borrar una nota) no lo pisa al llegar. Cada cambio
+  // sube su contador de cambios
+  const notificationsLoadSeq = useRef(0);
+  const notificationsChanges = useRef(0);
+  const notesLoadSeq = useRef(0);
+  const notesChanges = useRef(0);
+
   const loadNotifications = useCallback(
     async (showSpinner = false) => {
+      const seq = ++notificationsLoadSeq.current;
+      const changes = notificationsChanges.current;
       setNotificationsError('');
       if (showSpinner) setNotificationsLoading(true);
       try {
         const items = await fetchNotifications(apartmentId);
+        if (seq !== notificationsLoadSeq.current || changes !== notificationsChanges.current)
+          return;
         setNotifications((items ?? []).filter((item) => !item.is_read));
       } catch (error) {
-        setNotificationsError(errorMessage(error));
+        if (seq === notificationsLoadSeq.current) setNotificationsError(errorMessage(error));
       } finally {
-        setNotificationsLoading(false);
+        if (seq === notificationsLoadSeq.current) setNotificationsLoading(false);
       }
     },
     [apartmentId],
@@ -404,15 +482,18 @@ function Home({
 
   const loadNotes = useCallback(
     async (showSpinner = false) => {
+      const seq = ++notesLoadSeq.current;
+      const changes = notesChanges.current;
       setNotesError('');
       if (showSpinner) setNotesLoading(true);
       try {
         const items = await fetchApartmentNotes(apartmentId);
+        if (seq !== notesLoadSeq.current || changes !== notesChanges.current) return;
         setNotes(sortNotesByDateDesc(items ?? []));
       } catch (error) {
-        setNotesError(errorMessage(error));
+        if (seq === notesLoadSeq.current) setNotesError(errorMessage(error));
       } finally {
-        setNotesLoading(false);
+        if (seq === notesLoadSeq.current) setNotesLoading(false);
       }
     },
     [apartmentId],
@@ -475,6 +556,7 @@ function Home({
 
   const handleRemoveNotification = useCallback(
     async (item: AppNotification) => {
+      notificationsChanges.current += 1;
       setNotifications((prev) => prev.filter((n) => n.id !== item.id));
       try {
         await markNotificationRead(item.id);
@@ -569,6 +651,37 @@ function Home({
     [previewAnim],
   );
 
+  useEffect(() => {
+    if (!composerVisible) return;
+    let active = true;
+    api('GET', `/apartments/${encodeURIComponent(apartmentId)}/members`)
+      .then((list) => {
+        if (active) setMentionMembers(list as MentionCandidate[]);
+      })
+      // Sin la lista no salen sugerencias, pero se puede escribir @Nombre a mano
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [composerVisible, apartmentId]);
+
+  // Desde el aviso «Te han etiquetado en una nota»: abre esa nota una sola vez, cuando ya está
+  // en la lista. Si ya no existe (la han borrado), se queda en Inicio sin más
+  const focusedNote = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusNoteId || focusedNote.current === focusNoteId) return;
+    const note = notes.find((item) => item.id === focusNoteId);
+    if (!note) return;
+    focusedNote.current = focusNoteId;
+    // En el siguiente fotograma, con la lista ya pintada, para que se vea abrirse la nota. Sin
+    // cancelarlo al volver a pasar por aquí: quitar el parámetro vuelve a ejecutar el efecto, y
+    // `focusedNote` ya impide abrirla dos veces
+    requestAnimationFrame(() => {
+      openNotePreview(note);
+      router.setParams({ noteId: undefined });
+    });
+  }, [focusNoteId, notes, openNotePreview]);
+
   const closeNotePreview = useCallback(
     (afterClose?: () => void) => {
       Animated.timing(previewAnim, {
@@ -611,6 +724,7 @@ function Home({
         color: NOTE_THEMES[selectedThemeIndex].key,
         icon: selectedIcon ?? 'none',
       });
+      notesChanges.current += 1;
       setNotes((current) => sortNotesByDateDesc([created, ...current]));
       setNotesDeckOffset(0);
       setNoteContent('');
@@ -631,6 +745,7 @@ function Home({
     const target = noteToDelete;
     const before = notes;
     setDeletingNote(true);
+    notesChanges.current += 1;
     setNotes((current) => current.filter((item) => item.id !== target.id));
     setNotesDeckOffset(0);
     setNoteToDelete(null);
@@ -669,7 +784,7 @@ function Home({
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Bienvenido/a a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Te damos la bienvenida a tu JOM</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
@@ -677,11 +792,6 @@ function Home({
           <SectionHeading
             title="NOTIFICACIONES"
             onMore={() => router.push('/notifications')}
-            moreLabel={
-              notifications.length > MAX_VISIBLE_NOTIFICATIONS
-                ? `ver más (${notifications.length}) >`
-                : 'ver más >'
-            }
           />
 
           {notificationsLoading ? (
@@ -689,7 +799,10 @@ function Home({
           ) : notificationsError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notificationsError}</Text>
-              <Pressable onPress={() => void loadNotifications(true)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadNotifications(true)}
+                hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -717,7 +830,6 @@ function Home({
           <SectionHeading
             title="NOTAS"
             onMore={notes.length > 0 ? () => setShowAllNotes(true) : undefined}
-            moreLabel={notes.length > 3 ? `ver más (${notes.length}) >` : 'ver más >'}
           />
 
           {notesLoading ? (
@@ -725,7 +837,10 @@ function Home({
           ) : notesError ? (
             <View style={styles.statusPanel}>
               <Text style={styles.errorText}>{notesError}</Text>
-              <Pressable onPress={() => void loadNotes(true)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadNotes(true)}
+                hitSlop={8}>
                 <Text style={styles.retryText}>Reintentar</Text>
               </Pressable>
             </View>
@@ -772,7 +887,12 @@ function Home({
         <BottomNavSpacer overlap={76} />
       </ScrollView>
 
-      <Toast visible={toast.visible} tone={toast.tone} onDismiss={toast.hide}>
+      <Toast
+        visible={toast.visible}
+        tone={toast.tone}
+        onDismiss={toast.hide}
+        // Los avisos largos (el del enlace de invitación, H37) necesitan más tiempo para leerse
+        duration={toast.text.length > 80 ? 7000 : 3000}>
         {toast.text}
       </Toast>
 
@@ -797,7 +917,10 @@ function Home({
                 <MaterialCommunityIcons name="close" size={15} color={C.text} />
               </Pressable>
             </View>
-            <Text style={styles.modalHint}>La verá todo el mundo en tu piso.</Text>
+            <Text style={styles.modalHint}>
+              La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre:
+              le llegará un aviso.
+            </Text>
 
             <Text style={styles.modalFieldLabel}>Color</Text>
             <View style={styles.themePickerRow}>
@@ -807,6 +930,8 @@ function Home({
                   <Pressable
                     key={theme.key}
                     onPress={() => setSelectedThemeIndex(idx)}
+                    accessibilityRole="radio"
+                    aria-checked={selected}
                     accessibilityLabel={`Color ${theme.label}`}
                     style={[
                       styles.colorSwatch,
@@ -834,6 +959,8 @@ function Home({
                   <Pressable
                     key={option.label}
                     onPress={() => setSelectedIcon(option.name)}
+                    accessibilityRole="radio"
+                    aria-checked={selected}
                     accessibilityLabel={option.label}
                     style={[
                       styles.iconOptionPill,
@@ -864,6 +991,7 @@ function Home({
               autoFocus
               multiline
               maxLength={MAX_NOTE_LENGTH}
+              accessibilityLabel="Texto de la nota"
               placeholder="Escribe algo para tus compañeros..."
               placeholderTextColor={C.secondary}
               value={noteContent}
@@ -874,6 +1002,23 @@ function Home({
               style={styles.noteInput}
               textAlignVertical="top"
             />
+            {mentionOptions.length > 0 ? (
+              <View style={styles.mentionRow} accessibilityLabel={translateText('Compañeros para etiquetar')}>
+                {mentionOptions.map((member) => (
+                  <Pressable
+                    key={member.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Etiquetar a ${member.full_name}`}
+                    onPress={() => setNoteContent((text) => insertMention(text, member))}
+                    style={({ pressed }) => [styles.mentionChip, pressed && styles.mentionChipPressed]}>
+                    <MaterialCommunityIcons name="at" size={14} color={C.accent} />
+                    <Text style={styles.mentionChipText} numberOfLines={1}>
+                      {member.full_name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <View style={styles.composerFooterRow}>
               {composerError ? <Text style={styles.errorText}>{composerError}</Text> : <View />}
               <Text style={styles.characterCount}>
@@ -911,13 +1056,13 @@ function Home({
           ? (() => {
               const { theme, icon } = resolveNoteVisual(previewNote);
               const isAuthor = previewNote.created_by === userId;
-              const initial =
-                previewNote.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
+              const initial = initialOf(previewNote.creator.full_name, 'J');
               return (
                 <Animated.View style={[styles.previewBackdrop, { opacity: previewAnim }]}>
                   <Pressable
                     style={StyleSheet.absoluteFill}
                     onPress={() => closeNotePreview()}
+                    accessibilityRole="button"
                     accessibilityLabel="Cerrar vista previa"
                   />
                   <Animated.View
@@ -960,6 +1105,7 @@ function Home({
                       <Pressable
                         onPress={() => closeNotePreview()}
                         hitSlop={8}
+                        accessibilityRole="button"
                         accessibilityLabel="Cerrar"
                         style={styles.dismissButton}>
                         <MaterialCommunityIcons name="close" size={14} color={C.text} />
@@ -981,6 +1127,7 @@ function Home({
                     <View style={styles.previewActionsRow}>
                       {isAuthor ? (
                         <Pressable
+                          accessibilityRole="button"
                           onPress={() => {
                             const target = previewNote;
                             closeNotePreview(() => setNoteToDelete(target));
@@ -1036,15 +1183,14 @@ function Home({
             </View>
 
             {notes.length === 0 ? (
-              <Text style={styles.emptyModalText}>Aún no hay notas en tu piso.</Text>
+              <Text style={styles.emptyModalText}>Aún no hay notas en tu casa.</Text>
             ) : (
               <ScrollView style={styles.allNotesList} showsVerticalScrollIndicator={false}>
                 <View style={styles.allNotesGrid}>
                   {notes.map((note) => {
                     const { theme, icon } = resolveNoteVisual(note);
                     const isAuthor = note.created_by === userId;
-                    const initial =
-                      note.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
+                    const initial = initialOf(note.creator.full_name, 'J');
                     return (
                       <Pressable
                         key={note.id}
@@ -1069,6 +1215,7 @@ function Home({
                                 setTimeout(() => setNoteToDelete(note), 140);
                               }}
                               hitSlop={6}
+                              accessibilityRole="button"
                               accessibilityLabel="Eliminar nota"
                               style={({ pressed }) => [
                                 styles.gridCircleActionBtn,
@@ -1131,7 +1278,7 @@ function Home({
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>¿Borrar esta nota?</Text>
-            <Text style={styles.modalHint}>Se eliminará para todos los miembros del piso.</Text>
+            <Text style={styles.modalHint}>Se eliminará para todas las personas de la casa.</Text>
             <View style={styles.confirmActions}>
               <Pressable
                 accessibilityRole="button"
@@ -1507,6 +1654,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'accept');
@@ -1525,6 +1673,7 @@ function NotificationsWalletStack({
             )}
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onSwapDecision(activeCard, 'reject');
@@ -1546,6 +1695,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'confirm');
@@ -1564,6 +1714,7 @@ function NotificationsWalletStack({
             )}
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             disabled={isBusy}
             onPress={async () => {
               const ok = await onPaymentDecision(activeCard, 'reject');
@@ -1585,6 +1736,7 @@ function NotificationsWalletStack({
       return (
         <View style={styles.swapActions}>
           <HoverPressable
+            accessibilityRole="button"
             onPress={() => router.push(targetRoute)}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1595,6 +1747,7 @@ function NotificationsWalletStack({
             <Text style={styles.acceptText}>Ver gastos</Text>
           </HoverPressable>
           <HoverPressable
+            accessibilityRole="button"
             onPress={() => router.push({ pathname: '/transactions', params: { settleUp: '1' } })}
             style={({ pressed, hovered }) => [
               styles.swapButton,
@@ -1619,6 +1772,7 @@ function NotificationsWalletStack({
     return (
       <View style={styles.swapActions}>
         <HoverPressable
+          accessibilityRole="button"
           onPress={() => router.push(targetRoute)}
           style={({ pressed, hovered }) => [
             styles.swapButton,
@@ -1629,6 +1783,7 @@ function NotificationsWalletStack({
           <Text style={styles.acceptText}>{primaryLinkLabel(activeCard.type)}</Text>
         </HoverPressable>
         <HoverPressable
+          accessibilityRole="button"
           disabled={isBusy}
           onPress={() => dismissActiveWithAnimation(activeCard, 1)}
           style={({ pressed, hovered }) => [
@@ -1809,8 +1964,6 @@ function NotesHorizontalDeck({
   onPreviewFront: (note: ApartmentNote) => void;
   onSwipeLockChange: (locked: boolean) => void;
 }) {
-  const language = useAppLanguage();
-  const locale = intlLocaleFor(language);
   const [stageWidth, setStageWidth] = useState(340);
   // Único valor animado unificado: -1 (swipe derecha), 0 (reposo), +1 (swipe izquierda / 2ª tarjeta), +2 (3ª tarjeta)
   const [shiftProgress] = useState(() => new Animated.Value(0));
@@ -2000,7 +2153,7 @@ function NotesHorizontalDeck({
 
   const renderCardContent = (note: ApartmentNote) => {
     const { theme, icon } = resolveNoteVisual(note);
-    const initial = note.creator.full_name.trim().charAt(0).toLocaleUpperCase(locale) || 'J';
+    const initial = initialOf(note.creator.full_name, 'J');
     return (
       <>
         <Text numberOfLines={4} style={styles.noteContent}>
@@ -2172,21 +2325,14 @@ function NotesHorizontalDeck({
   );
 }
 
-function SectionHeading({
-  title,
-  onMore,
-  moreLabel = 'ver más >',
-}: {
-  title: string;
-  onMore?: () => void;
-  moreLabel?: string;
-}) {
+// «ver más» sin el número de avisos o notas: con él quedaba recargado
+function SectionHeading({ title, onMore }: { title: string; onMore?: () => void }) {
   return (
     <View style={styles.sectionHeading}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {onMore ? (
         <Pressable accessibilityRole="link" onPress={onMore} hitSlop={8}>
-          <Text style={styles.moreText}>{moreLabel}</Text>
+          <Text style={styles.moreText}>{'ver más >'}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -2201,6 +2347,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.background,
   },
+  loadError: { gap: 8, paddingHorizontal: 24 },
+  loadErrorRetry: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 12 },
   container: {
     flexGrow: 1,
     width: '100%',
@@ -2528,6 +2676,33 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  mentionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  mentionChip: {
+    minHeight: 44,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.background,
+  },
+  mentionChipPressed: {
+    borderColor: C.accent,
+  },
+  mentionChipText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.text,
+    flexShrink: 1,
   },
   noteInput: {
     minHeight: 100,

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { App } from 'supertest/types';
 import { ApartmentsController } from '../apartments/apartments.controller';
 import { ApartmentsService } from '../apartments/apartments.service';
 import { configureApp } from '../app.setup';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -301,5 +303,82 @@ describe('PA-1016.05 y PA-1016.06 · foto de perfil (POST /users/me/avatar)', ()
 
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
+  });
+
+  // Auditoría (Fase 6, B3 y B4): la extensión sale del tipo detectado y no del nombre que manda
+  // el cliente, y la foto que se deja de usar se borra del bucket. Solo se borra lo que está en la
+  // carpeta del propio usuario: un enlace guardado que apunte a otro sitio no se toca
+  describe('la foto anterior en Storage', () => {
+    const FOTO_PROPIA = `${ENLACE_DE_STORAGE}avatars/${ALEX}/avatar-viejo.png`;
+    const BORRADO_PROPIO = `${SUPABASE_URL}/storage/v1/object/avatars/${ALEX}/avatar-viejo.png`;
+    const borrados = () =>
+      fetchStorage.mock.calls
+        .filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE')
+        .map(([url]) => String(url));
+
+    it('al subir una nueva se borra la anterior de su carpeta', async () => {
+      usuarios[0].avatar_url = FOTO_PROPIA;
+
+      await subir(PNG).expect(201);
+
+      expect(borrados()).toEqual([BORRADO_PROPIO]);
+      expect(avatarDe(ALEX)).not.toBe(FOTO_PROPIA);
+    });
+
+    it('al quitar la foto también se borra', async () => {
+      usuarios[0].avatar_url = FOTO_PROPIA;
+
+      await request(app.getHttpServer()).delete('/users/me/avatar').expect(200);
+
+      expect(borrados()).toEqual([BORRADO_PROPIO]);
+    });
+
+    it('una foto guardada fuera de su carpeta (de otra persona) no se borra', async () => {
+      usuarios[0].avatar_url = `${ENLACE_DE_STORAGE}avatars/${BEA}/avatar.png`;
+
+      await subir(PNG).expect(201);
+
+      expect(borrados()).toEqual([]);
+    });
+
+    it('si Storage no la puede borrar, la foto nueva se guarda igual', async () => {
+      usuarios[0].avatar_url = FOTO_PROPIA;
+      fetchStorage.mockImplementation((_url: unknown, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'DELETE'
+            ? new Response('{}', { status: 500 })
+            : new Response(JSON.stringify({ Key: 'avatars/foto.png' }), { status: 200 }),
+        ),
+      );
+
+      await subir(PNG).expect(201);
+
+      expect(avatarDe(ALEX)).toMatch(new RegExp(`^${ENLACE_DE_STORAGE}avatars/${ALEX}/`));
+    });
+
+    it('la extensión del archivo sale del contenido, no del nombre que manda el cliente', async () => {
+      await subir(PNG, 'foto.html', 'image/png').expect(201);
+
+      expect(avatarDe(ALEX)).toMatch(/\.png$/);
+    });
+  });
+
+  // Auditoría del 12-12: el 401 sale de un guard, que en Nest va antes que FileInterceptor: sin
+  // sesión la imagen no llega a leerse en memoria
+  it('sin sesión da 401 y no sube nada a Storage ni toca el perfil', async () => {
+    const entornoAnterior = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await subir(PNG).expect(401);
+    } finally {
+      if (entornoAnterior === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = entornoAnterior;
+    }
+
+    expect(fetchStorage).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(Reflect.getMetadata(GUARDS_METADATA, UsersController.prototype.uploadAvatar)).toContain(
+      AuthenticatedGuard,
+    );
   });
 });

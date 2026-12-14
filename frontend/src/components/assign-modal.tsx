@@ -17,6 +17,7 @@ import { api, errorMessage } from '@/lib/api';
 import { normalizeTime, toMinutes } from '@/lib/availability';
 import { translateText, useAppLanguage } from '@/lib/i18n';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
+import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
 const DEFAULT_TIME = '09:30';
@@ -392,13 +393,13 @@ export function AssignModal({
                       ) : (
                         <View style={styles.avatar}>
                           <Text style={styles.avatarText}>
-                            {member.full_name.trim().charAt(0).toUpperCase() || '?'}
+                            {initialOf(member.full_name)}
                           </Text>
                         </View>
                       )}
                       <View style={styles.memberText}>
                         <Text style={styles.memberName} numberOfLines={1}>
-                          {member.isCurrentUser ? `Yo · ${member.full_name}` : member.full_name}
+                          {member.isCurrentUser ? `${member.full_name} (tú)` : member.full_name}
                         </Text>
                         {unavailable ? (
                           <Text style={styles.memberBusyText}>

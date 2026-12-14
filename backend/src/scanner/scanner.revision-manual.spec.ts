@@ -15,6 +15,8 @@ import {
 import { UsersService } from '../users/users.service';
 import { ScannerController } from './scanner.controller';
 import { ProductoEscaneado, ScannerService } from './scanner.service';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
 
 // UT1004: en la pantalla de confirmación el usuario revisa lo que ha leído el escáner,
 // elige qué productos comparte, añade o corrige productos a mano y guarda el gasto.
@@ -37,7 +39,7 @@ const CARLA = '9c6c7f97-5938-4d4f-8920-9921a9f873fc';
 const MIEMBROS = [USER_ID, ANA, BRUNO, CARLA];
 const NOMBRES = { [ANA]: 'Ana', [BRUNO]: 'Bruno', [CARLA]: 'Carla' };
 
-const AL_DIA = 'Estás al día en tus pagos.';
+const AL_DIA = 'Al día: lo que has pagado compensa tu parte.';
 
 // Lo que lee el escáner del ticket, con los fallos de lectura que el usuario corrige al revisar
 const LEIDO_POR_EL_ESCANER: ProductoEscaneado[] = [
@@ -266,9 +268,12 @@ beforeEach(async () => {
   base = crearBaseFalsa();
 
   const module = await Test.createTestingModule({
+    // El límite de lecturas por persona se monta, pero no cuenta en estos tests
+    imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'account', ttl: 3600000, limit: 20 }], skipIf: () => true })],
     controllers: [ScannerController, TransactionsController],
     providers: [
       ScannerService,
+      PasswordThrottlerGuard,
       TransactionsService,
       {
         provide: ConfigService,
@@ -386,9 +391,9 @@ describe('PA-1004.01: revisión manual y guardado de datos del escáner (UT1004)
       expect([ANA, BRUNO]).toContain(deuda.to_user_id);
     }
 
-    // El reparto es exacto producto a producto: los céntimos sobrantes van a las primeras
-    // personas por id (quien paga, Ana, Bruno). Ana debe 5,00 y Bruno 4,98; el resto, 5,02,
-    // es la parte de quien paga. Entre los tres suman los 15,00 € del ticket
+    // El reparto es exacto producto a producto, y los céntimos sobrantes van rotando de un
+    // producto al siguiente en vez de caer siempre en las mismas personas (H17): con 15,00 €
+    // entre tres, cada uno acaba pagando 5,00 €
     const debe = (companero: string) =>
       base.filas
         .filter((deuda) => deuda.to_user_id === companero)
@@ -397,7 +402,7 @@ describe('PA-1004.01: revisión manual y guardado de datos del escáner (UT1004)
           0,
         );
     expect(debe(ANA)).toBe(500);
-    expect(debe(BRUNO)).toBe(498);
+    expect(debe(BRUNO)).toBe(500);
 
     // La app recibe las deudas que se han guardado
     expect(response.body.transactions).toEqual(base.filas);
@@ -409,22 +414,22 @@ describe('PA-1004.01: revisión manual y guardado de datos del escáner (UT1004)
     await escanearRevisarYConfirmar();
 
     const balance = await miBalance();
-    // 5,00 de Ana + 4,98 de Bruno
+    // 5,00 de Ana + 5,00 de Bruno (los céntimos sobrantes rotan entre productos, H17)
     expect(balance.mensaje).toBe(
-      'En total, tienes 9.98€ pendientes de cobro.',
+      'En total, tienes 10,00 € pendientes de cobro.',
     );
     expect(balance.miResumen.esDeudor).toBe(false);
-    expect(balance.miResumen.monto).toBe(9.98);
+    expect(balance.miResumen.monto).toBe(10);
     expect([...balance.miResumen.conceptos].sort()).toEqual([
-      'Ana te debe 5€',
-      'Bruno te debe 4.98€',
+      'Ana te debe 5,00 €',
+      'Bruno te debe 5,00 €',
     ]);
 
     // También cambia el balance de los compañeros, pero solo el de los que comparten el ticket
     const transacciones = app.get(TransactionsService);
     const deAna = await transacciones.getPersonalSummary(APARTMENT_ID, ANA);
     const deCarla = await transacciones.getPersonalSummary(APARTMENT_ID, CARLA);
-    expect(deAna.mensaje).toBe('En total, debes 5.00€ para saldar cuentas.');
+    expect(deAna.mensaje).toBe('En total, debes 5,00 € para saldar cuentas.');
     expect(deCarla.mensaje).toBe(AL_DIA);
   });
 });

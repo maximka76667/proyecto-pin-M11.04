@@ -6,12 +6,17 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { limiteDePagina } from './expenses.controller';
 import { CurrentUser } from '../common/current-user.decorator';
+import { LimitePorIp } from '../common/limite-por-ip.guard';
 import { TransactionsService } from './transactions.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { SettleDebtDto } from './dto/settle-debt.dto';
 import { CreateReceiptTransactionDto } from './dto/create-receipt-transaction.dto';
+
+const QUINCE_MINUTOS = 15 * 60 * 1000;
 
 @Controller('transactions')
 export class TransactionsController {
@@ -34,15 +39,25 @@ export class TransactionsController {
     return this.transactionsService.createFromReceipt(dto, userId);
   }
 
+  // Con `limit` (1-100) devuelve una página { items, next_cursor }; `before` pide la siguiente (M9)
   @Get()
   findUsersTransactions(
     @Query('apartment_id') apartmentId: string | undefined,
     @CurrentUser() userId: string,
+    @Query('limit') limit?: string,
+    @Query('before') before?: string,
   ) {
-    return this.transactionsService.findUsersTransactions(apartmentId, userId);
+    return this.transactionsService.findUsersTransactions(
+      apartmentId,
+      userId,
+      limit === undefined ? undefined : { limit: limiteDePagina(limit), before: before || undefined },
+    );
   }
 
+  // Ruta pública (sin sesión): límite por IP para que nadie la use para probar códigos ni para
+  // cargar el cálculo de balances. La pantalla del balance compartido hace una petición por visita
   @Get('public-balance/:inviteCode')
+  @UseGuards(LimitePorIp(30, QUINCE_MINUTOS))
   getPublicApartmentBalance(@Param('inviteCode') inviteCode: string) {
     return this.transactionsService.getPublicApartmentBalance(inviteCode);
   }

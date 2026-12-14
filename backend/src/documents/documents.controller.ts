@@ -10,9 +10,11 @@ import {
   Query,
   UploadedFile,
   UseFilters,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { CreateDocumentDto, UpdateDocumentDto, UUID_PATTERN } from './dto/document.dto';
 import { DocumentoDemasiadoGrandeFilter, PESO_MAXIMO_DOCUMENTO } from './document-file';
@@ -20,7 +22,7 @@ import { DocumentsService } from './documents.service';
 
 function assertUuid(value: string | undefined) {
   if (!value || !UUID_PATTERN.test(value)) {
-    throw new BadRequestException('Validation failed (uuid is expected)');
+    throw new BadRequestException('El identificador no es válido');
   }
 }
 
@@ -42,7 +44,9 @@ export class DocumentsController {
   }
 
   // multipart/form-data: campos apartment_id, name y, o bien "file", o bien "url"
+  // El guard da el 401 antes de que SUBIDA lea hasta 10 MB en memoria (va antes que los interceptores)
   @Post()
+  @UseGuards(AuthenticatedGuard)
   @UseInterceptors(SUBIDA)
   create(
     @CurrentUser() userId: string,
@@ -53,6 +57,7 @@ export class DocumentsController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthenticatedGuard)
   @UseInterceptors(SUBIDA)
   update(
     @Param('id') id: string,

@@ -10,6 +10,8 @@ import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis, PersonColors, tone, type PersonColor } from '@/constants/theme';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
 import { splitExpense } from '@/lib/expense-split';
+import { formatEuros } from '@/lib/expenses';
+import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
 const MEMBER_COLORS: PersonColor[] = ['pink', 'yellow', 'orange', 'blue'];
@@ -60,6 +62,8 @@ export function receiptDebts(
   const shares = new Map<string, number>();
   let unassignedCents = 0;
   let totalCents = 0;
+  // Céntimos sobrantes repartidos hasta ahora: rotan producto a producto, igual que el servidor
+  let splitOffset = 0;
   for (const item of items) {
     if (item.unit_price === null) continue;
     const cents = Math.round(Number(item.unit_price) * 100) * item.quantity;
@@ -70,7 +74,8 @@ export function receiptDebts(
       continue;
     }
 
-    const split = splitExpense(cents, payerId, ids);
+    const split = splitExpense(cents, payerId, ids, splitOffset);
+    splitOffset += cents % ids.length;
     for (const [id, owed] of split.debts) {
       debts.set(id, (debts.get(id) ?? 0) + owed);
       shares.set(id, (shares.get(id) ?? 0) + owed);
@@ -82,7 +87,8 @@ export function receiptDebts(
   return { debts, shares, totalCents, unassignedCents };
 }
 
-const formatEuro = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')}€`;
+// Los importes van en céntimos; el formato es el común de la app («1.234,50 €»)
+const formatEuro = (cents: number) => formatEuros(cents / 100);
 
 // Friendly message for the user. The backend rejects prices/quantities/products over the
 // limit with a 400 that names the field (e.g. "items.0.quantity must not be greater than 999")
@@ -270,7 +276,7 @@ export function ReceiptSplit({
           <LoadingIndicator size="medium" color={Jomis.lime} />
         </View>
       ) : members.length < 2 ? (
-        <Text style={styles.empty}>No hay más miembros en este piso para repartir el gasto.</Text>
+        <Text style={styles.empty}>No hay más personas en esta casa para repartir el gasto.</Text>
       ) : (
         <View style={styles.participantsList}>
           {members.map((member, index) => {
@@ -279,7 +285,7 @@ export function ReceiptSplit({
             const shareCents = shares.get(member.id) ?? 0;
             const active =
               shareCents > 0 || pricedItems.some((item) => assignedOf(item).includes(member.id));
-            const initial = member.full_name.trim().charAt(0).toUpperCase() || '?';
+            const initial = initialOf(member.full_name);
 
             return (
               <Pressable
@@ -403,7 +409,7 @@ export function ReceiptSplit({
                             { backgroundColor: selected ? PersonColors[colorKey] : '#555555' },
                           ]}>
                           <Text style={styles.chipDotText}>
-                            {member.full_name.trim().charAt(0).toUpperCase() || '?'}
+                            {initialOf(member.full_name)}
                           </Text>
                         </View>
                         <Text style={[styles.chipText, selected && styles.chipTextSelected]}>

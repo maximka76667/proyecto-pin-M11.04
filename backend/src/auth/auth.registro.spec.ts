@@ -12,7 +12,7 @@ import { configureApp } from '../app.setup';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
+import { AuthService, REGISTER_SENT } from './auth.service';
 import { PasswordThrottlerGuard } from './password/password-throttler.guard';
 
 const NUEVO_USUARIO = '33333333-3333-3333-3333-333333333333';
@@ -51,8 +51,12 @@ const config = {
   get: jest.fn(),
 };
 
-// La PA-1014.06 pide mandar un correo al registrarse; aquí solo se comprueba que no se rompe
-const mail = { sendEmailVerification: jest.fn(() => Promise.resolve(true)) };
+// La PA-1014.06 pide mandar un correo al registrarse; aquí solo se comprueba que no se rompe.
+// Con un correo que ya tiene cuenta, el aviso le llega a su dueño
+const mail = {
+  sendEmailVerification: jest.fn(() => Promise.resolve(true)),
+  sendRegistrationAttemptNotice: jest.fn(() => Promise.resolve(true)),
+};
 
 describe('UT1014 · Registro (POST /auth/register)', () => {
   let app: INestApplication<App>;
@@ -156,34 +160,40 @@ describe('UT1014 · Registro (POST /auth/register)', () => {
     });
   });
 
-  // PA-1014.02: Intento de registro con un email ya existente
+  // PA-1014.02: Intento de registro con un email ya existente. Decisión del equipo: la respuesta
+  // es la misma que con un correo nuevo, para no revelar qué correos tienen cuenta en JOMIS. No
+  // se crea nada y al dueño de la cuenta le llega un aviso
   describe('PA-1014.02 · registro con un email que ya existe', () => {
     const duplicado = { full_name: 'Otra Persona', email: 'estudiante@upv.es', password: 'OtraClave99' };
 
-    it('rechaza la petición y no crea ningún usuario nuevo', async () => {
+    it('no crea ningún usuario nuevo ni abre sesión', async () => {
       const response = await registrar(duplicado);
 
-      expect(response.status).toBe(409);
+      expect(response.status).toBe(201);
       expect(response.body.token).toBeUndefined();
       expect(prisma.user.create).not.toHaveBeenCalled();
       expect(usuarios).toHaveLength(1);
     });
 
     it('detecta el duplicado aunque el email llegue con mayúsculas', async () => {
-      await registrar({ ...duplicado, email: 'Estudiante@UPV.es' }).expect(409);
+      await registrar({ ...duplicado, email: 'Estudiante@UPV.es' }).expect(201);
 
       expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(mail.sendRegistrationAttemptNotice).toHaveBeenCalledWith('estudiante@upv.es');
     });
 
-    it('responde con el mensaje «Este correo electrónico ya está en uso»', async () => {
-      const response = await registrar(duplicado).expect(409);
+    it('responde lo mismo que con un correo nuevo y avisa al dueño por correo', async () => {
+      const response = await registrar(duplicado).expect(201);
+      const nuevo = await registrar({ ...duplicado, email: 'nadie@upv.es' }).expect(201);
 
-      expect(response.body.message).toBe('Este correo electrónico ya está en uso');
+      expect(response.body.message).toBe(REGISTER_SENT);
+      expect(Object.keys(response.body).sort()).toEqual(Object.keys(nuevo.body).sort());
+      expect(mail.sendRegistrationAttemptNotice).toHaveBeenCalledTimes(1);
     });
 
     // Dos registros a la vez con el mismo email pasan los dos la comprobación previa, y es
     // la restricción @unique de la base de datos la que para al segundo (error P2002)
-    it('si Prisma detecta la colisión al guardar, responde 409 con el mismo mensaje y no 500', async () => {
+    it('si Prisma detecta la colisión al guardar, responde lo mismo y no 500', async () => {
       prisma.user.create.mockImplementationOnce(() =>
         Promise.reject(
           new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`email`)', {
@@ -196,8 +206,8 @@ describe('UT1014 · Registro (POST /auth/register)', () => {
 
       const response = await registrar({ ...duplicado, email: 'carrera@upv.es' });
 
-      expect(response.status).toBe(409);
-      expect(response.body.message).toBe('Este correo electrónico ya está en uso');
+      expect(response.status).toBe(201);
+      expect(response.body.message).toBe(REGISTER_SENT);
     });
 
     it('el esquema de Prisma marca el email del usuario como @unique', () => {

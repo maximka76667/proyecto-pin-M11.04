@@ -34,6 +34,14 @@ export const TIPOS_DE_IMAGEN = [
 
 export const PESO_MAXIMO_IMAGEN = 8 * 1024 * 1024; // 8 MB
 
+// Mensajes que lee el usuario. Antes llegaban a la app en inglés; el detalle técnico (qué clave
+// falta) va solo al registro
+export const FALTA_LA_FOTO = 'Falta la foto del ticket';
+export const FORMATO_NO_ADMITIDO = 'La foto tiene que ser JPG, PNG, WebP o HEIC';
+export const FOTO_MUY_GRANDE = 'La foto pesa más de 8 MB';
+export const LECTOR_NO_EXISTE = 'El lector de tickets elegido no existe';
+export const ESCANER_NO_CONFIGURADO = 'El escáner de tickets no está disponible ahora mismo';
+
 const MODELO_POR_DEFECTO = 'gemini-3-flash-preview';
 
 // Pasado este tiempo se da Gemini por caído y se pasa al respaldo. Se puede cambiar con
@@ -135,22 +143,17 @@ export class ScannerService {
     proveedor?: string,
   ): Promise<TicketEscaneado> {
     if (proveedor !== undefined && !esProveedor(proveedor)) {
-      throw new BadRequestException(
-        `provider must be one of: ${PROVEEDORES_DE_LECTURA.join(', ')}`,
-      );
+      throw new BadRequestException(LECTOR_NO_EXISTE);
     }
     if (!imagen) {
-      throw new BadRequestException('image file is required');
+      throw new BadRequestException(FALTA_LA_FOTO);
     }
     if (!TIPOS_DE_IMAGEN.includes(imagen.mimetype)) {
-      throw new BadRequestException(
-        `image must be one of: ${TIPOS_DE_IMAGEN.join(', ')}`,
-      );
+      throw new BadRequestException(FORMATO_NO_ADMITIDO);
     }
     if (!proveedor && !this.gemini && !this.claveOpenRouter) {
-      throw new ServiceUnavailableException(
-        'Ticket scanner is not configured (missing GEMINI_API_KEY)',
-      );
+      this.logger.warn('Escáner sin configurar: faltan GEMINI_API_KEY y OPENROUTER_API_KEY');
+      throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
     }
 
     this.logger.log(
@@ -180,24 +183,22 @@ export class ScannerService {
   ): Promise<{ texto: string | undefined; lector: ProveedorDeLectura }> {
     if (pedido === 'gemini') {
       if (!this.gemini) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner is not configured (missing GEMINI_API_KEY)',
-        );
+        this.logger.warn('Escáner sin configurar: falta GEMINI_API_KEY');
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       return { texto: await this.leerConGemini(imagen), lector: 'gemini' };
     }
 
     if (pedido === 'openrouter' || !this.gemini) {
       if (!this.claveOpenRouter) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner fallback is not configured (missing OPENROUTER_API_KEY)',
-        );
+        this.logger.warn('Escáner sin configurar: falta OPENROUTER_API_KEY');
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       try {
         return { texto: await this.leerConOpenRouter(imagen), lector: 'openrouter' };
       } catch (error) {
         this.logger.error(`OpenRouter error: ${String(error)}`);
-        throw new BadGatewayException('Ticket scanner is not available');
+        throw new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
       }
     }
 
@@ -268,22 +269,21 @@ export class ScannerService {
       this.logger.error(`Gemini error after ${segundos()} s: ${String(error)}`);
 
       if (esClaveInvalida(error)) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner is not configured (invalid GEMINI_API_KEY)',
-        );
+        // El error real (clave no válida) ya está en el registro, justo arriba
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       // El SDK corta la petición con un AbortError cuando se agota el tiempo
       if (esTiempoAgotado(error)) {
-        throw new GatewayTimeoutException('Ticket scanner timed out');
+        throw new GatewayTimeoutException('El escáner de tickets ha tardado demasiado. Inténtalo otra vez');
       }
       // 429 = se ha agotado el límite gratuito de Gemini
       if (error instanceof ApiError && error.status === 429) {
         throw new HttpException(
-          'Ticket scanner limit reached, try again later',
+          'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde',
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-      throw new BadGatewayException('Ticket scanner is not available');
+      throw new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
     } finally {
       clearInterval(aviso);
     }
@@ -296,7 +296,9 @@ export class ScannerService {
         `tokens: prompt ${uso?.promptTokenCount ?? '?'}, ` +
         `thinking ${uso?.thoughtsTokenCount ?? 0}, output ${uso?.candidatesTokenCount ?? '?'})`,
     );
-    this.logger.debug(`Gemini raw response: ${(respuesta.text ?? '').slice(0, 2000)}`);
+    // Solo el tamaño: el texto es el ticket de alguien (qué compra, dónde, a veces su nombre o su
+    // tarjeta) y no debe acabar en los logs del servidor
+    this.logger.debug(`Gemini raw response: ${(respuesta.text ?? '').length} caracteres`);
     return respuesta.text;
   }
 }
@@ -340,7 +342,7 @@ function normalizarRespuesta(
   try {
     datos = JSON.parse(texto ?? '') as Record<string, unknown>;
   } catch {
-    throw new BadGatewayException('Ticket scanner returned an invalid response');
+    throw new BadGatewayException('No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano');
   }
 
   const productos = Array.isArray(datos.items) ? datos.items : [];
@@ -389,13 +391,48 @@ function normalizarTexto(valor: unknown): string | null {
   return limpio ? limpio.slice(0, 100) : null;
 }
 
-// Acepta "12.5", "12,50" o 12.5 y devuelve "12.50"; null si no es un importe válido
-// o supera MAX_PRECIO_UNIDAD (el usuario lo corrige al revisar)
+// Acepta "12.5", "12,50 €", "1.234,56", "1,234.56" o 12.5 y devuelve "12.50"; null si no es un
+// importe válido o supera MAX_PRECIO_UNIDAD (el usuario lo corrige al revisar)
 function normalizarImporte(valor: unknown): string | null {
-  if (typeof valor !== 'string' && typeof valor !== 'number') return null;
-  const numero = Number(String(valor).replace(',', '.').replace(/[^\d.]/g, ''));
+  let numero: number;
+  if (typeof valor === 'number') {
+    numero = valor;
+  } else if (typeof valor === 'string') {
+    numero = leerImporte(valor);
+  } else {
+    return null;
+  }
   if (!Number.isFinite(numero) || numero <= 0) return null;
   // Se compara ya redondeado: 99999.999 sería "100000.00"
   const importe = numero.toFixed(2);
   return Number(importe) > Number(MAX_PRECIO_UNIDAD) ? null : importe;
+}
+
+// Un signo (descuento: "-0.50", "0.50-", "−0,50"), unos paréntesis ("(0.50)") o un exponente
+// ("1e5") no son un precio: NaN, y el usuario lo completa al revisar. Antes se quitaban los
+// caracteres que no eran cifras y "-0.50" pasaba a "0.50" y "1e5" a "15.00"
+function leerImporte(texto: string): number {
+  if (/[-−+()]/.test(texto) || /\d\s*e\s*\d/i.test(texto)) return NaN;
+
+  // Solo cifras y separadores: fuera "€", "EUR" y espacios
+  const cifras = texto.replace(/[^\d.,]/g, '');
+  const ultimoPunto = cifras.lastIndexOf('.');
+  const ultimaComa = cifras.lastIndexOf(',');
+
+  if (ultimoPunto >= 0 && ultimaComa >= 0) {
+    // Con los dos, el último es el decimal y el otro separa miles: "1.234,56" y "1,234.56"
+    const decimal = ultimoPunto > ultimaComa ? '.' : ',';
+    const miles = decimal === '.' ? ',' : '.';
+    const partes = cifras.split(decimal);
+    if (partes.length !== 2) return NaN;
+    return Number(`${partes[0].split(miles).join('')}.${partes[1]}`);
+  }
+
+  const separador = ultimoPunto >= 0 ? '.' : ultimaComa >= 0 ? ',' : null;
+  if (!separador) return Number(cifras);
+  const partes = cifras.split(separador);
+  // Uno solo es el decimal ("12,50", "1.459" al litro); repetido solo puede separar miles
+  return partes.length === 2
+    ? Number(`${partes[0]}.${partes[1]}`)
+    : Number(partes.join(''));
 }

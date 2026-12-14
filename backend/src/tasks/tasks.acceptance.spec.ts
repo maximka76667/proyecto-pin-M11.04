@@ -68,9 +68,8 @@ describe('Pruebas de aceptación de disponibilidad al asignar tareas', () => {
       user: { id: usuarioLibreId, full_name: 'Persona libre' },
     }));
     prisma.task.update.mockResolvedValue({});
-    prisma.$transaction.mockImplementation((operations: Promise<unknown>[]) =>
-      Promise.all(operations),
-    );
+    // La transacción interactiva recibe el cliente; en el test es el propio mock
+    prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
     prisma.user.findMany.mockImplementation(
       ({ where }: { where: { id?: { in: string[] } } }) => {
         const ids = where.id?.in ?? [usuarioOcupadoId, usuarioLibreId];

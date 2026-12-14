@@ -51,11 +51,7 @@ export class PasswordService {
     const passwordHash = await this.auth.hashPassword(dto.new_password);
     // Borrar todas las sesiones invalida los tokens de los demás dispositivos (PA-1015.02);
     // este dispositivo recibe uno nuevo justo después
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { password_hash: passwordHash } }),
-      this.prisma.authSession.deleteMany({ where: { user_id: user.id } }),
-      this.prisma.passwordResetCode.deleteMany({ where: { user_id: user.id } }),
-    ]);
+    await this.prisma.$transaction(this.revokeAccess(user.id, passwordHash));
 
     // Si el cambio no lo ha hecho la persona (sesión robada), este correo es como se entera.
     // Sin esperarlo: que Gmail falle no puede impedir cambiar la contraseña
@@ -149,15 +145,37 @@ export class PasswordService {
     }
 
     const passwordHash = await this.auth.hashPassword(dto.new_password);
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { password_hash: passwordHash } }),
-      this.prisma.authSession.deleteMany({ where: { user_id: user.id } }),
-      this.prisma.passwordResetCode.deleteMany({ where: { user_id: user.id } }),
-    ]);
+    await this.prisma.$transaction(this.revokeAccess(user.id, passwordHash));
 
     // Aviso a la dirección de la cuenta: si quien ha restablecido no es su dueño, lo ve aquí
     if (user.email) void this.mail.sendPasswordChangedNotice(user.email, 'recuperación');
     return { message: RESET_DONE };
+  }
+
+  // Lo que se hace al cambiar o restablecer la contraseña. Si alguien conocía la contraseña antigua,
+  // pierde todo lo que pudo dejar preparado:
+  //   - las sesiones abiertas (incluida la suya);
+  //   - un cambio de correo pendiente. Sin esto, confirmaría el enlace después y se quedaría la
+  //     cuenta, porque la recuperación pasaría a su correo;
+  //   - los tokens push, para que su móvil deje de recibir los avisos. Los dispositivos del dueño
+  //     vuelven a registrar el suyo al entrar de nuevo;
+  //   - la cuenta de Google vinculada: si la vinculó quien entró (cambiando antes el correo al
+  //     suyo), seguiría entrando con Google. El dueño la vuelve a vincular solo al entrar con un
+  //     Google de su mismo correo (loginWithGoogle la enlaza por correo verificado);
+  //   - los enlaces de verificación pendientes, que llevan la contraseña de quien se registró
+  private revokeAccess(userId: string, passwordHash: string) {
+    const verificationLinks = this.prisma.emailVerificationToken;
+    return [
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { password_hash: passwordHash, google_subject: null },
+      }),
+      this.prisma.authSession.deleteMany({ where: { user_id: userId } }),
+      this.prisma.passwordResetCode.deleteMany({ where: { user_id: userId } }),
+      this.prisma.emailChangeToken.deleteMany({ where: { user_id: userId } }),
+      this.prisma.pushToken.deleteMany({ where: { user_id: userId } }),
+      ...(verificationLinks ? [verificationLinks.deleteMany({ where: { user_id: userId } })] : []),
+    ];
   }
 
   // HMAC con un secreto del servidor: si se filtra la tabla, los códigos no se pueden

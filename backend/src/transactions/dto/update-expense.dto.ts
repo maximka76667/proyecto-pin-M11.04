@@ -2,7 +2,6 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -15,7 +14,9 @@ import {
 } from 'class-validator';
 import { TransactionCategory } from '@prisma/client';
 import { CATEGORIAS_DE_GASTO } from '../categorias';
-import { IsNotFutureDate } from './not-future-date.validator';
+import { IsRealDate } from '../../common/validators/real-date.validator';
+import { FECHA_NO_VALIDA, IsNotFutureDate } from './not-future-date.validator';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,6 +43,7 @@ export class UpdateExpenseDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @IsSingleLineText()
   concept?: string;
 
   @IsOptional()
@@ -51,7 +53,8 @@ export class UpdateExpenseDto {
   category?: TransactionCategory;
 
   @IsOptional()
-  @IsDateString()
+  // Un día que existe: @IsDateString daba por buena 2026-11-31 y se guardaba como 1 de diciembre (H40)
+  @IsRealDate({ message: FECHA_NO_VALIDA })
   @IsNotFutureDate()
   date?: string;
 

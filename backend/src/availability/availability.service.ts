@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
 import { gapsOutside } from './busy-time';
+import { asegurarRangoDeCalendario } from './calendar-range';
 import { DAYS, ReplaceAvailabilityDto } from './dto/replace-availability.dto';
 
 // PA-1703.04: lo que lee quien intenta guardar un tramo no válido
@@ -116,9 +117,7 @@ export class AvailabilityService {
     }
 
     async getCalendar(apartmentId: string, currentUserId: string, from: string, to: string) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from >= to) {
-            throw new BadRequestException('Invalid calendar date range');
-        }
+        asegurarRangoDeCalendario(from, to);
         // UT1017 (PA-1017.01): 403 "No perteneces a este piso", como el resto de datos de la casa
         await asegurarMiembro(this.prisma, apartmentId, currentUserId);
         const startDate = new Date(`${from}T00:00:00.000Z`);

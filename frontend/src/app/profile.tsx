@@ -20,6 +20,7 @@ import {
 import { BottomSheet, SheetTitle } from '@/components/bottom-sheet';
 import { Toast, type ToastTone } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteAccountSheet } from '@/components/delete-account-sheet';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
 import { useHouseholdActions, type HouseholdInfo } from '@/components/household-actions';
@@ -29,7 +30,7 @@ import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 import { NotchedCard } from '@/components/notched-card';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SlideButton } from '@/components/slide-button';
-import { APARTMENT_ID } from '@/constants/dev-session';
+import { APARTMENT_ID, hasSessionApartment } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
 import { Overlay, ProfileColors, ProfileGlass, Theme } from '@/constants/theme';
@@ -44,7 +45,6 @@ import {
   type AppLanguage,
 } from '@/lib/i18n';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
-import { CHORE_REMINDERS_KEY } from '@/lib/notifications';
 import { PASSWORD_UPDATED } from '@/lib/password-policy';
 import { useCachedQuery } from '@/lib/query-cache';
 import { logout } from '@/lib/session';
@@ -78,6 +78,8 @@ type Profile = {
   avatar_url?: string | null;
   preferred_language?: string;
   has_password: boolean;
+  // «Recordatorios de tareas», guardado en el servidor (H47)
+  chore_reminders?: boolean;
   apartments: {
     id: string;
     name: string;
@@ -90,21 +92,10 @@ type Profile = {
 // Avisos que llegan al volver de otra pantalla
 const notices: Record<string, string> = {
   'password-updated': PASSWORD_UPDATED,
-  'email-change-sent': 'Te hemos enviado un enlace al correo nuevo. Pulsa en él para confirmar el cambio',
+  'email-change-sent':
+    'Te hemos enviado un enlace al correo nuevo. Pulsa en él para confirmar el cambio',
   'preferences-saved': 'Preferencias de tareas guardadas correctamente',
 };
-
-function readReminders() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(CHORE_REMINDERS_KEY);
-      if (saved !== null) return saved === 'true';
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return true;
-}
 
 // Datos del perfil en la caché (lib/query-cache.ts): Inicio los precarga para que al pulsar la
 // pestaña ya estén
@@ -112,7 +103,12 @@ export type ProfileData = {
   profile: Profile;
   household: HouseholdInfo | null;
   members: Member[];
+  // M8: el cambio de correo que espera a que se pulse el enlace, si lo hay
+  pendingEmail?: PendingEmailChange | null;
 };
+
+// GET /auth/change-email (M8)
+export type PendingEmailChange = { new_email: string; expires_at: string };
 export const profileKey = () => `profile:${APARTMENT_ID}`;
 
 // Todo a la vez: antes se esperaba a /users/me y /apartments para pedir después los miembros.
@@ -123,20 +119,24 @@ export async function loadProfileData(): Promise<ProfileData> {
     (api('GET', `/apartments/${encodeURIComponent(id)}/members`) as Promise<Member[]>).catch(
       () => [] as Member[],
     );
-  const [profile, households, sessionMembers] = await Promise.all([
+  const [profile, households, sessionMembers, pendingEmail] = await Promise.all([
     api('GET', '/users/me') as Promise<Profile>,
     (api('GET', '/apartments') as Promise<HouseholdInfo[]>).catch(() => [] as HouseholdInfo[]),
-    membersOf(APARTMENT_ID),
+    // Sin casa no se piden: antes pedía los del id de ejemplo y daba 403 (H21)
+    hasSessionApartment() ? membersOf(APARTMENT_ID) : Promise.resolve([] as Member[]),
+    (api('GET', '/auth/change-email') as Promise<{ pending: PendingEmailChange | null }>)
+      .then(({ pending }) => pending)
+      .catch(() => null),
   ]);
   hydrateAppLanguage(profile.preferred_language);
   // Un usuario solo ve un hogar: el de la sesión (APARTMENT_ID), o el primero
   const household = households.find(({ id }) => id === APARTMENT_ID) ?? households[0] ?? null;
-  if (!household) return { profile, household: null, members: [] };
+  if (!household) return { profile, household: null, members: [], pendingEmail };
   if (household.id === APARTMENT_ID) {
-    return { profile, household, members: sessionMembers };
+    return { profile, household, members: sessionMembers, pendingEmail };
   }
   // La sesión apuntaba a otra casa (poco habitual): se piden los de la suya
-  return { profile, household, members: await membersOf(household.id) };
+  return { profile, household, members: await membersOf(household.id), pendingEmail };
 }
 
 export default function ProfileScreen() {
@@ -163,8 +163,14 @@ export default function ProfileScreen() {
     setSuccessNotice(text);
   };
 
-  // Preferencia local de recordatorios (UT1020, persistencia local)
-  const [choreReminders, setChoreReminders] = useState(readReminders);
+  // «Recordatorios de tareas» (UT1020), guardado en el servidor desde H47
+  const choreReminders = profile?.chore_reminders ?? true;
+  const pendingEmail = profileQuery.data?.pendingEmail ?? null;
+  // M2: confirmar antes de cambiar el código de invitación
+  const [confirmNewCode, setConfirmNewCode] = useState(false);
+  const [renewingCode, setRenewingCode] = useState(false);
+  // M11: eliminar la cuenta
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   // Modal para editar nombre y foto (UT1016). El correo va aparte, en "Cambiar correo"
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -174,7 +180,9 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
-  const noticeText = notice ? notices[notice] : undefined;
+  // Solo claves propias: con `?notice=__proto__` salía Object.prototype y la app se quedaba en blanco
+  const noticeText =
+    notice && Object.prototype.hasOwnProperty.call(notices, notice) ? notices[notice] : undefined;
 
   // Sin sesión no se pide nada a la API: directo al login
   useFocusEffect(
@@ -197,16 +205,56 @@ export default function ProfileScreen() {
     router.setParams({ notice: undefined });
   };
 
-  const handleToggleReminders = (val: boolean) => {
-    setChoreReminders(val);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(CHORE_REMINDERS_KEY, String(val));
-      } catch {
-        // ignore storage errors
-      }
+  // Se ve al momento y se guarda en el servidor; si falla, vuelve como estaba
+  const handleToggleReminders = async (val: boolean) => {
+    const setReminders = (value: boolean) =>
+      profileQuery.setData((current) =>
+        current
+          ? { ...current, profile: { ...current.profile, chore_reminders: value } }
+          : current!,
+      );
+    setReminders(val);
+    try {
+      await api('PATCH', '/users/me', { chore_reminders: val });
+    } catch {
+      setReminders(!val);
+      showNotice('No se ha podido guardar la preferencia. Inténtalo de nuevo', 'error');
     }
   };
+
+  // M2: un código nuevo. El anterior deja de servir (por ejemplo, si se ha compartido de más)
+  const renewInviteCode = async (apartmentId: string) => {
+    setRenewingCode(true);
+    try {
+      const { invite_code } = (await api(
+        'POST',
+        `/apartments/${encodeURIComponent(apartmentId)}/invitation`,
+      )) as { id: string; invite_code: string };
+      profileQuery.setData((current) =>
+        current
+          ? {
+              ...current,
+              profile: {
+                ...current.profile,
+                apartments: current.profile.apartments.map((apartment) =>
+                  apartment.id === apartmentId ? { ...apartment, invite_code } : apartment,
+                ),
+              },
+            }
+          : current!,
+      );
+      setConfirmNewCode(false);
+      showNotice('Código nuevo creado. El anterior ya no sirve');
+    } catch (e) {
+      setConfirmNewCode(false);
+      showNotice(e instanceof ApiError ? e.message : 'No se ha podido crear el código', 'error');
+    } finally {
+      setRenewingCode(false);
+    }
+  };
+
+  // M11: con casa, eliminar la cuenta también te saca de ella, con las reglas de abandonarla
+  const openDeleteAccount = () => setDeleteAccountOpen(true);
 
   const handlePickPhoto = async () => {
     try {
@@ -369,7 +417,7 @@ export default function ProfileScreen() {
     }
 
     const message = translateText(
-      `¡Únete a ${apartmentName} en Room8! Usa el código de invitación: ${inviteCode}`,
+      `¡Únete a ${apartmentName} en JOMIS! Usa el código de invitación: ${inviteCode}`,
       language,
     );
 
@@ -532,7 +580,7 @@ export default function ProfileScreen() {
               </NotchedCard>
             ) : (
               <PillRow
-                label="Todavía no tienes hogar"
+                label="Todavía no tienes casa"
                 onPress={() => router.push('/household' as Href)}
               />
             )}
@@ -564,6 +612,11 @@ export default function ProfileScreen() {
                     label="Cambiar correo"
                     onPress={() => router.push('/change-email' as Href)}
                   />
+                  {pendingEmail ? (
+                    <Text style={styles.pendingEmail}>
+                      {`Cambio pendiente a ${pendingEmail.new_email}: pulsa el enlace que te hemos enviado`}
+                    </Text>
+                  ) : null}
                   <PillRow
                     icon="key-outline"
                     label="Cambiar contraseña"
@@ -585,7 +638,7 @@ export default function ProfileScreen() {
                 </Text>
                 <Switch
                   value={choreReminders}
-                  onValueChange={handleToggleReminders}
+                  onValueChange={(val) => void handleToggleReminders(val)}
                   accessibilityLabel={translateText('Recordatorios de tareas', language)}
                   trackColor={{ false: C.segment, true: C.accent }}
                   thumbColor={choreReminders ? C.onPrimary : C.text}
@@ -613,6 +666,17 @@ export default function ProfileScreen() {
                 danger
                 onPress={() => setConfirmLogout(true)}
               />
+              <PillRow
+                icon="shield-account-outline"
+                label="Política de privacidad"
+                onPress={() => router.push('/privacy' as Href)}
+              />
+              <PillRow
+                icon="account-remove-outline"
+                label="Eliminar mi cuenta"
+                danger
+                onPress={openDeleteAccount}
+              />
               {household && inviteCode ? (
                 <HoverPressable
                   accessibilityRole="button"
@@ -625,6 +689,21 @@ export default function ProfileScreen() {
                   <MaterialCommunityIcons name="account-plus-outline" size={20} color={C.accent} />
                   <Text
                     style={styles.inviteLinkText}>{`Invitar a alguien a ${household.name}`}</Text>
+                </HoverPressable>
+              ) : null}
+              {household ? (
+                <HoverPressable
+                  accessibilityRole="button"
+                  onPress={() => setConfirmNewCode(true)}
+                  style={({ pressed, hovered }) => [
+                    styles.inviteLink,
+                    hovered && styles.inviteLinkHover,
+                    pressed && styles.pressed,
+                  ]}>
+                  <MaterialCommunityIcons name="refresh" size={20} color={C.textSecondary} />
+                  <Text style={[styles.inviteLinkText, styles.newCodeText]}>
+                    Generar código nuevo
+                  </Text>
                 </HoverPressable>
               ) : null}
             </View>
@@ -768,6 +847,32 @@ export default function ProfileScreen() {
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
           setConfirmLogout(false);
+          logout();
+        }}
+      />
+
+      {household ? (
+        <ConfirmDialog
+          visible={confirmNewCode}
+          icon="refresh"
+          tone="primary"
+          title="¿Generar un código nuevo?"
+          message="El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado."
+          confirmLabel="Generar"
+          loading={renewingCode}
+          onCancel={() => setConfirmNewCode(false)}
+          onConfirm={() => void renewInviteCode(household.id)}
+        />
+      ) : null}
+
+      <DeleteAccountSheet
+        visible={deleteAccountOpen}
+        hasPassword={profile.has_password}
+        householdName={household?.name ?? null}
+        onClose={() => setDeleteAccountOpen(false)}
+        onDeleted={() => {
+          setDeleteAccountOpen(false);
+          // La sesión ya no existe en el servidor: se limpia el dispositivo y vuelve al login
           logout();
         }}
       />
@@ -1070,6 +1175,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: C.accent,
+  },
+  newCodeText: { color: C.textSecondary },
+  pendingEmail: {
+    fontFamily: FONT,
+    fontSize: 13,
+    lineHeight: 18,
+    color: C.textSecondary,
+    paddingHorizontal: 16,
+    marginTop: -4,
   },
 
   modalOverlay: {

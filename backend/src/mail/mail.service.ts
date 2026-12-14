@@ -11,7 +11,8 @@ import { createTransport } from 'nodemailer';
 // Sin GMAIL_USER o GMAIL_APP_PASSWORD, el código se escribe en la consola SOLO en desarrollo.
 //
 // Nunca lanza: devuelve false si no se pudo enviar. Quien lo llama lo hace sin esperar la
-// respuesta, para que el tiempo de respuesta no delate si un email está registrado.
+// respuesta, para que el tiempo de respuesta no delate si un email está registrado. La excepción
+// es el aviso de cambio de correo, que se espera porque sin él el cambio se anula.
 
 // Lista blanca, no lista negra: con NODE_ENV sin definir (lo habitual en un despliegue que
 // no la configura) esto es false y el código nunca llega a los registros del servidor
@@ -144,12 +145,14 @@ export class MailService implements OnModuleInit {
   // forma de recuperar la cuenta, porque desde ese momento la recuperación va al correo nuevo
   async sendEmailChangedNotice(to: string, newEmail: string, revertLink: string) {
     if (!this.transporter) {
-      // El enlace deja la cuenta sin contraseña y sin sesiones: solo se escribe en desarrollo
+      // El enlace deja la cuenta sin contraseña y sin sesiones: solo se escribe en desarrollo.
+      // Allí cuenta como enviado: quien lo confirma anula el cambio si el aviso no ha salido, y
+      // si no, en local no se podría probar el cambio de correo
       if (IS_DEV_ENV) {
         this.logger.warn(`Gmail no está configurado. Enlace para deshacer el cambio de correo: ${revertLink}`);
-      } else {
-        this.logger.error('Gmail no está configurado: no se ha avisado del cambio de correo');
+        return true;
       }
+      this.logger.error('Gmail no está configurado: no se ha avisado del cambio de correo');
       return false;
     }
 
@@ -159,6 +162,42 @@ export class MailService implements OnModuleInit {
       emailChangedText(maskEmail(newEmail), revertLink),
       emailChangedHtml(maskEmail(newEmail), revertLink),
       'el aviso de cambio de correo',
+    );
+  }
+
+  // Alguien ha intentado crear una cuenta con un correo que ya tiene una. El registro responde
+  // igual que con un correo nuevo (para no revelar qué correos están registrados), así que es este
+  // aviso el que le dice al dueño qué ha pasado. Sin enlaces ni datos de quien lo intentó
+  async sendRegistrationAttemptNotice(to: string) {
+    if (!this.transporter) {
+      this.logger.warn('Gmail no está configurado: no se ha avisado del intento de registro');
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Ya tienes una cuenta en JOMIS',
+      registrationAttemptText(),
+      registrationAttemptHtml(),
+      'el aviso de intento de registro',
+    );
+  }
+
+  // Alguien con otra cuenta ha intentado cambiar su correo a esta dirección, que ya tiene cuenta
+  // (H51). La app le responde como si se hubiera mandado el enlace, así que es este aviso el que
+  // le cuenta al dueño qué ha pasado. Sin enlaces ni datos de quien lo intentó
+  async sendEmailChangeTakenNotice(to: string) {
+    if (!this.transporter) {
+      this.logger.warn('Gmail no está configurado: no se ha avisado del intento de cambio de correo');
+      return false;
+    }
+
+    return this.send(
+      to,
+      'Alguien ha intentado usar tu correo en JOMIS',
+      emailChangeTakenText(),
+      emailChangeTakenHtml(),
+      'el aviso de intento de cambio de correo',
     );
   }
 
@@ -218,7 +257,7 @@ function layout(title: string, body: string) {
         ${body}
       </td></tr>
       <tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:${COLOR.textSecondary}">
-        JOMIS · tu casa compartida, en orden<br>Este correo se ha enviado automáticamente; no respondas a él.
+        JOMIS, tu casa compartida en orden<br>Este correo se ha enviado automáticamente; no respondas a él.
       </td></tr>
     </table>
   </td></tr>
@@ -329,11 +368,24 @@ function emailChangeHtml(link: string) {
   );
 }
 
+// Todo texto que no escribe el servidor se escapa antes de meterlo en el HTML de un correo
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // "nuevo@ejemplo.com" -> "n••••@ejemplo.com": se reconoce sin dárselo entero a quien lea el
-// correo antiguo
+// correo antiguo. El dominio va tras la ÚLTIMA arroba: una parte local entre comillas puede
+// llevar otra ("a@b"@dominio.com)
 function maskEmail(email: string) {
-  const [local, domain] = email.split('@');
-  return `${local.slice(0, 1)}${'•'.repeat(Math.max(local.length - 1, 1))}@${domain ?? ''}`;
+  const at = email.lastIndexOf('@');
+  const local = at >= 0 ? email.slice(0, at) : email;
+  const domain = at >= 0 ? email.slice(at + 1) : '';
+  return `${local.slice(0, 1)}${'•'.repeat(Math.max(local.length - 1, 1))}@${domain}`;
 }
 
 // Aviso tras el cambio, con un solo enlace: el de deshacerlo
@@ -353,7 +405,7 @@ function emailChangedText(masked: string, revertLink: string) {
 function emailChangedHtml(masked: string, revertLink: string) {
   return layout(
     'Se ha cambiado tu correo',
-    `${paragraph(`El correo de tu cuenta de JOMIS ha cambiado a <strong>${masked}</strong>.`)}
+    `${paragraph(`El correo de tu cuenta de JOMIS ha cambiado a <strong>${escapeHtml(masked)}</strong>.`)}
         ${paragraph('Si has sido tú, no tienes que hacer nada. A partir de ahora entras con el correo nuevo.')}
         ${paragraph('Si no has sido tú, alguien conoce tu contraseña. Deshaz el cambio cuanto antes:', `font-weight:700;color:${COLOR.textError}`)}
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">
@@ -362,5 +414,41 @@ function emailChangedHtml(masked: string, revertLink: string) {
           </td></tr>
         </table>
         ${note(REVERT_EXPLANATION)}`,
+  );
+}
+
+const REGISTRATION_ATTEMPT = [
+  'Alguien ha intentado crear una cuenta en JOMIS con este correo, pero ya tienes una.',
+  'Si has sido tú, entra con tu correo y tu contraseña, o con Google si la creaste así. Si no la recuerdas, pulsa «¿Has olvidado tu contraseña?».',
+];
+const REGISTRATION_ATTEMPT_NOTE = 'Si no has sido tú, no tienes que hacer nada: nadie ha entrado en tu cuenta.';
+
+function registrationAttemptText() {
+  return [...REGISTRATION_ATTEMPT, '', REGISTRATION_ATTEMPT_NOTE].join('\n');
+}
+
+function registrationAttemptHtml() {
+  return layout(
+    'Ya tienes una cuenta',
+    `${REGISTRATION_ATTEMPT.map((text) => paragraph(text)).join('\n        ')}
+        ${note(REGISTRATION_ATTEMPT_NOTE)}`,
+  );
+}
+
+const EMAIL_CHANGE_TAKEN = [
+  'Alguien ha intentado poner este correo en otra cuenta de JOMIS, pero ya tienes una cuenta con él, así que no se ha cambiado nada.',
+  'Tu cuenta sigue igual: entra con tu correo y tu contraseña, o con Google si la creaste así.',
+];
+const EMAIL_CHANGE_TAKEN_NOTE = 'Si no has sido tú, no tienes que hacer nada: nadie ha entrado en tu cuenta.';
+
+function emailChangeTakenText() {
+  return [...EMAIL_CHANGE_TAKEN, '', EMAIL_CHANGE_TAKEN_NOTE].join('\n');
+}
+
+function emailChangeTakenHtml() {
+  return layout(
+    'Tu correo ya tiene cuenta',
+    `${EMAIL_CHANGE_TAKEN.map((text) => paragraph(text)).join('\n        ')}
+        ${note(EMAIL_CHANGE_TAKEN_NOTE)}`,
   );
 }

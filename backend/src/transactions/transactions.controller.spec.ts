@@ -28,7 +28,7 @@ describe('Controlador de transacciones', () => {
 
   // PA-1002.01 y PA-1002.02: "el usuario entra a la vista de saldos"
   it('pide el resumen del hogar de la ruta para el usuario logueado', async () => {
-    const resumen = { mensaje: 'Estás al día en tus pagos.' };
+    const resumen = { mensaje: 'Al día: lo que has pagado compensa tu parte.' };
     transactionsService.getPersonalSummary.mockResolvedValue(resumen);
 
     await expect(

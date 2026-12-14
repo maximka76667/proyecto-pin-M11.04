@@ -36,6 +36,9 @@ const tablas = new Map<string, Fila[]>();
 const OPERADORES = ['gt', 'gte', 'lt', 'lte', 'not', 'equals', 'in'];
 
 function mismoValor(a: unknown, b: unknown) {
+  // Como no conoce el esquema, las filas solo tienen los campos que se crearon. Un campo que falta
+  // es NULL en la base de datos real, y `where: { campo: null }` lo encuentra
+  if (b === null) return a == null;
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   return a === b;
 }
@@ -281,7 +284,17 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
     return candidatos.sort((a, b) => b.length - a.length)[0];
   }
 
+  // Abrir el enlace (GET) solo enseña la página con el botón «Confirmar mi correo»: los escáneres
+  // de correo (Outlook, antivirus) abren los enlaces solos y no deben confirmar nada
   const abrir = (enlace: URL) => servidor().get(`${enlace.pathname}${enlace.search}`);
+
+  // Lo que hace la persona: abrir el enlace y pulsar el botón, que envía el formulario (POST) con
+  // el token que trae la página
+  async function confirmar(enlace: URL) {
+    const pagina = await abrir(enlace);
+    const token = /name="token" value="([^"]+)"/.exec(pagina.text)?.[1] ?? tokenDelEnlace(enlace);
+    return servidor().post('/auth/verify-email').type('form').send({ token });
+  }
 
   describe('paso 2: pulsar «Crear cuenta»', () => {
     it('crea la cuenta y responde 201, pero sin token ni sesión abierta', async () => {
@@ -348,7 +361,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       const token = tokenDelEnlace(enlace);
       const falso = new URL(enlace.toString().replace(token, 'a'.repeat(token.length)));
 
-      const pagina = await abrir(falso);
+      const pagina = await confirmar(falso);
 
       expect(pagina.text).not.toContain('Email confirmado');
       expect((await entrar()).body.token).toBeUndefined();
@@ -356,10 +369,25 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
   });
 
   describe('paso 5: pulsar «Confirmar mi email»', () => {
-    it('abre una página «Email confirmado. Ya puedes volver a JOMIS»', async () => {
+    it('abrir el enlace enseña el botón «Confirmar mi correo» y todavía no confirma nada', async () => {
       await registrar().expect(201);
 
       const pagina = await abrir(enlaceRecibido());
+
+      expect(pagina.status).toBe(200);
+      expect(pagina.headers['content-type']).toMatch(/text\/html/);
+      expect(pagina.text).toContain('Confirmar mi correo');
+      expect(pagina.text).toContain('method="post"');
+      expect(pagina.text).not.toContain('Email confirmado');
+      // Como si lo hubiera abierto un escáner de correo: la cuenta sigue sin verificar
+      expect(tablas.get('user')![0].email_verified_at ?? null).toBeNull();
+      expect((await entrar()).body.token).toBeUndefined();
+    });
+
+    it('pulsar el botón abre una página «Email confirmado. Ya puedes volver a JOMIS»', async () => {
+      await registrar().expect(201);
+
+      const pagina = await confirmar(enlaceRecibido());
 
       expect(pagina.status).toBe(200);
       expect(pagina.headers['content-type']).toMatch(/text\/html/);
@@ -370,7 +398,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
   describe('paso 6: volver a la app y entrar', () => {
     it('entra con la sesión iniciada, y puede cerrar sesión y volver a entrar sin confirmar nada', async () => {
       await registrar().expect(201);
-      await abrir(enlaceRecibido()).expect(200);
+      expect((await confirmar(enlaceRecibido())).status).toBe(200);
 
       const primera = await entrar();
       expect(primera.body.token).toEqual(expect.any(String));
@@ -387,10 +415,10 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
     it('la página dice «Este enlace ya se ha usado» y la cuenta sigue verificada', async () => {
       await registrar().expect(201);
       const enlace = enlaceRecibido();
-      await abrir(enlace).expect(200);
+      expect((await confirmar(enlace)).status).toBe(200);
       const usuarioAntes = { ...tablas.get('user')![0] };
 
-      const segunda = await abrir(enlace);
+      const segunda = await confirmar(enlace);
 
       expect(segunda.text).toContain('Este enlace ya se ha usado');
       expect(segunda.text).not.toContain('Email confirmado');
@@ -406,7 +434,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       const enlace = enlaceRecibido();
 
       jest.setSystemTime(new Date('2026-11-11T09:01:00.000Z'));
-      const pagina = await abrir(enlace);
+      const pagina = await confirmar(enlace);
 
       expect(pagina.text).not.toContain('Email confirmado');
       const response = await entrar();
@@ -419,7 +447,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       const enlace = enlaceRecibido();
 
       jest.setSystemTime(new Date('2026-11-11T08:59:00.000Z'));
-      const pagina = await abrir(enlace);
+      const pagina = await confirmar(enlace);
 
       expect(pagina.text).toContain('Email confirmado. Ya puedes volver a JOMIS');
     });
@@ -442,10 +470,13 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
       ) as typeof fetch;
     }
 
+    // El callback no da la sesión: vuelve a la app con un código que solo canjea quien empezó el
+    // login, con el verifier que recibió al pedir la URL de Google
     async function entrarConGoogle() {
-      const { url } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
+      const { url, verifier } = auth.googleAuthorizationUrl('http://localhost:8081/auth');
       const state = new URL(url).searchParams.get('state')!;
-      return auth.googleCallback('codigo-de-google', state);
+      const { code } = await auth.googleCallback('codigo-de-google', state);
+      return auth.exchange(code, verifier);
     }
 
     it('no pasan por la verificación: entran directamente y no se manda ningún enlace', async () => {

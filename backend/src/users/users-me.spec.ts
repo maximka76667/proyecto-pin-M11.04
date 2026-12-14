@@ -65,6 +65,8 @@ describe('GET /users/me', () => {
       avatar_url: null,
       preferred_language: 'es',
       has_password: true,
+      // Recordatorios 3 h antes del turno (H47): activados si no los ha quitado
+      chore_reminders: true,
       apartments: [{ id: piso, name: 'MapleHouse', invite_code: undefined, members_count: 4 }],
     });
   });

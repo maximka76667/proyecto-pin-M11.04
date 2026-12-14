@@ -8,6 +8,7 @@ import {
   Matches,
   ValidateIf,
 } from 'class-validator';
+import { IsDueDateInRange } from './due-date-range.validator';
 import { normalizeTaskTime, TASK_TIME_MESSAGE, TASK_TIME_PATTERN } from './task-time';
 
 const UUID_REGEX =
@@ -30,6 +31,7 @@ export class CreateTaskAssignmentDto {
   user_ids?: string[];
 
   @IsDateString()
+  @IsDueDateInRange()
   due_date: string;
 
   // Acepta "9:30" y lo guarda como "09:30"

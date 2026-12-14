@@ -41,6 +41,17 @@ describe('Pruebas de aceptación de autenticación y contraseñas', () => {
     passwordResetCode: {
       deleteMany: jest.fn(),
     },
+    // Cambiar la contraseña también anula un cambio de correo pendiente y los tokens push
+    emailChangeToken: {
+      deleteMany: jest.fn(),
+    },
+    pushToken: {
+      deleteMany: jest.fn(),
+    },
+    // y los enlaces de verificación pendientes (auditoría del 12-12)
+    emailVerificationToken: {
+      deleteMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
   const config = {
@@ -136,6 +147,31 @@ describe('Pruebas de aceptación de autenticación y contraseñas', () => {
     await expect(auth.login({ email: usuario.email, password: 'NuevaClave123' })).resolves.toEqual(
       expect.objectContaining({ token: expect.any(String) }),
     );
+  });
+
+  // Auditoría del 12-12: quien entró en la cuenta pudo vincular su Google o dejar un registro a
+  // medias; cambiar la contraseña le corta también esas dos puertas
+  it('cambiar la contraseña desvincula Google y borra los enlaces de verificación pendientes', async () => {
+    const response = await passwords.changePassword(usuarioId, {
+      current_password: 'NuevaClave123',
+      new_password: 'Clave1234',
+      confirm_password: 'Clave1234',
+    });
+    // Se deja la contraseña como estaba para las pruebas siguientes
+    await passwords.changePassword(usuarioId, {
+      current_password: 'Clave1234',
+      new_password: 'NuevaClave123',
+      confirm_password: 'NuevaClave123',
+    });
+
+    expect(response.token).toEqual(expect.any(String));
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: usuarioId },
+      data: { password_hash: expect.any(String), google_subject: null },
+    });
+    expect(prisma.emailVerificationToken.deleteMany).toHaveBeenCalledWith({ where: { user_id: usuarioId } });
+    expect(prisma.pushToken.deleteMany).toHaveBeenCalledWith({ where: { user_id: usuarioId } });
+    expect(prisma.emailChangeToken.deleteMany).toHaveBeenCalledWith({ where: { user_id: usuarioId } });
   });
 
   it('PA-1015.02 invalida las sesiones del otro dispositivo y entrega un token nuevo al dispositivo actual', async () => {

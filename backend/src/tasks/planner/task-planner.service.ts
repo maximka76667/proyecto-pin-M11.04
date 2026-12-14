@@ -9,11 +9,14 @@ import {
   Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { toHHmm } from '../../availability/availability.service';
 import { GoogleCalendarService } from '../../availability/google-calendar.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { busyIntervals } from '../../availability/busy-time';
+import { enSerializable } from '../../prisma/serializable';
+import { TAREA_ASIGNADA, TareaAsignada } from '../task.events';
+import { busyIntervals, gapsOutside } from '../../availability/busy-time';
 import { minuteOfDay, todayKey, toMinutes, weekdayOf } from './calendar-time';
 import { intervalsOf, overlaps, touches } from './intervals';
 import { buildOccurrences, nextWeekDays, weekDaysOf } from './occurrences';
@@ -73,8 +76,25 @@ export interface WeekPlan {
     days: DateKey[];
     reason: string;
   }[];
-  // Puntos de cada persona antes y después del reparto
-  points: { user_id: string; user_name: string; before: number; after: number }[];
+  // Puntos de cada persona antes y después del reparto. `available` es false si no le queda
+  // ningún hueco libre en los días que se reparten: no recibirá tareas (H33)
+  points: {
+    user_id: string;
+    user_name: string;
+    before: number;
+    after: number;
+    available: boolean;
+  }[];
+}
+
+// Lo que devuelve la base de cada turno creado por el reparto: con sus datos se sabe a qué
+// asignación del reparto corresponde
+interface TurnoCreado {
+  id: string;
+  task_id: string;
+  user_id: string;
+  due_date: Date;
+  due_time: string | null;
 }
 
 interface PlanContext {
@@ -91,6 +111,10 @@ interface PlanContext {
   preferences: Record<string, Preference>;
 }
 
+const YA_REPARTIDA = 'Esta tarea ya está repartida o no toca ese día';
+export const SEMANA_YA_REPARTIDA =
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas';
+
 @Injectable()
 export class TaskPlannerService {
   private readonly logger = new Logger(TaskPlannerService.name);
@@ -98,6 +122,7 @@ export class TaskPlannerService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly googleCalendar?: GoogleCalendarService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   // Calcula el reparto de la semana siguiente sin guardar nada
@@ -191,12 +216,13 @@ export class TaskPlannerService {
   ) {
     await this.assertMember(apartmentId, userId);
     return this.guarded('apply', PLAN_FAILED, () =>
-      this.applyPlan(apartmentId, items, today, ignoreCalendar, weekStart),
+      this.applyPlan(apartmentId, userId, items, today, ignoreCalendar, weekStart),
     );
   }
 
   private async applyPlan(
     apartmentId: string,
+    userId: string,
     items: PlanItem[] | undefined,
     today: DateKey | undefined,
     ignoreCalendar: boolean,
@@ -219,9 +245,74 @@ export class TaskPlannerService {
       toCreate = this.toItems(automatic.assignments);
     }
 
-    const problems = items
-      ? this.check(context, toCreate).filter((c) => c.issues.length > 0)
-      : [];
+    if (items) this.asegurarRepartoValido(context, toCreate);
+
+    if (toCreate.length > 0) {
+      const taskIds = [...new Set(toCreate.map((item) => item.task_id))];
+      let created: TurnoCreado[];
+      try {
+        // El reparto se vuelve a comprobar dentro, con lo que haya ahora (auditoría del 11-12):
+        // a la vez que se asignaba a mano un turno que se pisaba, o que otra persona aplicaba otro
+        // reparto de la misma semana, o que alguien salía de la casa, se guardaban los dos. El
+        // calendario no se vuelve a mirar: sincroniza con Google y no cabe en la transacción.
+        // Ver enSerializable
+        created = await enSerializable(this.prisma, async (tx) => {
+          const ahora = await this.loadContext(
+            apartmentId,
+            today,
+            false,
+            true,
+            weekStart,
+            tx,
+          );
+          this.asegurarRepartoValido(ahora, toCreate);
+          // Todos los turnos en una sola consulta: de uno en uno, contra Supabase (unos 200 ms
+          // por consulta) un reparto de 19 turnos tardaba varios segundos dentro de la transacción
+          const creadas = await tx.taskAssignment.createManyAndReturn({
+            data: toCreate.map((item) => ({
+              task_id: item.task_id,
+              user_id: item.user_id,
+              due_date: new Date(`${item.date}T00:00:00.000Z`),
+              due_time: item.time,
+              status: AssignmentStatus.pending,
+            })),
+            select: { id: true, task_id: true, user_id: true, due_date: true, due_time: true },
+          });
+          await tx.task.updateMany({
+            where: { id: { in: taskIds }, status: TaskStatus.pending },
+            data: { status: TaskStatus.assigned },
+          });
+          return creadas;
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(
+            'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo',
+          );
+        }
+        throw error;
+      }
+      await this.avisar(apartmentId, userId, toCreate, created);
+    }
+
+    return { created: toCreate.length };
+  }
+
+  // 409 si alguna asignación del reparto no cumple las reglas con el contexto dado
+  private asegurarRepartoValido(context: PlanContext, toCreate: PlanItem[]) {
+    const problems = this.check(context, toCreate).filter((c) => c.issues.length > 0);
+    // Si todo choca porque la semana ya tiene reparto (otra persona lo aplicó mientras tanto),
+    // una sola frase en lugar de repetir lo mismo por cada tarea (H38)
+    if (
+      problems.length > 0 &&
+      problems.length === toCreate.length &&
+      problems.every((p) => p.issues.every((issue) => issue === YA_REPARTIDA))
+    ) {
+      throw new ConflictException(SEMANA_YA_REPARTIDA);
+    }
     if (problems.length > 0) {
       const titles = new Map(context.tasks.map((t) => [t.id, t.title]));
       const first = problems
@@ -235,41 +326,46 @@ export class TaskPlannerService {
         `El reparto no es válido. ${first.join('. ')}${more}`,
       );
     }
+  }
 
-    if (toCreate.length > 0) {
-      const taskIds = [...new Set(toCreate.map((item) => item.task_id))];
-      try {
-        await this.prisma.$transaction([
-          ...toCreate.map((item) =>
-            this.prisma.taskAssignment.create({
-              data: {
-                task_id: item.task_id,
-                user_id: item.user_id,
-                due_date: new Date(`${item.date}T00:00:00.000Z`),
-                due_time: item.time,
-                status: AssignmentStatus.pending,
-              },
-            }),
-          ),
-          this.prisma.task.updateMany({
-            where: { id: { in: taskIds }, status: TaskStatus.pending },
-            data: { status: TaskStatus.assigned },
+  // Cada persona recibe su aviso de «Nueva tarea asignada», como al asignar a mano (H5).
+  // NotificationsListener no avisa a quien aplica el reparto de sus propios turnos
+  // Cada persona recibe su aviso de «Nueva tarea asignada», como al asignar a mano (H5). Todos
+  // a la vez: uno detrás de otro, cada aviso son unas 3 consultas y con 19 turnos la respuesta
+  // pasaba de los 15 s que espera la app, que enseñaba «No se ha podido conectar» aunque el
+  // reparto ya estaba guardado. El turno de cada aviso se busca por sus datos y no por su
+  // posición, que la base no garantiza
+  private async avisar(
+    apartmentId: string,
+    userId: string,
+    toCreate: PlanItem[],
+    created: TurnoCreado[],
+  ) {
+    const clave = (taskId: string, usuario: string, dia: string, hora: string | null) =>
+      `${taskId}|${usuario}|${dia}|${hora}`;
+    const idDe = new Map(
+      created.map((turno) => [
+        clave(turno.task_id, turno.user_id, turno.due_date.toISOString().slice(0, 10), turno.due_time),
+        turno.id,
+      ]),
+    );
+    await Promise.all(
+      toCreate.map((item) => {
+        const id = idDe.get(clave(item.task_id, item.user_id, item.date, item.time));
+        if (!id) return undefined;
+        return this.events?.emitAsync(
+          TAREA_ASIGNADA,
+          new TareaAsignada({
+            taskId: item.task_id,
+            apartmentId,
+            assignerId: userId,
+            dueDate: new Date(`${item.date}T00:00:00.000Z`),
+            dueTime: item.time,
+            assignments: [{ id, user_id: item.user_id }],
           }),
-        ]);
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          throw new ConflictException(
-            'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo',
-          );
-        }
-        throw error;
-      }
-    }
-
-    return { created: toCreate.length };
+        );
+      }),
+    );
   }
 
   private async assertMember(apartmentId: string, userId: string) {
@@ -381,7 +477,7 @@ export class TaskPlannerService {
             occurrence.taskId === task.id && occurrence.days.includes(item.date),
         );
         if (match === -1) {
-          issues.push('Esta tarea ya está repartida o no toca ese día');
+          issues.push(YA_REPARTIDA);
         } else {
           free.splice(match, 1);
         }
@@ -456,6 +552,8 @@ export class TaskPlannerService {
     syncGoogle: boolean,
     ignoreCalendar: boolean,
     weekStart?: DateKey,
+    // Dentro de una transacción (aplicar el reparto) se lee con ella
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<PlanContext> {
     const now = today ?? todayKey();
     const days = weekStart ? weekDaysOf(weekStart) : nextWeekDays(now);
@@ -470,7 +568,7 @@ export class TaskPlannerService {
     after.setUTCDate(after.getUTCDate() + 1);
     const dayAfterLast = after.toISOString().slice(0, 10);
 
-    const memberships = await this.prisma.userApartment.findMany({
+    const memberships = await client.userApartment.findMany({
       where: { apartment_id: apartmentId },
       select: { user: { select: { id: true, full_name: true } } },
     });
@@ -478,12 +576,12 @@ export class TaskPlannerService {
     const userIds = users.map((user) => user.id);
 
     const [pointRows, tasks, weekAssignments, everAssigned] = await Promise.all([
-      this.prisma.taskPoints.groupBy({
+      client.taskPoints.groupBy({
         by: ['user_id'],
         where: { apartment_id: apartmentId },
         _sum: { points: true },
       }),
-      this.prisma.task.findMany({
+      client.task.findMany({
         where: { apartment_id: apartmentId, status: { in: PLANNABLE_STATUSES } },
         select: {
           id: true,
@@ -495,7 +593,7 @@ export class TaskPlannerService {
         orderBy: { title: 'asc' },
       }),
       // Todo lo que esas personas ya tienen esa semana, también en otros pisos
-      this.prisma.taskAssignment.findMany({
+      client.taskAssignment.findMany({
         where: {
           user_id: { in: userIds },
           due_date: { gte: from, lt: after },
@@ -517,7 +615,7 @@ export class TaskPlannerService {
           },
         },
       }),
-      this.prisma.taskAssignment.findMany({
+      client.taskAssignment.findMany({
         where: { task: { apartment_id: apartmentId } },
         select: { task_id: true },
         distinct: ['task_id'],
@@ -730,6 +828,12 @@ export class TaskPlannerService {
         user_name: user.full_name,
         before: before.get(user.id) ?? 0,
         after: result.projectedPoints[user.id] ?? 0,
+        available:
+          context.openDays.length === 0 ||
+          context.openDays.some(
+            (date) =>
+              gapsOutside(context.busy[user.id]?.[date] ?? []).length > 0,
+          ),
       })),
     };
   }

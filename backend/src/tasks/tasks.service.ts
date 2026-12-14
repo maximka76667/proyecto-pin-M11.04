@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  ForbiddenException,
   Logger,
   NotFoundException,
   Optional,
@@ -13,8 +12,11 @@ import {
   TaskPriority,
   TaskStatus,
   AssignmentStatus,
+  NotificationType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
+import { enSerializable } from '../prisma/serializable';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { CreateTaskAssignmentDto } from './dto/create-task-assignment.dto';
@@ -30,9 +32,14 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { busyIntervals } from '../availability/busy-time';
 import { TAREA_ASIGNADA, TareaAsignada } from './task.events';
 import { defaultTaskPoints } from './task-points';
+import { todayKey } from './planner/calendar-time';
 
 // Integrante con la franja ocupada; solo la hora, nunca el título del evento
 type BusyMember = { id: string; full_name: string; busy: { start: string; end: string } };
+
+// El choque es con otra tarea ya asignada, no con el calendario: los intercambios lo explican
+// de otra forma (H8)
+export class AssignmentOverlapException extends ConflictException {}
 
 @Injectable()
 export class TasksService {
@@ -49,7 +56,7 @@ export class TasksService {
   // UT1017 (PA-1017.01): las tareas de una casa solo las ve alguien de esa casa. Antes era
   // anónimo y, sin apartment_id, devolvía las tareas de todas las casas
   async findAll(apartmentId: string, currentUserId: string) {
-    await this.asegurarMiembro(apartmentId, currentUserId);
+    await asegurarMiembro(this.prisma, apartmentId, currentUserId);
     return this.prisma.task.findMany({
       where: { apartment_id: apartmentId },
       include: {
@@ -67,7 +74,7 @@ export class TasksService {
 
   async create(createTaskDto: CreateTaskDto, currentUserId: string) {
     // UT1017 (PA-1017.01): solo alguien de la casa crea tareas en ella. Antes era anónimo
-    await this.asegurarMiembro(createTaskDto.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, createTaskDto.apartment_id, currentUserId);
 
     const title = createTaskDto.title.trim();
     if (!title) {
@@ -128,7 +135,7 @@ export class TasksService {
       throw new NotFoundException('Tarea no encontrada');
     }
     // UT1017 (PA-1017.01): el detalle de una tarea solo lo ve alguien de su casa
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
 
     return task;
   }
@@ -149,9 +156,9 @@ export class TasksService {
     }
 
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
     for (const userId of userIds) {
-      await this.asegurarMiembro(task.apartment_id, userId);
+      await asegurarMiembro(this.prisma, task.apartment_id, userId);
     }
 
     const dueDate = new Date(
@@ -165,46 +172,14 @@ export class TasksService {
       );
     }
 
-    const exactConflict = await this.prisma.taskAssignment.findFirst({
-      where: {
-        user_id: { in: userIds },
-        due_date: dueDate,
-        due_time: assignmentDto.due_time,
-      },
-      include: { user: { select: { full_name: true } } },
-    });
-    if (exactConflict) {
-      throw new ConflictException(
-        `${exactConflict.user.full_name} ya tiene una tarea asignada en ese horario`,
-      );
-    }
-
-    const existingAssignments = typeof this.prisma.taskAssignment.findMany === 'function'
-      ? await this.prisma.taskAssignment.findMany({
-        where: { user_id: { in: userIds }, due_date: dueDate },
-        include: {
-          user: { select: { full_name: true } },
-          task: { select: { title: true, duration_minutes: true } },
-        },
-      })
-      : [];
-    const conflictingAssignment = existingAssignments.find((assignment) => {
-      const otherStart = this.assignmentStartMinute(
-        assignment.due_time,
-        assignment.start_minute,
-      );
-      return this.overlaps(
-        startMinute,
-        endMinute,
-        otherStart,
-        otherStart + (assignment.task.duration_minutes ?? 30),
-      );
-    });
-    if (conflictingAssignment) {
-      throw new ConflictException(
-        `${conflictingAssignment.user.full_name} ya tiene otra tarea asignada que se solapa con ese horario`,
-      );
-    }
+    await this.asegurarHuecoLibre(
+      this.prisma,
+      userIds,
+      dueDate,
+      assignmentDto.due_time,
+      startMinute,
+      endMinute,
+    );
 
     // Nadie con esa franja ocupada en su calendario (PA-1524.02 y .03), salvo que se pida
     // ignorar el calendario
@@ -216,31 +191,61 @@ export class TasksService {
     }
 
     try {
-      const operations = userIds.map((userId) =>
-        this.prisma.taskAssignment.create({
-          data: {
-            task_id: taskId,
-            user_id: userId,
-            due_date: dueDate,
-            due_time: assignmentDto.due_time,
-            status: AssignmentStatus.pending,
-          },
-          include: { user: { select: { id: true, full_name: true } } },
-        }),
-      );
-      const results = await this.prisma.$transaction([
-        ...operations,
-        this.prisma.task.update({
+      // Lo de arriba se vuelve a mirar dentro, con la tarea como esté ahora (auditoría del
+      // 11-12): que cada persona siga en la casa (si sale a la vez, o el turno da 403 o su salida
+      // se lo quita) y que el hueco siga libre (dos turnos que se pisan pedidos a la vez, o la
+      // tarea alargada mientras tanto). Antes se colaban los dos. Ver enSerializable. El
+      // calendario no se vuelve a mirar: sincroniza con Google y no cabe en la transacción
+      const assignments = await enSerializable(this.prisma, async (tx) => {
+        for (const userId of userIds) {
+          await asegurarMiembro(tx, task.apartment_id, userId);
+        }
+        const actual = await tx.task.findUnique({
+          where: { id: taskId },
+          select: { duration_minutes: true, status: true },
+        });
+        if (!actual) {
+          throw new NotFoundException('Tarea no encontrada');
+        }
+        const finAhora = startMinute + (actual.duration_minutes ?? task.duration_minutes ?? 30);
+        if (finAhora > 24 * 60) {
+          throw new BadRequestException('La tarea no puede terminar después de medianoche');
+        }
+        await this.asegurarHuecoLibre(
+          tx,
+          userIds,
+          dueDate,
+          assignmentDto.due_time,
+          startMinute,
+          finAhora,
+        );
+        const creadas = [];
+        for (const userId of userIds) {
+          creadas.push(
+            await tx.taskAssignment.create({
+              data: {
+                task_id: taskId,
+                user_id: userId,
+                due_date: dueDate,
+                due_time: assignmentDto.due_time,
+                status: AssignmentStatus.pending,
+              },
+              include: { user: { select: { id: true, full_name: true } } },
+            }),
+          );
+        }
+        const estado = actual.status ?? task.status;
+        await tx.task.update({
           where: { id: taskId },
           data: {
             status:
-              task.status === TaskStatus.pending
+              estado === TaskStatus.pending
                 ? TaskStatus.assigned
-                : task.status,
+                : estado,
           },
-        }),
-      ]);
-      const assignments = results.slice(0, userIds.length);
+        });
+        return creadas;
+      });
       // Evento de dominio: NotificationsListener avisa a cada persona asignada (UT1019)
       await this.events?.emitAsync(
         TAREA_ASIGNADA,
@@ -270,6 +275,58 @@ export class TasksService {
     }
   }
 
+  // Nadie de `userIds` tiene ya un turno a esa hora exacta ni otro que se pise con
+  // [startMinute, endMinute). Lee con `client` para poder usarse dentro de una transacción
+  private async asegurarHuecoLibre(
+    client: Prisma.TransactionClient,
+    userIds: string[],
+    dueDate: Date,
+    dueTime: string,
+    startMinute: number,
+    endMinute: number,
+  ) {
+    const exactConflict = await client.taskAssignment.findFirst({
+      where: {
+        user_id: { in: userIds },
+        due_date: dueDate,
+        due_time: dueTime,
+      },
+      include: { user: { select: { full_name: true } } },
+    });
+    if (exactConflict) {
+      throw new ConflictException(
+        `${exactConflict.user.full_name} ya tiene una tarea asignada en ese horario`,
+      );
+    }
+
+    const existingAssignments = typeof client.taskAssignment.findMany === 'function'
+      ? await client.taskAssignment.findMany({
+        where: { user_id: { in: userIds }, due_date: dueDate },
+        include: {
+          user: { select: { full_name: true } },
+          task: { select: { title: true, duration_minutes: true } },
+        },
+      })
+      : [];
+    const conflictingAssignment = existingAssignments.find((assignment) => {
+      const otherStart = this.assignmentStartMinute(
+        assignment.due_time,
+        assignment.start_minute,
+      );
+      return this.overlaps(
+        startMinute,
+        endMinute,
+        otherStart,
+        otherStart + (assignment.task.duration_minutes ?? 30),
+      );
+    });
+    if (conflictingAssignment) {
+      throw new ConflictException(
+        `${conflictingAssignment.user.full_name} ya tiene otra tarea asignada que se solapa con ese horario`,
+      );
+    }
+  }
+
   // Para el diálogo "Asignar tarea": quién del hogar puede hacerla en esa franja.
   // La app desactiva a los ocupados; createAssignment vuelve a comprobarlo al confirmar
   async membersAvailability(
@@ -278,7 +335,7 @@ export class TasksService {
     currentUserId: string,
   ) {
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, currentUserId);
+    await asegurarMiembro(this.prisma, task.apartment_id, currentUserId);
 
     const dueDate = new Date(`${query.due_date}T00:00:00.000Z`);
     if (Number.isNaN(dueDate.getTime())) {
@@ -323,23 +380,39 @@ export class TasksService {
     const data = this.datosEditados(updateTaskDto);
 
     const task = await this.buscarTarea(id);
-    await this.asegurarMiembro(task.apartment_id, userId);
-    // PA-1010.01: las tareas con un intercambio pendiente quedan bloqueadas.
-    await this.assertNoPendingSwapForAssignments(await this.assignmentIdsOfTask(id));
-    if (updateTaskDto.points !== undefined) {
-      await this.assertPointsNotLockedByVerification(id, updateTaskDto.points);
-    }
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
 
+    // Las comprobaciones van en la misma transacción que guarda (auditoría del 11-12): alargar la
+    // tarea a la vez que a una de sus personas le asignan otro turno dejaba dos turnos que se
+    // pisaban. La duración se comprueba después de guardarla, con todo lo que haya entonces, y si
+    // algo ya no cabe se deshace. Ver enSerializable
     try {
-      return await this.prisma.task.update({
-        where: { id },
-        data,
-        include: {
-          assignments: {
-            include: { user: { select: { id: true, full_name: true } } },
-            orderBy: { due_date: 'asc' },
+      return await enSerializable(this.prisma, async (tx) => {
+        // PA-1010.01: las tareas con un intercambio pendiente quedan bloqueadas.
+        await this.assertNoPendingSwapForAssignments(
+          await this.assignmentIdsOfTask(id, tx),
+          tx,
+        );
+        if (updateTaskDto.points !== undefined) {
+          await this.assertPointsNotLockedByVerification(id, updateTaskDto.points, tx);
+        }
+        const guardada = await tx.task.update({
+          where: { id },
+          data,
+          include: {
+            assignments: {
+              include: { user: { select: { id: true, full_name: true } } },
+              orderBy: { due_date: 'asc' },
+            },
           },
-        },
+        });
+        if (
+          typeof updateTaskDto.duration_minutes === 'number' &&
+          updateTaskDto.duration_minutes !== task.duration_minutes
+        ) {
+          await this.assertNewDurationFits(id, updateTaskDto.duration_minutes, tx);
+        }
+        return guardada;
       });
     } catch (error) {
       this.handlePrismaError(error);
@@ -347,11 +420,21 @@ export class TasksService {
   }
 
   async removeAssignment(id: string, userId: string) {
-    let assignment: { task: { apartment_id: string } } | null;
+    let assignment: {
+      status: AssignmentStatus;
+      task_id: string;
+      verifier_id: string | null;
+      task: { apartment_id: string };
+    } | null;
     try {
       assignment = await this.prisma.taskAssignment.findUnique({
         where: { id },
-        select: { task: { select: { apartment_id: true } } },
+        select: {
+          status: true,
+          task_id: true,
+          verifier_id: true,
+          task: { select: { apartment_id: true } },
+        },
       });
     } catch (error) {
       if (
@@ -367,12 +450,46 @@ export class TasksService {
       throw new NotFoundException('Asignación no encontrada');
     }
 
-    await this.asegurarMiembro(assignment.task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, assignment.task.apartment_id, userId);
+    // Un turno ya hecho es historial: quitarlo borraría de la lista el trabajo de otro. Sus
+    // puntos ya no dependen de él (TaskPoints.assignment_id es ON DELETE SET NULL)
+    if (assignment.status === AssignmentStatus.completed) {
+      throw new ConflictException('No se puede quitar un turno que ya está hecho');
+    }
+    // Un turno entregado es trabajo hecho que espera el visto bueno: quitarlo lo perdía sin motivo
+    // ni aviso a quien lo hizo. Se verifica o se rechaza, igual que al borrar la tarea entera
+    if (assignment.status === AssignmentStatus.waiting_verification) {
+      throw new ConflictException(
+        'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo',
+      );
+    }
     // PA-1010.01: una asignación con un intercambio pendiente no se puede quitar.
     await this.assertNoPendingSwapForAssignments([id]);
 
     try {
-      return await this.prisma.taskAssignment.delete({ where: { id } });
+      // Un turno esperando verificación no llega a borrarse (409), así que no queda ninguna
+      // «Tarea por verificar» que cerrar (H7). Estado e intercambio se vuelven a mirar dentro: si
+      // a la vez lo entregan o piden cambiarlo, no se pierde la entrega ni queda la petición
+      // colgando de un turno borrado. Ver enSerializable
+      return await enSerializable(this.prisma, async (tx) => {
+        const actual = await tx.taskAssignment.findUnique({
+          where: { id },
+          select: { status: true },
+        });
+        if (!actual) {
+          throw new NotFoundException('Asignación no encontrada');
+        }
+        if (actual.status === AssignmentStatus.completed) {
+          throw new ConflictException('No se puede quitar un turno que ya está hecho');
+        }
+        if (actual.status === AssignmentStatus.waiting_verification) {
+          throw new ConflictException(
+            'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo',
+          );
+        }
+        await this.assertNoPendingSwapForAssignments([id], tx);
+        return tx.taskAssignment.delete({ where: { id } });
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -385,22 +502,59 @@ export class TasksService {
   }
 
   // La FK de TaskAssignment es ON DELETE RESTRICT: las asignaciones se borran antes
-  // y en la misma transacción, para que no pueda quedar la tarea a medio borrar
+  // y en la misma transacción, para que no pueda quedar la tarea a medio borrar. Los puntos
+  // ganados con ella se quedan (TaskPoints.assignment_id pasa a NULL)
   async remove(id: string, userId: string) {
     const task = await this.buscarTarea(id);
-    await this.asegurarMiembro(task.apartment_id, userId);
-    // PA-1010.01: una tarea con un intercambio pendiente no se puede borrar.
-    await this.assertNoPendingSwapForAssignments(await this.assignmentIdsOfTask(id));
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
 
     try {
-      const [, tareaBorrada] = await this.prisma.$transaction([
-        this.prisma.taskAssignment.deleteMany({ where: { task_id: id } }),
-        this.prisma.task.delete({ where: { id } }),
-      ]);
-      return tareaBorrada;
+      // Las comprobaciones van en la misma transacción que borra (auditoría del 11-12): si a la
+      // vez alguien entregaba un turno, se borraba la tarea con la entrega. Ver enSerializable
+      return await enSerializable(this.prisma, async (tx) => {
+        // PA-1010.01: una tarea con un intercambio pendiente no se puede borrar.
+        await this.assertNoPendingSwapForAssignments(
+          await this.assignmentIdsOfTask(id, tx),
+          tx,
+        );
+        // Tampoco con un turno esperando verificación: se perdía la entrega (y sus puntos) de
+        // quien ya la hizo, y el verificador veía desaparecer el aviso sin más. Primero se
+        // verifica o rechaza
+        const enVerificacion = await tx.taskAssignment.findFirst({
+          where: { task_id: id, status: AssignmentStatus.waiting_verification },
+          select: { id: true },
+        });
+        if (enVerificacion) {
+          throw new ConflictException(
+            'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla',
+          );
+        }
+        await tx.taskAssignment.deleteMany({ where: { task_id: id } });
+        const tareaBorrada = await tx.task.delete({ where: { id } });
+        // Los avisos no tienen FK a la tarea: los «Tarea por verificar» se cierran a mano (H7)
+        await this.verificacionesAtendidas(id, undefined, tx);
+        return tareaBorrada;
+      });
     } catch (error) {
       this.handlePrismaError(error);
     }
+  }
+
+  // Marca como leídos los avisos «Tarea por verificar» de una tarea (de un verificador o de todos)
+  private verificacionesAtendidas(
+    taskId: string,
+    verifierId?: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    return client.notification.updateMany({
+      where: {
+        type: NotificationType.verification_requested,
+        reference_id: taskId,
+        is_read: false,
+        ...(verifierId ? { user_id: verifierId } : {}),
+      },
+      data: { is_read: true },
+    });
   }
 
   // Comprueba que `userId` tiene el hueco libre en `dueDate` desde `startMinute` durante
@@ -417,12 +571,47 @@ export class TasksService {
     ignoreCalendar = false,
   ): Promise<void> {
     const endMinute = startMinute + durationMinutes;
+    await this.assertTurnosLibres(
+      this.prisma,
+      userId,
+      dueDate,
+      startMinute,
+      durationMinutes,
+      excludeAssignmentId ? [excludeAssignmentId] : [],
+    );
 
-    const existingAssignments = await this.prisma.taskAssignment.findMany({
+    if (ignoreCalendar) return;
+
+    // Disponibilidad de calendario (semanal + Google, con sincronización y borde inclusivo
+    // PA-1524.03), igual que al asignar una tarea.
+    const busy = await this.findBusyMembers(
+      [userId],
+      dueDate,
+      startMinute,
+      endMinute,
+    );
+    if (busy.length > 0) {
+      throw new ConflictException(this.busyMessage(busy));
+    }
+  }
+
+  // La parte de assertUserFreeAt que solo mira los otros turnos de la persona, sin calendario.
+  // Lee con `client`, así que vale dentro de una transacción (intercambios, alargar la tarea).
+  // `excludeAssignmentIds`: turnos que no cuentan (los que la persona cede en un intercambio)
+  async assertTurnosLibres(
+    client: Prisma.TransactionClient,
+    userId: string,
+    dueDate: Date,
+    startMinute: number,
+    durationMinutes: number,
+    excludeAssignmentIds: string[] = [],
+  ): Promise<void> {
+    const endMinute = startMinute + durationMinutes;
+    const existingAssignments = await client.taskAssignment.findMany({
       where: {
         user_id: userId,
         due_date: dueDate,
-        ...(excludeAssignmentId ? { id: { not: excludeAssignmentId } } : {}),
+        ...(excludeAssignmentIds.length ? { id: { notIn: excludeAssignmentIds } } : {}),
       },
       include: {
         user: { select: { full_name: true } },
@@ -442,44 +631,34 @@ export class TasksService {
       );
     });
     if (assignmentConflict) {
-      throw new ConflictException(
+      throw new AssignmentOverlapException(
         `${assignmentConflict.user.full_name} ya tiene otra tarea asignada que se solapa con ese horario`,
       );
     }
-
-    if (ignoreCalendar) return;
-
-    // Disponibilidad de calendario (semanal + Google, con sincronización y borde inclusivo
-    // PA-1524.03), igual que al asignar una tarea.
-    const busy = await this.findBusyMembers(
-      [userId],
-      dueDate,
-      startMinute,
-      endMinute,
-    );
-    if (busy.length > 0) {
-      throw new ConflictException(this.busyMessage(busy));
-    }
   }
 
-  // Lanza ForbiddenException si el usuario no pertenece al piso (versión pública de asegurarMiembro).
+  // Lanza ForbiddenException si el usuario no pertenece al piso (lo usa TaskSwapsService).
   async assertMember(apartmentId: string, userId: string) {
-    return this.asegurarMiembro(apartmentId, userId);
+    return asegurarMiembro(this.prisma, apartmentId, userId);
   }
 
   // UT1021: mientras una asignación de la tarea espera verificación no se pueden cambiar sus
   // puntos. El verificador confirma el valor que ve y los puntos se pagan al verificar, así que
   // cambiarlos en medio haría que se pagara otra cosa. Enviar el mismo valor no es un cambio
   // (el formulario de edición reenvía todos los campos)
-  private async assertPointsNotLockedByVerification(taskId: string, newPoints: number) {
-    if (typeof this.prisma.taskAssignment.findFirst !== 'function') return;
-    const inVerification = await this.prisma.taskAssignment.findFirst({
+  private async assertPointsNotLockedByVerification(
+    taskId: string,
+    newPoints: number,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    if (typeof client.taskAssignment.findFirst !== 'function') return;
+    const inVerification = await client.taskAssignment.findFirst({
       where: { task_id: taskId, status: AssignmentStatus.waiting_verification },
       select: { id: true },
     });
     if (!inVerification) return;
 
-    const current = await this.prisma.task.findUnique({
+    const current = await client.task.findUnique({
       where: { id: taskId },
       select: { points: true },
     });
@@ -490,10 +669,50 @@ export class TasksService {
     }
   }
 
+  // Al cambiar la duración, cada turno que aún no se ha hecho (de hoy en adelante) tiene que
+  // seguir cabiendo: sin pasar de medianoche y sin solaparse con otra tarea de la misma persona.
+  // Son las reglas de asignar, salvo el calendario: alargar una tarea no depende de sincronizar
+  // Google, y lo que ya estaba asignado se respeta
+  private async assertNewDurationFits(
+    taskId: string,
+    durationMinutes: number,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    if (typeof client.taskAssignment.findMany !== 'function') return;
+    const turnos = await client.taskAssignment.findMany({
+      where: {
+        task_id: taskId,
+        status: { notIn: [AssignmentStatus.completed, AssignmentStatus.rejected] },
+        due_date: { gte: new Date(`${todayKey()}T00:00:00.000Z`) },
+      },
+      select: { id: true, user_id: true, due_date: true, due_time: true, start_minute: true },
+    });
+
+    for (const turno of turnos) {
+      const inicio = this.assignmentStartMinute(turno.due_time, turno.start_minute);
+      if (inicio + durationMinutes > 24 * 60) {
+        throw new BadRequestException(
+          `Con esa duración, el turno del ${turno.due_date.toISOString().slice(0, 10)} terminaría después de medianoche`,
+        );
+      }
+      await this.assertTurnosLibres(
+        client,
+        turno.user_id,
+        turno.due_date,
+        inicio,
+        durationMinutes,
+        [turno.id],
+      );
+    }
+  }
+
   // Ids de las asignaciones de una tarea (vacío si el mock de prisma no soporta findMany).
-  private async assignmentIdsOfTask(taskId: string): Promise<string[]> {
-    if (typeof this.prisma.taskAssignment.findMany !== 'function') return [];
-    const assignments = await this.prisma.taskAssignment.findMany({
+  private async assignmentIdsOfTask(
+    taskId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[]> {
+    if (typeof client.taskAssignment.findMany !== 'function') return [];
+    const assignments = await client.taskAssignment.findMany({
       where: { task_id: taskId },
       select: { id: true },
     });
@@ -501,10 +720,13 @@ export class TasksService {
   }
 
   // PA-1010.01: una tarea/asignación implicada en un intercambio pendiente queda bloqueada.
-  private async assertNoPendingSwapForAssignments(assignmentIds: string[]) {
+  private async assertNoPendingSwapForAssignments(
+    assignmentIds: string[],
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
     if (assignmentIds.length === 0) return;
-    if (typeof this.prisma.taskSwapRequest?.findFirst !== 'function') return;
-    const pending = await this.prisma.taskSwapRequest.findFirst({
+    if (typeof client.taskSwapRequest?.findFirst !== 'function') return;
+    const pending = await client.taskSwapRequest.findFirst({
       where: {
         status: 'pending',
         OR: [
@@ -534,7 +756,7 @@ export class TasksService {
       targetApartmentId = userApt.apartment_id;
     }
 
-    await this.asegurarMiembro(targetApartmentId, userId);
+    await asegurarMiembro(this.prisma, targetApartmentId, userId);
 
     const tasks = await this.prisma.task.findMany({
       where: { apartment_id: targetApartmentId },
@@ -572,7 +794,7 @@ export class TasksService {
       throw new BadRequestException('El id del hogar es obligatorio');
     }
 
-    await this.asegurarMiembro(apartment_id, userId);
+    await asegurarMiembro(this.prisma, apartment_id, userId);
 
     const items: TaskPreferenceItemDto[] = [];
     if (dto.preferences && dto.preferences.length > 0) {
@@ -626,7 +848,7 @@ export class TasksService {
 
   async removeUserPreference(taskId: string, userId: string) {
     const task = await this.buscarTarea(taskId);
-    await this.asegurarMiembro(task.apartment_id, userId);
+    await asegurarMiembro(this.prisma, task.apartment_id, userId);
 
     try {
       return await this.prisma.taskPreference.delete({
@@ -662,18 +884,6 @@ export class TasksService {
     throw new NotFoundException('Tarea no encontrada');
   }
 
-  private async asegurarMiembro(apartmentId: string, userId: string) {
-    const miembro = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-
-    if (!miembro) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
-  }
 
   // Un campo que no se envía no se toca. @IsOptional deja pasar null, pero el nombre,
   // la frecuencia y la categoría son obligatorios: null no puede vaciarlos
@@ -687,6 +897,13 @@ export class TasksService {
     }
     if (category === null) {
       throw new BadRequestException('La categoría es obligatoria');
+    }
+    // Con null llegaban hasta Prisma y daban un 500: la duración y los puntos no se pueden borrar
+    if (duration_minutes === null) {
+      throw new BadRequestException('La duración es obligatoria');
+    }
+    if (points === null) {
+      throw new BadRequestException('Los puntos son obligatorios');
     }
 
     const data: Prisma.TaskUpdateInput = {};

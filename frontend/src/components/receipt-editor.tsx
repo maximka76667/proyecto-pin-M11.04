@@ -8,6 +8,7 @@ import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis } from '@/constants/theme';
+import { formatEuros } from '@/lib/expenses';
 
 const FONT = 'Aspekta';
 
@@ -52,8 +53,6 @@ export function toReceiptItems(input: ReceiptItemInput[]): ReceiptItem[] {
 // Products without a price count as 0 until the user fills it in
 const lineTotal = (item: ReceiptItem) =>
   item.unit_price === null ? 0 : item.quantity * Number(item.unit_price);
-
-const formatEuros = (amount: number) => `${amount.toFixed(2).replace('.', ',')}€`;
 
 // total = only the shared products, which are the ones that get split.
 // missingPrices = shared products without a price: the expense can't be created until they have one
@@ -219,6 +218,7 @@ export function ReceiptEditor({
           <Pressable
             onPress={() => removeItem(item.id)}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel={`Eliminar ${item.name}`}>
             <MaterialCommunityIcons name="trash-can-outline" size={20} color={C.error} />
           </Pressable>
@@ -242,7 +242,12 @@ export function ReceiptEditor({
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalBackdrop}>
-          <Pressable style={styles.modalDismissArea} onPress={closeModal} />
+          <Pressable
+            style={styles.modalDismissArea}
+            onPress={closeModal}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+          />
           <View style={[styles.modal, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
             <ScrollView
               bounces={false}
@@ -256,6 +261,7 @@ export function ReceiptEditor({
               <TextInput
                 value={name}
                 onChangeText={setName}
+                accessibilityLabel="Nombre del producto"
                 placeholder="Ej. Leche"
                 placeholderTextColor={C.border}
                 style={styles.input}
@@ -267,6 +273,9 @@ export function ReceiptEditor({
                     value={quantity}
                     onChangeText={setQuantity}
                     keyboardType="number-pad"
+                    accessibilityLabel="Cantidad"
+                    placeholder="1"
+                    placeholderTextColor={C.border}
                     style={styles.input}
                   />
                 </View>
@@ -276,6 +285,7 @@ export function ReceiptEditor({
                     value={price}
                     onChangeText={setPrice}
                     keyboardType="decimal-pad"
+                    accessibilityLabel="Precio por unidad en euros"
                     placeholder="0,00"
                     placeholderTextColor={C.border}
                     style={styles.input}
@@ -285,11 +295,13 @@ export function ReceiptEditor({
               {/* Inside the modal: an error on the page behind it would be hidden */}
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Pressable
+                accessibilityRole="button"
                 onPress={saveItem}
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
                 <Text style={styles.primaryButtonText}>Guardar producto</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 onPress={closeModal}
                 style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
                 <Text style={styles.secondaryButtonText}>Cancelar</Text>

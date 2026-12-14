@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ApartmentsModule } from './apartments/apartments.module';
@@ -8,6 +9,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ScannerModule } from './scanner/scanner.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { UsersModule } from './users/users.module';
+import { AccountModule } from './users/account/account.module';
 import { TasksModule } from './tasks/tasks.module';
 import { PointsModule } from './points/points.module';
 import { AvailabilityModule } from './availability/availability.module';
@@ -29,8 +31,11 @@ import { MiddlewareConsumer, RequestMethod } from '@nestjs/common';
     // NotificationsListener crea los avisos; NotificationsService los anuncia y
     // PushListener los manda al móvil
     EventEmitterModule.forRoot(),
+    // El proceso de recordatorios y turnos atrasados (notifications/recordatorios.cron.ts)
+    ScheduleModule.forRoot(),
     PrismaModule,
     UsersModule,
+    AccountModule,
     TransactionsModule,
     ApartmentsModule,
     TasksModule,

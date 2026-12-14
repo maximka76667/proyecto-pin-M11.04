@@ -2,19 +2,20 @@ import {
   ArrayMinSize,
   ArrayMaxSize,
   IsArray,
-  IsDateString,
   IsInt,
   IsIn,
   IsOptional,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { TransactionCategory } from '@prisma/client';
 import { CATEGORIAS_DE_GASTO } from '../categorias';
-import { IsNotFutureDate } from './not-future-date.validator';
+import { IsRealDate } from '../../common/validators/real-date.validator';
+import { FECHA_NO_VALIDA, IsNotFutureDate } from './not-future-date.validator';
 
 // Límites elegidos para que ninguna combinación pueda desbordar: el peor total posible es
 // 99.999,99 € x 999 x 100 productos = 9.989.999.001 €, que cabe en la columna
@@ -37,7 +38,13 @@ export class ReceiptItemDto {
   @Max(MAX_CANTIDAD)
   quantity: number;
 
+  // Acaba como concepto de cada gasto: mismo tope que el concepto de un gasto manual. El
+  // escáner ya corta los nombres a 100, esto frena a quien llame a la API directamente
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @Matches(/.*\S.*/)
+  @MaxLength(100)
   name: string;
 
   // Quién comparte este producto (puede incluir al que paga). Si viene vacío, el producto
@@ -83,7 +90,8 @@ export class CreateReceiptTransactionDto {
   category: TransactionCategory;
 
   @IsOptional()
-  @IsDateString()
+  // Un día que existe: @IsDateString daba por buena 2026-11-31 y se guardaba como 1 de diciembre (H40)
+  @IsRealDate({ message: FECHA_NO_VALIDA })
   @IsNotFutureDate()
   date?: string;
 }

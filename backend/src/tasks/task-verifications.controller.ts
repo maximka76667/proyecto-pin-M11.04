@@ -7,7 +7,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 function assertUuid(value: string | undefined) {
   if (!value || !UUID_PATTERN.test(value)) {
-    throw new BadRequestException('Validation failed (uuid is expected)');
+    throw new BadRequestException('El identificador no es válido');
   }
 }
 

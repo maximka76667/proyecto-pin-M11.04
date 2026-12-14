@@ -10,8 +10,8 @@ export class NotificationsQueryDto {
   @Matches(UUID_REGEX, { message: 'apartment_id must be a UUID' })
   apartment_id: string;
 
-  // "false" cuando el usuario tiene apagados los «Recordatorios de tareas» de su perfil:
-  // los avisos de vencimiento ni se crean ni se devuelven
+  // "false" para no devolver los recordatorios de vencimiento. Desde H47 la app ya no lo manda:
+  // con «Recordatorios de tareas» apagado (User.chore_reminders) el proceso no los crea
   @IsOptional()
   @IsIn(['true', 'false'], { message: 'reminders must be true or false' })
   reminders?: string;

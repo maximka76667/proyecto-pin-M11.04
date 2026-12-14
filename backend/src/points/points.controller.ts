@@ -17,7 +17,7 @@ export class PointsController {
     @Body() _body: CompleteAssignmentDto,
   ) {
     if (!UUID_PATTERN.test(assignmentId)) {
-      throw new BadRequestException('Validation failed (uuid is expected)');
+      throw new BadRequestException('El identificador no es válido');
     }
     return this.pointsService.completeAssignment(assignmentId, userId);
   }

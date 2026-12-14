@@ -316,9 +316,11 @@ describe('el recorrido completo', () => {
       [CORREO.alex, NUEVO, ENLACE_DESHACER],
       [NUEVO, 'otro@ejemplo.com', ENLACE_DESHACER],
     ]);
-    // Los correos que ha dejado quedan reservados mientras se puedan recuperar con «No he sido yo»
+    // Los correos que ha dejado quedan reservados mientras se puedan recuperar con «No he sido yo»:
+    // a Bea se le responde lo de siempre (H51), pero no se le guarda ningún enlace
     const tokenBea = await sesionDe(contexto, BEA);
-    await pedirCambio(contexto, tokenBea, { new_email: CORREO.alex, current_password: CONTRASENA }).expect(409);
-    await pedirCambio(contexto, tokenBea, { new_email: NUEVO, current_password: CONTRASENA }).expect(409);
+    await pedirCambio(contexto, tokenBea, { new_email: CORREO.alex, current_password: CONTRASENA }).expect(200);
+    await pedirCambio(contexto, tokenBea, { new_email: NUEVO, current_password: CONTRASENA }).expect(200);
+    expect(db.filasDe('EmailChangeToken').filter((t) => t.user_id === BEA)).toHaveLength(0);
   });
 });

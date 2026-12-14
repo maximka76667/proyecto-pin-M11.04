@@ -1,14 +1,15 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 // Permisiva: los ids de seed no son UUID estrictos
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-// Un campo de formulario vacío cuenta como «no enviado»
+// Un campo de formulario vacío (o null, en JSON) cuenta como «no enviado». Con null llegaba al
+// servicio y daba un 500 al recortarlo
 const vacioANada = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() || undefined : value;
+  value === null ? undefined : typeof value === 'string' ? value.trim() || undefined : value;
 
 // Los campos llegan en un formulario multipart (junto al archivo), por eso todo son textos
 export class CreateDocumentDto {
@@ -29,7 +30,8 @@ export class CreateDocumentDto {
 }
 
 export class UpdateDocumentDto {
-  @IsOptional()
+  // null no es «sin cambios»: un documento no se queda sin nombre (antes, 500 en Prisma)
+  @ValidateIf((_dto: unknown, value: unknown) => value !== undefined)
   @Transform(recortar)
   @IsString()
   @MinLength(1, { message: 'El nombre no puede estar vacío' })

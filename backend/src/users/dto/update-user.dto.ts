@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, MaxLength } from 'class-validator';
 import { IsRequiredText } from '../../common/validators/required-text.validator';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export const NOMBRE_VACIO = 'El nombre no puede estar vacío';
 export const NOMBRE_LARGO = 'El nombre no puede superar los 50 caracteres';
@@ -23,8 +24,14 @@ export class UpdateUserDto {
   @Transform(recortarNombre)
   @IsRequiredText({ message: NOMBRE_VACIO })
   @MaxLength(50, { message: NOMBRE_LARGO })
+  @IsSingleLineText()
   full_name?: string;
 
+  // Interruptor «Recordatorios de tareas» del perfil (H47): se guarda aquí y no en el móvil,
+  // porque es el servidor quien manda los recordatorios
+  @IsOptional()
+  @IsBoolean({ message: 'chore_reminders tiene que ser true o false' })
+  chore_reminders?: boolean;
   @IsOptional()
   @IsIn(SUPPORTED_LANGUAGES, { message: 'Idioma no soportado' })
   preferred_language?: PreferredLanguage;

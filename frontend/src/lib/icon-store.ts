@@ -9,6 +9,15 @@ function webStorage() {
   return Platform.OS === 'web' && typeof window !== 'undefined' ? window.localStorage : null;
 }
 
+// Cómo vaciar cada almacén creado, para clearIconStores
+const clearers = new Set<() => void>();
+
+// Al cerrar sesión o cambiar de cuenta: los iconos van por id de gasto o de tarea de la cuenta que
+// sale, y antes se quedaban en el navegador para quien entrara después en él
+export function clearIconStores() {
+  clearers.forEach((clear) => clear());
+}
+
 // Almacén compartido para iconos personalizados por elemento (localStorage en web, SecureStore en móvil)
 export function createIconStore(
   storageKey: string,
@@ -63,6 +72,22 @@ export function createIconStore(
       // Nada que hidratar
     }
   }
+
+  clearers.add(() => {
+    cache = {};
+    // Lo que quedara en SecureStore ya no se hidrata: se borra
+    nativeHydrated = true;
+    try {
+      if (Platform.OS === 'web') {
+        webStorage()?.removeItem(storageKey);
+      } else {
+        void SecureStore.deleteItemAsync(storageKey).catch(() => undefined);
+      }
+    } catch {
+      // Almacenamiento bloqueado: la memoria ya está vacía
+    }
+    emit();
+  });
 
   const subscribe = (listener: () => void) => {
     listeners.add(listener);

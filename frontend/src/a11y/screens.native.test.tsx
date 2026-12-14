@@ -57,7 +57,7 @@ import {
   MI_BALANCE,
   MIEMBROS,
   MIS_HUECOS,
-  MOVIMIENTOS,
+  GASTOS_RESPUESTAS,
   NOTAS,
   TAREAS,
   REPARTO,
@@ -155,6 +155,14 @@ async function pulsar(texto: string) {
   await fireEvent.press(elemento);
 }
 
+// «ver más» de las notas: Inicio tiene dos (avisos y notas) sin número, y el de las notas va el
+// segundo
+async function pulsarVerMasDeNotas() {
+  const elementos = await screen.findAllByText('ver más >');
+  const elemento = elementos[elementos.length - 1];
+  await fireEvent.press(elemento);
+}
+
 // Pulsa lo que tenga esa etiqueta (botones que solo llevan un icono)
 async function pulsarEtiqueta(etiqueta: string) {
   const [elemento] = await screen.findAllByLabelText(etiqueta);
@@ -239,7 +247,7 @@ const PANTALLAS: Pantalla[] = [
     Componente: RankingScreen,
     ruta: '/ranking',
     respuestas: { '/points/ranking': RANKING },
-    esperar: '45 puntos en total',
+    esperar: '45 puntos este mes',
   },
   {
     nombre: 'Tareas de la casa',
@@ -298,7 +306,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
   },
   {
@@ -307,7 +315,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { newExpense: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       '/apartments/': COMPAÑEROS,
     },
@@ -319,7 +327,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/transactions',
     params: { settleUp: '1' },
     respuestas: {
-      '/expenses': MOVIMIENTOS,
+      ...GASTOS_RESPUESTAS,
       '/transactions/': MI_BALANCE,
       [`/transactions/${APARTMENT_ID}/settle-up`]: DEUDAS,
     },
@@ -329,7 +337,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
   },
   {
@@ -371,7 +379,7 @@ const PANTALLAS: Pantalla[] = [
     esperar: 'Mañana viene el fontanero a las 10',
     pasos: async () => {
       // Desde «ver más», en la cuadrícula de todas las notas: la papelera de una nota mía
-      await pulsar('ver más >');
+      await pulsarVerMasDeNotas();
       await screen.findByText('Todas las notas');
       await pulsarEtiqueta('Eliminar nota');
       await screen.findByText('¿Borrar esta nota?');
@@ -384,8 +392,8 @@ const PANTALLAS: Pantalla[] = [
     respuestas: { ...INICIO, '/notes': NOTAS_DE_SOBRA },
     esperar: 'Mañana viene el fontanero a las 10',
     pasos: async () => {
-      // Con más de tres notas, «ver más» lleva la cuenta y abre la cuadrícula con todas
-      await pulsar(`ver más (${NOTAS_DE_SOBRA.length}) >`);
+      // Con más de tres notas, «ver más» abre la cuadrícula con todas
+      await pulsarVerMasDeNotas();
       await screen.findByText('Todas las notas');
     },
   },
@@ -396,7 +404,7 @@ const PANTALLAS: Pantalla[] = [
     respuestas: TAREAS_RESPUESTAS,
     esperar: 'Fregar los platos',
     pasos: async () => {
-      await pulsar('Completadas · 1');
+      await pulsarEtiqueta('Completadas, 1');
       await screen.findByText('Barrer la cocina');
     },
   },
@@ -429,7 +437,7 @@ const PANTALLAS: Pantalla[] = [
       ...TAREAS_RESPUESTAS,
       '/tasks/swap-requests': SOLICITUDES_INTERCAMBIO,
     },
-    esperar: 'Solicitudes recibidas · 1',
+    esperar: 'Solicitudes recibidas',
     pasos: async () => {
       await pulsar('Limpiar el baño ⇄ Fregar los platos');
       await screen.findByText('Aceptar cambio');
@@ -452,7 +460,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · detalle de un gasto',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -463,7 +471,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Dinero · confirmar borrado',
     Componente: Transactions,
     ruta: '/transactions',
-    respuestas: { '/expenses': MOVIMIENTOS, '/transactions/': MI_BALANCE },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     esperar: 'Beto te debe 15,00 €',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -498,7 +506,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · detalle de un gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -509,7 +517,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · editar gasto',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS, '/apartments/': COMPAÑEROS },
+    respuestas: { ...GASTOS_RESPUESTAS, '/apartments/': COMPAÑEROS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');
@@ -521,7 +529,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Movimientos · confirmar borrado',
     Componente: Movements,
     ruta: '/transactions/movements',
-    respuestas: { '/expenses': MOVIMIENTOS },
+    respuestas: { ...GASTOS_RESPUESTAS },
     esperar: 'Cena del viernes',
     pasos: async () => {
       await pulsar('Cena del viernes');

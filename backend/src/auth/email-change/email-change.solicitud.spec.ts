@@ -191,19 +191,34 @@ describe('peticiones rechazadas: no se guarda nada ni se manda ningún correo', 
     },
   );
 
+  // H51: si el correo ya es de otra cuenta, la respuesta es la misma que si se hubiera mandado
+  // el enlace, para no revelar qué correos tienen cuenta. No se guarda ningún enlace y a esa
+  // dirección le llega un aviso (sin enlaces). Una cuenta registrada SIN verificar no cuenta como
+  // ocupada (igual que en el registro): si no, quien registrase un correo ajeno impediría a su
+  // dueño ponérselo
   it.each([
-    ['de una cuenta verificada', CORREO.bea],
-    ['de una cuenta registrada sin verificar', CORREO.hugo],
-    ['de una cuenta de Google', CORREO.gael],
-    ['de otra cuenta, escrito en mayúsculas', 'BEA@EJEMPLO.COM'],
-  ])('un correo %s: 409 «en uso»', async (_caso, ocupado) => {
+    ['de una cuenta verificada', CORREO.bea, CORREO.bea],
+    ['de una cuenta de Google', CORREO.gael, CORREO.gael],
+    ['de otra cuenta, escrito en mayúsculas', 'BEA@EJEMPLO.COM', CORREO.bea],
+  ])('un correo %s: la misma respuesta, sin enlace, y un aviso a esa dirección', async (_caso, ocupado, aviso) => {
     const respuesta = await pedirCambio(contexto, tokenAlex, {
       new_email: ocupado,
       current_password: CONTRASENA,
-    }).expect(409);
+    }).expect(200);
 
-    expect(mensajes(respuesta.body)).toEqual([MENSAJES.enUso]);
-    nadaHaCambiado();
+    expect(respuesta.body).toEqual({ message: MENSAJES.enviado });
+    expect(tokensDeCambio()).toHaveLength(0);
+    expect(correos).toEqual([{ metodo: 'sendEmailChangeTakenNotice', args: [aviso] }]);
+    expect(correoDe(ALEX)).toBe(CORREO.alex);
+  });
+
+  it('un correo de una cuenta registrada sin verificar sí se puede pedir: 200', async () => {
+    await pedirCambio(contexto, tokenAlex, {
+      new_email: CORREO.hugo,
+      current_password: CONTRASENA,
+    }).expect(200);
+
+    expect(tokensDeCambio()).toEqual([expect.objectContaining({ user_id: ALEX, new_email: CORREO.hugo })]);
   });
 
   it('con contraseña incorrecta no se dice si el correo está ocupado', async () => {
@@ -231,8 +246,8 @@ describe('peticiones rechazadas: no se guarda nada ni se manda ningún correo', 
     ['sin contraseña', { new_email: NUEVO }, MENSAJES.obligatorio],
     ['con la contraseña vacía', { new_email: NUEVO, current_password: '' }, MENSAJES.obligatorio],
     ['con una contraseña de 257 bytes', { new_email: NUEVO, current_password: 'a'.repeat(257) }, MENSAJES.contrasenaLarga],
-    ['con el campo «email» de la ruta antigua', { email: NUEVO, new_email: NUEVO, current_password: CONTRASENA }, 'property email should not exist'],
-    ['con un user_id en el cuerpo', { user_id: BEA, new_email: NUEVO, current_password: CONTRASENA }, 'property user_id should not exist'],
+    ['con el campo «email» de la ruta antigua', { email: NUEVO, new_email: NUEVO, current_password: CONTRASENA }, 'No se admite el campo «email»'],
+    ['con un user_id en el cuerpo', { user_id: BEA, new_email: NUEVO, current_password: CONTRASENA }, 'No se admite el campo «user_id»'],
   ])('%s: 400 con el mensaje del campo', async (_caso, cuerpo, mensaje) => {
     const respuesta = await pedirCambio(contexto, tokenAlex, cuerpo).expect(400);
 
@@ -312,7 +327,7 @@ describe('la ruta antigua de Editar perfil ya no cambia el correo', () => {
       .send({ email: NUEVO })
       .expect(400);
 
-    expect(mensajes(respuesta.body)).toContain('property email should not exist');
+    expect(mensajes(respuesta.body)).toContain('No se admite el campo «email»');
     expect(correoDe(ALEX)).toBe(CORREO.alex);
     expect(correosDe('sendEmailChangeLink')).toHaveLength(0);
   });

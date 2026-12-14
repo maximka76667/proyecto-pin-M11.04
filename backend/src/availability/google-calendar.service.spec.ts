@@ -124,4 +124,38 @@ describe('GoogleCalendarService', () => {
     expect(prisma.googleCalendarConnection.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
     expect(prisma.googleBusyBlock.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
   });
+
+  // Auditoría (Fase 6, B7): antes, un fallo de red al revocar daba 500 y la cuenta se quedaba
+  // conectada sin manera de quitarla desde la app
+  describe('disconnecting when Google does not cooperate', () => {
+    beforeEach(() => {
+      prisma.googleCalendarConnection.findUnique.mockResolvedValue({ refresh_token: encryptToken('refresh-token') });
+    });
+
+    it('revokes the token in Google and removes the connection', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
+
+      await service.disconnect('user-1');
+
+      expect(String(fetchSpy.mock.calls[0][0])).toBe('https://oauth2.googleapis.com/revoke?token=refresh-token');
+      expect(prisma.googleCalendarConnection.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
+    });
+
+    it('removes the connection anyway if Google rejects the revocation', async () => {
+      jest.spyOn(global, 'fetch').mockResolvedValue(new Response('', { status: 400 }));
+
+      await expect(service.disconnect('user-1')).resolves.not.toThrow();
+
+      expect(prisma.googleCalendarConnection.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
+      expect(prisma.googleBusyBlock.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
+    });
+
+    it('removes the connection anyway if Google cannot be reached', async () => {
+      jest.spyOn(global, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(service.disconnect('user-1')).resolves.not.toThrow();
+
+      expect(prisma.googleCalendarConnection.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
+    });
+  });
 });

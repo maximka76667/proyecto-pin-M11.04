@@ -2,6 +2,8 @@ import { Logger } from '@nestjs/common';
 import {
   ANA,
   ASIG_A,
+  ASIG_X,
+  ASIG_C,
   BETO,
   CARLA,
   DANI,
@@ -31,8 +33,18 @@ import {
 // crucen datos de otras áreas de la app (finanzas frente a tareas)
 
 describe('UT1019 · PA 2248-1 · carga y visualización de notificaciones de tareas', () => {
-  const { servidor, como, avisosDe, sinLeerDe, marcarLeido, asignar, solicitudDeAnaABeto, aceptar, rechazar } =
-    prepararNotificaciones();
+  const {
+    servidor,
+    como,
+    avisosDe,
+    sinLeerDe,
+    marcarLeido,
+    asignar,
+    solicitudDeAnaABeto,
+    aceptar,
+    rechazar,
+    pasaElProceso,
+  } = prepararNotificaciones();
 
   it('devuelve los avisos del usuario, del más reciente al más antiguo, y dice cuáles están leídos', async () => {
     const antiguo = avisoGuardado({
@@ -156,16 +168,17 @@ describe('UT1019 · PA 2248-1 · carga y visualización de notificaciones de tar
     });
   });
 
-  // Vencimiento próximo: no hay ningún proceso programado, el aviso se crea al consultar
+  // Vencimiento próximo (H47): los crea un proceso programado cada 15 min (RecordatoriosCron),
+  // 3 horas antes del turno. Consultar la lista o el contador ya no crea nada
   describe('vencimiento próximo', () => {
     beforeEach(() => {
       jest.setSystemTime(JUEVES_9H);
     });
 
-    it('una tarea que vence hoy más tarde genera el aviso «vence hoy a las 10:00»', async () => {
-      const avisos = await avisosDe(ANA);
+    it('un turno que empieza en menos de 3 horas genera el aviso «vence hoy a las 10:00»', async () => {
+      await pasaElProceso();
 
-      expect(avisos).toEqual([
+      expect(await avisosDe(ANA)).toEqual([
         expect.objectContaining({
           type: 'task_due_soon',
           body: '«Fregar los platos» vence hoy a las 10:00.',
@@ -175,70 +188,86 @@ describe('UT1019 · PA 2248-1 · carga y visualización de notificaciones de tar
       ]);
     });
 
-    it('avisa solo de lo que vence en las próximas 24 horas', async () => {
+    it('consultar la lista o el contador no crea recordatorios: solo el proceso', async () => {
+      expect(await avisosDe(ANA)).toEqual([]);
+      expect(await sinLeerDe(ANA)).toBe(0);
+      expect(avisosGuardados()).toEqual([]);
+    });
+
+    it('avisa solo de lo que empieza en las próximas 3 horas', async () => {
       otraTareaDe(ANA, 'Poner la lavadora', JUEVES, '08:30'); // ya ha pasado
-      otraTareaDe(ANA, 'Tender la ropa', VIERNES, '08:00'); // mañana, antes de esta hora
-      otraTareaDe(ANA, 'Limpiar la nevera', VIERNES, '09:30'); // mañana, a más de 24 horas
-      otraTareaDe(ANA, 'Bajar el vidrio', '2026-11-14', '08:00'); // pasado mañana
+      otraTareaDe(ANA, 'Tender la ropa', JUEVES, '11:30'); // dentro de 2 h 30
+      otraTareaDe(ANA, 'Limpiar la nevera', JUEVES, '12:30'); // dentro de 3 h 30
+      otraTareaDe(ANA, 'Bajar el vidrio', VIERNES, '08:00'); // mañana
       otraTareaDe(ANA, 'Hacer la compra', JUEVES, '11:00', 'completed'); // ya está hecha
 
+      await pasaElProceso();
       const cuerpos = (await avisosDe(ANA)).map((aviso) => aviso.body).sort();
 
       expect(cuerpos).toEqual([
         '«Fregar los platos» vence hoy a las 10:00.',
-        '«Tender la ropa» vence mañana a las 08:00.',
+        '«Tender la ropa» vence hoy a las 11:30.',
       ]);
     });
 
-    it('no avisa a Ana de las tareas de sus compañeros ni de las de otro piso', async () => {
-      await avisosDe(ANA);
+    it('cada aviso es para quien tiene el turno, y Ana solo ve los suyos', async () => {
+      await pasaElProceso();
 
-      expect(avisosGuardados()).toEqual([
-        expect.objectContaining({ user_id: ANA, assignment_id: ASIG_A }),
-      ]);
+      // Beto empieza a las 18:00 (falta mucho); Carla a las 12:00 y Dani, en otro piso, a las 10:00
+      expect(avisosGuardados().map((aviso) => [aviso.user_id, aviso.assignment_id]).sort()).toEqual(
+        [
+          [ANA, ASIG_A],
+          [CARLA, ASIG_C],
+          [DANI, ASIG_X],
+        ].sort(),
+      );
+      expect((await avisosDe(ANA)).map((aviso) => aviso.reference_id)).toEqual([TAREA_A]);
     });
 
-    it('cada tarea avisa una sola vez, aunque se consulte varias veces o a la vez', async () => {
-      await avisosDe(ANA);
-      await sinLeerDe(ANA);
-      await Promise.all([avisosDe(ANA), sinLeerDe(ANA), avisosDe(ANA)]);
+    it('cada turno avisa una sola vez, aunque el proceso pase varias veces o a la vez', async () => {
+      await pasaElProceso();
+      await pasaElProceso();
+      await Promise.all([pasaElProceso(), pasaElProceso()]);
 
-      expect(avisosGuardados()).toHaveLength(1);
+      expect(avisosGuardados().filter((aviso) => aviso.user_id === ANA)).toHaveLength(1);
       expect(await sinLeerDe(ANA)).toBe(1);
     });
 
-    it('una tarea nueva que vence pronto se añade a los avisos sin repetir los que ya había', async () => {
-      await avisosDe(ANA);
-      otraTareaDe(ANA, 'Tender la ropa', JUEVES, '20:00');
+    it('un turno nuevo que empieza pronto se añade a los avisos sin repetir los que ya había', async () => {
+      await pasaElProceso();
+      otraTareaDe(ANA, 'Tender la ropa', JUEVES, '11:00');
+      await pasaElProceso();
 
       const cuerpos = (await avisosDe(ANA)).map((aviso) => aviso.body).sort();
 
       expect(cuerpos).toEqual([
         '«Fregar los platos» vence hoy a las 10:00.',
-        '«Tender la ropa» vence hoy a las 20:00.',
+        '«Tender la ropa» vence hoy a las 11:00.',
       ]);
-    });
-
-    it('el contador también cuenta el recordatorio, sin haber abierto antes la lista', async () => {
-      expect(await sinLeerDe(ANA)).toBe(1);
     });
 
     it('un recordatorio ya leído no vuelve a salir como nuevo', async () => {
+      await pasaElProceso();
       const [aviso] = await avisosDe(ANA);
       exito(await marcarLeido(ANA, aviso.id));
+      await pasaElProceso();
 
       expect(await avisosDe(ANA)).toEqual([expect.objectContaining({ id: aviso.id, is_read: true })]);
       expect(await sinLeerDe(ANA)).toBe(0);
     });
 
-    it('con los recordatorios apagados en el perfil (reminders=false) no se crean ni se cuentan', async () => {
-      expect(await avisosDe(ANA, PISO, '&reminders=false')).toEqual([]);
-      expect(await sinLeerDe(ANA, PISO, '&reminders=false')).toBe(0);
-      expect(avisosGuardados()).toEqual([]);
+    it('con los recordatorios apagados en el perfil (chore_reminders) no se le crean', async () => {
+      const ana = db.filasDe('User').find((usuario) => usuario.id === ANA)!;
+      ana.chore_reminders = false;
+
+      await pasaElProceso();
+
+      expect(await avisosDe(ANA)).toEqual([]);
+      expect(avisosGuardados().filter((aviso) => aviso.user_id === ANA)).toEqual([]);
     });
 
-    it('con los recordatorios apagados, los que ya existían se ocultan y el resto de avisos sigue saliendo', async () => {
-      await avisosDe(ANA);
+    it('con reminders=false, los que ya existían se ocultan y el resto de avisos sigue saliendo', async () => {
+      await pasaElProceso();
       const asignada = avisoGuardado({ user_id: ANA });
 
       expect(await avisosDe(ANA, PISO, '&reminders=false')).toEqual([
@@ -248,22 +277,23 @@ describe('UT1019 · PA 2248-1 · carga y visualización de notificaciones de tar
       expect(await sinLeerDe(ANA)).toBe(2);
     });
 
-    it('tras un intercambio aceptado, el recordatorio se va con la tarea a su nuevo dueño', async () => {
-      await avisosDe(ANA);
-      await avisosDe(BETO);
+    it('tras un intercambio aceptado, el recordatorio se va con el turno a su nuevo dueño', async () => {
+      await pasaElProceso();
       const id = await solicitudDeAnaABeto();
       exito(await aceptar(BETO, id));
+      await pasaElProceso();
 
       const deAna = (await avisosDe(ANA)).filter((aviso) => aviso.type === 'task_due_soon');
       const deBeto = (await avisosDe(BETO)).filter((aviso) => aviso.type === 'task_due_soon');
 
-      expect(deAna.map((aviso) => aviso.body)).toEqual(['«Sacar la basura» vence hoy a las 18:00.']);
+      // «Sacar la basura» (18:00), que ahora es de Ana, aún queda lejos
+      expect(deAna).toEqual([]);
       expect(deBeto.map((aviso) => aviso.body)).toEqual(['«Fregar los platos» vence hoy a las 10:00.']);
     });
 
     it('si se quita la asignación, sus avisos desaparecen con ella', async () => {
-      await avisosDe(ANA);
-      expect(avisosGuardados()).toHaveLength(1);
+      await pasaElProceso();
+      expect(avisosGuardados().filter((aviso) => aviso.user_id === ANA)).toHaveLength(1);
 
       exito(await como(BETO).delete(`/tasks/assignments/${ASIG_A}`));
 
@@ -361,11 +391,11 @@ describe('UT1019 · PA 2248-1 · carga y visualización de notificaciones de tar
       expect((await avisosDe(ANA, PISO, '&category=tasks')).map((aviso) => aviso.id)).toEqual([suyo.id]);
     });
 
-    it('el recordatorio de vencimiento sale en la pestaña Tareas y no en la de gastos, que ni lo crea', async () => {
+    it('el recordatorio de vencimiento sale en la pestaña Tareas y no en la de gastos', async () => {
       jest.setSystemTime(JUEVES_9H);
+      await pasaElProceso();
 
       expect(await avisosDe(ANA, PISO, '&category=finances')).toEqual([]);
-      expect(avisosGuardados()).toEqual([]);
 
       expect(await avisosDe(ANA, PISO, '&category=tasks')).toEqual([
         expect.objectContaining({ type: 'task_due_soon', reference_id: TAREA_A }),

@@ -7,7 +7,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
+import { fechaEnCasa } from '../common/app-time-zone';
 import { PrismaService } from '../prisma/prisma.service';
+import { ENTREGA_ADELANTADA } from './late-points';
 import { TaskVerificationsController } from './task-verifications.controller';
 import { monthKey } from '../points/points.service';
 import { TaskVerificationsService } from './task-verifications.service';
@@ -33,11 +35,17 @@ describe('Verificación de tareas', () => {
     $transaction: jest.fn(),
   };
 
+  // El turno es de hoy (hora de la casa): a tiempo (H32). Uno de un día que aún no ha llegado ya
+  // no se puede entregar (ENTREGA_ADELANTADA)
+  const HOY = new Date(`${fechaEnCasa()}T00:00:00.000Z`);
+  const MANANA = new Date(HOY.getTime() + 24 * 3_600_000);
+
   const asignacion = (over: Record<string, unknown> = {}) => ({
     id: ASIGNACION,
     user_id: YO,
     status: 'pending',
     verifier_id: null,
+    due_date: HOY,
     task: { apartment_id: PISO, points: 10, title: 'Fregar' },
     ...over,
   });
@@ -93,6 +101,14 @@ describe('Verificación de tareas', () => {
       expect(prisma.taskPoints.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ user_id: YO, assignment_id: ASIGNACION, points: 10 }),
       });
+    });
+
+    it('un turno de un día que aún no ha llegado no se puede entregar: 409 y no cambia nada', async () => {
+      prisma.taskAssignment.findUnique.mockResolvedValue(asignacion({ due_date: MANANA }));
+
+      await expect(service.submit(ASIGNACION, YO)).rejects.toThrow(ENTREGA_ADELANTADA);
+      expect(prisma.taskAssignment.updateMany).not.toHaveBeenCalled();
+      expect(prisma.taskPoints.create).not.toHaveBeenCalled();
     });
 
     it('solo quien tiene la tarea puede marcarla como hecha', async () => {

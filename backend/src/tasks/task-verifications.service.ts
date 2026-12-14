@@ -8,7 +8,10 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { monthKey } from '../points/points.service';
+import { fechaEnCasa } from '../common/app-time-zone';
+import { ENTREGA_ADELANTADA, entregaAdelantada, puntosPorEntrega } from './late-points';
 import { PrismaService } from '../prisma/prisma.service';
+import { enSerializable } from '../prisma/serializable';
 import {
   VERIFICACION_CONFIRMADA,
   VERIFICACION_RECHAZADA,
@@ -35,6 +38,8 @@ const ASSIGNMENT_SELECT = {
   user_id: true,
   status: true,
   verifier_id: true,
+  due_date: true,
+  submitted_at: true,
   task: {
     select: { apartment_id: true, points: true, title: true, status: true },
   },
@@ -68,31 +73,39 @@ export class TaskVerificationsService {
     if (assignment.task.status === TaskStatus.cancelled) {
       throw new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha');
     }
-
-    // Igual que al completar con puntos: una tarea con un intercambio pendiente queda bloqueada
-    const pendingSwap = await this.prisma.taskSwapRequest.findFirst({
-      where: {
-        status: 'pending',
-        OR: [{ from_assignment_id: assignmentId }, { to_assignment_id: assignmentId }],
-      },
-      select: { id: true },
-    });
-    if (pendingSwap) {
-      throw new ConflictException(
-        'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente',
-      );
+    if (entregaAdelantada(assignment.due_date)) {
+      throw new ConflictException(ENTREGA_ADELANTADA);
     }
 
-    const candidates = (await this.memberIds(assignment.task.apartment_id)).filter(
-      (id) => id !== userId,
-    );
+    // Lo que sigue va en una transacción (auditoría del 11-12): pedir cambiar el turno a la vez
+    // que se entregaba lo dejaba entregado y con un intercambio pendiente, y quien salía de la
+    // casa a la vez podía quedar de verificador. Ver enSerializable
+    const entregadaEn = new Date();
+    const entrega = await enSerializable(this.prisma, async (tx) => {
+      // Igual que al completar con puntos: una tarea con un intercambio pendiente queda bloqueada
+      const pendingSwap = await tx.taskSwapRequest.findFirst({
+        where: {
+          status: 'pending',
+          OR: [{ from_assignment_id: assignmentId }, { to_assignment_id: assignmentId }],
+        },
+        select: { id: true },
+      });
+      if (pendingSwap) {
+        throw new ConflictException(
+          'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente',
+        );
+      }
 
-    if (candidates.length === 0) {
-      return this.prisma.$transaction(async (tx) => {
+      const candidates = (await this.memberIds(assignment.task.apartment_id, tx)).filter(
+        (id) => id !== userId,
+      );
+
+      if (candidates.length === 0) {
         const { count } = await tx.taskAssignment.updateMany({
           where: { id: assignmentId, status: { in: SUBMITTABLE } },
           data: {
             status: AssignmentStatus.completed,
+            submitted_at: entregadaEn,
             verifier_id: null,
             verification_deadline: null,
             rejection_reason: null,
@@ -101,24 +114,31 @@ export class TaskVerificationsService {
         if (count !== 1) {
           throw new ConflictException('Esta tarea ya ha cambiado de estado');
         }
-        await this.awardPoints(tx, assignment);
-        return { status: AssignmentStatus.completed, verifier: null };
-      });
-    }
+        const points = await this.awardPoints(tx, { ...assignment, submitted_at: entregadaEn });
+        return { verifierId: null, points };
+      }
 
-    const verifierId = this.pickRandom(candidates);
-    const { count } = await this.prisma.taskAssignment.updateMany({
-      where: { id: assignmentId, status: { in: SUBMITTABLE } },
-      data: {
-        status: AssignmentStatus.waiting_verification,
-        verifier_id: verifierId,
-        verification_deadline: this.newDeadline(),
-        rejection_reason: null,
-      },
+      const verifierId = this.pickRandom(candidates);
+      const { count } = await tx.taskAssignment.updateMany({
+        where: { id: assignmentId, status: { in: SUBMITTABLE } },
+        data: {
+          status: AssignmentStatus.waiting_verification,
+          submitted_at: entregadaEn,
+          verifier_id: verifierId,
+          verification_deadline: this.newDeadline(),
+          rejection_reason: null,
+        },
+      });
+      if (count !== 1) {
+        throw new ConflictException('Esta tarea ya ha cambiado de estado');
+      }
+      return { verifierId, points: 0 };
     });
-    if (count !== 1) {
-      throw new ConflictException('Esta tarea ya ha cambiado de estado');
+
+    if (entrega.verifierId === null) {
+      return { status: AssignmentStatus.completed, verifier: null, points: entrega.points };
     }
+    const verifierId = entrega.verifierId;
 
     // Solo el verificador elegido recibe un aviso
     await this.events?.emitAsync(
@@ -153,16 +173,17 @@ export class TaskVerificationsService {
       if (count !== 1) {
         throw new ConflictException('Esta tarea ya ha sido verificada');
       }
-      await this.awardPoints(tx, assignment);
-      return { status: AssignmentStatus.completed };
+      const points = await this.awardPoints(tx, assignment);
+      return { status: AssignmentStatus.completed, points };
     });
 
-    // Quien hizo la tarea recibe un aviso con los puntos que ha ganado
+    // Quien hizo la tarea recibe un aviso con los puntos que ha ganado (la mitad si la entregó
+    // después de su día, H32)
     await this.events?.emitAsync(
       VERIFICACION_CONFIRMADA,
       new VerificacionConfirmada({
         ...this.notice(assignment, userId),
-        points: assignment.task.points,
+        points: result.points,
       }),
     );
     return result;
@@ -171,15 +192,35 @@ export class TaskVerificationsService {
   // El verificador rechaza con un motivo: vuelve a pendiente y el responsable ve el motivo
   async reject(assignmentId: string, userId: string, reason: string) {
     const assignment = await this.loadForVerifier(assignmentId, userId);
+    const sigueSinVerificar = {
+      id: assignmentId,
+      status: AssignmentStatus.waiting_verification,
+      verifier_id: userId,
+    };
 
+    // Quien la hizo ya no vive en la casa: si volviera a pendiente a su nombre, nadie podría
+    // hacerla ni reasignarla. Se quita el turno, igual que sus turnos sin hacer al salir, y la
+    // tarea queda libre. No hay aviso: ya no es de la casa
+    if (!(await this.isMember(assignment.task.apartment_id, assignment.user_id))) {
+      const { count } = await this.prisma.taskAssignment.deleteMany({
+        where: sigueSinVerificar,
+      });
+      if (count !== 1) {
+        throw new ConflictException('Esta tarea ya ha sido verificada');
+      }
+      return { status: 'removed' as const, rejection_reason: reason };
+    }
+
+    // Si su día ya pasó, vuelve como atrasada (H32) y no como pendiente
+    const status =
+      assignment.due_date.toISOString().slice(0, 10) < fechaEnCasa()
+        ? AssignmentStatus.overdue
+        : AssignmentStatus.pending;
     const { count } = await this.prisma.taskAssignment.updateMany({
-      where: {
-        id: assignmentId,
-        status: AssignmentStatus.waiting_verification,
-        verifier_id: userId,
-      },
+      where: sigueSinVerificar,
       data: {
-        status: AssignmentStatus.pending,
+        status,
+        submitted_at: null,
         verifier_id: null,
         verification_deadline: null,
         rejection_reason: reason,
@@ -194,7 +235,7 @@ export class TaskVerificationsService {
       VERIFICACION_RECHAZADA,
       new VerificacionRechazada({ ...this.notice(assignment, userId), reason }),
     );
-    return { status: AssignmentStatus.pending, rejection_reason: reason };
+    return { status, rejection_reason: reason };
   }
 
   // Bandeja "Tareas por revisar" del usuario. Antes reasigna las verificaciones caducadas
@@ -236,25 +277,30 @@ export class TaskVerificationsService {
     });
     if (expired.length === 0) return 0;
 
-    const members = await this.memberIds(apartmentId);
     let reassigned = 0;
     for (const assignment of expired) {
-      const candidates = members.filter((id) => id !== assignment.user_id);
-      if (candidates.length === 0) continue;
-      const others = candidates.filter((id) => id !== assignment.verifier_id);
-      const next = this.pickRandom(others.length > 0 ? others : candidates);
-
-      const { count } = await this.prisma.taskAssignment.updateMany({
-        // Con esta condición dos peticiones a la vez no reasignan dos veces
-        where: {
-          id: assignment.id,
-          status: AssignmentStatus.waiting_verification,
-          verification_deadline: { lt: now },
-        },
-        data: {
-          verifier_id: next,
-          verification_deadline: this.newDeadline(now),
-        },
+      // Los miembros se leen en la misma transacción que escribe: si alguien sale de la casa a
+      // la vez, no se le elige (auditoría del 11-12). Ver enSerializable
+      const { count, next } = await enSerializable(this.prisma, async (tx) => {
+        const candidates = (await this.memberIds(apartmentId, tx)).filter(
+          (id) => id !== assignment.user_id,
+        );
+        if (candidates.length === 0) return { count: 0, next: '' };
+        const others = candidates.filter((id) => id !== assignment.verifier_id);
+        const elegido = this.pickRandom(others.length > 0 ? others : candidates);
+        const { count } = await tx.taskAssignment.updateMany({
+          // Con esta condición dos peticiones a la vez no reasignan dos veces
+          where: {
+            id: assignment.id,
+            status: AssignmentStatus.waiting_verification,
+            verification_deadline: { lt: now },
+          },
+          data: {
+            verifier_id: elegido,
+            verification_deadline: this.newDeadline(now),
+          },
+        });
+        return { count, next: elegido };
       });
       reassigned += count;
 
@@ -312,39 +358,52 @@ export class TaskVerificationsService {
     return assignment;
   }
 
+  // Devuelve los puntos ganados: todos, o la mitad si se entregó después de su día (H32). Sin
+  // fecha de entrega (turnos enviados antes de guardarla) cuenta como entregada a tiempo
   private async awardPoints(
     tx: Prisma.TransactionClient,
     assignment: LoadedAssignment,
-  ) {
-    if (assignment.task.points <= 0) return;
+  ): Promise<number> {
+    const points = assignment.submitted_at
+      ? puntosPorEntrega(assignment.task.points, assignment.due_date, assignment.submitted_at)
+      : assignment.task.points;
+    if (points <= 0) return 0;
     // assignment_id es único en TaskPoints: aunque se repitiera la llamada, no se duplican
     await tx.taskPoints.create({
       data: {
         user_id: assignment.user_id,
         apartment_id: assignment.task.apartment_id,
         assignment_id: assignment.id,
-        points: assignment.task.points,
+        points,
         month: monthKey(new Date()),
       },
     });
+    return points;
   }
 
-  private async memberIds(apartmentId: string): Promise<string[]> {
-    const rows = await this.prisma.userApartment.findMany({
+  private async memberIds(
+    apartmentId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[]> {
+    const rows = await client.userApartment.findMany({
       where: { apartment_id: apartmentId },
       select: { user_id: true },
     });
     return rows.map(({ user_id }) => user_id);
   }
 
-  private async assertMember(apartmentId: string, userId: string) {
+  private async isMember(apartmentId: string, userId: string): Promise<boolean> {
     const member = await this.prisma.userApartment.findUnique({
       where: {
         user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
       },
       select: { user_id: true },
     });
-    if (!member) {
+    return Boolean(member);
+  }
+
+  private async assertMember(apartmentId: string, userId: string) {
+    if (!(await this.isMember(apartmentId, userId))) {
       throw new ForbiddenException('No perteneces a este piso');
     }
   }

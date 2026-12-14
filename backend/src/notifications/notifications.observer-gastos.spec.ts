@@ -232,6 +232,45 @@ describe('Patrón Observer · gastos, tickets y pagos (los sujetos)', () => {
       expect(deTipo(JUAN, 'payment_marked')).toEqual([expect.objectContaining({ reference_id: pago, is_read: false })]);
     });
 
+    // Auditoría del 11-12: un aviso de pago sin confirmar ya cuenta como pagado en el balance, así
+    // que el «Aviso de cobro» de quien paga se cierra al avisar, no solo al confirmar. Antes Ana
+    // seguía viendo «Juan solicita 10,00 €» y el botón la llevaba a una deuda que ya no tenía
+    it('al avisar del pago, el «Aviso de cobro» de Ana queda atendido; el de Luis, no', async () => {
+      await anaMarcaElPago();
+
+      expect(deTipo(ANA, 'expense_added')).toEqual([expect.objectContaining({ is_read: true })]);
+      expect(deTipo(LUIS, 'expense_added')).toEqual([expect.objectContaining({ is_read: false })]);
+    });
+
+    it('si con el aviso aún debe algo a otra persona, sus «Aviso de cobro» siguen abiertos', async () => {
+      await cena();
+      // Luis paga 40 € de compra entre él y Ana: Ana le debe 20. Con las deudas simplificadas,
+      // Ana debe 20 € a Juan y 10 € a Luis
+      exito(
+        await como(LUIS).post('/transactions', {
+          apartment_id: PISO,
+          from_user_id: LUIS,
+          to_user_ids: [LUIS, ANA],
+          amount: '40',
+          concept: 'Compra grande',
+          category: 'supplies',
+        }),
+      );
+
+      exito(await como(ANA).post(`/transactions/${PISO}/settle`, { acreedor_id: JUAN, amount: '20.00' }));
+
+      expect(deTipo(ANA, 'expense_added')).toHaveLength(2);
+      expect(deTipo(ANA, 'expense_added').every((aviso) => aviso.is_read === false)).toBe(true);
+    });
+
+    it('si Juan rechaza el pago, Ana recibe «Pago rechazado» con la deuda pendiente', async () => {
+      const pago = await anaMarcaElPago();
+
+      exito(await como(JUAN).post(`/transactions/${pago}/reject`));
+
+      expect(texto(deTipo(ANA, 'payment_rejected')[0])).toContain('La deuda sigue pendiente');
+    });
+
     it('marcarlo otra vez (409) no emite otro evento', async () => {
       await anaMarcaElPago();
 

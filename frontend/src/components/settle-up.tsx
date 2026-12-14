@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Modal, PaperButton, Pressable, Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
@@ -10,6 +10,8 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { formatEuros } from '@/lib/expenses';
+import { initialOf } from '@/lib/members';
 import { useAppLanguage } from '@/lib/i18n';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
@@ -58,13 +60,9 @@ function debtKey(deuda: Deuda) {
   return `${deuda.deudorId}-${deuda.acreedorId}-${deuda.pagoPendienteId ?? 'deuda'}`;
 }
 
-function formatEuros(monto: number) {
-  return `${monto.toFixed(2).replace('.', ',')} €`;
-}
-
 function Avatar({ id, name }: { id: string; name: string }) {
   const hash = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const initial = initialOf(name);
 
   return (
     <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[hash % AVATAR_COLORS.length] }]}>
@@ -217,7 +215,10 @@ function DebtText({ deuda }: { deuda: Deuda }) {
 
   return (
     <View style={styles.rowInfo}>
-      <Text style={styles.rowText}>{frase}</Text>
+      {/* Un nombre larguísimo sin espacios ocupaba 5 líneas: como en Inicio y Miembros, se corta */}
+      <Text style={styles.rowText} numberOfLines={2}>
+        {frase}
+      </Text>
       {estado ? (
         <View style={styles.statusRow}>
           {pendiente ? (
@@ -375,6 +376,8 @@ export function SettleUpCard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // «¿Por qué?» de la nota de las deudas simplificadas
+  const [whyOpen, setWhyOpen] = useState(false);
   // Se guarda la deuda al abrir el diálogo para que su contenido no cambie mientras
   // se cierra ni cuando la lista se recarga después de confirmar
   const [dialogo, setDialogo] = useState<{
@@ -383,15 +386,23 @@ export function SettleUpCard({
   } | null>(null);
   const [dialogoVisible, setDialogoVisible] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Sube cuando una acción falla, para recargar la lista (F12): si el backend responde 409 «El
+  // balance ha cambiado» o 404, la tarjeta seguía con el importe viejo y reintentar daba el mismo
+  // error. El mensaje se guarda aparte porque una carga correcta borra el error
+  const [reloadKey, setReloadKey] = useState(0);
+  const errorTrasRecargar = useRef('');
   const toast = useToast();
 
   useEffect(() => {
+    // Una respuesta que llega después de cambiar de casa o de recargar otra vez no pisa la nueva
+    let activo = true;
     const loadDeudas = async () => {
       try {
         const data: Deuda[] = await api(
           'GET',
           `/transactions/${encodeURIComponent(apartmentId)}/settle-up`,
         );
+        if (!activo) return;
         // Solo se muestran los pagos que afectan a la cuenta de quien está usando la app.
         const personales = data.filter((deuda) => deuda.rol !== 'ajeno');
         setDeudas(personales);
@@ -407,18 +418,24 @@ export function SettleUpCard({
               ? debtKey(accionables[0])
               : null,
         );
-        setError('');
+        setError(errorTrasRecargar.current);
+        errorTrasRecargar.current = '';
       } catch (e) {
+        if (!activo) return;
         // sin lista no se puede dar por hecho que las cuentas estén saldadas
+        errorTrasRecargar.current = '';
         setDeudas(null);
         setError(errorMessage(e));
       } finally {
-        setLoading(false);
+        if (activo) setLoading(false);
       }
     };
 
-    loadDeudas();
-  }, [apartmentId, paymentId, refreshKey]);
+    void loadDeudas();
+    return () => {
+      activo = false;
+    };
+  }, [apartmentId, paymentId, refreshKey, reloadKey]);
 
   const listaDeudas = deudas ?? [];
   const selected = listaDeudas.find((deuda) => debtKey(deuda) === selectedKey) ?? null;
@@ -448,7 +465,10 @@ export function SettleUpCard({
       onSettled();
     } catch (e) {
       setDialogoVisible(false);
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      setError(message);
+      errorTrasRecargar.current = message;
+      setReloadKey((key) => key + 1);
     } finally {
       setEnviando(false);
     }
@@ -456,10 +476,10 @@ export function SettleUpCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.titleRow}>
-        <Text style={styles.title}>Deudas</Text>
-        <MaterialCommunityIcons name="scale-balance" size={20} color={Palette.textSecondary} />
-      </View>
+      {/* Mismo título que «MOVIMIENTOS» y «BALANCE JOM» de la pantalla de Gastos */}
+      <Text style={styles.title} accessibilityRole="header">
+        DEUDAS
+      </Text>
 
       {loading ? (
         // Dos filas como las de verdad: los dos círculos, la flecha, el texto y la cantidad
@@ -496,6 +516,25 @@ export function SettleUpCard({
 
       {listaDeudas.length > 0 ? (
         <>
+          {/* Con las deudas simplificadas se puede pagar a quien no apuntó el gasto (H44) */}
+          {/* Corto porque sale cada vez que se abre; el ejemplo, solo para quien lo pida */}
+          <View style={styles.noteBox}>
+            <Text style={styles.simplifiedNote}>
+              Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.{' '}
+              <Text
+                accessibilityRole="button"
+                aria-expanded={whyOpen}
+                onPress={() => setWhyOpen((open) => !open)}
+                style={styles.whyLink}>
+                {whyOpen ? 'Ocultar' : '¿Por qué?'}
+              </Text>
+            </Text>
+            {whyOpen ? (
+              <Text style={styles.simplifiedNote}>
+                Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.
+              </Text>
+            ) : null}
+          </View>
           <View style={styles.list}>
             {listaDeudas.map((deuda) => {
               const key = debtKey(deuda);
@@ -508,7 +547,7 @@ export function SettleUpCard({
                   aria-checked={isSelected}
                   key={key}
                   disabled={!selectable}
-                  onPress={() => setSelectedKey(isSelected ? null : key)}
+                  onPress={() => setSelectedKey(key)}
                   style={({ pressed }) => [
                     styles.row,
                     isSelected && styles.rowSelected,
@@ -624,15 +663,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: Palette.surface,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
+  // Las letras siguen a la pantalla de Gastos (300–500): en negrita la tarjeta parecía de otra app
   title: {
     fontFamily: FONT,
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '400',
+    lineHeight: 30,
+    letterSpacing: -0.3,
     color: Palette.text,
   },
   list: {
@@ -675,7 +712,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontFamily: FONT,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: Palette.text,
   },
   rowInfo: {
@@ -699,12 +736,12 @@ const styles = StyleSheet.create({
     color: Palette.textSecondary,
   },
   bold: {
-    fontWeight: '800',
+    fontWeight: '600',
   },
   amount: {
     fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '500',
     color: Palette.primary,
   },
   actions: {
@@ -723,7 +760,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: Palette.onPrimary,
   },
   secondaryButton: {
@@ -738,13 +775,22 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontFamily: FONT,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: Palette.error,
   },
   empty: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  noteBox: { gap: 4 },
+  whyLink: { fontWeight: '500', color: Palette.text, textDecorationLine: 'underline' },
+  simplifiedNote: {
+    fontFamily: FONT,
+    fontSize: 13,
+    fontWeight: '300',
+    lineHeight: 19,
+    color: Palette.textSecondary,
   },
   muted: {
     fontFamily: FONT,
@@ -781,7 +827,7 @@ const styles = StyleSheet.create({
   dialogTitle: {
     fontFamily: FONT,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '500',
     color: Palette.text,
   },
   dialogText: {

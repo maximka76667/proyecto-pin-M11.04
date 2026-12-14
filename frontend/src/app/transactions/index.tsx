@@ -1,7 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Pressable, Text } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
@@ -30,7 +38,9 @@ import {
 import { useCachedQuery } from '@/lib/query-cache';
 import {
   ExpenseListEntry,
+  ExpensePage,
   expenseCategory,
+  expensesPageUrl,
   myBalanceCents,
   myReceiptBalanceCents,
   signedAmount,
@@ -81,6 +91,15 @@ function formatBalance(amount: number, language: AppLanguage) {
   })}`;
 }
 
+// La cifra va a la derecha en un hueco fijo (BALANCE_AMOUNT_WIDTH): desde 5 cifras («+10.070,84»)
+// se montaba sobre el mensaje, así que encoge
+function balanceAmountSize(amount: number) {
+  const abs = Math.abs(amount);
+  if (abs >= 100000) return { fontSize: 24, lineHeight: 44 };
+  if (abs >= 10000) return { fontSize: 28, lineHeight: 44 };
+  return null;
+}
+
 function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
   if (entry.id === transactionId) return true;
   const items = entry.kind === 'receipt' ? entry.items : [entry];
@@ -113,20 +132,21 @@ export const expensesKey = () => `expenses:${APARTMENT_ID}`;
 
 // La lista de gastos y el saldo personal en la casa activa, a la vez (antes iban uno detrás del otro)
 export async function loadExpenses(): Promise<ExpensesData> {
-  const [transactions, summary] = await Promise.all([
-    api('GET', `/expenses?apartment_id=${encodeURIComponent(APARTMENT_ID)}`) as Promise<
-      ExpenseListEntry[]
-    >,
+  // M9: aquí solo se enseñan los dos últimos; la lista entera está en Movimientos, por páginas.
+  // Antes se pedía todo el historial cada vez que se abría la pestaña
+  const [page, summary] = await Promise.all([
+    api('GET', expensesPageUrl(APARTMENT_ID, 10)) as Promise<ExpensePage>,
     api(
       'GET',
       `/transactions/${encodeURIComponent(APARTMENT_ID)}/my-summary`,
     ) as Promise<PersonalSummary>,
   ]);
-  return { transactions, summary };
+  return { transactions: page.items, summary };
 }
 
 export default function Transactions() {
   const language = useAppLanguage();
+  const { width: screenWidth } = useWindowDimensions();
   const { notice, settleUp, newExpense, editExpense, expenseId, paymentId } = useLocalSearchParams<{
     notice?: string;
     settleUp?: string;
@@ -154,14 +174,40 @@ export default function Transactions() {
   const linkedId = expenseId
     ? (transactions.find((candidate) => containsTransaction(candidate, expenseId))?.id ?? null)
     : null;
-  const selected = transactions.find(({ id }) => id === (selectedId ?? linkedId)) ?? null;
+  // M9: el gasto del aviso puede ser más antiguo que los de la primera página: se pide aparte
+  const [linkedEntry, setLinkedEntry] = useState<ExpenseListEntry | null>(null);
+  const linkedMissing = Boolean(expenseId) && !loading && linkedId === null;
+  useEffect(() => {
+    if (!linkedMissing || !expenseId) return;
+    let active = true;
+    void (api('GET', `/expenses/${encodeURIComponent(expenseId)}`) as Promise<ExpenseListEntry>)
+      .then((entry) => {
+        if (active) setLinkedEntry(entry);
+      })
+      // Ya no existe o era un pago: no se abre nada
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [expenseId, linkedMissing]);
+  const fallbackEntry =
+    expenseId && linkedEntry && containsTransaction(linkedEntry, expenseId) ? linkedEntry : null;
+  const selected =
+    transactions.find(({ id }) => id === (selectedId ?? linkedId)) ??
+    (selectedId === null ? fallbackEntry : null);
   // Tras guardar, editar, borrar o liquidar: se vuelve a pedir todo al servidor
   const reloadAfterChange = () => {
     setRefreshKey((key) => key + 1);
     void expenses.reload();
   };
   const [transactionToDelete, setTransactionToDelete] = useState<DisplayTransaction | null>(null);
-  const noticeText = notice ? notices[notice] : undefined;
+  // Un doble toque en «Sí, eliminar» mandaba dos DELETE: el segundo fallaba y salía un error
+  // después del aviso de éxito (F14). El ref corta el segundo toque antes de que se pinte el estado
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  // Solo claves propias: con `?notice=__proto__` salía Object.prototype y la app se quedaba en blanco
+  const noticeText =
+    notice && Object.prototype.hasOwnProperty.call(notices, notice) ? notices[notice] : undefined;
   // El «+» de añadir gasto, el mismo círculo de cristal que el de Inicio: con el ratón encima o al
   // pulsarlo pasa a lima
   const [addActive] = useState(() => new Animated.Value(0));
@@ -190,7 +236,9 @@ export default function Transactions() {
   };
 
   const deleteTransaction = async () => {
-    if (!transactionToDelete) return;
+    if (!transactionToDelete || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
     try {
       const { kind, id, version } = transactionToDelete;
       await api(
@@ -203,6 +251,9 @@ export default function Transactions() {
       reloadAfterChange();
     } catch (e) {
       toast.show(errorMessage(e), 'error');
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
   };
 
@@ -283,14 +334,16 @@ export default function Transactions() {
                 {/* El mensaje, justo debajo del título, en la mitad izquierda (a la derecha va la
                     cantidad) */}
                 <Text
-                  numberOfLines={2}
+                  numberOfLines={screenWidth < 360 ? 3 : 2}
                   style={[
                     styles.balanceMessage,
                     { maxWidth: Math.max(0, width - BALANCE_INSET - BALANCE_AMOUNT_WIDTH) },
                   ]}>
                   {summary.mensaje}
                 </Text>
-                <Text style={styles.balanceAmount}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.balanceAmount, balanceAmountSize(summary.miResumen.monto)]}>
                   {formatBalance(
                     summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
                     language,
@@ -362,8 +415,15 @@ export default function Transactions() {
                     <Text numberOfLines={1} style={styles.movementTitle}>
                       {entryTitle(entry)}
                     </Text>
-                    <Text numberOfLines={1} style={styles.movementAmount}>
-                      {signedAmount(balance).replace('.', ',').replace(' €', '€')}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.movementAmount,
+                        // Importes largos (9.999,99 €) o móviles estrechos: letra más pequeña (H28)
+                        (screenWidth < 360 || Math.abs(balance) >= 100000) &&
+                          styles.movementAmountSmall,
+                      ]}>
+                      {signedAmount(balance).replace(' €', '€')}
                     </Text>
                   </View>
                 </Pressable>
@@ -379,7 +439,7 @@ export default function Transactions() {
         <View style={styles.scannerSection}>
           <View style={styles.scannerCopy}>
             <Text style={styles.sectionTitle}>ESCÁNER</Text>
-            <Text style={styles.scannerCaption}>¡Añade gastos con un solo Click!</Text>
+            <Text style={styles.scannerCaption}>¡Añade gastos con un solo clic!</Text>
           </View>
           <HoverPressable
             accessibilityRole="button"
@@ -442,12 +502,20 @@ export default function Transactions() {
       />
       <ConfirmDialog
         visible={transactionToDelete !== null}
-        title="Cancelar gasto"
-        message="¿Quieres eliminar este gasto?"
+        // Borrar un ticket lo borra entero, con todos sus productos (H18)
+        title={transactionToDelete?.kind === 'receipt' ? 'Eliminar ticket' : 'Eliminar gasto'}
+        message={
+          transactionToDelete?.kind === 'receipt'
+            ? '¿Quieres eliminar el ticket entero, con todos sus productos?'
+            : '¿Quieres eliminar este gasto?'
+        }
         confirmLabel="Sí, eliminar"
         icon="trash-can-outline"
-        onCancel={() => setTransactionToDelete(null)}
+        onCancel={() => {
+          if (!deletingRef.current) setTransactionToDelete(null);
+        }}
         onConfirm={() => void deleteTransaction()}
+        loading={deleting}
       />
       <Toast
         visible={toast.visible || Boolean(noticeText)}
@@ -659,13 +727,15 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     color: C.text,
   },
+  movementAmountSmall: { fontSize: 26, lineHeight: 32 },
   scannerSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  scannerCopy: { gap: 5 },
+  // Cede sitio al botón: a 320 px el texto baja de línea en vez de sacar el botón de la pantalla
+  scannerCopy: { gap: 5, flex: 1, minWidth: 0 },
   scannerCaption: {
     fontFamily: FONT,
     fontSize: 12,

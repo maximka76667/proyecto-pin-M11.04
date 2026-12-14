@@ -11,6 +11,10 @@ export const CURRENT_PASSWORD_MAX_BYTES = 256;
 // Al menos 8 caracteres, una letra (cualquier alfabeto, incluidas ñ y tildes) y un número
 export const PASSWORD_PATTERN = /^(?=.*\p{L})(?=.*\d).{8,}$/u;
 
+// Un correo «normal»: una sola arroba y sin comillas, espacios ni < > ( ) , ; : \. IsEmail acepta
+// partes locales entre comillas ("a@<!--"@x.com), que luego acaban dentro del HTML de los correos
+export const SAFE_EMAIL_PATTERN = /^[^\s"<>()\\,;:@]+@[^\s"<>()\\,;:@]+$/;
+
 // 8 dígitos = 100 millones de combinaciones. Con 6 eran un millón, y forzando códigos
 // nuevos se llegaba a ~7.200 pruebas al día; con 8 esa misma presión es 100 veces menor
 export const RESET_CODE_DIGITS = 8;

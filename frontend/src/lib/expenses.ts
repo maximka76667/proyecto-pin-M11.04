@@ -44,7 +44,7 @@ export type ReceiptEntry = {
 export type ExpenseListEntry = ExpenseEntry | ReceiptEntry;
 
 export function expenseCategory(entry: ExpenseListEntry): string {
-  return entry.kind === 'receipt' ? entry.items[0]?.category ?? 'other' : entry.category;
+  return entry.kind === 'receipt' ? (entry.items[0]?.category ?? 'other') : entry.category;
 }
 
 const toCents = (amount: string) => Math.round(Number(amount) * 100) || 0;
@@ -74,6 +74,32 @@ export function sharingIds(item: ExpenseItem): string[] {
 }
 
 // Finds an expense by id, among the manual ones and inside the receipts
+// GET /expenses con limit (M9): una página y el cursor de la siguiente (null si no hay más)
+export type ExpensePage = { items: ExpenseListEntry[]; next_cursor: string | null };
+
+export function expensesPageUrl(apartmentId: string, limit: number, before?: string | null) {
+  const params = `apartment_id=${encodeURIComponent(apartmentId)}&limit=${limit}`;
+  return `/expenses?${params}${before ? `&before=${encodeURIComponent(before)}` : ''}`;
+}
+
+// Movimientos: páginas numeradas, y solo los días entre `from` y `to` («AAAA-MM-DD», incluidos)
+export type ExpenseNumberedPage = {
+  items: ExpenseListEntry[];
+  page: number;
+  total_pages: number;
+  total: number;
+};
+
+export function expensesNumberedPageUrl(
+  apartmentId: string,
+  page: number,
+  limit: number,
+  range?: { from: string; to: string } | null,
+) {
+  const params = `apartment_id=${encodeURIComponent(apartmentId)}&page=${page}&limit=${limit}`;
+  return `/expenses?${params}${range ? `&from=${range.from}&to=${range.to}` : ''}`;
+}
+
 export function findExpense(list: ExpenseListEntry[], id: string): ExpenseItem | null {
   for (const entry of list) {
     if (entry.kind === 'expense') {
@@ -86,7 +112,15 @@ export function findExpense(list: ExpenseListEntry[], id: string): ExpenseItem |
   return null;
 }
 
-const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
+// Importes como en el resto de la app: «21,25 €», con coma decimal (H14)
+export function formatEuros(amount: number | string): string {
+  return `${Number(amount).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} €`;
+}
+
+const euros = (cents: number) => formatEuros(cents / 100);
 
 const CATEGORY_LABELS: Record<string, string> = {
   supplies: 'Compra',
@@ -115,6 +149,18 @@ export function balanceText(cents: number): string {
   if (cents > 0) return `Te deben ${euros(cents)}`;
   if (cents < 0) return `Debes ${euros(Math.abs(cents))}`;
   return 'Sin deudas contigo';
+}
+
+// The «PARA TI» line of a settlement (a debt paid): what the user paid or received, not what
+// they owe, because once confirmed it leaves both at zero (H15)
+export function settlementText(item: ExpenseItem, userId: string): string {
+  const amount = euros(toCents(item.total_amount));
+  const receiver = item.shares[0]?.user;
+  if (item.payer.id === userId) {
+    return receiver ? `Has pagado ${amount} a ${receiver.full_name}` : `Has pagado ${amount}`;
+  }
+  if (receiver?.id === userId) return `Has recibido ${amount} de ${item.payer.full_name}`;
+  return 'Este pago no te afecta';
 }
 
 // What the payer keeps for themselves when they also share the expense: the total minus every

@@ -18,11 +18,23 @@ const storedUserId = storage()?.getItem(USER_KEY) ?? null;
 export let APARTMENT_ID = storedApartmentId ?? DEFAULT_APARTMENT_ID;
 export let USER_ID = storedUserId ?? DEFAULT_USER_ID;
 
+// Si la sesión tiene casa de verdad (y no el id de ejemplo de cuando no vive en ninguna)
+export function hasSessionApartment() {
+  return APARTMENT_ID !== DEFAULT_APARTMENT_ID;
+}
+
+// Sin apartmentId, el usuario no vive en ninguna casa (ha salido o le han expulsado): antes se
+// quedaba el id de la casa anterior y las pantallas seguían pidiendo sus datos (F7)
 export function setCurrentSessionIds(userId: string, apartmentId?: string) {
   USER_ID = userId;
-  if (apartmentId) APARTMENT_ID = apartmentId;
-  storage()?.setItem(USER_KEY, userId);
-  if (apartmentId) storage()?.setItem(APARTMENT_KEY, apartmentId);
+  APARTMENT_ID = apartmentId ?? DEFAULT_APARTMENT_ID;
+  try {
+    storage()?.setItem(USER_KEY, userId);
+    if (apartmentId) storage()?.setItem(APARTMENT_KEY, apartmentId);
+    else storage()?.removeItem(APARTMENT_KEY);
+  } catch {
+    // Almacenamiento bloqueado: los valores en memoria ya están al día
+  }
 }
 
 // Al cerrar sesión o caducar: que el siguiente usuario no herede los ids del anterior

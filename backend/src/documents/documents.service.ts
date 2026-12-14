@@ -41,6 +41,19 @@ const VISIBLE = {
 } satisfies Prisma.ApartmentDocumentSelect;
  
 type Archivo = Express.Multer.File | undefined;
+
+// H39: borrar un documento o sustituir su archivo o enlace solo puede quien lo subió o el
+// administrador de la casa. Renombrarlo, cualquier miembro
+export const SOLO_QUIEN_LO_SUBIO =
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo';
+
+// Lo que ve la app de cada documento, con `can_manage` para esconder «Eliminar» y «Cambiar
+// archivo» a quien no puede usarlos
+type Visible = Prisma.ApartmentDocumentGetPayload<{ select: typeof VISIBLE }>;
+const conPermiso = (doc: Visible, userId: string, landlordId: string | null) => ({
+  ...doc,
+  can_manage: doc.creator?.id === userId || landlordId === userId,
+});
  
 @Injectable()
 export class DocumentsService {
@@ -54,11 +67,15 @@ export class DocumentsService {
   // Todos los documentos del piso, para cualquiera de sus miembros
   async list(apartmentId: string, userId: string) {
     await this.assertMember(apartmentId, userId);
-    return this.prisma.apartmentDocument.findMany({
-      where: { apartment_id: apartmentId },
-      select: VISIBLE,
-      orderBy: { created_at: 'desc' },
-    });
+    const [docs, landlordId] = await Promise.all([
+      this.prisma.apartmentDocument.findMany({
+        where: { apartment_id: apartmentId },
+        select: VISIBLE,
+        orderBy: { created_at: 'desc' },
+      }),
+      this.landlordOf(apartmentId),
+    ]);
+    return docs.map((doc) => conPermiso(doc, userId, landlordId));
   }
  
   // Un documento es un archivo (PDF/JPG/PNG/WebP) o un enlace de Google, con el nombre que
@@ -89,20 +106,23 @@ export class DocumentsService {
       updated_by: userId,
     };
  
+    // Quien lo sube siempre puede gestionarlo
     if (link) {
-      return this.prisma.apartmentDocument.create({
+      const doc = await this.prisma.apartmentDocument.create({
         data: { ...base, kind: 'link' as const, url: link },
         select: VISIBLE,
       });
+      return { ...doc, can_manage: true };
     }
  
     const stored = this.checkedFile(dto.apartment_id, file);
     await this.storage.upload(stored.path, stored.content, stored.mime);
     try {
-      return await this.prisma.apartmentDocument.create({
+      const doc = await this.prisma.apartmentDocument.create({
         data: { ...base, ...this.fileColumns(stored) },
         select: VISIBLE,
       });
+      return { ...doc, can_manage: true };
     } catch (error) {
       // Sin fila en la base de datos el archivo quedaría huérfano en Storage
       await this.storage.remove(stored.path).catch(() => undefined);
@@ -110,7 +130,7 @@ export class DocumentsService {
     }
   }
  
-  // Cambiar el nombre y/o el archivo o enlace. No importa quién lo subió: cualquier miembro
+  // Cambiar el nombre (cualquier miembro) y/o el archivo o enlace (quien lo subió o el admin)
   async update(id: string, userId: string, dto: UpdateDocumentDto, file: Archivo) {
     const doc = await this.load(id);
     await this.assertMember(doc.apartment_id, userId);
@@ -121,6 +141,10 @@ export class DocumentsService {
     }
     if (dto.name === undefined && !file && !link) {
       throw new BadRequestException('No hay nada que cambiar');
+    }
+    const landlordId = await this.landlordOf(doc.apartment_id);
+    if ((file || link) && !this.canManage(doc, userId, landlordId)) {
+      throw new ForbiddenException(SOLO_QUIEN_LO_SUBIO);
     }
  
     const data: Prisma.ApartmentDocumentUncheckedUpdateInput = { updated_by: userId };
@@ -153,12 +177,16 @@ export class DocumentsService {
     if ((file || link) && doc.storage_path) {
       await this.removeQuietly(doc.storage_path);
     }
-    return updated;
+    return conPermiso(updated, userId, landlordId);
   }
  
+  // Borrar: quien lo subió o el admin (H39)
   async remove(id: string, userId: string) {
     const doc = await this.load(id);
     await this.assertMember(doc.apartment_id, userId);
+    if (!this.canManage(doc, userId, await this.landlordOf(doc.apartment_id))) {
+      throw new ForbiddenException(SOLO_QUIEN_LO_SUBIO);
+    }
  
     await this.prisma.apartmentDocument.delete({ where: { id } });
     if (doc.storage_path) await this.removeQuietly(doc.storage_path);
@@ -196,10 +224,28 @@ export class DocumentsService {
         url: true,
         storage_path: true,
         mime_type: true,
+        created_by: true,
       },
     });
     if (!doc) throw new NotFoundException('Documento no encontrado');
     return doc;
+  }
+ 
+  // Si quien lo subió ya no existe (created_by a null), solo el admin
+  private canManage(
+    doc: { created_by: string | null },
+    userId: string,
+    landlordId: string | null,
+  ) {
+    return (doc.created_by !== null && doc.created_by === userId) || landlordId === userId;
+  }
+ 
+  private async landlordOf(apartmentId: string) {
+    const apartment = await this.prisma.apartment.findUnique({
+      where: { id: apartmentId },
+      select: { landlord_id: true },
+    });
+    return apartment?.landlord_id ?? null;
   }
  
   // Cualquier miembro del piso, y solo de su piso
