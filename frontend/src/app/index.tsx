@@ -1003,7 +1003,7 @@ function Home({
               textAlignVertical="top"
             />
             {mentionOptions.length > 0 ? (
-              <View style={styles.mentionRow} accessibilityLabel="Compañeros para etiquetar">
+              <View style={styles.mentionRow} accessibilityLabel={translateText('Compañeros para etiquetar')}>
                 {mentionOptions.map((member) => (
                   <Pressable
                     key={member.id}

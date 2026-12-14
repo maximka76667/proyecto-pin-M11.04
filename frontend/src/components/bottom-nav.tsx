@@ -11,6 +11,7 @@ import { APARTMENT_ID } from '@/constants/dev-session';
 import { CURRENT_USER_KEY, type CurrentUser, getCurrentUser, hasAuthToken } from '@/lib/api';
 import { fetchUnreadCount, onUnreadChanged } from '@/lib/notifications';
 import { getCached } from '@/lib/query-cache';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 import { isTabActive, NAV_TABS, showsBottomNav } from '@/lib/navigation';
 import { setTabRect, useTutorial } from '@/lib/tutorial';
 
@@ -43,6 +44,7 @@ export function BottomNavSpacer({ overlap = 0 }: { overlap?: number }) {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const language = useAppLanguage();
   const onTabPage = showsBottomNav(pathname);
   const insets = useSafeAreaInsets();
   // Con el último usuario conocido (lib/query-cache.ts) la barra sale a la vez que la pantalla, sin
@@ -132,8 +134,10 @@ export function BottomNav() {
   const badgeFor = (href: string) => (href === '/' ? unread : 0);
   const labelFor = (tab: (typeof tabs)[number]) => {
     const count = badgeFor(tab.href);
-    if (count === 0) return tab.label;
-    return `${tab.label}, ${count === 1 ? '1 aviso sin leer' : `${count} avisos sin leer`}`;
+    const label = translateText(tab.label, language);
+    if (count === 0) return label;
+    const unreadText = count === 1 ? '1 aviso sin leer' : `${count} avisos sin leer`;
+    return `${label}, ${translateText(unreadText, language)}`;
   };
 
   if (!hasHousehold || !onTabPage) return null;

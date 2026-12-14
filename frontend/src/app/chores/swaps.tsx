@@ -14,7 +14,13 @@ import { Toast, useToast } from '@/components/toast';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';
-import { formatDayShortMonth, useAppLanguage, type AppLanguage } from '@/lib/i18n';
+import {
+  formatAtTime,
+  formatDayShortMonth,
+  translateText,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
@@ -43,7 +49,9 @@ type SwapRequest = {
 function slot(assignment: SwapAssignment, language: AppLanguage) {
   const [year, month, day] = assignment.due_date.slice(0, 10).split('-').map(Number);
   const date = formatDayShortMonth(new Date(year, month - 1, day), language);
-  return `${date}${assignment.due_time ? ` a las ${assignment.due_time.slice(0, 5)}` : ''}`;
+  return assignment.due_time
+    ? formatAtTime(date, assignment.due_time.slice(0, 5), language)
+    : date;
 }
 
 type CardAction = { label: string; onPress: () => void; destructive?: boolean };
@@ -149,7 +157,7 @@ function Section({
       <View
         accessible
         accessibilityRole="header"
-        aria-label={`${title}, ${count}`}
+        aria-label={`${translateText(title)}, ${count}`}
         style={styles.sectionHeader}>
         <Text style={styles.sectionLabel}>{title}</Text>
         <CountPill count={count} />

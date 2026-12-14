@@ -31,7 +31,7 @@ import { LIME_GLOW } from '@/constants/glow';
 import { ChoreColors, TextOnColor } from '@/constants/theme';
 import { GlassCircle } from '@/components/glass-circle';
 import { api, errorMessage, type Member } from '@/lib/api';
-import { localizedMissingParts, useAppLanguage } from '@/lib/i18n';
+import { localizedMissingParts, translateText, useAppLanguage } from '@/lib/i18n';
 import { getCached, useCachedQuery } from '@/lib/query-cache';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 import { BottomNavSpacer } from '@/components/bottom-nav';
@@ -779,7 +779,7 @@ function TaskSection({
   note?: string;
 }) {
   // El lector de pantalla lee el título y el número juntos; en pantalla el número va en la pastilla
-  const label = `${title}, ${count}`;
+  const label = `${translateText(title)}, ${count}`;
   return (
     <View style={styles.group}>
       {onToggle ? (
@@ -1005,7 +1005,8 @@ function TaskPill({
         : `${task.points} pts`
       : null,
   ]
-    .filter(Boolean)
+    .filter((part): part is string => Boolean(part))
+    .map((part) => translateText(part))
     .join(', ');
   const detailColor = done ? styles.detailOnDone : styles.detailOnColor;
 

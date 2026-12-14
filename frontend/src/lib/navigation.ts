@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 import type { NavigationIconName } from '@/components/navigation-icon';
+import { getAppLanguage, translateText, type AppLanguage } from '@/lib/i18n';
 
 // Reglas de navegación de la app (UT1698): a dónde se redirige según la sesión, el hogar y el
 // tutorial, y en qué páginas se ve la barra inferior. Funciones puras, sin React, para poder
@@ -64,9 +65,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/privacy': 'Política de privacidad',
 };
 
-export function pageTitle(pathname: string): string {
+export function pageTitle(pathname: string, language: AppLanguage = getAppLanguage()): string {
   const title = PAGE_TITLES[pathname];
-  return title ? `${title} | JOMIS` : 'JOMIS';
+  return title ? `${translateText(title, language)} | JOMIS` : 'JOMIS';
 }
 
 export type RouteUserState = {

@@ -23,6 +23,7 @@ import {
   loadAuthToken,
 } from '@/lib/api';
 import { demoSafeAreaTop } from '@/lib/demo-frame';
+import { useAppLanguage } from '@/lib/i18n';
 import { pageTitle, routeForUser, routeWithoutSession } from '@/lib/navigation';
 import { escucharToques, registrarPush } from '@/lib/push';
 import { onAppReturn } from '@/lib/app-return';
@@ -50,13 +51,14 @@ export default function RootLayout() {
   });
   const colorScheme = useColorScheme();
   const pathname = usePathname();
+  const language = useAppLanguage();
 
   // En la web, el título de la pestaña cambia con la pantalla (H34)
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      document.title = pageTitle(pathname);
+      document.title = pageTitle(pathname, language);
     }
-  }, [pathname]);
+  }, [pathname, language]);
   // Código que trae la URL al volver del enlace de verificación o de Google, o el error de Google
   // (los gestiona auth.tsx). Antes se leía `token`, que el backend ya no manda: con una sesión
   // iniciada se saltaba a Inicio y el código se perdía (F1)

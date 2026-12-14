@@ -1,13 +1,15 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
 import { EmailField, PasswordField } from '@/components/password-field';
 import { PasswordScreen } from '@/components/password-screen';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage, hasAuthToken } from '@/lib/api';
+import { formatDayLongMonth, useAppLanguage, type AppLanguage } from '@/lib/i18n';
 import { describeApiError, PASSWORD_MESSAGES, validateEmail } from '@/lib/password-policy';
 
 type Errors = { email?: string; current?: string };
@@ -22,12 +24,12 @@ const EMAIL_MESSAGES = new Set([
 // GET /auth/change-email (M8)
 type PendingChange = { new_email: string; expires_at: string };
 
-const FECHA = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'long',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+// «3 de diciembre, 14:30» en el idioma elegido
+function linkExpiry(iso: string, language: AppLanguage) {
+  const date = new Date(iso);
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${formatDayLongMonth(date, language)}, ${time}`;
+}
 
 // "Cambiar correo" desde Mi cuenta. El correo no cambia aquí: se manda un enlace a la dirección
 // nueva y cambia al pulsarlo. Hasta entonces se sigue entrando con el actual
@@ -39,6 +41,7 @@ export default function ChangeEmailScreen() {
   const [generalError, setGeneralError] = useState('');
   const [loading, setLoading] = useState(false);
   // M8: el cambio que espera a que se pulse el enlace, para verlo y poder anularlo
+  const language = useAppLanguage();
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelNotice, setCancelNotice] = useState('');
@@ -151,7 +154,7 @@ export default function ChangeEmailScreen() {
       {pending ? (
         <View style={styles.pending}>
           <Text style={styles.pendingText}>
-            {`Tienes un cambio pendiente a ${pending.new_email}. El enlace vale hasta el ${FECHA.format(new Date(pending.expires_at))}. Si pides otro, el anterior deja de valer.`}
+            {`Tienes un cambio pendiente a ${pending.new_email}. El enlace vale hasta el ${linkExpiry(pending.expires_at, language)}. Si pides otro, el anterior deja de valer.`}
           </Text>
           <HoverPressable
             accessibilityRole="button"

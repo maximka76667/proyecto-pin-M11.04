@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { FieldInput, FieldLabel, FormError, FormHeader } from '@/components/form-kit';
 import { HoverPressable } from '@/components/hover-pressable';

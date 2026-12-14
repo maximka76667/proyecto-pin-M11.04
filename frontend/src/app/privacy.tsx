@@ -1,7 +1,8 @@
 import { router, type Href } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text } from '@/components/localized-ui';
 import { BackButton } from '@/components/back-button';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { hasAuthToken } from '@/lib/api';

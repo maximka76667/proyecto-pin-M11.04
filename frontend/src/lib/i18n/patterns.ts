@@ -1,4 +1,4 @@
-import { translateSpanishShortDate } from './dates';
+import { formatAtTime, translateSpanishLongDate, translateSpanishShortDate } from './dates';
 import type { NonSpanishLanguage } from './types';
 
 export type PluralCategory = 'one' | 'few' | 'many' | 'other';
@@ -119,8 +119,11 @@ function translateActor(name: string, lang: NonSpanishLanguage): string {
   return name;
 }
 
-// Traduce franjas como «12 nov · 18:00» dentro de los avisos e intercambios
+// Traduce franjas como «12 nov a las 18:00» (o el formato antiguo «12 nov · 18:00») dentro de
+// los avisos e intercambios
 function translateSlot(slot: string, lang: NonSpanishLanguage): string {
+  const atTime = slot.match(/^(.+) a las (\d{1,2}:\d{2})$/);
+  if (atTime) return formatAtTime(translateSpanishShortDate(atTime[1], lang), atTime[2], lang);
   const parts = slot.split(' · ');
   if (parts.length === 2) {
     return `${translateSpanishShortDate(parts[0], lang)} · ${parts[1]}`;
@@ -135,6 +138,642 @@ export function translatePattern(
   translateExact: (s: string) => string,
 ): string | null {
   let m: RegExpMatchArray | null;
+
+  // ── 0. Textos con variables de la auditoría y de la rama de seguridad ───────────────────
+  // Van primero porque algunos empiezan igual que patrones más generales («Subido por…»)
+
+  // 0.1 Avisos nuevos del backend
+  if ((m = text.match(/^(.+) se ha unido a la casa\.$/))) {
+    const name = m[1];
+    return {
+      en: `${name} has joined the house.`,
+      va: `${name} s'ha unit a la casa.`,
+      eu: `${name} etxean sartu da.`,
+      pl: `${name} dołączył(a) do domu.`,
+      ru: `${name} присоединился(-ась) к дому.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) ya no está en la casa\.$/))) {
+    const name = m[1];
+    return {
+      en: `${name} is no longer in the house.`,
+      va: `${name} ja no és a la casa.`,
+      eu: `${name} ez dago jada etxean.`,
+      pl: `${name} nie mieszka już w domu.`,
+      ru: `${name} больше нет в доме.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) ha salido de la casa\.$/))) {
+    const name = m[1];
+    return {
+      en: `${name} has left the house.`,
+      va: `${name} ha eixit de la casa.`,
+      eu: `${name} etxetik irten da.`,
+      pl: `${name} opuścił(a) dom.`,
+      ru: `${name} покинул(а) дом.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+?) te ha etiquetado: «([\s\S]*)»$/))) {
+    const [, name, excerpt] = m;
+    return {
+      en: `${name} tagged you: "${excerpt}"`,
+      va: `${name} t'ha etiquetat: «${excerpt}»`,
+      eu: `${name}(e)k etiketatu zaitu: «${excerpt}»`,
+      pl: `${name} oznaczył(a) cię: „${excerpt}”`,
+      ru: `${name} отметил(а) вас: «${excerpt}»`,
+    }[lang];
+  }
+  if (
+    (m = text.match(
+      /^«(.+)» era para el (.+)\. Si la entregas ahora ganas la mitad de los puntos(?: \((\d+) de (\d+)\))?\.$/,
+    ))
+  ) {
+    const [, task, rawDate, half, total] = m;
+    const date = translateSpanishLongDate(rawDate, lang);
+    const pts = half ? ` (${half}/${total})` : '';
+    return {
+      en: `"${task}" was due on ${date}. If you do it now you get half the points${pts}.`,
+      va: `«${task}» era per al ${date}. Si l'entregues ara guanyes la meitat dels punts${pts}.`,
+      eu: `«${task}» ${date} egunerako zen. Orain entregatzen baduzu puntuen erdia irabaziko duzu${pts}.`,
+      pl: `„${task}” było na ${date}. Jeśli zrobisz je teraz, dostaniesz połowę punktów${pts}.`,
+      ru: `Срок «${task}» истёк: ${date}. Если сделать сейчас, получите половину баллов${pts}.`,
+    }[lang];
+  }
+
+  // 0.2 Pantallas
+  if ((m = text.match(/^(.+), de (\d{2}:\d{2}) a (\d{2}:\d{2}) \(\+(\d+) pts\)$/))) {
+    const [, rawName, start, end, pts] = m;
+    const name = translateExact(rawName);
+    return {
+      en: `${name}, ${start} to ${end} (+${pts} pts)`,
+      va: `${name}, de ${start} a ${end} (+${pts} pts)`,
+      eu: `${name}, ${start}-${end} (+${pts} puntu)`,
+      pl: `${name}, ${start}–${end} (+${pts} pkt)`,
+      ru: `${name}, с ${start} до ${end} (+${pts} б.)`,
+    }[lang];
+  }
+  if ((m = text.match(/^Tarea asignada a (\d+) personas\.$/))) {
+    const n = Number(m[1]);
+    const people = pickPlural(n, lang, {
+      en: { one: 'person', other: 'people' },
+      va: { one: 'persona', other: 'persones' },
+      eu: { one: 'pertsonari', other: 'pertsonari' },
+      pl: { one: 'osobie', few: 'osobom', many: 'osobom' },
+      ru: { one: 'человеку', few: 'людям', many: 'людям' },
+    });
+    return {
+      en: `Chore assigned to ${n} ${people}.`,
+      va: `Tasca assignada a ${n} ${people}.`,
+      eu: `Zeregina ${n} ${people} esleitu zaio.`,
+      pl: `Zadanie przypisane ${n} ${people}.`,
+      ru: `Задача назначена ${n} ${people}.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) dejará de tener este turno\. La tarea se conserva\.$/))) {
+    const name = m[1] === 'Esta persona' ? null : m[1];
+    if (!name) {
+      return {
+        en: "This person will no longer have this shift. The chore is kept.",
+        va: 'Esta persona deixarà de tindre este torn. La tasca es conserva.',
+        eu: 'Pertsona honek ez du txanda hau izango. Zeregina mantentzen da.',
+        pl: 'Ta osoba nie będzie już mieć tego dyżuru. Zadanie zostaje.',
+        ru: 'У этого человека больше не будет этой смены. Задача сохранится.',
+      }[lang];
+    }
+    return {
+      en: `${name} will no longer have this shift. The chore is kept.`,
+      va: `${name} deixarà de tindre este torn. La tasca es conserva.`,
+      eu: `${name}(e)k ez du txanda hau izango. Zeregina mantentzen da.`,
+      pl: `${name} nie będzie już mieć tego dyżuru. Zadanie zostaje.`,
+      ru: `У ${name} больше не будет этой смены. Задача сохранится.`,
+    }[lang];
+  }
+  if (
+    (m = text.match(
+      /^“(.*)” se eliminará para todas las personas de la casa\.( También se eliminarán sus asignaciones\.)?$/,
+    ))
+  ) {
+    const [, task, withAssignments] = m;
+    const extra = withAssignments
+      ? {
+          en: ' Its assignments will be deleted too.',
+          va: ' També se n’eliminaran les assignacions.',
+          eu: ' Bere esleipenak ere ezabatuko dira.',
+          pl: ' Jego przypisania też zostaną usunięte.',
+          ru: ' Её назначения тоже будут удалены.',
+        }[lang]
+      : '';
+    return (
+      {
+        en: `"${task}" will be deleted for everyone in the house.`,
+        va: `«${task}» s'eliminarà per a totes les persones de la casa.`,
+        eu: `«${task}» etxeko guztientzat ezabatuko da.`,
+        pl: `„${task}” zostanie usunięte dla wszystkich w domu.`,
+        ru: `«${task}» будет удалена для всех в доме.`,
+      }[lang] + extra
+    );
+  }
+  if ((m = text.match(/^Hecha \(\+(\d+) pts\)$/))) {
+    const pts = m[1];
+    return {
+      en: `Done (+${pts} pts)`,
+      va: `Feta (+${pts} pts)`,
+      eu: `Eginda (+${pts} puntu)`,
+      pl: `Zrobione (+${pts} pkt)`,
+      ru: `Готово (+${pts} б.)`,
+    }[lang];
+  }
+  if ((m = text.match(/^(\d+) de (\d+) pts \(atrasada\)$/))) {
+    const [, half, total] = m;
+    return {
+      en: `${half} of ${total} pts (overdue)`,
+      va: `${half} de ${total} pts (endarrerida)`,
+      eu: `${half}/${total} puntu (atzeratua)`,
+      pl: `${half} z ${total} pkt (zaległe)`,
+      ru: `${half} из ${total} б. (просрочена)`,
+    }[lang];
+  }
+  if ((m = text.match(/^Enlace de Google subido(?: por (.+?))? el (.+)$/))) {
+    const [, who, date] = m;
+    return who
+      ? {
+          en: `Google link uploaded by ${who} on ${date}`,
+          va: `Enllaç de Google pujat per ${who} el ${date}`,
+          eu: `${who}(e)k igotako Google esteka, ${date}`,
+          pl: `Link Google dodany przez ${who} ${date}`,
+          ru: `Ссылка Google, загрузил(а) ${who} ${date}`,
+        }[lang]
+      : {
+          en: `Google link uploaded on ${date}`,
+          va: `Enllaç de Google pujat el ${date}`,
+          eu: `Google esteka igota, ${date}`,
+          pl: `Link Google dodany ${date}`,
+          ru: `Ссылка Google загружена ${date}`,
+        }[lang];
+  }
+  if ((m = text.match(/^Subido(?: por (.+?))? el (.+?)(?: \(([^()]+)\))?$/))) {
+    const [, who, date, size] = m;
+    const extra = size ? ` (${size})` : '';
+    return (
+      (who
+        ? {
+            en: `Uploaded by ${who} on ${date}`,
+            va: `Pujat per ${who} el ${date}`,
+            eu: `${who}(e)k igoa, ${date}`,
+            pl: `Dodane przez ${who} ${date}`,
+            ru: `Загрузил(а) ${who} ${date}`,
+          }[lang]
+        : {
+            en: `Uploaded on ${date}`,
+            va: `Pujat el ${date}`,
+            eu: `Igota, ${date}`,
+            pl: `Dodane ${date}`,
+            ru: `Загружено ${date}`,
+          }[lang]) + extra
+    );
+  }
+  if ((m = text.match(/^Te han sacado de «(.+)»$/))) {
+    const house = m[1];
+    return {
+      en: `You were removed from "${house}"`,
+      va: `T'han tret de «${house}»`,
+      eu: `«${house}» etxetik atera zaituzte`,
+      pl: `Usunięto cię z „${house}”`,
+      ru: `Вас удалили из «${house}»`,
+    }[lang];
+  }
+  if ((m = text.match(/^Etiquetar a (.+)$/))) {
+    const name = m[1];
+    return {
+      en: `Tag ${name}`,
+      va: `Etiquetar ${name}`,
+      eu: `Etiketatu ${name}`,
+      pl: `Oznacz: ${name}`,
+      ru: `Отметить: ${name}`,
+    }[lang];
+  }
+  if ((m = text.match(/^No se han podido guardar los cambios(?: \((.+)\))?$/))) {
+    const detail = m[1] ? ` (${translateExact(m[1])})` : '';
+    return (
+      {
+        en: "Couldn't save the changes",
+        va: "No s'han pogut guardar els canvis",
+        eu: 'Ezin izan dira aldaketak gorde',
+        pl: 'Nie udało się zapisać zmian',
+        ru: 'Не удалось сохранить изменения',
+      }[lang] + detail
+    );
+  }
+  if ((m = text.match(/^Cambio pendiente a (.+): pulsa el enlace que te hemos enviado$/))) {
+    const email = m[1];
+    return {
+      en: `Pending change to ${email}: tap the link we sent you`,
+      va: `Canvi pendent a ${email}: prem l'enllaç que t'hem enviat`,
+      eu: `${email} helbidera aldaketa zain: sakatu bidali dizugun esteka`,
+      pl: `Oczekująca zmiana na ${email}: kliknij link, który ci wysłaliśmy`,
+      ru: `Ожидается смена на ${email}: перейдите по ссылке, которую мы отправили`,
+    }[lang];
+  }
+  if (
+    (m = text.match(
+      /^Tienes un cambio pendiente a (.+)\. El enlace vale hasta el (.+)\. Si pides otro, el anterior deja de valer\.$/,
+    ))
+  ) {
+    const [, email, until] = m;
+    return {
+      en: `You have a pending change to ${email}. The link is valid until ${until}. If you ask for another one, the previous one stops working.`,
+      va: `Tens un canvi pendent a ${email}. L'enllaç val fins al ${until}. Si en demanes un altre, l'anterior deixa de valdre.`,
+      eu: `${email} helbidera aldaketa bat duzu zain. Estekak ${until} arte balio du. Beste bat eskatzen baduzu, aurrekoak ez du balioko.`,
+      pl: `Masz oczekującą zmianę na ${email}. Link jest ważny do ${until}. Jeśli poprosisz o nowy, poprzedni przestanie działać.`,
+      ru: `У вас ожидается смена на ${email}. Ссылка действует до ${until}. Если запросите новую, старая перестанет работать.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(\d+) puntos? (este|ese) mes$/))) {
+    const n = Number(m[1]);
+    const thisMonth = m[2] === 'este';
+    const unit = pickPlural(n, lang, {
+      en: { one: 'point', other: 'points' },
+      va: { one: 'punt', other: 'punts' },
+      eu: { one: 'puntu', other: 'puntu' },
+      pl: { one: 'punkt', few: 'punkty', many: 'punktów' },
+      ru: { one: 'балл', few: 'балла', many: 'баллов' },
+    });
+    const when = thisMonth
+      ? { en: 'this month', va: 'este mes', eu: 'hilabete honetan', pl: 'w tym miesiącu', ru: 'в этом месяце' }[lang]
+      : { en: 'that month', va: 'eixe mes', eu: 'hilabete horretan', pl: 'w tamtym miesiącu', ru: 'в том месяце' }[lang];
+    return `${n} ${unit} ${when}`;
+  }
+  if ((m = text.match(/^(\d+) movimientos?(?:, página (\d+) de (\d+))?$/))) {
+    const n = Number(m[1]);
+    const unit = pickPlural(n, lang, {
+      en: { one: 'transaction', other: 'transactions' },
+      va: { one: 'moviment', other: 'moviments' },
+      eu: { one: 'mugimendu', other: 'mugimendu' },
+      pl: { one: 'operacja', few: 'operacje', many: 'operacji' },
+      ru: { one: 'операция', few: 'операции', many: 'операций' },
+    });
+    const page = m[2]
+      ? {
+          en: `, page ${m[2]} of ${m[3]}`,
+          va: `, pàgina ${m[2]} de ${m[3]}`,
+          eu: `, ${m[2]}/${m[3]} orria`,
+          pl: `, strona ${m[2]} z ${m[3]}`,
+          ru: `, страница ${m[2]} из ${m[3]}`,
+        }[lang]
+      : '';
+    return `${n} ${unit}${page}`;
+  }
+  if ((m = text.match(/^(.+): toca otro día para un rango, o aplica solo este$/))) {
+    const day = m[1];
+    return {
+      en: `${day}: tap another day for a range, or apply just this one`,
+      va: `${day}: toca un altre dia per a un rang, o aplica només este`,
+      eu: `${day}: ukitu beste egun bat tarte baterako, edo aplikatu hau bakarrik`,
+      pl: `${day}: dotknij innego dnia, aby wybrać zakres, albo zastosuj tylko ten`,
+      ru: `${day}: нажмите другой день для диапазона или примените только этот`,
+    }[lang];
+  }
+  if (
+    (m = text.match(
+      /^Saldrás de «(.+)», como al abandonarla: no puedes tener cuentas pendientes con nadie y, si eres el administrador y hay más gente, antes tienes que dar tu rol\.$/,
+    ))
+  ) {
+    const house = m[1];
+    return {
+      en: `You'll leave "${house}", just like leaving it: you can't have unsettled debts with anyone and, if you're the admin and there are other people, you have to hand over your role first.`,
+      va: `Eixiràs de «${house}», com en abandonar-la: no pots tindre comptes pendents amb ningú i, si eres l'administrador i hi ha més gent, abans has de donar el teu rol.`,
+      eu: `«${house}» etxetik irtengo zara, uztean bezala: ezin duzu inorekin konturik kitatu gabe izan eta, administratzailea bazara eta jende gehiago badago, lehenik zure rola eman behar duzu.`,
+      pl: `Opuścisz „${house}”, tak jak przy wyjściu z domu: nie możesz mieć z nikim nierozliczonych długów, a jeśli jesteś administratorem i są inni domownicy, najpierw przekaż swoją rolę.`,
+      ru: `Вы покинете «${house}», как при выходе из дома: у вас не должно быть непогашенных долгов, а если вы администратор и в доме есть другие люди, сначала передайте свою роль.`,
+    }[lang];
+  }
+  if ((m = text.match(/^Pagaste tú el (.+)$/))) {
+    const date = m[1];
+    return {
+      en: `You paid on ${date}`,
+      va: `Vas pagar tu el ${date}`,
+      eu: `Zuk ordaindu zenuen, ${date}`,
+      pl: `Zapłacono przez ciebie ${date}`,
+      ru: `Вы заплатили ${date}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Pagó (.+) el (\d{1,2}[./-]\d{1,2}[./-]\d{2,4})$/))) {
+    const [, name, date] = m;
+    return {
+      en: `Paid by ${name} on ${date}`,
+      va: `Ho va pagar ${name} el ${date}`,
+      eu: `${name}(e)k ordaindu zuen, ${date}`,
+      pl: `Zapłacił(a) ${name} ${date}`,
+      ru: `Заплатил(а) ${name} ${date}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Editar (?!asignación de )(.+)$/))) {
+    const what = translateExact(m[1]);
+    return {
+      en: `Edit ${what}`,
+      va: `Editar ${what}`,
+      eu: `Editatu ${what}`,
+      pl: `Edytuj: ${what}`,
+      ru: `Изменить: ${what}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Página (\d+) de (\d+)$/))) {
+    return {
+      en: `Page ${m[1]} of ${m[2]}`,
+      va: `Pàgina ${m[1]} de ${m[2]}`,
+      eu: `${m[1]}/${m[2]} orria`,
+      pl: `Strona ${m[1]} z ${m[2]}`,
+      ru: `Страница ${m[1]} из ${m[2]}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Página (\d+), la actual$/))) {
+    return {
+      en: `Page ${m[1]}, current`,
+      va: `Pàgina ${m[1]}, l'actual`,
+      eu: `${m[1]}. orria, oraingoa`,
+      pl: `Strona ${m[1]}, bieżąca`,
+      ru: `Страница ${m[1]}, текущая`,
+    }[lang];
+  }
+  if ((m = text.match(/^Página (\d+)$/))) {
+    return {
+      en: `Page ${m[1]}`,
+      va: `Pàgina ${m[1]}`,
+      eu: `${m[1]}. orria`,
+      pl: `Strona ${m[1]}`,
+      ru: `Страница ${m[1]}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Mínimo (\d+) caracteres\.$/))) {
+    const n = m[1];
+    return {
+      en: `At least ${n} characters.`,
+      va: `Mínim ${n} caràcters.`,
+      eu: `Gutxienez ${n} karaktere.`,
+      pl: `Co najmniej ${n} znaków.`,
+      ru: `Минимум ${n} символов.`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+), (.+), (.+)\. No disponible: (.+)$/))) {
+    const [, task, name, slot, conflict] = m;
+    const reason = translatePattern(conflict, lang, translateExact) ?? translateExact(conflict);
+    return {
+      en: `${task}, ${name}, ${slot}. Not available: ${reason}`,
+      va: `${task}, ${name}, ${slot}. No disponible: ${reason}`,
+      eu: `${task}, ${name}, ${slot}. Ez dago erabilgarri: ${reason}`,
+      pl: `${task}, ${name}, ${slot}. Niedostępne: ${reason}`,
+      ru: `${task}, ${name}, ${slot}. Недоступно: ${reason}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Has pagado (.+) a (.+)$/))) {
+    const [, amount, name] = m;
+    return {
+      en: `You paid ${amount} to ${name}`,
+      va: `Has pagat ${amount} a ${name}`,
+      eu: `${amount} ordaindu diozu ${name}(r)i`,
+      pl: `Zapłacono ${amount} dla ${name}`,
+      ru: `Вы заплатили ${amount} ${name}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Has pagado (.+)$/))) {
+    const amount = m[1];
+    return {
+      en: `You paid ${amount}`,
+      va: `Has pagat ${amount}`,
+      eu: `${amount} ordaindu duzu`,
+      pl: `Zapłacono ${amount}`,
+      ru: `Вы заплатили ${amount}`,
+    }[lang];
+  }
+  if ((m = text.match(/^Has recibido (.+) de (.+)$/))) {
+    const [, amount, name] = m;
+    return {
+      en: `You received ${amount} from ${name}`,
+      va: `Has rebut ${amount} de ${name}`,
+      eu: `${amount} jaso duzu ${name}(r)en eskutik`,
+      pl: `Otrzymano ${amount} od ${name}`,
+      ru: `Вы получили ${amount} от ${name}`,
+    }[lang];
+  }
+
+  // 0.3 Mensajes de error del backend con variables
+  if ((m = text.match(/^(No se admite el campo|Falta el campo) «(.+)»$/))) {
+    const field = m[2];
+    return m[1] === 'Falta el campo'
+      ? {
+          en: `The field "${field}" is missing`,
+          va: `Falta el camp «${field}»`,
+          eu: `«${field}» eremua falta da`,
+          pl: `Brakuje pola „${field}”`,
+          ru: `Нет поля «${field}»`,
+        }[lang]
+      : {
+          en: `The field "${field}" isn't allowed`,
+          va: `No s'admet el camp «${field}»`,
+          eu: `«${field}» eremua ez da onartzen`,
+          pl: `Pole „${field}” jest niedozwolone`,
+          ru: `Поле «${field}» не допускается`,
+        }[lang];
+  }
+  if ((m = text.match(/^El campo «(.+)» (.+)$/))) {
+    const [, field, rule] = m;
+    const RULES: Record<string, Record<NonSpanishLanguage, string>> = {
+      'es obligatorio': { en: 'is required', va: 'és obligatori', eu: 'derrigorrezkoa da', pl: 'jest wymagane', ru: 'обязательно' },
+      'no puede estar vacío': { en: "can't be empty", va: 'no pot estar buit', eu: 'ezin da hutsik egon', pl: 'nie może być puste', ru: 'не может быть пустым' },
+      'tiene que ser un texto': { en: 'must be text', va: 'ha de ser un text', eu: 'testua izan behar du', pl: 'musi być tekstem', ru: 'должно быть текстом' },
+      'tiene que ser sí o no': { en: 'must be yes or no', va: 'ha de ser sí o no', eu: 'bai edo ez izan behar du', pl: 'musi mieć wartość tak lub nie', ru: 'должно быть «да» или «нет»' },
+      'tiene que ser un número entero': { en: 'must be a whole number', va: 'ha de ser un número enter', eu: 'zenbaki osoa izan behar du', pl: 'musi być liczbą całkowitą', ru: 'должно быть целым числом' },
+      'tiene que ser un número': { en: 'must be a number', va: 'ha de ser un número', eu: 'zenbakia izan behar du', pl: 'musi być liczbą', ru: 'должно быть числом' },
+      'tiene que ser una lista': { en: 'must be a list', va: 'ha de ser una llista', eu: 'zerrenda izan behar du', pl: 'musi być listą', ru: 'должно быть списком' },
+      'no es un identificador válido': { en: "isn't a valid identifier", va: 'no és un identificador vàlid', eu: 'ez da identifikatzaile baliozkoa', pl: 'nie jest prawidłowym identyfikatorem', ru: 'не является допустимым идентификатором' },
+      'no tiene un valor permitido': { en: "doesn't have an allowed value", va: 'no té un valor permés', eu: 'ez du balio baimendurik', pl: 'ma niedozwoloną wartość', ru: 'имеет недопустимое значение' },
+      'no es una fecha válida': { en: "isn't a valid date", va: 'no és una data vàlida', eu: 'ez da data baliozkoa', pl: 'nie jest prawidłową datą', ru: 'не является допустимой датой' },
+      'no tiene el formato correcto': { en: "doesn't have the right format", va: 'no té el format correcte', eu: 'ez du formatu egokia', pl: 'ma nieprawidłowy format', ru: 'имеет неверный формат' },
+      'es demasiado largo': { en: 'is too long', va: 'és massa llarg', eu: 'luzeegia da', pl: 'jest za długie', ru: 'слишком длинное' },
+      'es demasiado corto': { en: 'is too short', va: 'és massa curt', eu: 'laburregia da', pl: 'jest za krótkie', ru: 'слишком короткое' },
+      'supera el máximo permitido': { en: 'is above the allowed maximum', va: 'supera el màxim permés', eu: 'baimendutako gehienekoa gainditzen du', pl: 'przekracza dozwolone maksimum', ru: 'превышает допустимый максимум' },
+      'está por debajo del mínimo permitido': { en: 'is below the allowed minimum', va: 'està per davall del mínim permés', eu: 'baimendutako gutxienekoaren azpitik dago', pl: 'jest poniżej dozwolonego minimum', ru: 'ниже допустимого минимума' },
+      'tiene demasiados elementos': { en: 'has too many items', va: 'té massa elements', eu: 'elementu gehiegi ditu', pl: 'ma za dużo elementów', ru: 'содержит слишком много элементов' },
+      'tiene muy pocos elementos': { en: 'has too few items', va: 'té massa pocs elements', eu: 'elementu gutxiegi ditu', pl: 'ma za mało elementów', ru: 'содержит слишком мало элементов' },
+      'no es válido': { en: "isn't valid", va: 'no és vàlid', eu: 'ez da baliozkoa', pl: 'jest nieprawidłowe', ru: 'недопустимо' },
+    };
+    const translated = RULES[rule]?.[lang];
+    if (translated) {
+      return {
+        en: `The field "${field}" ${translated}`,
+        va: `El camp «${field}» ${translated}`,
+        eu: `«${field}» eremua: ${translated}`,
+        pl: `Pole „${field}” ${translated}`,
+        ru: `Поле «${field}» ${translated}`,
+      }[lang];
+    }
+  }
+  if ((m = text.match(/^(.+) ya administra otra casa con el mismo nombre$/))) {
+    const name = m[1];
+    return {
+      en: `${name} already manages another house with the same name`,
+      va: `${name} ja administra una altra casa amb el mateix nom`,
+      eu: `${name}(e)k izen bereko beste etxe bat administratzen du jada`,
+      pl: `${name} zarządza już innym domem o tej samej nazwie`,
+      ru: `${name} уже управляет другим домом с таким же названием`,
+    }[lang];
+  }
+  if ((m = text.match(/^El calendario no puede abarcar más de (\d+) días$/))) {
+    const n = m[1];
+    return {
+      en: `The calendar can't cover more than ${n} days`,
+      va: `El calendari no pot abastar més de ${n} dies`,
+      eu: `Egutegiak ezin ditu ${n} egun baino gehiago hartu`,
+      pl: `Kalendarz nie może obejmować więcej niż ${n} dni`,
+      ru: `Календарь не может охватывать больше ${n} дней`,
+    }[lang];
+  }
+  if ((m = text.match(/^El piso ya tiene (\d+) documentos: borra alguno para añadir más$/))) {
+    const n = m[1];
+    return {
+      en: `The house already has ${n} documents: delete some to add more`,
+      va: `El pis ja té ${n} documents: esborra'n algun per a afegir-ne més`,
+      eu: `Etxeak ${n} dokumentu ditu jada: ezabatu batzuk gehiago gehitzeko`,
+      pl: `Dom ma już ${n} dokumentów: usuń któryś, aby dodać kolejne`,
+      ru: `В доме уже ${n} документов: удалите какой-нибудь, чтобы добавить новые`,
+    }[lang];
+  }
+  if ((m = text.match(/^Hay demasiadas preferencias \(como mucho (\d+)\)$/))) {
+    const n = m[1];
+    return {
+      en: `Too many preferences (at most ${n})`,
+      va: `Hi ha massa preferències (com a molt ${n})`,
+      eu: `Hobespen gehiegi daude (gehienez ${n})`,
+      pl: `Za dużo preferencji (najwyżej ${n})`,
+      ru: `Слишком много предпочтений (не больше ${n})`,
+    }[lang];
+  }
+  if ((m = text.match(/^El reparto no es válido\. ([\s\S]+)$/))) {
+    const details = m[1];
+    return {
+      en: `The split isn't valid. ${details}`,
+      va: `El repartiment no és vàlid. ${details}`,
+      eu: `Banaketa ez da baliozkoa. ${details}`,
+      pl: `Podział jest nieprawidłowy. ${details}`,
+      ru: `Распределение недопустимо. ${details}`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) ya no está en la casa: el intercambio no se puede hacer$/))) {
+    const name = m[1];
+    return {
+      en: `${name} is no longer in the house: the swap can't go ahead`,
+      va: `${name} ja no és a la casa: l'intercanvi no es pot fer`,
+      eu: `${name} ez dago jada etxean: ezin da trukea egin`,
+      pl: `${name} nie mieszka już w domu: zamiana nie jest możliwa`,
+      ru: `${name} больше нет в доме: обмен невозможен`,
+    }[lang];
+  }
+  if ((m = text.match(/^No se puede solicitar el cambio\. (.+)$/))) {
+    const rest = m[1];
+    const prefix = {
+      en: "The swap can't be requested.",
+      va: 'No es pot sol·licitar el canvi.',
+      eu: 'Ezin da aldaketa eskatu.',
+      pl: 'Nie można poprosić o zamianę.',
+      ru: 'Нельзя запросить обмен.',
+    }[lang];
+    let r: RegExpMatchArray | null;
+    if ((r = rest.match(/^A esa hora ya tienes otra tarea asignada que se solapa con la de (.+)$/))) {
+      return `${prefix} ${{
+        en: `At that time you already have another chore that overlaps with ${r[1]}'s`,
+        va: `A eixa hora ja tens una altra tasca assignada que se solapa amb la de ${r[1]}`,
+        eu: `Ordu horretan beste zeregin bat duzu ${r[1]}(r)enarekin gainjartzen dena`,
+        pl: `O tej godzinie masz już inne zadanie, które nakłada się na zadanie ${r[1]}`,
+        ru: `В это время у вас уже есть другая задача, которая пересекается с задачей ${r[1]}`,
+      }[lang]}`;
+    }
+    if ((r = rest.match(/^No tienes disponibilidad en tu calendario para realizar la tarea de (.+)$/))) {
+      return `${prefix} ${{
+        en: `You're not available in your calendar to do ${r[1]}'s chore`,
+        va: `No tens disponibilitat en el teu calendari per a fer la tasca de ${r[1]}`,
+        eu: `Ez duzu erabilgarritasunik zure egutegian ${r[1]}(r)en zeregina egiteko`,
+        pl: `Nie masz w kalendarzu wolnego czasu na zadanie ${r[1]}`,
+        ru: `В вашем календаре нет свободного времени для задачи ${r[1]}`,
+      }[lang]}`;
+    }
+    if ((r = rest.match(/^(.+) ya tiene otra tarea asignada a la hora de la tuya$/))) {
+      return `${prefix} ${{
+        en: `${r[1]} already has another chore at the time of yours`,
+        va: `${r[1]} ja té una altra tasca assignada a l'hora de la teua`,
+        eu: `${r[1]}(e)k beste zeregin bat du zurearen orduan`,
+        pl: `${r[1]} ma już inne zadanie w czasie twojego`,
+        ru: `У ${r[1]} уже есть другая задача во время вашей`,
+      }[lang]}`;
+    }
+    if ((r = rest.match(/^(.+) no tiene disponibilidad en su calendario para realizar tu tarea$/))) {
+      return `${prefix} ${{
+        en: `${r[1]} isn't available in their calendar to do your chore`,
+        va: `${r[1]} no té disponibilitat en el seu calendari per a fer la teua tasca`,
+        eu: `${r[1]}(e)k ez du erabilgarritasunik bere egutegian zure zeregina egiteko`,
+        pl: `${r[1]} nie ma w kalendarzu wolnego czasu na twoje zadanie`,
+        ru: `В календаре ${r[1]} нет свободного времени для вашей задачи`,
+      }[lang]}`;
+    }
+  }
+  if ((m = text.match(/^(.+) ya tiene una tarea asignada en ese horario$/))) {
+    const name = m[1];
+    return {
+      en: `${name} already has a chore at that time`,
+      va: `${name} ja té una tasca assignada en eixe horari`,
+      eu: `${name}(e)k badu zeregin bat ordutegi horretan`,
+      pl: `${name} ma już zadanie w tym czasie`,
+      ru: `У ${name} уже есть задача в это время`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) ya tiene otra tarea asignada que se solapa con ese horario$/))) {
+    const name = m[1];
+    return {
+      en: `${name} already has another chore that overlaps with that time`,
+      va: `${name} ja té una altra tasca assignada que se solapa amb eixe horari`,
+      eu: `${name}(e)k badu ordutegi horrekin gainjartzen den beste zeregin bat`,
+      pl: `${name} ma już inne zadanie, które nakłada się na ten czas`,
+      ru: `У ${name} уже есть другая задача, пересекающаяся с этим временем`,
+    }[lang];
+  }
+  if (
+    (m = text.match(
+      /^Con esa duración, el turno del (\d{4}-\d{2}-\d{2}) terminaría después de medianoche$/,
+    ))
+  ) {
+    const day = m[1];
+    return {
+      en: `With that duration, the shift on ${day} would end after midnight`,
+      va: `Amb eixa duració, el torn del ${day} acabaria després de mitjanit`,
+      eu: `Iraupen horrekin, ${day} eguneko txanda gauerdia ondoren amaituko litzateke`,
+      pl: `Przy takim czasie trwania dyżur z ${day} skończyłby się po północy`,
+      ru: `С такой продолжительностью смена ${day} закончится после полуночи`,
+    }[lang];
+  }
+  if ((m = text.match(/^(.+) tiene que ser un día con el formato AAAA-MM-DD$/))) {
+    const field = m[1];
+    return {
+      en: `${field} must be a day in YYYY-MM-DD format`,
+      va: `${field} ha de ser un dia amb el format AAAA-MM-DD`,
+      eu: `${field}(e)k UUUU-HH-EE formatuko egun bat izan behar du`,
+      pl: `${field} musi być dniem w formacie RRRR-MM-DD`,
+      ru: `${field} должно быть днём в формате ГГГГ-ММ-ДД`,
+    }[lang];
+  }
+
+  if ((m = text.match(/^(.+) \(tú\)$/))) {
+    const name = translateExact(m[1]);
+    return {
+      en: `${name} (you)`,
+      va: `${name} (tu)`,
+      eu: `${name} (zu)`,
+      pl: `${name} (ty)`,
+      ru: `${name} (вы)`,
+    }[lang];
+  }
+  if ((m = text.match(/^(\d+) min$/))) {
+    const n = m[1];
+    return { en: `${n} min`, va: `${n} min`, eu: `${n} min`, pl: `${n} min`, ru: `${n} мин` }[lang];
+  }
 
   // ── 1. Mensajes de balance del backend (GET /transactions/:id/my-summary) ───────────────
   if ((m = text.match(/^En total, debes (.+?) para saldar cuentas\.$/))) {
@@ -1166,6 +1805,19 @@ export function translatePattern(
   }
   if ((m = text.match(/^Yo · (.+)$/))) {
     return `${translateExact('Yo')} · ${m[1]}`;
+  }
+  // La hoja de una tarea: «TAREA DE LIMPIEZA»
+  if ((m = text.match(/^TAREA DE (.+)$/))) {
+    const rawCat = m[1];
+    const titleCat = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
+    const cat = translateExact(titleCat).toUpperCase();
+    return {
+      en: `${cat} CHORE`,
+      va: `TASCA DE ${cat}`,
+      eu: `${cat} ZEREGINA`,
+      pl: `ZADANIE: ${cat}`,
+      ru: `ЗАДАЧА: ${cat}`,
+    }[lang];
   }
   if ((m = text.match(/^TAREA · (.+)$/))) {
     const rawCat = m[1];

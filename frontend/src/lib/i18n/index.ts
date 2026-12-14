@@ -28,6 +28,7 @@ export {
 };
 export {
   WEEKDAY_SHORT_BY_LANGUAGE,
+  formatAtTime,
   formatDayLongMonth,
   formatDayShortMonth,
   formatDayShortMonthYear,

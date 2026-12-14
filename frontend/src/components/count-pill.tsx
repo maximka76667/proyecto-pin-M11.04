@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 
 // El número de una sección («Completadas», «Solicitudes recibidas», «Asignaciones») en una

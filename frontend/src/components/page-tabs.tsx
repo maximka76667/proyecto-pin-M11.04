@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW, LIME_GLOW_HOVER } from '@/constants/glow';
+import { translateText } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
@@ -31,7 +33,7 @@ export function PageTabs({
   if (total <= 1) return null;
 
   return (
-    <View style={styles.bar} accessibilityLabel={`Página ${page} de ${total}`}>
+    <View style={styles.bar} accessibilityLabel={translateText(`Página ${page} de ${total}`)}>
       <Arrow direction={-1} disabled={disabled || page <= 1} onPress={() => onChange(page - 1)} />
       {pageSlots(page, total).map((slot, index) =>
         slot === null ? (

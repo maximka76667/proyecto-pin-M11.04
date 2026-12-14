@@ -1,29 +1,40 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/localized-ui';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { FormHeader, PrimaryButton } from '@/components/form-kit';
 import { HoverPressable } from '@/components/hover-pressable';
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import {
+  formatDayLongMonth,
+  formatDayShortMonth,
+  formatDayShortMonthYear,
+  getAppLanguage,
+  useAppLanguage,
+  type AppLanguage,
+} from '@/lib/i18n';
 import { monthLabel, shiftMonth, upperFirst } from '@/lib/month';
-import { DAY_LABELS, dateKey } from '@/lib/week';
+import { dayLabels, dateKey } from '@/lib/week';
 
 const FONT = 'Aspekta';
 
 export type DayRange = { from: string; to: string };
 
 // «3 nov», o «3 nov 2025» si no es de este año
-export function shortDay(key: string) {
+export function shortDay(key: string, language: AppLanguage = getAppLanguage()) {
   const date = new Date(`${key}T00:00:00`);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date
-    .toLocaleDateString('es-ES', {
-      day: 'numeric',
-      month: 'short',
-      ...(sameYear ? {} : { year: 'numeric' }),
-    })
-    .replace('.', '');
+  return date.getFullYear() === new Date().getFullYear()
+    ? formatDayShortMonth(date, language)
+    : formatDayShortMonthYear(date, language);
+}
+
+// «3 de noviembre de 2026» para el lector de pantalla
+function longDay(key: string, language: AppLanguage) {
+  const date = new Date(`${key}T00:00:00`);
+  const day = formatDayLongMonth(date, language);
+  return language === 'es' ? `${day} de ${date.getFullYear()}` : `${day} ${date.getFullYear()}`;
 }
 
 // «3–15 nov» en el mismo mes, «28 oct – 3 nov» si cambia, o un solo día. Corto: va en un chip
@@ -78,6 +89,7 @@ function RangePicker({
 }) {
   const today = dateKey(new Date());
   const thisMonth = today.slice(0, 7);
+  const language = useAppLanguage();
   const [month, setMonth] = useState((initial?.to ?? today).slice(0, 7));
   const [start, setStart] = useState<string | null>(initial?.from ?? null);
   const [end, setEnd] = useState<string | null>(initial?.to ?? null);
@@ -112,7 +124,7 @@ function RangePicker({
           onPress={() => setMonth((current) => shiftMonth(current, -1))}
         />
         <Text style={styles.monthTitle} accessibilityRole="header">
-          {upperFirst(monthLabel(month))}
+          {upperFirst(monthLabel(month, language))}
         </Text>
         <MonthArrow
           direction={1}
@@ -124,8 +136,8 @@ function RangePicker({
 
       <View>
         <View style={styles.week}>
-          {DAY_LABELS.map((label) => (
-            <Text key={label} style={styles.weekday} aria-hidden>
+          {dayLabels(language).map((label, column) => (
+            <Text key={column} style={styles.weekday} aria-hidden>
               {label}
             </Text>
           ))}
@@ -152,11 +164,7 @@ function RangePicker({
                   {band ? <View style={band} /> : null}
                   <HoverPressable
                     accessibilityRole="button"
-                    accessibilityLabel={new Date(`${key}T00:00:00`).toLocaleDateString('es-ES', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
+                    accessibilityLabel={longDay(key, language)}
                     aria-pressed={isEdge || inside}
                     aria-disabled={future}
                     disabled={future}

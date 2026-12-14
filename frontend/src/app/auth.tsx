@@ -12,6 +12,7 @@ import { Pressable, Text, TextInput } from '@/components/localized-ui';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { api, errorMessage, hasAuthToken, setAuthToken } from '@/lib/api';
 import { clearVerifier, exchangeCode, readVerifier, saveVerifier } from '@/lib/auth-exchange';
+import { translateText } from '@/lib/i18n';
 import { reiniciarPush } from '@/lib/push';
 import {
   HOUSEHOLD_NAME_MESSAGE,
@@ -218,10 +219,12 @@ export default function Auth() {
     } catch (e) {
       const message = errorMessage(e);
       // Sin el enlace (caducado a las 24 h o perdido) no había forma de pedir otro (H50):
-      // volver a registrarse con el mismo correo manda uno nuevo
+      // volver a registrarse con el mismo correo manda uno nuevo. Se mira el mensaje del
+      // servidor, en español, antes de traducirlo
+      const sinConfirmar = e instanceof Error && e.message.startsWith('Tienes que confirmar tu email');
       setError(
-        message.startsWith('Tienes que confirmar tu email')
-          ? `${message}. Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.`
+        sinConfirmar
+          ? `${message}. ${translateText('Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.')}`
           : message,
       );
     } finally {

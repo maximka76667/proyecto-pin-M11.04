@@ -253,6 +253,24 @@ export function formatDayShortMonth(date: Date, language: AppLanguage): string {
   return language === 'eu' ? `${month} ${day}` : `${day} ${month}`;
 }
 
+// «8 dic a las 09:30»: una fecha ya traducida con su hora
+export function formatAtTime(date: string, time: string, language: AppLanguage): string {
+  switch (language) {
+    case 'es':
+      return `${date} a las ${time}`;
+    case 'en':
+      return `${date} at ${time}`;
+    case 'va':
+      return `${date} a les ${time}`;
+    case 'eu':
+      return `${date}, ${time}etan`;
+    case 'pl':
+      return `${date} o ${time}`;
+    case 'ru':
+      return `${date} в ${time}`;
+  }
+}
+
 // "23 nov 2026" (documentos)
 export function formatDayShortMonthYear(date: Date, language: AppLanguage): string {
   const day = date.getDate();
@@ -292,4 +310,33 @@ export function translateSpanishShortDate(raw: string, language: AppLanguage): s
   if (monthIndex === undefined) return raw;
   const month = SHORT_MONTHS[language][monthIndex];
   return language === 'eu' ? `${month} ${day}` : `${day} ${month}`;
+}
+
+// Traduce fechas largas en español de los avisos del backend («lunes 8 de diciembre»)
+const ES_WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const ES_LONG_MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+export function translateSpanishLongDate(raw: string, language: AppLanguage): string {
+  if (language === 'es') return raw;
+  const match = raw.trim().match(/^([a-záéíóú]+),? (\d{1,2}) de ([a-z]+)$/i);
+  if (!match) return raw;
+  const weekdayIndex = ES_WEEKDAYS.indexOf(match[1].toLowerCase());
+  const monthIndex = ES_LONG_MONTHS.indexOf(match[3].toLowerCase());
+  if (weekdayIndex < 0 || monthIndex < 0) return raw;
+  // Solo cuentan el día y el mes: el año da igual para escribir la fecha
+  const day = formatDayLongMonth(new Date(2000, monthIndex, Number(match[2])), language);
+  return `${WEEKDAYS_LONG[language][weekdayIndex]}, ${day}`;
 }

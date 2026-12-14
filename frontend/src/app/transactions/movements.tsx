@@ -17,7 +17,7 @@ import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-pa
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
-import { formatDayLongMonth, getAppLanguage, useAppLanguage } from '@/lib/i18n';
+import { formatDayLongMonth, getAppLanguage, translateText, useAppLanguage } from '@/lib/i18n';
 import {
   ExpenseListEntry,
   ExpenseNumberedPage,
@@ -225,7 +225,7 @@ export default function Movements() {
           showsHorizontalScrollIndicator={false}
           style={styles.filters}
           contentContainerStyle={styles.filtersContent}
-          accessibilityLabel="Filtrar por fechas">
+          accessibilityLabel={translateText('Filtrar por fechas')}>
           <ChoiceChip
             label="Todo"
             selected={filter === 'all'}

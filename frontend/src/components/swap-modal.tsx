@@ -10,6 +10,7 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Overlay, Theme } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import {
+  formatAtTime,
   formatDayShortMonth,
   getAppLanguage,
   translateText,
@@ -36,7 +37,7 @@ export function formatSwapSlot(
   language: AppLanguage = getAppLanguage(),
 ) {
   const day = formatDayShortMonth(new Date(`${assignment.due_date.slice(0, 10)}T00:00:00`), language);
-  return `${day}${assignment.due_time ? ` a las ${assignment.due_time.slice(0, 5)}` : ''}`;
+  return assignment.due_time ? formatAtTime(day, assignment.due_time.slice(0, 5), language) : day;
 }
 
 type Props = {

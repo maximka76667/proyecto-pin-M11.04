@@ -14,6 +14,7 @@ import { Pressable, Text } from '@/components/localized-ui';
 import { ExpensePalette } from '@/constants/expense-palette';
 import { useChoreIcons } from '@/lib/chore-icons';
 import {
+  formatAtTime,
   formatWeekdayDayShortMonth,
   getAppLanguage,
   translateText,
@@ -62,7 +63,7 @@ export function formatAssignmentWhen(
   const date = formatWeekdayDayShortMonth(new Date(year, month - 1, day), language);
   if (!dueTime) return date;
   const start = dueTime.slice(0, 5);
-  if (!minutes) return `${date} a las ${start}`;
+  if (!minutes) return formatAtTime(date, start, language);
   const [hours, mins] = start.split(':').map(Number);
   const end = hours * 60 + mins + minutes;
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -316,7 +317,7 @@ export function ChoreSheet({
       icon={iconName}
       eyebrow={category ? `TAREA DE ${category.label.toUpperCase()}` : 'TAREA'}
       title={chore?.title ?? ''}
-      meta={metaParts.join(', ')}
+      meta={metaParts.map((part) => translateText(String(part), language)).join(', ')}
       points={chore?.points}
       rows={
         chore
