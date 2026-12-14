@@ -53,6 +53,12 @@ import {
 import { getCached, prefetch, setCached } from '@/lib/query-cache';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { initialOf } from '@/lib/members';
+import {
+  insertMention,
+  mentionQuery,
+  mentionSuggestions,
+  type MentionCandidate,
+} from '@/lib/note-mentions';
 
 const FONT = 'Aspekta';
 const MAX_NOTE_LENGTH = 280;
@@ -175,6 +181,7 @@ const notificationIcons: Record<NotificationType, NoteIconName> = {
   payment_rejected: 'cash-remove',
   member_joined: 'account-plus-outline',
   member_left: 'account-minus-outline',
+  note_mention: 'at',
 };
 
 function primaryLinkLabel(type: NotificationType): string {
@@ -189,6 +196,8 @@ function primaryLinkLabel(type: NotificationType): string {
       return 'Saldar deudas';
     case 'payment_confirmed':
       return 'Ver pagos';
+    case 'note_mention':
+      return 'Ver nota';
     case 'swap_accepted':
       return 'Ver intercambios';
     case 'task_assigned':
@@ -255,7 +264,8 @@ const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
 
 export default function Welcome() {
-  const { inviteCode, verified, householdSetupFailed, inviteNotice } = useLocalSearchParams<{
+  const { inviteCode, verified, householdSetupFailed, inviteNotice, noteId } = useLocalSearchParams<{
+    noteId?: string;
     inviteCode?: string;
     verified?: string;
     householdSetupFailed?: string;
@@ -333,6 +343,7 @@ export default function Welcome() {
         userId={user.id}
         apartmentId={user.user_apartments[0].apartment_id || APARTMENT_ID}
         inviteNotice={inviteNotice === '1'}
+        focusNoteId={noteId}
       />
     );
   }
@@ -364,12 +375,15 @@ function Home({
   userId,
   apartmentId,
   inviteNotice,
+  focusNoteId,
 }: {
   name: string;
   userId: string;
   apartmentId: string;
   // Llega de un enlace de invitación teniendo ya casa (H37, ver _layout.tsx)
   inviteNotice: boolean;
+  // Llega del aviso «Te han etiquetado en una nota»: se abre esa nota en cuanto esté cargada
+  focusNoteId?: string;
 }) {
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
   // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
@@ -396,6 +410,13 @@ function Home({
   const [selectedIcon, setSelectedIcon] = useState<NoteIconName | null>('heart-outline');
   const [composerError, setComposerError] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  // Compañeros para etiquetar con @ en la nota: se piden al abrir la ventana de nota nueva
+  const [mentionMembers, setMentionMembers] = useState<MentionCandidate[]>([]);
+  const mentionText = mentionQuery(noteContent);
+  const mentionOptions = useMemo(
+    () => (mentionText === null ? [] : mentionSuggestions(mentionMembers, mentionText, userId)),
+    [mentionMembers, mentionText, userId],
+  );
 
   const [previewNote, setPreviewNote] = useState<ApartmentNote | null>(null);
   const [previewAnim] = useState(() => new Animated.Value(0));
@@ -629,6 +650,37 @@ function Home({
     },
     [previewAnim],
   );
+
+  useEffect(() => {
+    if (!composerVisible) return;
+    let active = true;
+    api('GET', `/apartments/${encodeURIComponent(apartmentId)}/members`)
+      .then((list) => {
+        if (active) setMentionMembers(list as MentionCandidate[]);
+      })
+      // Sin la lista no salen sugerencias, pero se puede escribir @Nombre a mano
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [composerVisible, apartmentId]);
+
+  // Desde el aviso «Te han etiquetado en una nota»: abre esa nota una sola vez, cuando ya está
+  // en la lista. Si ya no existe (la han borrado), se queda en Inicio sin más
+  const focusedNote = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusNoteId || focusedNote.current === focusNoteId) return;
+    const note = notes.find((item) => item.id === focusNoteId);
+    if (!note) return;
+    focusedNote.current = focusNoteId;
+    // En el siguiente fotograma, con la lista ya pintada, para que se vea abrirse la nota. Sin
+    // cancelarlo al volver a pasar por aquí: quitar el parámetro vuelve a ejecutar el efecto, y
+    // `focusedNote` ya impide abrirla dos veces
+    requestAnimationFrame(() => {
+      openNotePreview(note);
+      router.setParams({ noteId: undefined });
+    });
+  }, [focusNoteId, notes, openNotePreview]);
 
   const closeNotePreview = useCallback(
     (afterClose?: () => void) => {
@@ -865,7 +917,10 @@ function Home({
                 <MaterialCommunityIcons name="close" size={15} color={C.text} />
               </Pressable>
             </View>
-            <Text style={styles.modalHint}>La verá todo el mundo en tu casa.</Text>
+            <Text style={styles.modalHint}>
+              La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre:
+              le llegará un aviso.
+            </Text>
 
             <Text style={styles.modalFieldLabel}>Color</Text>
             <View style={styles.themePickerRow}>
@@ -947,6 +1002,23 @@ function Home({
               style={styles.noteInput}
               textAlignVertical="top"
             />
+            {mentionOptions.length > 0 ? (
+              <View style={styles.mentionRow} accessibilityLabel="Compañeros para etiquetar">
+                {mentionOptions.map((member) => (
+                  <Pressable
+                    key={member.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Etiquetar a ${member.full_name}`}
+                    onPress={() => setNoteContent((text) => insertMention(text, member))}
+                    style={({ pressed }) => [styles.mentionChip, pressed && styles.mentionChipPressed]}>
+                    <MaterialCommunityIcons name="at" size={14} color={C.accent} />
+                    <Text style={styles.mentionChipText} numberOfLines={1}>
+                      {member.full_name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <View style={styles.composerFooterRow}>
               {composerError ? <Text style={styles.errorText}>{composerError}</Text> : <View />}
               <Text style={styles.characterCount}>
@@ -2602,6 +2674,33 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  mentionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  mentionChip: {
+    minHeight: 44,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.background,
+  },
+  mentionChipPressed: {
+    borderColor: C.accent,
+  },
+  mentionChipText: {
+    fontFamily: FONT,
+    fontSize: 13,
+    color: C.text,
+    flexShrink: 1,
   },
   noteInput: {
     minHeight: 100,

@@ -402,6 +402,8 @@ enum NotificationType {
   // Miembros de la casa (M10)
   member_joined
   member_left
+  // Alguien te etiqueta con @ en una nota de la casa
+  note_mention
 }
 
 model GoogleCalendarConnection {

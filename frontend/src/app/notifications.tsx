@@ -52,6 +52,7 @@ const looks: Record<NotificationType, Look> = {
   payment_rejected: { icon: 'cash-remove', color: C.error },
   member_joined: { icon: 'account-plus-outline', color: C.accent },
   member_left: { icon: 'account-minus-outline', color: C.secondary },
+  note_mention: { icon: 'at', color: PersonColors.blue },
 };
 
 // Filtros del panel (UT1018)

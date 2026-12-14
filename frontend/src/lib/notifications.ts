@@ -23,7 +23,9 @@ export type NotificationType =
   | 'payment_rejected'
   // Miembros de la casa (M10)
   | 'member_joined'
-  | 'member_left';
+  | 'member_left'
+  // Alguien te ha etiquetado con @ en una nota
+  | 'note_mention';
 
 // Filtros del panel: todas, solo las de tareas o solo las de gastos
 export type NotificationCategory = 'all' | 'tasks' | 'finances';
@@ -47,6 +49,10 @@ export type AppNotification = {
 // de la tarea. Los de gastos abren la lista de gastos, y los de pagos abren allí la tarjeta
 // personal para pagar o confirmar pagos.
 export function destination(item: Pick<AppNotification, 'type' | 'reference_id'>): Href | null {
+  // Te han etiquetado en una nota: Inicio, que abre esa nota si sigue ahí
+  if (item.type === 'note_mention') {
+    return { pathname: '/', params: item.reference_id ? { noteId: item.reference_id } : undefined };
+  }
   // Alguien ha entrado o salido de la casa: la lista de miembros (M10)
   if (item.type === 'member_joined' || item.type === 'member_left') {
     return { pathname: '/members' };

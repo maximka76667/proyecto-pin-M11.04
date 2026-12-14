@@ -291,6 +291,38 @@ export class NotificationsService {
     this.anunciar(avisos);
   }
 
+  // ─── Menciones en las notas ────────────────────────────────────────────────────────────
+
+  // Alguien escribe «@Nombre» en una nota: aviso a cada etiquetado que siga en la casa
+  async noteMention(nota: {
+    id: string;
+    apartment_id: string;
+    autor_id: string;
+    autor_nombre: string;
+    contenido: string;
+    mencionados: string[];
+  }) {
+    const destinatarios = nota.mencionados.filter((id) => id !== nota.autor_id);
+    if (destinatarios.length === 0) return;
+    await this.sinInterrumpir('avisar de la mención en la nota', async () => {
+      const texto = nota.contenido.replace(/\s+/g, ' ').trim();
+      const extracto = texto.length > 80 ? `${texto.slice(0, 79).trimEnd()}…` : texto;
+      const avisos = await this.soloMiembros(
+        destinatarios.map((user_id) => ({
+          user_id,
+          apartment_id: nota.apartment_id,
+          type: NotificationType.note_mention,
+          title: 'Te han etiquetado en una nota',
+          body: `${nota.autor_nombre} te ha etiquetado: «${extracto}»`,
+          reference_id: nota.id,
+        })),
+      );
+      if (avisos.length === 0) return;
+      await this.prisma.notification.createMany({ data: avisos });
+      this.anunciar(avisos);
+    });
+  }
+
   // ─── Avisos que crean las tareas y los intercambios ─────────────────────────────────────
 
   // Un compañero asigna una tarea: aviso a cada persona asignada, menos a quien la asigna
