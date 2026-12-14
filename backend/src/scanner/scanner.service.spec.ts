@@ -58,6 +58,28 @@ describe('ScannerService', () => {
     });
   });
 
+  // Auditoría del 12-12: el texto es el ticket de alguien (qué compra, dónde, a veces su nombre o
+  // su tarjeta) y no debe acabar en los logs del servidor; solo su tamaño
+  it('no escribe en el log nada de lo que pone el ticket', async () => {
+    respuestaDeGemini({
+      comercio: 'Farmacia Ruiz',
+      items: [{ name: 'Test de embarazo', quantity: 1, unit_price: '9.95', category: 'supplies' }],
+      tarjeta: '**** 4821 MARIA LOPEZ',
+    });
+
+    await crearServicio().escanearTicket(crearImagen());
+
+    const escrito = (['log', 'debug', 'error'] as const)
+      .flatMap((nivel) => (Logger.prototype[nivel] as unknown as jest.Mock).mock.calls)
+      .flat()
+      .map(String)
+      .join('\n');
+    expect(escrito).not.toContain('Farmacia Ruiz');
+    expect(escrito).not.toContain('embarazo');
+    expect(escrito).not.toContain('4821');
+    expect(escrito).toMatch(/Gemini raw response: \d+ caracteres/);
+  });
+
   it('corrige precios, cantidades y categorías que no tienen el formato esperado', async () => {
     respuestaDeGemini({
       comercio: '  ',
@@ -79,6 +101,44 @@ describe('ScannerService', () => {
         // El precio a null se deja para que el usuario lo complete al revisar
         { name: 'Ilegible', quantity: 1, unit_price: null, category: 'supplies' },
       ],
+    });
+  });
+
+  // Auditoría (Fase 5, B16): antes se quitaba todo lo que no fuera una cifra y "-0.50" (un
+  // descuento) pasaba a ser 0.50 €, y "1e5" a 15 €. Lo que no es un precio se deja a null para que
+  // el usuario lo complete al revisar
+  describe('cómo se lee el precio que devuelve Gemini', () => {
+    async function precioLeido(unit_price: unknown) {
+      respuestaDeGemini({
+        comercio: 'Mercadona',
+        items: [{ name: 'Producto', quantity: 1, unit_price, category: 'supplies' }],
+      });
+      const { items } = await crearServicio().escanearTicket(crearImagen());
+      return items[0].unit_price;
+    }
+
+    it.each([
+      ['12,50 €', '12.50'],
+      ['12,50 EUR', '12.50'],
+      ['1.234,56', '1234.56'],
+      ['1,234.56', '1234.56'],
+      ['1.459', '1.46'],
+      [12.5, '12.50'],
+    ])('«%s» es %s', async (texto, esperado) => {
+      expect(await precioLeido(texto)).toBe(esperado);
+    });
+
+    it.each([
+      ['un descuento con signo delante', '-0.50'],
+      ['un descuento con signo detrás', '0.50-'],
+      ['un menos tipográfico', '−0,50'],
+      ['un importe entre paréntesis', '(0.50)'],
+      ['un exponente', '1e5'],
+      ['dos decimales distintos mal puestos', '1,2.3,4'],
+      ['un texto sin cifras', 'gratis'],
+      ['por encima de 99.999,99 € por unidad', '1.234.567'],
+    ])('%s («%s») no es un precio: null', async (_caso, texto) => {
+      expect(await precioLeido(texto)).toBeNull();
     });
   });
 
@@ -159,7 +219,7 @@ describe('ScannerService', () => {
 
     await expect(crearServicio('tu_clave').escanearTicket(crearImagen())).rejects.toMatchObject({
       status: 503,
-      message: 'Ticket scanner is not configured (invalid GEMINI_API_KEY)',
+      message: 'El escáner de tickets no está disponible ahora mismo',
     });
   });
 

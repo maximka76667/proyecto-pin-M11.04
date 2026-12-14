@@ -85,6 +85,15 @@ function formatBalance(amount: number) {
   })}`;
 }
 
+// La cifra va a la derecha en un hueco fijo (BALANCE_AMOUNT_WIDTH): desde 5 cifras («+10.070,84»)
+// se montaba sobre el mensaje, así que encoge
+function balanceAmountSize(amount: number) {
+  const abs = Math.abs(amount);
+  if (abs >= 100000) return { fontSize: 24, lineHeight: 44 };
+  if (abs >= 10000) return { fontSize: 28, lineHeight: 44 };
+  return null;
+}
+
 function containsTransaction(entry: ExpenseListEntry, transactionId: string) {
   if (entry.id === transactionId) return true;
   const items = entry.kind === 'receipt' ? entry.items : [entry];
@@ -191,7 +200,9 @@ export default function Transactions() {
   // después del aviso de éxito (F14). El ref corta el segundo toque antes de que se pinte el estado
   const [deleting, setDeleting] = useState(false);
   const deletingRef = useRef(false);
-  const noticeText = notice ? notices[notice] : undefined;
+  // Solo claves propias: con `?notice=__proto__` salía Object.prototype y la app se quedaba en blanco
+  const noticeText =
+    notice && Object.prototype.hasOwnProperty.call(notices, notice) ? notices[notice] : undefined;
   // El «+» de añadir gasto, el mismo círculo de cristal que el de Inicio: con el ratón encima o al
   // pulsarlo pasa a lima
   const [addActive] = useState(() => new Animated.Value(0));
@@ -325,7 +336,9 @@ export default function Transactions() {
                   ]}>
                   {summary.mensaje}
                 </Text>
-                <Text style={styles.balanceAmount}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.balanceAmount, balanceAmountSize(summary.miResumen.monto)]}>
                   {formatBalance(
                     summary.miResumen.esDeudor ? -summary.miResumen.monto : summary.miResumen.monto,
                   )}

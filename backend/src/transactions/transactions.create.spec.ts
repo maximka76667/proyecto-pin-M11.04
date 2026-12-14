@@ -198,7 +198,7 @@ describe('POST /transactions (UT998)', () => {
       .send(sinDeudor)
       .expect(400);
 
-    expect(response.body.message).toBe('At least one debtor must be specified');
+    expect(response.body.message).toBe('Elige al menos a una persona que deba el gasto');
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });

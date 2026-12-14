@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import { SinCaracteresNulosPipe } from './common/sin-caracteres-nulos.pipe';
 import { validationExceptionFactory } from './common/validation-messages';
 
 // Desde qué webs se puede llamar a la API con el navegador: la web de la app (FRONTEND_URL), las
@@ -44,7 +45,9 @@ export function configureApp(app: INestApplication) {
     next();
   });
   app.enableCors({ origin: allowedOrigins() });
+  // Primero el carácter nulo, que en Postgres daba 500; después la validación de cada DTO
   app.useGlobalPipes(
+    new SinCaracteresNulosPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

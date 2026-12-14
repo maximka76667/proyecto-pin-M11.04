@@ -13,6 +13,7 @@ import DocumentsScreen from '@/app/documents';
 import Household from '@/app/household';
 import MembersScreen from '@/app/members';
 import PrivacyScreen from '@/app/privacy';
+import ProfileScreen from '@/app/profile';
 import NotificationsScreen from '@/app/notifications';
 import RankingScreen from '@/app/ranking';
 import NotFoundScreen from '@/app/+not-found';
@@ -521,6 +522,28 @@ const PANTALLAS: Pantalla[] = [
     respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
     // El mensaje del balance solo sale cuando ya se ha leído
     esperar: 'Beto te debe 15,00 €',
+  },
+  // Auditoría del 12-12: ?notice=__proto__ en el enlace sacaba Object.prototype de la tabla de
+  // avisos y la pantalla se quedaba en blanco («Objects are not valid as a React child»)
+  {
+    nombre: 'Dinero · aviso desconocido en el enlace (?notice=__proto__)',
+    Componente: Transactions,
+    ruta: '/transactions',
+    params: { notice: '__proto__' },
+    respuestas: { ...GASTOS_RESPUESTAS, '/transactions/': MI_BALANCE },
+    esperar: 'Beto te debe 15,00 €',
+  },
+  {
+    nombre: 'Perfil · aviso desconocido en el enlace (?notice=__proto__)',
+    Componente: ProfileScreen,
+    ruta: '/profile',
+    params: { notice: '__proto__' },
+    respuestas: {
+      '/users/me': { ...USUARIO, has_password: true, apartments: [] },
+      '/apartments': [],
+      '/auth/change-email': { pending: null },
+    },
+    esperar: 'Cerrar sesión',
   },
   {
     nombre: 'Dinero · nuevo gasto',
@@ -1245,3 +1268,57 @@ describe.each([...PANTALLAS, ...CON_ERROR_DEL_SERVIDOR])(
     });
   },
 );
+
+
+// Auditoría del 11-12: con un balance de cinco cifras («+10.070,84») la cifra grande se montaba
+// sobre el mensaje de al lado. Ahora encoge (36 px hasta 9.999,99; 28 desde 10.000; 24 desde
+// 100.000) y no salta de línea. Que no se monte del todo depende de lo que mida el texto, y jsdom
+// no mide: aquí se comprueba el tamaño y la línea; a ojo, que encaje en el móvil
+// jsdom no resuelve bien la cascada de react-native-web (el `font: 14px` de su clase base gana al
+// tamaño de la clase atómica): se hace aquí, con las reglas que casan con el elemento, en orden, y
+// encima el estilo en línea
+// Selectores que jsdom no sabe leer (los de Firefox, «::-moz-focus-inner»): no son de este texto
+function casa(elemento: HTMLElement, selector: string) {
+  try {
+    return elemento.matches(selector);
+  } catch {
+    return false;
+  }
+}
+
+function estiloFinal(elemento: HTMLElement, propiedad: 'font-size' | 'white-space') {
+  const reglas = [...document.styleSheets]
+    .flatMap((hoja) => [...hoja.cssRules])
+    .filter((regla): regla is CSSStyleRule => 'selectorText' in regla && casa(elemento, (regla as CSSStyleRule).selectorText));
+  const valores = [...reglas, elemento].map((origen) => origen.style.getPropertyValue(propiedad));
+  return valores.filter(Boolean).at(-1);
+}
+
+describe('Dinero · la cifra grande del balance', () => {
+  beforeEach(() => {
+    mockNavegacion.ruta = '/transactions';
+    mockNavegacion.params = {};
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    { monto: 15, esDeudor: false, cifra: '+15,00', tamaño: '36px' },
+    { monto: 9999.99, esDeudor: false, cifra: '+9999,99', tamaño: '36px' },
+    { monto: 10000, esDeudor: false, cifra: '+10.000,00', tamaño: '28px' },
+    { monto: 10070.84, esDeudor: true, cifra: '−10.070,84', tamaño: '28px' },
+    { monto: 99999.99, esDeudor: false, cifra: '+99.999,99', tamaño: '28px' },
+    { monto: 100000, esDeudor: true, cifra: '−100.000,00', tamaño: '24px' },
+    { monto: 1234567.89, esDeudor: false, cifra: '+1.234.567,89', tamaño: '24px' },
+  ])('$cifra se pinta a $tamaño y en una sola línea', async ({ monto, esDeudor, cifra, tamaño }) => {
+    prepararServidor({
+      ...GASTOS_RESPUESTAS,
+      '/transactions/': { ...MI_BALANCE, miResumen: { ...MI_BALANCE.miResumen, monto, esDeudor } },
+    });
+    pintar({ nombre: 'Dinero', Componente: Transactions, ruta: '/transactions', esperar: cifra });
+
+    const texto = await screen.findByText(cifra);
+
+    expect(estiloFinal(texto, 'font-size')).toBe(tamaño);
+    expect(estiloFinal(texto, 'white-space')).toBe('nowrap');
+  });
+});

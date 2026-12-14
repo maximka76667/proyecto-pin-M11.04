@@ -366,7 +366,7 @@ describe('RNF-01 · Aislamiento por hogar (Ana, del piso A, contra datos del pis
       'un deudor de otro hogar',
       { from_user_id: BETO, to_user_id: DANI },
       400,
-      'All participants must belong to the apartment',
+      'Todas las personas del gasto tienen que vivir en la casa',
     ],
   ])('POST /transactions con %s se rechaza y no guarda nada', async (_, personas, estado, mensaje) => {
     const todo = () =>

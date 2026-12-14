@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { ExpenseType, Prisma, TransactionCategory } from '@prisma/client';
 import { asegurarMiembro } from '../common/membership';
 import { PrismaService } from '../prisma/prisma.service';
+import { enSerializable } from '../prisma/serializable';
 import {
   deudasDe,
   GASTO_BORRADO,
@@ -409,7 +410,7 @@ export class ExpensesService {
     // quedarse a cuenta del que paga
     if (!expense.receipt_id && split.debts.size === 0) {
       throw new BadRequestException(
-        'Select at least one person other than the payer to share the expense',
+        'Elige al menos a otra persona, además de quien paga, para repartir el gasto',
       );
     }
     // Con otro importe o con otras personas, todos los que deban tienen que vivir aún en la casa:
@@ -424,7 +425,13 @@ export class ExpensesService {
 
     const date = dto.date ? new Date(dto.date) : undefined;
 
-    const actualizado = await this.prisma.$transaction(async (tx) => {
+    // Las personas del reparto se vuelven a mirar dentro de la transacción (auditoría del 11-12):
+    // si alguien salía de la casa a la vez que se le metía en el gasto, se quedaba fuera con la
+    // deuda. Ver enSerializable
+    const actualizado = await enSerializable(this.prisma, async (tx) => {
+      if (cambiaElReparto) {
+        await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()], tx);
+      }
       // Esta escritura va la primera: si la versión ya no coincide no se toca nada más
       const { count } = await tx.expense.updateMany({
         where: { id, version: dto.version },
@@ -679,15 +686,19 @@ export class ExpensesService {
     return expense;
   }
 
-  private async asegurarMiembros(apartmentId: string, userIds: string[]) {
+  private async asegurarMiembros(
+    apartmentId: string,
+    userIds: string[],
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
     if (userIds.length === 0) return;
-    const miembros = await this.prisma.userApartment.findMany({
+    const miembros = await client.userApartment.findMany({
       where: { apartment_id: apartmentId, user_id: { in: userIds } },
       select: { user_id: true },
     });
     if (miembros.length !== new Set(userIds).size) {
       throw new BadRequestException(
-        'All participants must belong to the apartment',
+        'Todas las personas del gasto tienen que vivir en la casa',
       );
     }
   }

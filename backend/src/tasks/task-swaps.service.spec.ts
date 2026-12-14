@@ -83,23 +83,42 @@ describe('TaskSwapsService', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
+      deleteMany: jest.fn(),
     },
+    userApartment: { findUnique: jest.fn() },
     $transaction: jest.fn(),
   };
 
   const tasksService = {
     assertMember: jest.fn(),
     assertUserFreeAt: jest.fn(),
+    assertTurnosLibres: jest.fn(),
   };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     tasksService.assertMember.mockResolvedValue(undefined);
     tasksService.assertUserFreeAt.mockResolvedValue(undefined);
+    tasksService.assertTurnosLibres.mockResolvedValue(undefined);
     prisma.taskAssignment.update.mockResolvedValue({});
     prisma.taskSwapRequest.delete.mockResolvedValue({});
     prisma.taskSwapRequest.update.mockResolvedValue({});
+    prisma.taskSwapRequest.updateMany.mockResolvedValue({ count: 1 });
+    prisma.taskSwapRequest.deleteMany.mockResolvedValue({ count: 1 });
+    prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'miembro' });
+    // Dentro de la transacción se vuelven a leer los dos turnos: los de siempre, salvo que la
+    // prueba diga otra cosa con mockResolvedValueOnce
+    prisma.taskAssignment.findUnique.mockImplementation(
+      ({ where }: { where: { id: string } }) =>
+        Promise.resolve(where.id === 'assign-A' ? fromAssignment() : toAssignment()),
+    );
+    // clearAllMocks no quita las implementaciones. La transacción interactiva recibe el
+    // cliente, que es este mock
+    prisma.$transaction.mockImplementation((arg: unknown) =>
+      typeof arg === 'function' ? arg(prisma) : Promise.all(arg as Promise<unknown>[]),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -279,7 +298,6 @@ describe('TaskSwapsService', () => {
       prisma.taskSwapRequest.findUnique.mockResolvedValue(
         pendingRequest({ ignore_calendar: true }),
       );
-      prisma.$transaction.mockResolvedValue([{}, {}, {}, {}]);
 
       await service.acceptSwapRequest('swap-1', 'user-B');
 
@@ -291,7 +309,6 @@ describe('TaskSwapsService', () => {
 
     it('intercambia los dueños en una transacción (sin duplicado intermedio) y borra la petición', async () => {
       prisma.taskSwapRequest.findUnique.mockResolvedValue(pendingRequest());
-      prisma.$transaction.mockResolvedValue([{}, {}, {}, {}]);
 
       await expect(service.acceptSwapRequest('swap-1', 'user-B')).resolves.toEqual(
         { status: 'accepted' },
@@ -312,14 +329,18 @@ describe('TaskSwapsService', () => {
         where: { id: 'assign-A' },
         data: { user_id: 'user-B', due_time: '10:00' },
       });
-      // La petición se conserva como completada, no se borra (PA-1010.02).
-      expect(prisma.taskSwapRequest.update).toHaveBeenCalledWith({
-        where: { id: 'swap-1' },
+      // La petición se conserva como completada, no se borra (PA-1010.02), y solo si seguía
+      // pendiente: si a la vez se rechazó o canceló, no se toca nada (auditoría del 11-12)
+      expect(prisma.taskSwapRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'swap-1', status: 'pending' },
         data: { status: 'completed', resolved_at: expect.any(Date) },
       });
       expect(prisma.taskSwapRequest.delete).not.toHaveBeenCalled();
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.$transaction.mock.calls[0][0]).toHaveLength(4);
+      expect(prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({ isolationLevel: 'Serializable' }),
+      );
     });
 
     it('solo el receptor puede aceptar', async () => {
@@ -341,8 +362,8 @@ describe('TaskSwapsService', () => {
         { status: 'rejected' },
       );
 
-      expect(prisma.taskSwapRequest.delete).toHaveBeenCalledWith({
-        where: { id: 'swap-1' },
+      expect(prisma.taskSwapRequest.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'swap-1', status: 'pending' },
       });
       expect(prisma.taskAssignment.update).not.toHaveBeenCalled();
     });
@@ -354,7 +375,7 @@ describe('TaskSwapsService', () => {
         service.rejectSwapRequest('swap-1', 'user-A'),
       ).rejects.toThrow(ForbiddenException);
 
-      expect(prisma.taskSwapRequest.delete).not.toHaveBeenCalled();
+      expect(prisma.taskSwapRequest.deleteMany).not.toHaveBeenCalled();
     });
   });
 
@@ -366,8 +387,8 @@ describe('TaskSwapsService', () => {
         { status: 'cancelled' },
       );
 
-      expect(prisma.taskSwapRequest.delete).toHaveBeenCalledWith({
-        where: { id: 'swap-1' },
+      expect(prisma.taskSwapRequest.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'swap-1', status: 'pending' },
       });
     });
 
@@ -378,7 +399,7 @@ describe('TaskSwapsService', () => {
         service.cancelSwapRequest('swap-1', 'user-B'),
       ).rejects.toThrow(ForbiddenException);
 
-      expect(prisma.taskSwapRequest.delete).not.toHaveBeenCalled();
+      expect(prisma.taskSwapRequest.deleteMany).not.toHaveBeenCalled();
     });
   });
 

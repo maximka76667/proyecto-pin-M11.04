@@ -19,7 +19,9 @@ import {
   IntercambioSolicitado,
 } from './task.events';
 import { PrismaService } from '../prisma/prisma.service';
+import { enSerializable } from '../prisma/serializable';
 import { fechaEnCasa } from '../common/app-time-zone';
+import { asegurarMiembro } from '../common/membership';
 import { AssignmentOverlapException, TasksService } from './tasks.service';
 
 // Una tarea esperando verificación o ya completada no se puede intercambiar: cambiar su dueño
@@ -58,6 +60,9 @@ type AssignmentForSwap = Prisma.TaskAssignmentGetPayload<{
 const inicioDeHoy = () => new Date(`${fechaEnCasa()}T00:00:00.000Z`);
 
 const TURNO_PASADO = 'No se puede cambiar un turno de un día que ya ha pasado';
+const CAMBIO_DE_MANOS =
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo';
+const YA_NO_PENDIENTE = 'La petición de intercambio ya no está pendiente';
 
 function assertNoPasado(...asignaciones: { due_date: Date }[]) {
   const hoy = inicioDeHoy();
@@ -215,21 +220,49 @@ export class TaskSwapsService {
     await this.assertCrossAvailability(from, to, ignoreCalendar);
 
     try {
-      const request = await this.prisma.taskSwapRequest.create({
-        data: {
-          apartment_id: from.task.apartment_id,
-          from_user_id: from.user_id,
-          to_user_id: to.user_id,
-          from_assignment_id: from.id,
-          to_assignment_id: to.id,
-          // Solo si se pidió: así una petición normal se guarda igual que antes
-          ...(ignoreCalendar ? { ignore_calendar: true } : {}),
-        },
-        include: {
-          from_assignment: { select: ASSIGNMENT_SELECT },
-          to_assignment: { select: ASSIGNMENT_SELECT },
-          to_user: { select: { id: true, full_name: true } },
-        },
+      // Lo de arriba se vuelve a mirar dentro, con lo que haya ahora (auditoría del 11-12): dos
+      // peticiones a la vez sobre el mismo turno se creaban las dos (el índice único de
+      // from_assignment_id se quitó al guardar las resueltas), y pedir el cambio a la vez que el
+      // turno se entregaba lo dejaba bloqueado. Ver enSerializable. El calendario no se vuelve a
+      // mirar: sincroniza con Google y no cabe en la transacción
+      const request = await enSerializable(this.prisma, async (tx) => {
+        const fromAhora = await this.buscarAsignacion(fromAssignmentId, tx);
+        const toAhora = await this.buscarAsignacion(toAssignmentId, tx);
+        if (
+          fromAhora.user_id !== from.user_id ||
+          toAhora.user_id !== to.user_id
+        ) {
+          throw new ConflictException(CAMBIO_DE_MANOS);
+        }
+        if (
+          NOT_SWAPPABLE.includes(fromAhora.status) ||
+          NOT_SWAPPABLE.includes(toAhora.status)
+        ) {
+          throw new ConflictException(NOT_SWAPPABLE_MESSAGE);
+        }
+        await asegurarMiembro(tx, from.task.apartment_id, currentUserId);
+        await asegurarMiembro(tx, to.task.apartment_id, to.user_id);
+        await this.ensureNotAlreadyPending(
+          [fromAssignmentId, toAssignmentId],
+          tx,
+        );
+        await this.assertCrossAvailability(fromAhora, toAhora, true, tx);
+        return tx.taskSwapRequest.create({
+          data: {
+            apartment_id: from.task.apartment_id,
+            from_user_id: from.user_id,
+            to_user_id: to.user_id,
+            from_assignment_id: from.id,
+            to_assignment_id: to.id,
+            // Solo si se pidió: así una petición normal se guarda igual que antes
+            ...(ignoreCalendar ? { ignore_calendar: true } : {}),
+          },
+          include: {
+            from_assignment: { select: ASSIGNMENT_SELECT },
+            to_assignment: { select: ASSIGNMENT_SELECT },
+            to_user: { select: { id: true, full_name: true } },
+          },
+        });
       });
       // Evento de dominio: NotificationsListener avisa al compañero que tiene que responder
       await this.events?.emitAsync(
@@ -292,26 +325,68 @@ export class TaskSwapsService {
     // instante, a una persona con dos tareas a la misma hora. Para que nunca exista ese duplicado
     // intermedio se aparca la hora de `from` (null nunca choca) y se restaura al final, todo
     // dentro de la transacción (atómico: o se aplica todo o nada).
-    const fromDueTime = request.from_assignment.due_time;
+    //
+    // Todo lo de arriba se vuelve a mirar dentro, con lo que haya ahora (auditoría del 11-12):
+    // aceptar a la vez que a uno de los dos le asignaban otro turno dejaba dos que se pisaban;
+    // a la vez que quien pidió el cambio salía de la casa, le dejaba un turno; y a la vez que se
+    // rechazaba o cancelaba, se hacían las dos cosas. Ver enSerializable
     try {
-      await this.prisma.$transaction([
-        this.prisma.taskAssignment.update({
+      await enSerializable(this.prisma, async (tx) => {
+        // Lo primero, cerrar la petición solo si sigue pendiente: si otra petición la ha
+        // aceptado, rechazado o cancelado a la vez, aquí no se toca nada
+        const { count } = await tx.taskSwapRequest.updateMany({
+          where: { id, status: 'pending' },
+          data: { status: 'completed', resolved_at: new Date() },
+        });
+        if (count === 0) {
+          throw new ConflictException(YA_NO_PENDIENTE);
+        }
+        const from = await this.buscarAsignacion(
+          request.from_assignment_id,
+          tx,
+        );
+        const to = await this.buscarAsignacion(request.to_assignment_id, tx);
+        if (
+          from.user_id !== request.from_user_id ||
+          to.user_id !== request.to_user_id
+        ) {
+          throw new ConflictException(CAMBIO_DE_MANOS);
+        }
+        if (
+          NOT_SWAPPABLE.includes(from.status) ||
+          NOT_SWAPPABLE.includes(to.status)
+        ) {
+          throw new ConflictException(NOT_SWAPPABLE_MESSAGE);
+        }
+        assertNoPasado(from, to);
+        if (
+          !(await this.sigueEnLaCasa(
+            tx,
+            request.apartment_id,
+            request.from_user_id,
+          ))
+        ) {
+          throw new ConflictException(
+            `${from.user.full_name} ya no está en la casa: el intercambio no se puede hacer`,
+          );
+        }
+        await asegurarMiembro(tx, request.apartment_id, currentUserId);
+        await this.assertCrossAvailability(from, to, true, tx);
+
+        const fromDueTime = from.due_time;
+        await tx.taskAssignment.update({
           where: { id: request.from_assignment_id },
           data: { due_time: null },
-        }),
-        this.prisma.taskAssignment.update({
+        });
+        await tx.taskAssignment.update({
           where: { id: request.to_assignment_id },
           data: { user_id: request.from_user_id },
-        }),
-        this.prisma.taskAssignment.update({
+        });
+        await tx.taskAssignment.update({
           where: { id: request.from_assignment_id },
           data: { user_id: request.to_user_id, due_time: fromDueTime },
-        }),
-        this.prisma.taskSwapRequest.update({
-          where: { id },
-          data: { status: 'completed', resolved_at: new Date() },
-        }),
-      ]);
+        });
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
@@ -319,11 +394,9 @@ export class TaskSwapsService {
             'Una de las tareas ya ocupa ese horario para el nuevo responsable',
           );
         }
-        // La petición se resolvió a la vez desde otro sitio (carrera): 4xx, no 500.
+        // Un turno de la petición se borró a la vez (carrera): 4xx, no 500.
         if (error.code === 'P2025') {
-          throw new ConflictException(
-            'La petición de intercambio ya no está pendiente',
-          );
+          throw new ConflictException(YA_NO_PENDIENTE);
         }
       }
       throw error;
@@ -389,42 +462,76 @@ export class TaskSwapsService {
 
   // --- helpers ---
 
-  // Borra una petición; si se resolvió a la vez desde otro sitio (carrera) responde 4xx, no 500.
+  // Borra una petición solo si sigue pendiente. Si se resolvió a la vez desde otro sitio
+  // (carrera) responde 409, no 500. Antes borraba también una petición que se acababa de
+  // aceptar: el cambio quedaba hecho y a quien la pidió le llegaba «rechazada»
   private async borrarPeticion(id: string) {
-    try {
-      await this.prisma.taskSwapRequest.delete({ where: { id } });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        throw new ConflictException(
-          'La petición de intercambio ya no está pendiente',
-        );
-      }
-      throw error;
+    const { count } = await this.prisma.taskSwapRequest.deleteMany({
+      where: { id, status: 'pending' },
+    });
+    if (count === 0) {
+      throw new ConflictException(YA_NO_PENDIENTE);
     }
+  }
+
+  private async sigueEnLaCasa(
+    client: Prisma.TransactionClient,
+    apartmentId: string,
+    userId: string,
+  ) {
+    const fila = await client.userApartment.findUnique({
+      where: {
+        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
+      },
+      select: { user_id: true },
+    });
+    return fila !== null;
   }
 
   // Con `ignoreCalendar` solo se miran las tareas ya asignadas, y el aviso es el del choque
   // (no dice «calendario», que no se ha mirado)
+  // Con `client` (dentro de una transacción) solo se miran los otros turnos, sin calendario
   private async assertCrossAvailability(
     from: AssignmentForSwap,
     to: AssignmentForSwap,
     ignoreCalendar = false,
+    client?: Prisma.TransactionClient,
   ) {
     const companionName = to.user.full_name;
+    const libre = (
+      userId: string,
+      dueDate: Date,
+      startMinute: number,
+      durationMinutes: number,
+      cede: string,
+    ) =>
+      client
+        ? this.tasksService.assertTurnosLibres(
+            client,
+            userId,
+            dueDate,
+            startMinute,
+            durationMinutes,
+            [cede],
+          )
+        : this.tasksService.assertUserFreeAt(
+            userId,
+            dueDate,
+            startMinute,
+            durationMinutes,
+            cede,
+            ignoreCalendar,
+          );
 
     // El emisor (dueño de `from`) pasaría a hacer `to`: debe tener su hueco libre, ignorando
     // su propia tarea `from`, que cede en el intercambio (si no, chocaría consigo misma).
     try {
-      await this.tasksService.assertUserFreeAt(
+      await libre(
         from.user_id,
         to.due_date,
         this.startMinute(to),
         to.task.duration_minutes ?? 30,
         from.id,
-        ignoreCalendar,
       );
     } catch (error) {
       if (error instanceof AssignmentOverlapException) {
@@ -443,13 +550,12 @@ export class TaskSwapsService {
     // El receptor (dueño de `to`) pasaría a hacer `from`: debe tener su hueco libre, ignorando
     // su propia tarea `to`, que cede en el intercambio.
     try {
-      await this.tasksService.assertUserFreeAt(
+      await libre(
         to.user_id,
         from.due_date,
         this.startMinute(from),
         from.task.duration_minutes ?? 30,
         to.id,
-        ignoreCalendar,
       );
     } catch (error) {
       if (error instanceof AssignmentOverlapException) {
@@ -466,8 +572,11 @@ export class TaskSwapsService {
     }
   }
 
-  private async ensureNotAlreadyPending(assignmentIds: string[]) {
-    const pending = await this.prisma.taskSwapRequest.findFirst({
+  private async ensureNotAlreadyPending(
+    assignmentIds: string[],
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    const pending = await client.taskSwapRequest.findFirst({
       where: {
         status: 'pending',
         OR: [
@@ -492,10 +601,13 @@ export class TaskSwapsService {
     return pending.flatMap((p) => [p.from_assignment_id, p.to_assignment_id]);
   }
 
-  private async buscarAsignacion(id: string): Promise<AssignmentForSwap> {
+  private async buscarAsignacion(
+    id: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<AssignmentForSwap> {
     let assignment: AssignmentForSwap | null;
     try {
-      assignment = await this.prisma.taskAssignment.findUnique({
+      assignment = await client.taskAssignment.findUnique({
         where: { id },
         select: ASSIGNMENT_SELECT,
       });

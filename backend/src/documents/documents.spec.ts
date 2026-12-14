@@ -1,10 +1,12 @@
 import { INestApplication } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
+import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService, SOLO_QUIEN_LO_SUBIO } from './documents.service';
@@ -448,6 +450,35 @@ describe('UT1023 · documentos de la casa', () => {
     try {
       await request(app.getHttpServer()).get(`/documents?apartment_id=${PISO}`).expect(401);
       await request(app.getHttpServer()).get(`/documents/${DOC}/access`).expect(401);
+    } finally {
+      if (entornoAnterior === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = entornoAnterior;
+    }
+  });
+
+  // Auditoría del 12-12: el 401 llega antes de leer la subida. Antes, sin sesión, el servidor
+  // cargaba hasta 10 MB en memoria y respondía «demasiado grande» en vez de «sin sesión»
+  it('sin sesión, subir o cambiar un archivo da 401 y no se sube nada', async () => {
+    const entornoAnterior = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const pdf = Buffer.from('%PDF-1.4\n%prueba\n');
+    try {
+      await request(app.getHttpServer())
+        .post('/documents')
+        .field('apartment_id', PISO)
+        .field('name', 'Contrato')
+        .attach('file', pdf, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+        .expect(401);
+      await request(app.getHttpServer())
+        .patch(`/documents/${DOC}`)
+        .attach('file', pdf, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+        .expect(401);
+      expect(storage.upload).not.toHaveBeenCalled();
+      // El 401 sale de un guard y en Nest los guards van antes que los interceptores: la subida
+      // (FileInterceptor) no llega a leerse
+      for (const ruta of [DocumentsController.prototype.create, DocumentsController.prototype.update]) {
+        expect(Reflect.getMetadata(GUARDS_METADATA, ruta)).toContain(AuthenticatedGuard);
+      }
     } finally {
       if (entornoAnterior === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = entornoAnterior;

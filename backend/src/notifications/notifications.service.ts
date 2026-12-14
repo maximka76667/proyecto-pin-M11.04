@@ -590,6 +590,10 @@ export class NotificationsService {
         reference_id: pago.id,
       };
       await this.crear(aviso);
+      // El pago sin confirmar ya cuenta como pagado en el balance: si con él el deudor queda en
+      // paz, sus «Aviso de cobro» se cierran ya y no le llevan a una deuda que no tiene. Si el
+      // acreedor lo rechaza, el deudor recibe «Pago rechazado» y la deuda vuelve a verse
+      await this.cobrosSiEstaEnPaz(pago.from_user_id, pago.apartment_id);
     });
   }
 

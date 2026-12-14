@@ -40,14 +40,14 @@ export class SetTaskPreferencesDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayNotEmpty({ message: 'preferences array cannot be empty' })
+  @ArrayNotEmpty({ message: 'Elige al menos una preferencia' })
   // Una entrada por tarea: cada una es un upsert, así que sin tope ni duplicados una sola
   // petición podía lanzar miles. 100 tareas sobra para una casa
   @ArrayMaxSize(MAX_PREFERENCIAS, {
-    message: `preferences cannot have more than ${MAX_PREFERENCIAS} items`,
+    message: `Hay demasiadas preferencias (como mucho ${MAX_PREFERENCIAS})`,
   })
   @ArrayUnique((p: TaskPreferenceItemDto) => p?.task_id, {
-    message: 'preferences cannot repeat a task_id',
+    message: 'Hay una tarea repetida en las preferencias',
   })
   @ValidateNested({ each: true })
   @Type(() => TaskPreferenceItemDto)

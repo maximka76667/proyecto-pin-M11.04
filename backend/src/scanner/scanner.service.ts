@@ -34,6 +34,14 @@ export const TIPOS_DE_IMAGEN = [
 
 export const PESO_MAXIMO_IMAGEN = 8 * 1024 * 1024; // 8 MB
 
+// Mensajes que lee el usuario. Antes llegaban a la app en inglés; el detalle técnico (qué clave
+// falta) va solo al registro
+export const FALTA_LA_FOTO = 'Falta la foto del ticket';
+export const FORMATO_NO_ADMITIDO = 'La foto tiene que ser JPG, PNG, WebP o HEIC';
+export const FOTO_MUY_GRANDE = 'La foto pesa más de 8 MB';
+export const LECTOR_NO_EXISTE = 'El lector de tickets elegido no existe';
+export const ESCANER_NO_CONFIGURADO = 'El escáner de tickets no está disponible ahora mismo';
+
 const MODELO_POR_DEFECTO = 'gemini-3-flash-preview';
 
 // Pasado este tiempo se da Gemini por caído y se pasa al respaldo. Se puede cambiar con
@@ -135,22 +143,17 @@ export class ScannerService {
     proveedor?: string,
   ): Promise<TicketEscaneado> {
     if (proveedor !== undefined && !esProveedor(proveedor)) {
-      throw new BadRequestException(
-        `provider must be one of: ${PROVEEDORES_DE_LECTURA.join(', ')}`,
-      );
+      throw new BadRequestException(LECTOR_NO_EXISTE);
     }
     if (!imagen) {
-      throw new BadRequestException('image file is required');
+      throw new BadRequestException(FALTA_LA_FOTO);
     }
     if (!TIPOS_DE_IMAGEN.includes(imagen.mimetype)) {
-      throw new BadRequestException(
-        `image must be one of: ${TIPOS_DE_IMAGEN.join(', ')}`,
-      );
+      throw new BadRequestException(FORMATO_NO_ADMITIDO);
     }
     if (!proveedor && !this.gemini && !this.claveOpenRouter) {
-      throw new ServiceUnavailableException(
-        'Ticket scanner is not configured (missing GEMINI_API_KEY)',
-      );
+      this.logger.warn('Escáner sin configurar: faltan GEMINI_API_KEY y OPENROUTER_API_KEY');
+      throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
     }
 
     this.logger.log(
@@ -180,18 +183,16 @@ export class ScannerService {
   ): Promise<{ texto: string | undefined; lector: ProveedorDeLectura }> {
     if (pedido === 'gemini') {
       if (!this.gemini) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner is not configured (missing GEMINI_API_KEY)',
-        );
+        this.logger.warn('Escáner sin configurar: falta GEMINI_API_KEY');
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       return { texto: await this.leerConGemini(imagen), lector: 'gemini' };
     }
 
     if (pedido === 'openrouter' || !this.gemini) {
       if (!this.claveOpenRouter) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner fallback is not configured (missing OPENROUTER_API_KEY)',
-        );
+        this.logger.warn('Escáner sin configurar: falta OPENROUTER_API_KEY');
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       try {
         return { texto: await this.leerConOpenRouter(imagen), lector: 'openrouter' };
@@ -268,9 +269,8 @@ export class ScannerService {
       this.logger.error(`Gemini error after ${segundos()} s: ${String(error)}`);
 
       if (esClaveInvalida(error)) {
-        throw new ServiceUnavailableException(
-          'Ticket scanner is not configured (invalid GEMINI_API_KEY)',
-        );
+        // El error real (clave no válida) ya está en el registro, justo arriba
+        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
       }
       // El SDK corta la petición con un AbortError cuando se agota el tiempo
       if (esTiempoAgotado(error)) {
@@ -279,7 +279,7 @@ export class ScannerService {
       // 429 = se ha agotado el límite gratuito de Gemini
       if (error instanceof ApiError && error.status === 429) {
         throw new HttpException(
-          'Ticket scanner limit reached, try again later',
+          'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde',
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }

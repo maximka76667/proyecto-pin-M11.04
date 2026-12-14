@@ -17,13 +17,13 @@ import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { JoinApartmentDto } from './dto/join-apartment.dto';
 import { INVALID_INVITE_CODE, isInviteCode } from './invite-code';
 import { MIEMBRO_UNIDO, MiembroUnido } from './apartment.events';
+import { eliminarCasaEntera } from './eliminar-casa';
 
 export const SOLO_ADMIN = 'Solo el administrador de la casa puede hacerlo';
 // Cada persona vive en un solo piso (UT1017): para cambiar de piso, antes tiene que salir del suyo
 export const SAL_ANTES_DE_CREAR = 'Sal de tu piso antes de crear otro';
 export const SAL_ANTES_DE_UNIRTE = 'Sal de tu piso antes de unirte a otro';
-export const CASA_CON_MIEMBROS =
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella';
+export { CASA_CON_MIEMBROS } from './eliminar-casa';
 
 // P2002 al guardar la pertenencia: el índice único de UserApartment.user_id (o su clave
 // primaria) ya tiene esa persona. Pasa cuando dos peticiones a la vez pasan las dos la
@@ -245,49 +245,16 @@ export class ApartmentsService {
 
   async remove(id: string, currentUserId: string) {
     await this.asegurarAdministrador(id, currentUserId);
-
-    // Las filas de los documentos se borran en cascada con la casa, pero los archivos del bucket
-    // no: se apuntan antes y se borran después, solo si la casa se ha borrado de verdad
-    const documentos = await this.prisma.apartmentDocument.findMany({
-      where: { apartment_id: id, storage_path: { not: null } },
-      select: { storage_path: true },
-    });
-
     // Solo con el admin a solas (H49): antes borraba en cascada a todos los miembros, con sus
-    // gastos y deudas sin saldar, sin avisar. La condición va en el propio borrado para que
-    // nadie pueda unirse entre la comprobación y el delete
-    let deleted;
+    // gastos y deudas sin saldar, sin avisar. Borra también sus tareas, gastos y tickets, que
+    // antes daban 500 (ver eliminarCasaEntera)
     try {
-      const { count } = await this.prisma.apartment.deleteMany({
-        where: {
-          id,
-          user_apartments: { every: { user_id: currentUserId } },
-        },
-      });
-      if (count === 0) throw new ConflictException(CASA_CON_MIEMBROS);
-      deleted = { id };
+      await eliminarCasaEntera(this.prisma, this.documentsStorage, this.logger, id, currentUserId);
     } catch (error) {
+      if (error instanceof ConflictException) throw error;
       this.handlePrismaError(error);
     }
-
-    await this.removeStoredDocuments(
-      documentos.flatMap((d) => (d.storage_path ? [d.storage_path] : [])),
-    );
-    return deleted;
-  }
-
-  // Un archivo que no se puede borrar solo se registra: la casa ya no existe y nadie puede
-  // abrirlo (el bucket es privado y el enlace firmado lo da el servidor)
-  private async removeStoredDocuments(paths: string[]) {
-    const results = await Promise.allSettled(
-      paths.map((path) => this.documentsStorage.remove(path)),
-    );
-    const failed = results.filter((r) => r.status === 'rejected').length;
-    if (failed > 0) {
-      this.logger.warn(
-        `Casa borrada: ${failed} de ${paths.length} archivos no se han podido borrar de Storage`,
-      );
-    }
+    return { id };
   }
 
   // El piso en el que vive el usuario, o null si no vive en ninguno

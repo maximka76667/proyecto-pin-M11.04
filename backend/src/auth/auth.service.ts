@@ -3,10 +3,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
+import { MIEMBRO_UNIDO, MiembroUnido } from '../apartments/apartment.events';
 import { INVALID_INVITE_CODE, isInviteCode } from '../apartments/invite-code';
 import { defaultFreeWeek } from '../availability/default-availability';
 import { PrismaService } from '../prisma/prisma.service';
@@ -65,6 +68,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly mail: MailService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -249,6 +253,8 @@ export class AuthService {
       | { mode: 'join'; invite_code: string }
       | null;
     let householdSetupFailed = false;
+    // La casa en la que ha entrado con el código del registro, para avisar al resto después
+    let casaUnida = null as string | null;
     const createdApartment = await this.prisma.$transaction(
       async (transaction) => {
         let apartmentResult: { id: string } | null = null;
@@ -322,6 +328,7 @@ export class AuthService {
               },
               update: {},
             });
+            casaUnida = apartment.id;
           } else {
             householdSetupFailed = true;
           }
@@ -330,6 +337,26 @@ export class AuthService {
       },
     );
     if (createdApartment === 'used') return this.reopenedVerification(verification);
+    if (casaUnida) {
+      // M10: el resto de la casa recibe «X se ha unido a la casa», igual que al unirse desde la
+      // app con el código (ApartmentsService.join). Se emite después del commit
+      const nombre =
+        verification.full_name ??
+        (
+          await this.prisma.user.findUnique({
+            where: { id: verification.user_id },
+            select: { full_name: true },
+          })
+        )?.full_name;
+      await this.events?.emitAsync(
+        MIEMBRO_UNIDO,
+        new MiembroUnido({
+          apartment_id: casaUnida,
+          user_id: verification.user_id,
+          user_name: nombre ?? '',
+        }),
+      );
+    }
     // La sesión no se crea aquí ni viaja en la URL: la app la pide canjeando este código con el
     // verifier que guardó al registrarse. Los enlaces anteriores a este cambio no tienen verifier:
     // confirman el email y la app pide iniciar sesión

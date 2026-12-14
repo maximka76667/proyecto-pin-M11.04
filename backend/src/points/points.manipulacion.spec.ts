@@ -13,6 +13,7 @@ import { crearPrismaEnMemoria } from '../../test/prisma-en-memoria';
 import { configureApp } from '../app.setup';
 import { AuthMiddleware } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
+import { fechaEnCasa } from '../common/app-time-zone';
 import { GoogleCalendarService } from '../availability/google-calendar.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TaskSwapsService } from '../tasks/task-swaps.service';
@@ -41,8 +42,9 @@ const ASIG_ANA = 'f0f0f0f0-0000-4000-8000-00000000000a';
 const ASIG_BETO = 'f0f0f0f0-0000-4000-8000-00000000000b';
 
 const PUNTOS_TAREA = 30;
-// Un día que aún no ha llegado: entregarla da los puntos completos (H32, la mitad si es tarde)
-const DIA = new Date('2099-11-12T00:00:00.000Z');
+// Hoy (hora de la casa): entregarla da los puntos completos (H32, la mitad si es tarde). Un turno
+// de un día que aún no ha llegado ya no se puede entregar
+const DIA = new Date(`${fechaEnCasa()}T00:00:00.000Z`);
 
 const TOKENS: Record<string, string> = { [ANA]: 'token-de-ana', [BETO]: 'token-de-beto' };
 const USUARIO_DEL_TOKEN = Object.fromEntries(Object.entries(TOKENS).map(([id, token]) => [token, id]));

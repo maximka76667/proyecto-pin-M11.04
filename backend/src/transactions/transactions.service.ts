@@ -10,6 +10,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { ExpenseType, Prisma, Transaction, TransactionCategory } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { enSerializable } from '../prisma/serializable';
 import { asegurarMiembro } from '../common/membership';
 import { UsersService } from '../users/users.service';
 import {
@@ -120,7 +121,7 @@ export class TransactionsService {
     await asegurarMiembro(this.prisma, createTransactionDto.apartment_id, currentUserId);
 
     if (debtorIds.length === 0) {
-      throw new BadRequestException('At least one debtor must be specified');
+      throw new BadRequestException('Elige al menos a una persona que deba el gasto');
     }
 
     // El pagador es siempre quien apunta el gasto: la app solo deja repartir lo que has pagado tú.
@@ -156,7 +157,14 @@ export class TransactionsService {
     });
 
     try {
-      await this.prisma.$transaction(async (tx) => {
+      // Se vuelve a mirar dentro que todos siguen en la casa: si alguien sale a la vez, o sale él
+      // (400) o, si el gasto llega antes, su salida ve la deuda y da 409. Ver enSerializable
+      await enSerializable(this.prisma, async (tx) => {
+        await this.asegurarParticipantes(
+          createTransactionDto.apartment_id,
+          [payerId, ...debtorIds],
+          tx,
+        );
         await tx.expense.create({ data: expense });
         await tx.transaction.createMany({ data: transactions });
       });
@@ -219,26 +227,8 @@ export class TransactionsService {
       throw new BadRequestException('El total del ticket no puede pasar de 10.000,00 €');
     }
 
-    const apartment = await this.prisma.apartment.findUnique({
-      where: { id: dto.apartment_id },
-      select: {
-        user_apartments: { select: { user_id: true } },
-      },
-    });
-    // RNF-01: un piso que no existe y un piso ajeno dan la misma respuesta (403), como en
-    // asegurarMiembro: así quien no es del piso no puede saber si existe
-    const memberIds = new Set(
-      (apartment?.user_apartments ?? []).map(({ user_id }) => user_id),
-    );
-    if (!apartment || !memberIds.has(payerId)) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
     const assignedIds = lines.flatMap(({ ids }) => ids);
-    if (assignedIds.some((id) => !memberIds.has(id))) {
-      throw new BadRequestException(
-        'All participants must belong to the apartment',
-      );
-    }
+    await this.asegurarMiembrosDelTicket(this.prisma, dto.apartment_id, payerId, assignedIds);
 
     const expenses = lines.map(({ rows }) => rows.expense);
     const transactions = lines.flatMap(({ rows }) => rows.transactions);
@@ -247,12 +237,14 @@ export class TransactionsService {
     );
     if (debtorIds.size === 0) {
       throw new BadRequestException(
-        'Select at least one person to share the receipt with',
+        'Elige al menos a una persona para repartir el ticket',
       );
     }
 
-    // El ticket, sus productos y las deudas se guardan juntos o no se guarda nada
-    await this.prisma.$transaction(async (tx) => {
+    // El ticket, sus productos y las deudas se guardan juntos o no se guarda nada. Como en
+    // create, la pertenencia se vuelve a mirar dentro por si alguien sale de la casa a la vez
+    await enSerializable(this.prisma, async (tx) => {
+      await this.asegurarMiembrosDelTicket(tx, dto.apartment_id, payerId, assignedIds);
       await tx.receipt.create({
         data: {
           id: receiptId,
@@ -290,6 +282,34 @@ export class TransactionsService {
       participant_count: debtorIds.size + 1,
       transactions,
     };
+  }
+
+  // Quien paga y todas las personas de los productos tienen que vivir en el piso
+  private async asegurarMiembrosDelTicket(
+    client: Pick<Prisma.TransactionClient, 'apartment'>,
+    apartmentId: string,
+    payerId: string,
+    assignedIds: string[],
+  ) {
+    const apartment = await client.apartment.findUnique({
+      where: { id: apartmentId },
+      select: {
+        user_apartments: { select: { user_id: true } },
+      },
+    });
+    // RNF-01: un piso que no existe y un piso ajeno dan la misma respuesta (403), como en
+    // asegurarMiembro: así quien no es del piso no puede saber si existe
+    const memberIds = new Set(
+      (apartment?.user_apartments ?? []).map(({ user_id }) => user_id),
+    );
+    if (!apartment || !memberIds.has(payerId)) {
+      throw new ForbiddenException('No perteneces a este piso');
+    }
+    if (assignedIds.some((id) => !memberIds.has(id))) {
+      throw new BadRequestException(
+        'Todas las personas del gasto tienen que vivir en la casa',
+      );
+    }
   }
 
   private itemCents(item: ReceiptItemDto): number {
@@ -379,22 +399,30 @@ export class TransactionsService {
     throw error;
   }
 
-  async getPagoMinimo(apartmentId: string): Promise<Pago[]> {
-    const balances = await this.calcularAllBalances(apartmentId);
+  async getPagoMinimo(
+    apartmentId: string,
+    client: Pick<Prisma.TransactionClient, 'transaction'> = this.prisma,
+  ): Promise<Pago[]> {
+    const balances = await this.calcularAllBalances(apartmentId, client);
     return calcularMinimosPagos(balances);
   }
 
   // UT1017 (PA-1017.03): ¿tiene cuentas pendientes en el piso? Debe o le deben dinero, o tiene un
   // aviso de pago por confirmar, como quien paga o como quien cobra (el balance ya lo da por
   // pagado, pero si se rechaza la deuda vuelve). Quien sale de la casa ya no ve ni confirma sus
-  // pagos, así que nadie podría saldar esa cuenta con él
-  async tieneCuentasPendientes(apartmentId: string, userId: string): Promise<boolean> {
-    const deudas = await this.getPagoMinimo(apartmentId);
+  // pagos, así que nadie podría saldar esa cuenta con él. Con `client` se lee dentro de una
+  // transacción (la de salir de la casa, en ApartmentMembershipService)
+  async tieneCuentasPendientes(
+    apartmentId: string,
+    userId: string,
+    client: Pick<Prisma.TransactionClient, 'transaction'> = this.prisma,
+  ): Promise<boolean> {
+    const deudas = await this.getPagoMinimo(apartmentId, client);
     if (deudas.some((pago) => pago.deudorId === userId || pago.acreedorId === userId)) {
       return true;
     }
 
-    const avisos = await this.prisma.transaction.count({
+    const avisos = await client.transaction.count({
       where: {
         apartment_id: apartmentId,
         category: TransactionCategory.pending,
@@ -789,16 +817,20 @@ export class TransactionsService {
 
 
   // Todos los ids tienen que ser miembros del piso, si no es un 400 (como en createFromReceipt)
-  private async asegurarParticipantes(apartmentId: string, userIds: string[]) {
+  private async asegurarParticipantes(
+    apartmentId: string,
+    userIds: string[],
+    client: Pick<Prisma.TransactionClient, 'userApartment'> = this.prisma,
+  ) {
     const esperados = new Set(userIds);
-    const miembros = await this.prisma.userApartment.findMany({
+    const miembros = await client.userApartment.findMany({
       where: { apartment_id: apartmentId, user_id: { in: [...esperados] } },
       select: { user_id: true },
     });
 
     if (miembros.length !== esperados.size) {
       throw new BadRequestException(
-        'All participants must belong to the apartment',
+        'Todas las personas del gasto tienen que vivir en la casa',
       );
     }
   }
@@ -831,14 +863,15 @@ export class TransactionsService {
 
   private async calcularAllBalances(
     apartmentId: string,
+    client: Pick<Prisma.TransactionClient, 'transaction'> = this.prisma,
   ): Promise<BalanceUsuario[]> {
-    const pagadores = await this.prisma.transaction.findMany({
+    const pagadores = await client.transaction.findMany({
       where: { apartment_id: apartmentId },
       select: { from_user_id: true },
       distinct: ['from_user_id'],
     });
 
-    const deudores = await this.prisma.transaction.findMany({
+    const deudores = await client.transaction.findMany({
       where: { apartment_id: apartmentId },
       select: { to_user_id: true },
       distinct: ['to_user_id'],
@@ -851,7 +884,7 @@ export class TransactionsService {
 
     const balancePromises = userIds.map(async (userId) => ({
       userId,
-      balanceNeto: await this.balanceNeto(this.prisma, apartmentId, userId),
+      balanceNeto: await this.balanceNeto(client, apartmentId, userId),
     }));
 
     return Promise.all(balancePromises);

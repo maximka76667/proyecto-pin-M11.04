@@ -8,6 +8,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { aLaVez } from '../../test/a-la-vez';
 import { crearPrismaEnMemoria, type Fila } from '../../test/prisma-en-memoria';
 import { configureApp } from '../app.setup';
 import { AuthMiddleware } from '../auth/auth.middleware';
@@ -16,11 +17,14 @@ import { AvailabilityController } from '../availability/availability.controller'
 import { AvailabilityService } from '../availability/availability.service';
 import { GoogleCalendarService } from '../availability/google-calendar.service';
 import { NO_PERTENECES } from '../common/membership';
+import { DocumentsStorageService } from '../documents/documents-storage.service';
 import { PointsController } from '../points/points.controller';
 import { PointsService } from '../points/points.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { todayKey } from '../tasks/planner/calendar-time';
 import { TaskSwapsService } from '../tasks/task-swaps.service';
+import { TaskVerificationsController } from '../tasks/task-verifications.controller';
+import { TaskVerificationsService } from '../tasks/task-verifications.service';
 import { TasksController } from '../tasks/tasks.controller';
 import { TasksService } from '../tasks/tasks.service';
 import { ExpensesController } from '../transactions/expenses.controller';
@@ -103,6 +107,7 @@ const auth = {
     ApartmentsController,
     ApartmentMembershipController,
     TasksController,
+    TaskVerificationsController,
     ExpensesController,
     TransactionsController,
     AvailabilityController,
@@ -113,6 +118,7 @@ const auth = {
     ApartmentMembershipService,
     TasksService,
     TaskSwapsService,
+    TaskVerificationsService,
     ExpensesService,
     TransactionsService,
     UsersService,
@@ -555,6 +561,85 @@ describe('UT 1017 · Administrar / salir apartamento (pruebas de aceptación)', 
       expect(db.filasDe('Apartment').some((f) => f.id === MALASANA)).toBe(false);
     });
 
+    // Auditoría del 12-12: los archivos de los documentos están en Storage y no caen con la fila;
+    // antes se quedaban allí huérfanos para siempre
+    describe('al borrarse la casa, sus archivos se borran de Storage', () => {
+      const documento = (id: string, extra: Fila) => ({
+        id,
+        apartment_id: MALASANA,
+        name: `Documento ${id.slice(-1)}`,
+        created_by: EVA,
+        updated_by: EVA,
+        ...extra,
+      });
+      let borrar: jest.SpyInstance;
+
+      beforeEach(() => {
+        db.cargar({
+          ...Object.fromEntries(
+            ['User', 'Apartment', 'UserApartment'].map((modelo) => [modelo, db.filasDe(modelo)]),
+          ),
+          ApartmentDocument: [
+            documento('d0d0d0d0-0000-4000-8000-000000000001', {
+              kind: 'file',
+              storage_path: `${MALASANA}/contrato.pdf`,
+            }),
+            documento('d0d0d0d0-0000-4000-8000-000000000002', {
+              kind: 'file',
+              storage_path: `${MALASANA}/factura.png`,
+            }),
+            documento('d0d0d0d0-0000-4000-8000-000000000003', {
+              kind: 'link',
+              url: 'https://docs.google.com/document/d/abc',
+            }),
+          ],
+        });
+        borrar = jest.spyOn(DocumentsStorageService.prototype, 'remove').mockResolvedValue(undefined);
+      });
+
+      afterEach(() => {
+        borrar.mockRestore();
+      });
+
+      it('se borra cada archivo subido; los enlaces no tienen archivo', async () => {
+        await como(EVA).post(`/apartments/${MALASANA}/leave`).expect(200);
+
+        expect(borrar.mock.calls.map(([ruta]) => ruta).sort((a, b) => a.localeCompare(b))).toEqual([
+          `${MALASANA}/contrato.pdf`,
+          `${MALASANA}/factura.png`,
+        ]);
+        expect(db.filasDe('ApartmentDocument')).toEqual([]);
+      });
+
+      // Auditoría (Fase 6, B5): lo mismo al borrar la casa desde sus ajustes
+      it('borrar la casa (DELETE /apartments/:id) también borra sus archivos', async () => {
+        await como(EVA).delete(`/apartments/${MALASANA}`).expect(200);
+
+        expect(borrar.mock.calls.map(([ruta]) => ruta).sort((a, b) => a.localeCompare(b))).toEqual([
+          `${MALASANA}/contrato.pdf`,
+          `${MALASANA}/factura.png`,
+        ]);
+      });
+
+      it('si la casa no se borra (tiene más miembros), no se toca ningún archivo', async () => {
+        db.filasDe('UserApartment').push(miembro(DANI, MALASANA, 5));
+
+        await como(EVA).delete(`/apartments/${MALASANA}`).expect(409);
+
+        expect(borrar).not.toHaveBeenCalled();
+        expect(db.filasDe('ApartmentDocument')).toHaveLength(3);
+      });
+
+      it('si Storage falla, la persona sale igual y la casa se borra', async () => {
+        borrar.mockRejectedValue(new Error('Storage no responde'));
+
+        const respuesta = await como(EVA).post(`/apartments/${MALASANA}/leave`);
+
+        expect(respuesta.status).toBe(200);
+        expect(db.filasDe('Apartment').some((f) => f.id === MALASANA)).toBe(false);
+      });
+    });
+
     it('su casa muestra si la administra o no', async () => {
       expect(await suCasa(ANA)).toEqual([
         expect.objectContaining({ id: GRACIA, members_count: 3, is_admin: true }),
@@ -662,6 +747,203 @@ describe('UT 1017 · Administrar / salir apartamento (pruebas de aceptación)', 
       await como(CARLA).post('/apartments/join', { invite_code: CODIGO_RUZAFA }).expect(201);
 
       expect(pisosDe(CARLA)).toEqual([RUZAFA]);
+    });
+
+    // Auditoría (Fase 2, B1): dos peticiones a la vez pasaban las dos la comprobación de «¿ya
+    // vives en una casa?» y la persona acababa en dos. Ahora decide el índice único de
+    // UserApartment.user_id. Se reproduce la carrera: la otra petición ya ha metido a Carla en
+    // Malasaña, pero esta hizo la comprobación justo antes y vio que no vivía en ninguna
+    it('si otra petición la ha metido en otra casa a la vez: 409 y sigue en una sola', async () => {
+      await como(CARLA).post(`/apartments/${GRACIA}/leave`).expect(200);
+      db.filasDe('UserApartment').push(miembro(CARLA, MALASANA, 5));
+      // A mano: findFirst ya es un jest.fn del Prisma en memoria, y un spyOn + mockRestore le
+      // quitaría la implementación para los tests siguientes
+      const modelo = db.prisma.userApartment as unknown as Record<string, (...a: unknown[]) => unknown>;
+      const findFirst = modelo.findFirst;
+      let primeraVez = true;
+      modelo.findFirst = (...args: unknown[]) => {
+        if (!primeraVez) return findFirst.apply(modelo, args);
+        primeraVez = false;
+        return Promise.resolve(null);
+      };
+
+      try {
+        const respuesta = await como(CARLA).post('/apartments/join', { invite_code: CODIGO_RUZAFA });
+
+        expect(respuesta.status).toBe(409);
+        expect(respuesta.body.message).toBe(SAL_ANTES_DE_UNIRTE);
+        expect(pisosDe(CARLA)).toEqual([MALASANA]);
+      } finally {
+        modelo.findFirst = findFirst;
+      }
+    });
+  });
+  // Auditoría del 11-12 · [MEDIA] carreras al salir de la casa. Arreglado: salir vuelve a mirar
+  // las cuentas dentro de su transacción, y apuntar o editar un gasto, asignar un turno y elegir
+  // verificador vuelven a mirar la pertenencia dentro de la suya (Serializable, ver enSerializable). La carrera se reproduce
+  // siempre igual: la segunda petición se hace entera justo cuando la primera ya ha pasado sus
+  // comprobaciones y va a escribir.
+  describe('Carreras al salir de la casa (auditoría del 11-12)', () => {
+    const gastoDeAnaConCarla = {
+      apartment_id: GRACIA,
+      from_user_id: ANA,
+      to_user_ids: [CARLA],
+      amount: '2.00',
+      concept: 'Pan',
+      category: 'supplies',
+    };
+    const deudasDeCarla = () =>
+      db.filasDe('Transaction').filter((t) => t.from_user_id === CARLA || t.to_user_id === CARLA);
+    const turnosPendientesDeCarla = () =>
+      db.filasDe('TaskAssignment').filter((a) => a.user_id === CARLA && a.status === 'pending');
+    const turnoParaCarla = {
+      user_id: CARLA,
+      due_date: new Date(hoy.getTime() + 2 * 24 * 3_600_000).toISOString().slice(0, 10),
+      due_time: '10:00',
+      ignore_calendar: true,
+    };
+
+    it('control: con el gasto ya apuntado, Carla no puede salir (409)', async () => {
+      await como(ANA).post('/transactions', gastoDeAnaConCarla).expect(201);
+
+      const respuesta = await como(CARLA).post(`/apartments/${GRACIA}/leave`);
+
+      expect(respuesta.status).toBe(409);
+      expect(esMiembro(CARLA)).toBe(true);
+    });
+
+    // Carla pasa la comprobación de deudas (aún no hay gasto) y, antes de que se borre su
+    // pertenencia, Ana apunta el gasto (Carla aún es de la casa). Antes Carla quedaba fuera de la
+    // casa con una deuda que no podía ver ni saldar, y sin poder eliminar su cuenta
+    it('salir a la vez que Ana apunta un gasto con Carla no la deja fuera con la deuda', async () => {
+      const movimientos = app.get(TransactionsService);
+      const comprobar = movimientos.tieneCuentasPendientes.bind(movimientos);
+      let gasto: request.Response | undefined;
+      const espia = jest
+        .spyOn(movimientos, 'tieneCuentasPendientes')
+        .mockImplementationOnce(async (...args) => {
+          const resultado = await comprobar(...args);
+          gasto = await como(ANA).post('/transactions', gastoDeAnaConCarla);
+          return resultado;
+        });
+
+      try {
+        await como(CARLA).post(`/apartments/${GRACIA}/leave`);
+      } finally {
+        espia.mockRestore();
+      }
+
+      expect(gasto?.status).toBe(201);
+      // Lo correcto: o Carla sigue en la casa (la salida da 409), o el gasto no se apunta
+      expect(esMiembro(CARLA) || deudasDeCarla().length === 0).toBe(true);
+    });
+
+    it('control: con el turno ya asignado, al salir Carla no se queda con turnos pendientes', async () => {
+      await como(ANA).post(`/tasks/${FREGAR}/assignments`, turnoParaCarla).expect(201);
+
+      await como(CARLA).post(`/apartments/${GRACIA}/leave`).expect(200);
+
+      expect(turnosPendientesDeCarla()).toEqual([]);
+    });
+
+    // Ana asigna un turno a Carla: la comprobación de que Carla es de la casa pasa y, antes de
+    // guardar el turno, Carla sale. Antes quedaba un turno pendiente de alguien que ya no estaba,
+    // que además ocupaba ese hueco en el calendario de la casa
+    it('salir a la vez que Ana le asigna un turno no deja el turno a nombre de Carla', async () => {
+      // A mano y no con jest.spyOn: $transaction ya es un jest.fn (ver el test de la carrera al unirse)
+      const prisma = db.prisma as unknown as Record<string, (...a: unknown[]) => unknown>;
+      const original = prisma.$transaction;
+      let salida: request.Response | undefined;
+      let primeraVez = true;
+      prisma.$transaction = (...args: unknown[]) => {
+        if (!primeraVez) return original.apply(prisma, args);
+        primeraVez = false;
+        return (async () => {
+          salida = await como(CARLA).post(`/apartments/${GRACIA}/leave`);
+          return original.apply(prisma, args);
+        })();
+      };
+
+      try {
+        await como(ANA).post(`/tasks/${FREGAR}/assignments`, turnoParaCarla);
+      } finally {
+        prisma.$transaction = original;
+      }
+
+      expect(salida?.status).toBe(200);
+      expect(esMiembro(CARLA)).toBe(false);
+      expect(turnosPendientesDeCarla()).toEqual([]);
+    });
+
+    // Ana apunta un pan con Beto y después lo edita para meter también a Carla
+    const apuntarPanConBeto = async () => {
+      const respuesta = await como(ANA)
+        .post('/transactions', { ...gastoDeAnaConCarla, to_user_ids: [BETO] })
+        .expect(201);
+      const filas = Array.isArray(respuesta.body) ? respuesta.body : [respuesta.body];
+      return filas[0].expense_id as string;
+    };
+    const meterACarla = (gasto: string) =>
+      como(ANA).patch(`/expenses/${gasto}`, { version: 1, participant_ids: [ANA, BETO, CARLA] });
+
+    it('control: con Carla ya fuera, meterla en un gasto da 400 y el gasto no cambia', async () => {
+      const gasto = await apuntarPanConBeto();
+      await como(CARLA).post(`/apartments/${GRACIA}/leave`).expect(200);
+
+      const respuesta = await meterACarla(gasto);
+
+      expect(respuesta.status).toBe(400);
+      expect(deudasDeCarla()).toEqual([]);
+    });
+
+    // Ana edita el gasto: la comprobación de que Carla es de la casa pasa y, antes de guardar,
+    // Carla sale (aún no debe nada). Antes Carla quedaba fuera de la casa con una deuda
+    it('salir a la vez que Ana la mete en un gasto no la deja fuera con la deuda', async () => {
+      const gasto = await apuntarPanConBeto();
+
+      const [edicion, salida] = await aLaVez(
+        db.prisma,
+        '$transaction',
+        () => meterACarla(gasto),
+        () => como(CARLA).post(`/apartments/${GRACIA}/leave`),
+      );
+
+      expect([edicion.status, salida.status]).toEqual([400, 200]);
+      expect(esMiembro(CARLA)).toBe(false);
+      expect(deudasDeCarla()).toEqual([]);
+    });
+
+    // Beto entrega un turno de hoy: el verificador sale al azar entre Ana y Carla
+    const TURNO_DE_BETO = '7b000000-0000-4000-8000-0000000000b1';
+    const sembrarTurnoDeBeto = () =>
+      sembrar({ TaskAssignment: [nuevoTurno(TURNO_DE_BETO, BASURA, BETO, 'pending', hoy)] });
+    const verificadorDelTurno = () =>
+      db.filasDe('TaskAssignment').find((a) => a.id === TURNO_DE_BETO)?.verifier_id;
+
+    it('control: con Carla ya fuera, el turno lo verifica Ana', async () => {
+      sembrarTurnoDeBeto();
+      await como(CARLA).post(`/apartments/${GRACIA}/leave`).expect(200);
+
+      await como(BETO).post(`/tasks/assignments/${TURNO_DE_BETO}/submit`).expect(201);
+
+      expect(verificadorDelTurno()).toBe(ANA);
+    });
+
+    // Beto entrega y, antes de que se elija verificador, Carla sale. Antes podía tocarle a Carla:
+    // el turno se quedaba esperando a alguien que ya no veía la casa hasta que caducara
+    it('salir a la vez que Beto entrega un turno no la deja de verificadora', async () => {
+      sembrarTurnoDeBeto();
+
+      const [entrega, salida] = await aLaVez(
+        db.prisma,
+        '$transaction',
+        () => como(BETO).post(`/tasks/assignments/${TURNO_DE_BETO}/submit`),
+        () => como(CARLA).post(`/apartments/${GRACIA}/leave`),
+      );
+
+      expect([entrega.status, salida.status]).toEqual([201, 200]);
+      expect(esMiembro(CARLA)).toBe(false);
+      expect(verificadorDelTurno()).toBe(ANA);
     });
   });
 });

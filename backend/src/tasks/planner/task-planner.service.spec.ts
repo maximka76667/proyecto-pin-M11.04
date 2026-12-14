@@ -39,7 +39,7 @@ describe('TaskPlannerService', () => {
     userApartment: { findUnique: jest.fn(), findMany: jest.fn() },
     taskPoints: { groupBy: jest.fn() },
     task: { findMany: jest.fn(), updateMany: jest.fn() },
-    taskAssignment: { findMany: jest.fn(), create: jest.fn() },
+    taskAssignment: { findMany: jest.fn(), create: jest.fn(), createManyAndReturn: jest.fn() },
     user: { findMany: jest.fn() },
     taskPreference: { findMany: jest.fn() },
     $transaction: jest.fn(),
@@ -73,8 +73,21 @@ describe('TaskPlannerService', () => {
     prisma.taskPreference.findMany.mockResolvedValue([]);
     prisma.task.updateMany.mockResolvedValue({ count: 1 });
     prisma.taskAssignment.create.mockResolvedValue({});
-    prisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
-      Promise.all(ops),
+    // El reparto guarda todos los turnos en una consulta. Aquí cada fila pasa por `create`, así
+    // las pruebas miran fila a fila lo que se guarda (y la «base» de más abajo lo ve)
+    prisma.taskAssignment.createManyAndReturn.mockImplementation(
+      async ({ data }: { data: Record<string, unknown>[] }) => {
+        const filas = [];
+        for (const [i, fila] of data.entries()) {
+          await prisma.taskAssignment.create({ data: fila });
+          filas.push({ id: `turno-${i}`, ...fila });
+        }
+        return filas;
+      },
+    );
+    // La transacción interactiva recibe el cliente; en el test es el propio mock
+    prisma.$transaction.mockImplementation((arg: unknown) =>
+      typeof arg === 'function' ? arg(prisma) : Promise.all(arg as Promise<unknown>[]),
     );
     service = new TaskPlannerService(prisma as never);
   });
@@ -870,9 +883,10 @@ describe('TaskPlannerService', () => {
       prisma.$transaction.mockRejectedValue(new Error('ECONNRESET'));
 
       await expectFriendly(service.apply(APARTMENT, ANA, undefined, TODAY));
-      // Todo va en una sola transacción: ninguna escritura fuera de ella
+      // Todo va en una sola transacción: si falla, no se escribe nada fuera de ella
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.task.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.taskAssignment.create).not.toHaveBeenCalled();
+      expect(prisma.task.updateMany).not.toHaveBeenCalled();
     });
 
     it('al comprobar una edición, el mensaje es el de comprobar', async () => {
@@ -899,6 +913,8 @@ describe('TaskPlannerService', () => {
       const result = await service.apply(APARTMENT, ANA, undefined, TODAY);
 
       expect(result.created).toBe(1);
+      // Todos los turnos en una sola consulta, no uno por uno
+      expect(prisma.taskAssignment.createManyAndReturn).toHaveBeenCalledTimes(1);
       expect(prisma.taskAssignment.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           task_id: TASK,

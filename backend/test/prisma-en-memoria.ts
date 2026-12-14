@@ -349,6 +349,14 @@ export function crearPrismaEnMemoria() {
     }
     comprobarUnicas(modelo, fila);
     filasDe(modelo).push(fila);
+    // Escrituras anidadas de una lista: `user_apartments: { create: { user_id } }` (uno o varios)
+    // crea esas filas con la clave que apunta a la nueva
+    for (const [campo, valor] of Object.entries(data)) {
+      const rel = relacion(modelo, campo);
+      if (rel?.tipo !== 'muchos' || !esObjeto(valor) || valor.create === undefined) continue;
+      const hijas = (Array.isArray(valor.create) ? valor.create : [valor.create]) as Fila[];
+      for (const hija of hijas) insertar(rel.modelo, { ...hija, [rel.campo]: fila.id });
+    }
     return fila;
   }
 

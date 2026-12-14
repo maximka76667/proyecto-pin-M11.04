@@ -46,6 +46,12 @@ function diaDelFiltro(valor: string | undefined, nombre: string): string | undef
   return valor;
 }
 
+// Sin `version` (o con texto), ParseIntPipe respondía en inglés «Validation failed (numeric
+// string is expected)»: el exceptionFactory en español solo cubre el ValidationPipe
+const VERSION_DEL_GASTO = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Falta la versión del gasto'),
+});
+
 @Controller()
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
@@ -103,7 +109,7 @@ export class ExpensesController {
   @Delete('expenses/:id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('version', ParseIntPipe) version: number,
+    @Query('version', VERSION_DEL_GASTO) version: number,
     @CurrentUser() userId: string,
   ) {
     return this.expensesService.remove(id, version, userId);
@@ -112,7 +118,7 @@ export class ExpensesController {
   @Delete('receipts/:id')
   removeReceipt(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('version', ParseIntPipe) version: number,
+    @Query('version', VERSION_DEL_GASTO) version: number,
     @CurrentUser() userId: string,
   ) {
     return this.expensesService.removeReceipt(id, version, userId);

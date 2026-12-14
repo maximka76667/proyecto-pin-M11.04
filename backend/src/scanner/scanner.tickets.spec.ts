@@ -233,7 +233,7 @@ describe('Flujo de escaneo de tickets con imágenes reales', () => {
       .attach('image', join(TICKETS, 'consum-1.jpg'))
       .expect(503);
 
-    expect(response.body.message).toContain('OPENROUTER_API_KEY');
+    expect(response.body.message).toBe('El escáner de tickets no está disponible ahora mismo');
     expect(generateContent).not.toHaveBeenCalled();
   });
 
@@ -243,7 +243,7 @@ describe('Flujo de escaneo de tickets con imágenes reales', () => {
       .attach('image', join(TICKETS, 'consum-1.jpg'))
       .expect(400);
 
-    expect(response.body.message).toContain('provider must be one of');
+    expect(response.body.message).toBe('El lector de tickets elegido no existe');
     expect(generateContent).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis, PersonColors, tone, type PersonColor } from '@/constants/theme';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
 import { splitExpense } from '@/lib/expense-split';
+import { formatEuros } from '@/lib/expenses';
 import { initialOf } from '@/lib/members';
 
 const FONT = 'Aspekta';
@@ -85,7 +86,8 @@ export function receiptDebts(
   return { debts, shares, totalCents, unassignedCents };
 }
 
-const formatEuro = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')}€`;
+// Los importes van en céntimos; el formato es el común de la app («1.234,50 €»)
+const formatEuro = (cents: number) => formatEuros(cents / 100);
 
 // Friendly message for the user. The backend rejects prices/quantities/products over the
 // limit with a 400 that names the field (e.g. "items.0.quantity must not be greater than 999")

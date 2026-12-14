@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fechaEnCasa } from '../common/app-time-zone';
+import { ENTREGA_ADELANTADA } from '../tasks/late-points';
 import { monthKey, PointsService } from './points.service';
 
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -23,12 +25,15 @@ describe('PointsService', () => {
     $transaction: jest.fn(),
   };
 
+  // El turno es de hoy (hora de la casa): entregado a tiempo, puntos completos (H32). Uno de un
+  // día que aún no ha llegado ya no se puede completar (ENTREGA_ADELANTADA)
+  const HOY = new Date(`${fechaEnCasa()}T00:00:00.000Z`);
+
   const asignacion = (overrides: Record<string, unknown> = {}) => ({
     id: ASSIGNMENT,
     user_id: ANA,
     status: 'pending',
-    // Un día que aún no ha llegado: entregada a tiempo, puntos completos (H32)
-    due_date: new Date('2099-01-01T00:00:00.000Z'),
+    due_date: HOY,
     task: { apartment_id: APARTMENT, points: 45 },
     ...overrides,
   });
@@ -66,6 +71,29 @@ describe('PointsService', () => {
           month: monthKey(new Date()),
         },
       });
+    });
+
+    it('un turno de un día que aún no ha llegado no se puede completar: 409 y sin puntos', async () => {
+      prisma.taskAssignment.findUnique.mockResolvedValue(
+        asignacion({ due_date: new Date(HOY.getTime() + 24 * 3_600_000) }),
+      );
+
+      await expect(service.completeAssignment(ASSIGNMENT, ANA)).rejects.toThrow(ENTREGA_ADELANTADA);
+      expect(prisma.taskAssignment.update).not.toHaveBeenCalled();
+      expect(prisma.taskPoints.create).not.toHaveBeenCalled();
+    });
+
+    // Auditoría (Fase 2, B14): la misma regla que al entregarla para verificar
+    it('el turno de una tarea anulada no se puede completar: 409 y sin puntos', async () => {
+      prisma.taskAssignment.findUnique.mockResolvedValue(
+        asignacion({ task: { apartment_id: APARTMENT, points: 45, status: 'cancelled' } }),
+      );
+
+      await expect(service.completeAssignment(ASSIGNMENT, ANA)).rejects.toThrow(
+        new ConflictException('Esta tarea ha sido anulada y ya no se puede marcar como hecha'),
+      );
+      expect(prisma.taskAssignment.update).not.toHaveBeenCalled();
+      expect(prisma.taskPoints.create).not.toHaveBeenCalled();
     });
 
     it('entregada después de su día da la mitad de los puntos, redondeando hacia abajo (H32)', async () => {

@@ -202,6 +202,17 @@ describe('pulsar el botón devuelve la cuenta a Alex', () => {
     expect(fila('User', ALEX)!.email_verified_at).toBeInstanceOf(Date);
   });
 
+  // Auditoría del 12-12: Eva pudo entrar con Google y vincular el suyo a la cuenta de Alex; sin
+  // esto seguiría entrando con Google después de deshacer
+  it('desvincula la cuenta de Google que hubiera vinculado Eva', async () => {
+    const token = await evaCambiaElCorreo();
+    db.filasDe('User').find((u) => u.id === ALEX)!.google_subject = 'google-de-eva';
+
+    await deshacer(contexto, token).expect(200);
+
+    expect(fila('User', ALEX)!.google_subject).toBeNull();
+  });
+
   it('la contraseña que conoce Eva deja de valer, con ningún correo', async () => {
     const token = await evaCambiaElCorreo();
 

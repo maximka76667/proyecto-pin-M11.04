@@ -10,6 +10,7 @@ import { ExpensePalette as Palette } from '@/constants/expense-palette';
 import { Radius } from '@/constants/onboarding';
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { formatEuros } from '@/lib/expenses';
 import { initialOf } from '@/lib/members';
 
 type Accion = 'marcar_pagado' | 'confirmar_pago' | 'rechazar_pago';
@@ -58,10 +59,6 @@ function debtKey(deuda: Deuda) {
   return `${deuda.deudorId}-${deuda.acreedorId}-${deuda.pagoPendienteId ?? 'deuda'}`;
 }
 
-function formatEuros(monto: number) {
-  return `${monto.toFixed(2).replace('.', ',')} €`;
-}
-
 function Avatar({ id, name }: { id: string; name: string }) {
   const hash = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const initial = initialOf(name);
@@ -98,7 +95,10 @@ function DebtText({ deuda }: { deuda: Deuda }) {
 
   return (
     <View style={styles.rowInfo}>
-      <Text style={styles.rowText}>{frase}</Text>
+      {/* Un nombre larguísimo sin espacios ocupaba 5 líneas: como en Inicio y Miembros, se corta */}
+      <Text style={styles.rowText} numberOfLines={2}>
+        {frase}
+      </Text>
       {estado ? (
         <View style={styles.statusRow}>
           {pendiente ? (

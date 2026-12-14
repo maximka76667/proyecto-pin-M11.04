@@ -167,7 +167,9 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
-  const noticeText = notice ? notices[notice] : undefined;
+  // Solo claves propias: con `?notice=__proto__` salía Object.prototype y la app se quedaba en blanco
+  const noticeText =
+    notice && Object.prototype.hasOwnProperty.call(notices, notice) ? notices[notice] : undefined;
 
   // Sin sesión no se pide nada a la API: directo al login
   useFocusEffect(

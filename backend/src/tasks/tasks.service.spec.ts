@@ -57,6 +57,11 @@ describe('TasksService', () => {
     prisma.user.findUnique.mockResolvedValue(null);
     // Quien llama es de la casa salvo que la prueba diga lo contrario (UT1017, PA-1017.01)
     prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'user-1' });
+    // clearAllMocks no quita las implementaciones: sin esto, el mockRejectedValue de una prueba
+    // seguiría en la siguiente. La transacción interactiva recibe el cliente, que es este mock
+    prisma.$transaction.mockImplementation((arg) =>
+      typeof arg === 'function' ? arg(prisma) : Promise.all(arg),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -256,9 +261,8 @@ describe('TasksService', () => {
     };
     prisma.taskAssignment.create.mockResolvedValue(assignment);
     prisma.task.update.mockResolvedValue({ status: 'assigned' });
-    prisma.$transaction.mockImplementation((operations) =>
-      Promise.all(operations),
-    );
+    // La transacción interactiva recibe el cliente; en el test es el propio mock
+    prisma.$transaction.mockImplementation((fn) => fn(prisma));
 
     await expect(
       service.createAssignment(
@@ -306,9 +310,8 @@ describe('TasksService', () => {
       .mockResolvedValueOnce(assignments[0])
       .mockResolvedValueOnce(assignments[1]);
     prisma.task.update.mockResolvedValue({ status: 'assigned' });
-    prisma.$transaction.mockImplementation((operations) =>
-      Promise.all(operations),
-    );
+    // La transacción interactiva recibe el cliente; en el test es el propio mock
+    prisma.$transaction.mockImplementation((fn) => fn(prisma));
 
     await expect(
       service.createAssignment(
@@ -322,7 +325,8 @@ describe('TasksService', () => {
       ),
     ).resolves.toEqual(assignments);
 
-    expect(prisma.userApartment.findUnique).toHaveBeenCalledTimes(3);
+    // Quien asigna y las dos personas, y las dos otra vez dentro de la transacción
+    expect(prisma.userApartment.findUnique).toHaveBeenCalledTimes(5);
     expect(prisma.taskAssignment.create).toHaveBeenCalledTimes(2);
     expect(prisma.taskAssignment.create).toHaveBeenNthCalledWith(
       1,
@@ -347,7 +351,7 @@ describe('TasksService', () => {
       }),
     );
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.$transaction.mock.calls[0][0]).toHaveLength(3);
+    expect(prisma.task.update).toHaveBeenCalledTimes(1);
   });
 
   it('no crea una asignación si la persona elegida no pertenece al hogar', async () => {
@@ -405,9 +409,8 @@ describe('TasksService', () => {
     prisma.userApartment.findUnique.mockResolvedValue({ user_id: 'user-1' });
     prisma.taskAssignment.create.mockResolvedValue({ id: 'assignment-1' });
     prisma.task.update.mockResolvedValue({ status: 'assigned' });
-    prisma.$transaction.mockImplementation((operations) =>
-      Promise.all(operations),
-    );
+    // La transacción interactiva recibe el cliente; en el test es el propio mock
+    prisma.$transaction.mockImplementation((fn) => fn(prisma));
 
     await expect(
       service.createAssignment(
@@ -416,7 +419,8 @@ describe('TasksService', () => {
         'user-1',
       ),
     ).resolves.toEqual({ id: 'assignment-1' });
-    expect(prisma.userApartment.findUnique).toHaveBeenCalledTimes(2);
+    // Fuera como quien asigna y como persona asignada, y dentro de la transacción otra vez
+    expect(prisma.userApartment.findUnique).toHaveBeenCalledTimes(3);
     expect(prisma.taskAssignment.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ user_id: 'user-1' }),
@@ -533,22 +537,18 @@ describe('TasksService', () => {
     prisma.taskAssignment.deleteMany.mockResolvedValue({ count: 2 });
     prisma.task.delete.mockResolvedValue({ id: 'task-1', title: 'Old task' });
     prisma.notification.updateMany.mockResolvedValue({ count: 1 });
-    prisma.$transaction.mockResolvedValue([
-      { count: 2 },
-      { id: 'task-1', title: 'Old task' },
-      { count: 1 },
-    ]);
 
     await expect(service.remove('task-1', 'user-1')).resolves.toEqual({
       id: 'task-1',
       title: 'Old task',
     });
 
-    expect(prisma.$transaction).toHaveBeenCalledWith([
-      expect.any(Promise),
-      expect.any(Promise),
-      expect.any(Promise),
-    ]);
+    // Una sola transacción, Serializable: las comprobaciones van dentro (auditoría del 11-12)
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: 'Serializable' }),
+    );
     expect(prisma.taskAssignment.deleteMany).toHaveBeenCalledWith({
       where: { task_id: 'task-1' },
     });

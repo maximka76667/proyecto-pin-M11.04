@@ -16,6 +16,9 @@ import { asegurarRangoDeCalendario } from './calendar-range';
 export const AVISO_GOOGLE =
   'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario';
 
+// Lo que lee el usuario si Google Calendar no está configurado en el servidor
+export const GOOGLE_NO_DISPONIBLE = 'Google Calendar no está disponible ahora mismo';
+
 // Una respuesta de error de Google: su código HTTP y el error que da (sin tokens)
 class GoogleRequestError extends Error {
   constructor(readonly status: number, readonly detail: string) {
@@ -323,7 +326,7 @@ export class GoogleCalendarService {
   }
 
   private requireConfig() {
-    if (!this.isConfigured()) throw new ServiceUnavailableException('Google Calendar OAuth is not configured on the server');
+    if (!this.isConfigured()) throw new ServiceUnavailableException(GOOGLE_NO_DISPONIBLE);
   }
 
   private async listCalendarIds(accessToken: string) {
@@ -357,7 +360,8 @@ export class GoogleCalendarService {
       if (configuredWebCallback) {
         const callback = new URL(configuredWebCallback);
         if (callback.protocol !== 'https:' && callback.protocol !== 'http:') {
-          throw new ServiceUnavailableException('GOOGLE_WEB_CALLBACK_URI must use HTTP or HTTPS');
+          this.logger.warn('GOOGLE_WEB_CALLBACK_URI tiene que usar HTTP o HTTPS');
+          throw new ServiceUnavailableException(GOOGLE_NO_DISPONIBLE);
         }
         return callback.toString();
       }

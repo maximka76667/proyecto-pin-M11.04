@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis } from '@/constants/theme';
+import { formatEuros } from '@/lib/expenses';
 
 const FONT = 'Aspekta';
 
@@ -60,8 +61,6 @@ export function toReceiptItems(input: ReceiptItemInput[]): ReceiptItem[] {
 // Products without a price count as 0 until the user fills it in
 const lineTotal = (item: ReceiptItem) =>
   item.unit_price === null ? 0 : item.quantity * Number(item.unit_price);
-
-const formatEuros = (amount: number) => `${amount.toFixed(2).replace('.', ',')}€`;
 
 // total = only the shared products, which are the ones that get split.
 // missingPrices = shared products without a price: the expense can't be created until they have one
