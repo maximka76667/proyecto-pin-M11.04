@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { ComponentRef, useCallback, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BackButton } from '@/components/back-button';
 import { DateRangeSheet, DayRange, rangeLabel } from '@/components/date-range-sheet';
 import { ChoiceChip } from '@/components/form-kit';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 import { PageTabs } from '@/components/page-tabs';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { ExpensePalette, expenseIcon, expenseTone } from '@/constants/expense-pa
 import { Overlay } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { removeExpenseIcon, useExpenseIcons } from '@/lib/expense-icons';
+import { formatDayLongMonth, getAppLanguage, useAppLanguage } from '@/lib/i18n';
 import {
   ExpenseListEntry,
   ExpenseNumberedPage,
@@ -68,10 +70,16 @@ function balanceFor(entry: ExpenseListEntry) {
 // «3 de noviembre», con el año si no es este (al filtrar se llega a gastos antiguos)
 function dateLabel(date: string) {
   const parsed = new Date(date);
+  const language = getAppLanguage();
+  const sameYear = parsed.getFullYear() === new Date().getFullYear();
+  if (language !== 'es') {
+    const label = formatDayLongMonth(parsed, language);
+    return sameYear ? label : `${label} ${parsed.getFullYear()}`;
+  }
   return parsed.toLocaleDateString('es-ES', {
     day: 'numeric',
     month: 'long',
-    ...(parsed.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+    ...(sameYear ? {} : { year: 'numeric' }),
   });
 }
 
@@ -81,6 +89,7 @@ function dateKey(date: string) {
 }
 
 export default function Movements() {
+  useAppLanguage();
   const customIcons = useExpenseIcons();
   const [entries, setEntries] = useState<ExpenseListEntry[]>([]);
   const [loading, setLoading] = useState(true);

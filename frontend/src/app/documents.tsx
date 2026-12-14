@@ -3,17 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
@@ -36,6 +26,7 @@ import {
 } from '@/components/form-kit';
 import { GlassCircle } from '@/components/glass-circle';
 import { HoverPressable } from '@/components/hover-pressable';
+import { Pressable, Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { Toast, useToast } from '@/components/toast';
 import { APARTMENT_ID } from '@/constants/dev-session';
@@ -58,21 +49,23 @@ import {
   type ApartmentDocument,
   type DocumentAccess,
 } from '@/lib/documents';
+import { useAppLanguage, type AppLanguage } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 
 type Source = 'file' | 'link';
 
 // "Subido por Ana el 3 dic 2026 (1,2 MB)" o "Enlace de Google subido por Ana el 3 dic 2026"
-function documentMeta(doc: ApartmentDocument) {
+function documentMeta(doc: ApartmentDocument, language: AppLanguage) {
   const who = doc.creator ? ` por ${doc.creator.full_name}` : '';
-  const when = ` el ${formatDate(doc.created_at)}`;
+  const when = ` el ${formatDate(doc.created_at, language)}`;
   if (doc.kind === 'link') return `Enlace de Google subido${who}${when}`;
   const size = formatSize(doc.size_bytes);
   return `Subido${who}${when}${size ? ` (${size})` : ''}`;
 }
 
 export default function Documents() {
+  const language = useAppLanguage();
   const [docs, setDocs] = useState<ApartmentDocument[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -276,7 +269,7 @@ export default function Documents() {
                       {doc.name}
                     </Text>
                     <Text style={styles.cardMeta} numberOfLines={2}>
-                      {documentMeta(doc)}
+                      {documentMeta(doc, language)}
                     </Text>
                   </View>
                 </Pressable>
@@ -306,7 +299,11 @@ export default function Documents() {
         style={styles.menuSheet}
         header={
           menuDoc ? (
-            <SheetTitle eyebrow="DOCUMENTO" title={menuDoc.name} subtitle={documentMeta(menuDoc)} />
+            <SheetTitle
+              eyebrow="DOCUMENTO"
+              title={menuDoc.name}
+              subtitle={documentMeta(menuDoc, language)}
+            />
           ) : null
         }>
         {menuDoc ? (

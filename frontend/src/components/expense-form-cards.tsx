@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text } from '@/components/localized-ui';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 

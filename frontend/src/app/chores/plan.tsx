@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AssignModal, type ManualAssignmentPick } from '@/components/assign-modal';
@@ -9,6 +9,7 @@ import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { Toast, useToast } from '@/components/toast';
 import { WeekBar } from '@/components/week-picker';
@@ -19,6 +20,7 @@ import { Theme, ToastColors } from '@/constants/theme';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { toMinutes } from '@/lib/availability';
 import { initialOf } from '@/lib/members';
+import { formatWeekdayDay, translateText, useAppLanguage, type AppLanguage } from '@/lib/i18n';
 import { addDays, dateKey, startOfWeek } from '@/lib/week';
 
 const FONT = 'Aspekta';
@@ -60,9 +62,8 @@ function toDate(date: string) {
 }
 
 // "Lunes 16"
-function dayTitle(date: string) {
-  const text = toDate(date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
-  return text.charAt(0).toUpperCase() + text.slice(1);
+function dayTitle(date: string, language: AppLanguage) {
+  return formatWeekdayDay(toDate(date), language);
 }
 
 function endTime(item: PlannedItem) {
@@ -127,6 +128,7 @@ function WeekStepper({
 }
 
 export default function PlanScreen() {
+  const language = useAppLanguage();
   // La semana que se reparte: la que se veía en Tareas, o la siguiente. Nunca una que ya pasó
   const { week } = useLocalSearchParams<{ week?: string }>();
   const [weekStart, setWeekStart] = useState(() => {
@@ -413,7 +415,7 @@ export default function PlanScreen() {
                   <Switch
                     value={ignoreCalendar}
                     onValueChange={setIgnoreCalendar}
-                    accessibilityLabel="Ignorar el calendario"
+                    accessibilityLabel={translateText('Ignorar el calendario', language)}
                     trackColor={{ false: C.segment, true: C.accent }}
                     thumbColor={ignoreCalendar ? C.onPrimary : C.text}
                     // En la web el círculo encendido usa activeThumbColor y no thumbColor
@@ -426,7 +428,7 @@ export default function PlanScreen() {
             {/* Cada tarea como en Tareas: verde si es mía, rosa si es de otra persona */}
             {sortedByDate.map(([date, indexes]) => (
               <View key={date} style={styles.section}>
-                <Text style={styles.sectionTitle}>{dayTitle(date)}</Text>
+                <Text style={styles.sectionTitle}>{dayTitle(date, language)}</Text>
                 {indexes.map((index) => {
                   const item = items[index];
                   const issues = serverIssues(index);

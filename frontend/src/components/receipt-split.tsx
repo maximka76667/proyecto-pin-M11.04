@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text } from '@/components/localized-ui';
 import { LIMIT_MESSAGE, ReceiptItem, receiptTotals } from '@/components/receipt-editor';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';

@@ -1,7 +1,13 @@
+import { getAppLanguage, shortMonthName, WEEKDAY_SHORT_BY_LANGUAGE, type AppLanguage } from '@/lib/i18n';
+
 // Ayudas para trabajar por semanas (de lunes a domingo), compartidas por las pantallas que
 // enseñan una semana con su selector de días
 
 export const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+export function dayLabels(language: AppLanguage = getAppLanguage()) {
+  return WEEKDAY_SHORT_BY_LANGUAGE[language];
+}
 
 export function startOfWeek(date: Date) {
   const result = new Date(date);
@@ -29,16 +35,16 @@ export function isRealDay(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function shortMonth(date: Date) {
-  return date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+function shortMonth(date: Date, language: AppLanguage) {
+  return shortMonthName(date, language);
 }
 
 // "16-22 oct 2026", o "28 sep-4 oct 2026" cuando la semana cambia de mes
-export function formatWeek(start: Date) {
+export function formatWeek(start: Date, language: AppLanguage = getAppLanguage()) {
   const end = addDays(start, 6);
   const range =
     start.getMonth() === end.getMonth()
-      ? `${start.getDate()}-${end.getDate()} ${shortMonth(end)}`
-      : `${start.getDate()} ${shortMonth(start)}-${end.getDate()} ${shortMonth(end)}`;
+      ? `${start.getDate()}-${end.getDate()} ${shortMonth(end, language)}`
+      : `${start.getDate()} ${shortMonth(start, language)}-${end.getDate()} ${shortMonth(end, language)}`;
   return `${range} ${end.getFullYear()}`;
 }

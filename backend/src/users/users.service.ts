@@ -46,6 +46,7 @@ export class UsersService {
           avatar_url: true,
           password_hash: true,
           chore_reminders: true,
+          preferred_language: true,
           user_apartments: {
             select: {
               joined_at: true,
@@ -94,6 +95,7 @@ export class UsersService {
       email: user.email,
       full_name: user.full_name,
       avatar_url: user.avatar_url ?? null,
+      preferred_language: user.preferred_language ?? 'es',
       has_password: Boolean(user.password_hash),
       chore_reminders: user.chore_reminders ?? true,
       apartments: user.user_apartments.map(({ joined_at, apartment }: any) => ({
@@ -126,6 +128,9 @@ export class UsersService {
       }),
       ...(updateUserDto.chore_reminders !== undefined && {
         chore_reminders: updateUserDto.chore_reminders,
+      }),
+      ...(updateUserDto.preferred_language !== undefined && {
+        preferred_language: updateUserDto.preferred_language,
       }),
     };
 

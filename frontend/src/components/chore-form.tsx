@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import {
@@ -13,6 +13,7 @@ import {
   PrimaryButton,
 } from '@/components/form-kit';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { api, errorMessage } from '@/lib/api';

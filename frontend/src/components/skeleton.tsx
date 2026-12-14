@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 
 // Esqueletos de carga: mientras llegan los datos se ve la forma de lo que va a aparecer, con un
 // pulso suave, en vez de un indicador girando en un hueco vacío. Los usan Inicio y Gastos
@@ -51,10 +52,11 @@ export function Skeleton({
   children: ReactNode;
 }) {
   const pulse = useSkeletonPulse();
+  const language = useAppLanguage();
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel={label}
+      accessibilityLabel={translateText(label, language)}
       aria-busy
       style={[style, { opacity: pulse }]}>
       {children}

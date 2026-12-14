@@ -6,10 +6,8 @@ import {
   Easing,
   Image,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,
@@ -22,11 +20,13 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { HouseholdInfo } from '@/components/household-actions';
 import { HoverPressable } from '@/components/hover-pressable';
 import { RenameHouseSheet } from '@/components/rename-house-sheet';
+import { Pressable, Text } from '@/components/localized-ui';
 import { Skeleton, SkeletonBlock } from '@/components/skeleton';
 import { APARTMENT_ID } from '@/constants/dev-session';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { ProfileColors, Theme } from '@/constants/theme';
 import { api, errorMessage, hasAuthToken, type Member } from '@/lib/api';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 import { initialOf, memberColor, memberRole, sortMembers } from '@/lib/members';
 import { markAllStale } from '@/lib/query-cache';
 
@@ -50,6 +50,7 @@ const useNativeDriver = Platform.OS !== 'web';
 // mientras las de debajo suben un hueco, y allí se abre con la foto y, si administras la casa, los
 // botones para darle el rol o eliminarla. Volver a tocar la abierta la cierra sin moverla
 export default function MembersScreen() {
+  const language = useAppLanguage();
   const [household, setHousehold] = useState<HouseholdInfo | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState('');
@@ -329,7 +330,7 @@ export default function MembersScreen() {
                     <Pressable
                       accessibilityRole="button"
                       aria-expanded={open}
-                      accessibilityLabel={`${member.full_name}, ${role}`}
+                      accessibilityLabel={`${member.full_name}, ${translateText(role, language)}`}
                       onPress={() => tap(member.id)}
                       style={styles.headerMain}>
                       <View style={[styles.avatar, { backgroundColor: color }]}>
@@ -354,7 +355,10 @@ export default function MembersScreen() {
                             source={{ uri: member.avatar_url }}
                             style={styles.photoImage}
                             resizeMode="cover"
-                            accessibilityLabel={`Foto de ${member.full_name}`}
+                            accessibilityLabel={translateText(
+                              `Foto de ${member.full_name}`,
+                              language,
+                            )}
                           />
                         ) : (
                           <Text style={styles.photoInitial}>{initialOf(member.full_name)}</Text>

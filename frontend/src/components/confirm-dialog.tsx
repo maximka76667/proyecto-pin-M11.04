@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { Overlay } from '@/constants/theme';

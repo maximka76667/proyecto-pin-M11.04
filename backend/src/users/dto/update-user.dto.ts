@@ -1,10 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, MaxLength } from 'class-validator';
 import { IsRequiredText } from '../../common/validators/required-text.validator';
 import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export const NOMBRE_VACIO = 'El nombre no puede estar vacío';
 export const NOMBRE_LARGO = 'El nombre no puede superar los 50 caracteres';
+export const SUPPORTED_LANGUAGES = ['es', 'en', 'eu', 'va', 'pl', 'ru'] as const;
+export type PreferredLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 // Se valida el nombre ya recortado (PA-1016.02 y .03): los espacios de los extremos no
 // cuentan para los 50 caracteres, un nombre de solo espacios cuenta como vacío y null
@@ -30,4 +32,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean({ message: 'chore_reminders tiene que ser true o false' })
   chore_reminders?: boolean;
+  @IsOptional()
+  @IsIn(SUPPORTED_LANGUAGES, { message: 'Idioma no soportado' })
+  preferred_language?: PreferredLanguage;
 }

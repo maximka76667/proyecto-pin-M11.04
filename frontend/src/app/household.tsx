@@ -1,19 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputProps,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, type TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DeleteAccountSheet } from '@/components/delete-account-sheet';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Pressable, Text, TextInput } from '@/components/localized-ui';
 import { Theme } from '@/constants/theme';
 import { api, CURRENT_USER_KEY, errorMessage, getCurrentUser, type CurrentUser } from '@/lib/api';
 import {

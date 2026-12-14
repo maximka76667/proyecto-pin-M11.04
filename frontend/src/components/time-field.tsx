@@ -1,6 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+
+import { TextInput } from '@/components/localized-ui';
 
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { ToastColors } from '@/constants/theme';

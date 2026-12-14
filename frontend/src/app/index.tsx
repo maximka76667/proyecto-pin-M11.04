@@ -4,20 +4,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   Animated,
   Easing,
-  Modal,
   PanResponder,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Modal, Pressable, Text, TextInput } from '@/components/localized-ui';
 import { Toast, useToast } from '@/components/toast';
 import { useSkeletonPulse } from '@/components/skeleton';
 import { HoverPressable } from '@/components/hover-pressable';
@@ -51,6 +48,7 @@ import {
   type NotificationType,
 } from '@/lib/notifications';
 import { getCached, prefetch, setCached } from '@/lib/query-cache';
+import { intlLocaleFor, translateText, useAppLanguage } from '@/lib/i18n';
 import { isTutorialPending, shouldShowWelcome, startTour } from '@/lib/tutorial';
 import { initialOf } from '@/lib/members';
 import {
@@ -385,6 +383,8 @@ function Home({
   // Llega del aviso «Te han etiquetado en una nota»: se abre esa nota en cuanto esté cargada
   focusNoteId?: string;
 }) {
+  const language = useAppLanguage();
+  const locale = intlLocaleFor(language);
   // Cola de notificaciones reales desde PostgreSQL (índice 0 = activa abajo del todo)
   // Lo guardado se ve al momento; la carga a pantalla solo sale si no hay nada (lib/query-cache.ts)
   const [cachedNotifications] = useState(() =>
@@ -761,7 +761,7 @@ function Home({
     }
   };
 
-  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase('es-ES') ?? '';
+  const firstName = name.trim().split(/\s+/)[0]?.toLocaleUpperCase(locale) ?? '';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -1313,6 +1313,7 @@ function Home({
 // Dos cabeceras de detrás y la notificación de delante entera: icono, título, «×», tres líneas
 // y los dos botones, con las mismas medidas que la pila de verdad
 function NotificationsLoadingSkeleton() {
+  const language = useAppLanguage();
   const pulse = useSkeletonPulse();
   const header = (
     <View style={styles.notificationHeader}>
@@ -1326,7 +1327,7 @@ function NotificationsLoadingSkeleton() {
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Cargando notificaciones"
+      accessibilityLabel={translateText('Cargando notificaciones', language)}
       aria-busy
       style={{ opacity: pulse }}>
       {[0, 1].map((i) => (
@@ -1366,11 +1367,12 @@ function NotificationsLoadingSkeleton() {
 
 // Tres notas solapadas como en la pila de verdad: texto, círculo del autor y su nombre
 function NotesLoadingSkeleton() {
+  const language = useAppLanguage();
   const pulse = useSkeletonPulse();
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Cargando notas"
+      accessibilityLabel={translateText('Cargando notas', language)}
       aria-busy
       style={[styles.notesFanStage, { opacity: pulse }]}>
       {[2, 1, 0].map((i) => (

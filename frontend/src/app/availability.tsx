@@ -8,7 +8,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -19,6 +18,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { BackButton } from '@/components/back-button';
 import { HoverPressable } from '@/components/hover-pressable';
 import { LoadingIndicator } from '@/components/loading-indicator';
+import { Text } from '@/components/localized-ui';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Overlay } from '@/constants/theme';
@@ -33,6 +33,7 @@ import {
   type Day,
   type MyBlock,
 } from '@/lib/availability';
+import { useAppLanguage, WEEKDAY_SHORT_BY_LANGUAGE } from '@/lib/i18n';
 
 const FONT = 'Aspekta';
 const CHIP_SELECTED = C.tones.maintenance.border;
@@ -56,6 +57,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AvailabilityScreen() {
+  const language = useAppLanguage();
+  const weekdays = WEEKDAY_SHORT_BY_LANGUAGE[language];
   // En móviles estrechos (320 px) el título y la fila de días no cabían (H28); adjustsFontSizeToFit
   // no hace nada en la web
   const narrow = useWindowDimensions().width < 360;
@@ -283,7 +286,7 @@ export default function AvailabilityScreen() {
         </View>
 
         <View style={styles.daysRow}>
-          {DAYS.map((d) => {
+          {DAYS.map((d, index) => {
             const active = d.key === day;
             return (
               <HoverPressable
@@ -319,7 +322,12 @@ export default function AvailabilityScreen() {
                         }),
                       },
                     ]}>
-                    <Text style={[styles.dayText, active && styles.dayTextActive]}>{d.short}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.dayText, active && styles.dayTextActive]}>
+                      {weekdays[index]}
+                    </Text>
                   </Animated.View>
                 )}
               </HoverPressable>

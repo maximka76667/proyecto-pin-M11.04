@@ -1,23 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AssignModal } from '@/components/assign-modal';
 import { TaskFormSheet, type TaskFormTarget } from '@/components/chore-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GlassCircle } from '@/components/glass-circle';
+import { Modal, Pressable, Text } from '@/components/localized-ui';
 import { Toast } from '@/components/toast';
 import { BackButton } from '@/components/back-button';
 import { BottomNavSpacer } from '@/components/bottom-nav';

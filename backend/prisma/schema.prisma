@@ -25,6 +25,8 @@ model User {
   deleted_at                 DateTime?
   // Nombre de la casa de la que le ha sacado el administrador (M10). Se enseña una vez al entrar
   removed_from_house         String?
+  // Idioma preferido de la interfaz (UT1030): es, en, eu, va, pl, ru
+  preferred_language         String                    @default("es")
   user_apartments            UserApartment[]
   landlord_apartments        Apartment[]               @relation("LandlordApartments")
   createdTransactions        Transaction[]             @relation("CreatedTransactions")

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
 import { ExpensePalette } from '@/constants/expense-palette';
+import { translateText, useAppLanguage } from '@/lib/i18n';
 
 type Props = {
   size?: 'small' | 'medium' | 'large' | number;
@@ -15,11 +16,12 @@ type Props = {
 const dimensions = { small: 36, medium: 88, large: 140 } as const;
 
 export function LoadingIndicator({ size = 'small', style }: Props) {
+  const language = useAppLanguage();
   const dimension = typeof size === 'number' ? size : dimensions[size];
 
   return (
     <View
-      accessibilityLabel="Cargando"
+      accessibilityLabel={translateText('Cargando', language)}
       style={[
         styles.container,
         { width: dimension, height: dimension, borderRadius: dimension / 2 },

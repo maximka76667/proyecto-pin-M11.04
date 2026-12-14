@@ -1,3 +1,5 @@
+import { formatMonthYear, getAppLanguage, type AppLanguage } from '@/lib/i18n';
+
 // Meses con el formato "AAAA-MM", el mismo que usa el backend en /points
 
 export function currentMonth() {
@@ -19,10 +21,7 @@ export function upperFirst(text: string) {
 }
 
 // "noviembre de 2026"
-export function monthLabel(month: string) {
+export function monthLabel(month: string, language: AppLanguage = getAppLanguage()) {
   const [year, monthNumber] = month.split('-').map(Number);
-  return new Date(year, monthNumber - 1, 1).toLocaleDateString('es-ES', {
-    month: 'long',
-    year: 'numeric',
-  });
+  return formatMonthYear(year, monthNumber - 1, language);
 }
