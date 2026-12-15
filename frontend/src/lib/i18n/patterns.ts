@@ -1562,15 +1562,6 @@ export function translatePattern(
       ru: `Вы должны ${m[1]}`,
     }[lang];
   }
-  if ((m = text.match(/^debe a (.+)$/))) {
-    return {
-      en: `owes ${m[1]}`,
-      va: `deu a ${m[1]}`,
-      eu: `${m[1]}(r)i zor dio`,
-      pl: `jest winien/winna ${m[1]}`,
-      ru: `должен(на) ${m[1]}`,
-    }[lang];
-  }
   if ((m = text.match(/^Tu parte: (.+)$/))) {
     return {
       en: `Your share: ${m[1]}`,

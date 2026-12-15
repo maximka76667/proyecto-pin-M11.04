@@ -444,41 +444,6 @@ export class TransactionsService {
     return this.buildPersonalSummary(payments, userId, userNames);
   }
 
-  async getPublicApartmentBalance(inviteCode: string) {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        inviteCode,
-      )
-    ) {
-      throw new NotFoundException(
-        'El código introducido no es válido o ha caducado',
-      );
-    }
-
-    const apartment = await this.prisma.apartment.findUnique({
-      where: { invite_code: inviteCode },
-      select: { id: true, name: true },
-    });
-
-    if (!apartment) {
-      throw new NotFoundException(
-        'El código introducido no es válido o ha caducado',
-      );
-    }
-
-    const payments = await this.getPagoMinimo(apartment.id);
-    const userNames = await this.getPaymentUserNames(payments);
-
-    return {
-      apartment: { name: apartment.name },
-      globalPayments: payments.map((payment) => ({
-        deudor: userNames[payment.deudorId] ?? payment.deudorId,
-        acreedor: userNames[payment.acreedorId] ?? payment.acreedorId,
-        monto: payment.monto,
-      })),
-    };
-  }
-
   async getSettleUp(
     apartmentId: string,
     userId: string,

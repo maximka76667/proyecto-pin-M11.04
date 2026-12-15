@@ -9,10 +9,9 @@ import { getAppLanguage, translateText, type AppLanguage } from '@/lib/i18n';
 // Sin sesión solo se puede estar en el login o recuperando la contraseña
 export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
 
-// Páginas que se abren con un enlace y valen para cualquiera, con sesión o sin ella, con casa o
-// sin ella: el balance compartido no pide instalar ni entrar en la app (H19), y la política de
+// Páginas que valen para cualquiera, con sesión o sin ella, con casa o sin ella: la política de
 // privacidad se lee antes de registrarse (M11)
-export const PUBLIC_PATHS = ['/shared-balance', '/privacy'];
+export const PUBLIC_PATHS = ['/privacy'];
 
 // Con sesión pero sin hogar. Mi cuenta y cambiar la contraseña y el correo también, para poder
 // cerrar sesión y cuidar la cuenta
@@ -56,7 +55,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/transactions/edit': 'Editar gasto',
   '/transactions/settle-up': 'Saldar deudas',
   '/escanearticket': 'Escanear ticket',
-  '/shared-balance': 'Balance compartido',
   '/profile': 'Perfil',
   '/members': 'Miembros',
   '/documents': 'Documentos',
