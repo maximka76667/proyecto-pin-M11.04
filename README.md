@@ -28,7 +28,8 @@ DIRECT_URL="postgresql://USUARIO:PASSWORD@HOST:5432/BASEDEDATOS"
 # Escáner de tickets (POST /scanner/ticket). Clave gratuita en https://aistudio.google.com/apikey
 # Sin clave el backend arranca igual; solo falla el escaneo.
 GEMINI_API_KEY="tu_clave"
-# GEMINI_MODEL="gemini-3-flash-preview"   # opcional
+# GEMINI_MODEL="gemini-3.5-flash-lite"   # opcional
+# GEMINI_FALLBACK_MODEL="gemini-3.1-flash-lite"   # opcional: si el principal está saturado o sin cupo; vacío = sin reserva
 # Respaldo gratuito si Gemini falla (429, caída, clave inválida). Clave en https://openrouter.ai/keys
 # Sin clave no hay respaldo. Con límite gratuito de ~50 peticiones al día.
 # OPENROUTER_API_KEY="tu_clave"

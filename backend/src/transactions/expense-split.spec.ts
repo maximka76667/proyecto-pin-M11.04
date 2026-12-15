@@ -1,4 +1,4 @@
-import { splitExpense } from './expense-split';
+import { ReceiptLine, splitExpense, splitReceipt } from './expense-split';
 
 // Por orden de id: ANA < BRUNO < PAGADOR
 const PAGADOR = 'user-pagador';
@@ -96,5 +96,111 @@ describe('splitExpense', () => {
     const partes = [...split.debts.values()];
 
     expect(Math.max(...partes) - Math.min(...partes)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('splitReceipt', () => {
+  const CARLA = 'user-carla';
+  const DANI = 'user-dani';
+  const CASA = [ANA, BRUNO, CARLA, DANI, PAGADOR];
+
+  // Lo que paga cada persona en todo el ticket, el pagador incluido
+  const totales = (lineas: ReceiptLine[]) => {
+    const total = new Map<string, number>();
+    splitReceipt(lineas, PAGADOR).forEach((split, i) => {
+      for (const [id, centimos] of split.debts) {
+        total.set(id, (total.get(id) ?? 0) + centimos);
+      }
+      if (split.payerParticipates && lineas[i].participantIds.length > 0) {
+        total.set(PAGADOR, (total.get(PAGADOR) ?? 0) + split.payerCents);
+      }
+    });
+    return total;
+  };
+
+  // Lo que le toca de verdad a cada persona, con decimales de céntimo
+  const partesJustas = (lineas: ReceiptLine[]) => {
+    const parte = new Map<string, number>();
+    for (const { cents, participantIds } of lineas) {
+      const ids = [...new Set(participantIds)];
+      for (const id of ids)
+        parte.set(id, (parte.get(id) ?? 0) + cents / ids.length);
+    }
+    return parte;
+  };
+
+  it('si a todos les toca lo mismo, todos pagan lo mismo aunque cada producto lo compartan personas distintas', () => {
+    // 5 productos de 1,02 € entre 5 personas: cada uno lo comparten 4 y se queda fuera una
+    // distinta. A cada persona le tocan 4 × 1,02 / 4 = 1,02 € justos. Antes, los céntimos
+    // sobrantes rotaban sin mirar quién llevaba más y salía 1,01 / 1,02 / 1,02 / 1,02 / 1,03
+    const lineas = CASA.map((fuera) => ({
+      cents: 102,
+      participantIds: CASA.filter((id) => id !== fuera),
+    }));
+
+    expect(Object.fromEntries(totales(lineas))).toEqual(
+      Object.fromEntries(CASA.map((id) => [id, 102])),
+    );
+  });
+
+  it('cada producto suma su importe exacto y nadie paga más de un céntimo de diferencia en él', () => {
+    const lineas = [
+      { cents: 1000, participantIds: [PAGADOR, ANA, BRUNO] },
+      { cents: 7, participantIds: [ANA, BRUNO, CARLA, DANI] },
+      { cents: 455, participantIds: [BRUNO, DANI] },
+    ];
+
+    splitReceipt(lineas, PAGADOR).forEach((split, i) => {
+      const partes = [...split.debts.values()];
+      if (split.payerParticipates) partes.push(split.payerCents);
+
+      expect(partes.reduce((a, b) => a + b, 0)).toBe(lineas[i].cents);
+      expect(Math.max(...partes) - Math.min(...partes)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('en cualquier ticket, nadie se aleja más de un céntimo de lo que le toca', () => {
+    // Tickets de prueba siempre iguales (generador con semilla fija): de 1 a 12 productos,
+    // de 2 a 5 personas y cada producto con un grupo distinto
+    let semilla = 7;
+    const azar = () => {
+      semilla = (semilla * 1103515245 + 12345) % 2147483648;
+      return semilla / 2147483648;
+    };
+
+    for (let ticket = 0; ticket < 3000; ticket++) {
+      const casa = CASA.slice(0, 2 + Math.floor(azar() * 4));
+      const lineas = Array.from(
+        { length: 1 + Math.floor(azar() * 12) },
+        () => ({
+          cents: 1 + Math.floor(azar() * 999),
+          participantIds: casa.filter(() => azar() < 0.7),
+        }),
+      );
+
+      const pagado = totales(lineas);
+      for (const [id, justo] of partesJustas(lineas)) {
+        expect(Math.abs((pagado.get(id) ?? 0) - justo)).toBeLessThanOrEqual(
+          1 + 1e-9,
+        );
+      }
+    }
+  });
+
+  it('si todos comparten todos los productos, nadie paga más de un céntimo que otro', () => {
+    const lineas = [333, 101, 99, 1001, 7].map((cents) => ({
+      cents,
+      participantIds: CASA,
+    }));
+    const partes = [...totales(lineas).values()];
+
+    expect(Math.max(...partes) - Math.min(...partes)).toBeLessThanOrEqual(1);
+  });
+
+  it('un producto sin nadie queda a cuenta del pagador y no genera deuda', () => {
+    const [split] = splitReceipt([{ cents: 500, participantIds: [] }], PAGADOR);
+
+    expect(split.debts.size).toBe(0);
+    expect(split.payerCents).toBe(500);
   });
 });

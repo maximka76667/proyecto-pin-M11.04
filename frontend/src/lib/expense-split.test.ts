@@ -1,4 +1,4 @@
-import { splitExpense } from './expense-split';
+import { splitExpense, splitReceipt } from './expense-split';
 
 // Same cases as backend/src/transactions/expense-split.spec.ts. By id: ANA < BRUNO < PAGADOR
 const PAGADOR = 'user-pagador';
@@ -71,5 +71,26 @@ describe('splitExpense', () => {
         expect(owed + split.payerCents).toBe(total);
       }
     }
+  });
+});
+
+describe('splitReceipt', () => {
+  it('when everyone has the same fair share, everyone pays the same even if each product is shared by different people', () => {
+    // Same case as backend/src/transactions/expense-split.spec.ts: 5 products of 1,02 € among 5
+    // people, each one shared by 4 and leaving out a different person. Everyone's fair share is
+    // exactly 1,02 €; the old rotation gave 1,01 / 1,02 / 1,02 / 1,02 / 1,03
+    const house = [ANA, BRUNO, 'user-carla', 'user-dani', PAGADOR];
+    const lines = house.map((out) => ({
+      cents: 102,
+      participantIds: house.filter((id) => id !== out),
+    }));
+
+    const totals = new Map<string, number>();
+    for (const split of splitReceipt(lines, PAGADOR)) {
+      for (const [id, cents] of split.debts) totals.set(id, (totals.get(id) ?? 0) + cents);
+      totals.set(PAGADOR, (totals.get(PAGADOR) ?? 0) + split.payerCents);
+    }
+
+    expect(Object.fromEntries(totals)).toEqual(Object.fromEntries(house.map((id) => [id, 102])));
   });
 });

@@ -17,8 +17,8 @@ export interface ExpenseInput {
   date?: Date;
   // Quién reparte el gasto; puede incluir al que paga. Vacío = queda a cuenta del que paga
   participantIds: string[];
-  // Productos de un ticket: céntimos sobrantes ya repartidos en los productos anteriores (H17)
-  splitOffset?: number;
+  // Productos de un ticket: el reparto ya hecho con splitReceipt, que mira el ticket entero
+  split?: ExpenseSplit;
 }
 
 export interface ExpenseRows {
@@ -32,12 +32,9 @@ export interface ExpenseRows {
 // manuales y las liquidaciones, así todos reparten y redondean igual. No toca la base de datos:
 // quien llama guarda las filas con createMany dentro de su propia transacción.
 export function buildExpenseRows(input: ExpenseInput): ExpenseRows {
-  const split = splitExpense(
-    input.totalCents,
-    input.payerId,
-    input.participantIds,
-    input.splitOffset,
-  );
+  const split =
+    input.split ??
+    splitExpense(input.totalCents, input.payerId, input.participantIds);
   const expenseId = randomUUID();
 
   const expense = {

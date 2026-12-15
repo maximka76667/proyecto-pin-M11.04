@@ -8,11 +8,13 @@ export const MODELOS_OPENROUTER_POR_DEFECTO = [
 ];
 
 // Cada modelo gratuito tiene este tiempo como máximo, y entre todos el presupuesto de abajo:
-// así un modelo lento no deja al usuario esperando minutos mientras se prueban los demás
-export const TIMEOUT_POR_MODELO_MS = 25_000;
-export const TIMEOUT_TOTAL_OPENROUTER_MS = 30_000;
+// así un modelo lento no deja al usuario esperando minutos mientras se prueban los demás.
+// Con 20 s el primero y 35 s en total, al segundo le quedan al menos 15 s (antes, 25 y 30: si el
+// primero agotaba su tiempo, el segundo no llegaba a probarse nunca)
+export const TIMEOUT_POR_MODELO_MS = 20_000;
+export const TIMEOUT_TOTAL_OPENROUTER_MS = 35_000;
 // Si queda menos que esto, otro modelo no llegaría a responder: no se intenta
-const TIEMPO_MINIMO_POR_INTENTO_MS = 8_000;
+export const TIEMPO_MINIMO_POR_INTENTO_MS = 8_000;
 
 const URL_OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 

@@ -249,11 +249,13 @@ describe('ScannerService', () => {
   });
 
   it('devuelve 502 si Gemini falla o responde algo que no es JSON', async () => {
-    generateContent.mockRejectedValueOnce(new Error('network'));
+    // Falla el modelo principal y también el de reserva
+    generateContent.mockRejectedValue(new Error('network'));
     await expect(crearServicio().escanearTicket(crearImagen())).rejects.toThrow(
       BadGatewayException,
     );
 
+    generateContent.mockReset();
     generateContent.mockResolvedValueOnce({ text: 'no soy json' });
     await expect(crearServicio().escanearTicket(crearImagen())).rejects.toThrow(
       BadGatewayException,

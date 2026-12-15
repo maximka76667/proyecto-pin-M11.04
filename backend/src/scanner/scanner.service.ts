@@ -42,11 +42,24 @@ export const FOTO_MUY_GRANDE = 'La foto pesa más de 8 MB';
 export const LECTOR_NO_EXISTE = 'El lector de tickets elegido no existe';
 export const ESCANER_NO_CONFIGURADO = 'El escáner de tickets no está disponible ahora mismo';
 
-const MODELO_POR_DEFECTO = 'gemini-3-flash-preview';
+// Flash Lite: con la clave gratuita da 500 escaneos al día y 15 por minuto (Flash, solo 20 y 5).
+// Si está saturado, sin cupo o no responde, se prueba el de reserva, que tiene su propio cupo de
+// 500 al día y suele no estar saturado a la vez. GEMINI_MODEL y GEMINI_FALLBACK_MODEL los cambian
+// (GEMINI_FALLBACK_MODEL vacío = sin modelo de reserva)
+const MODELO_POR_DEFECTO = 'gemini-3.5-flash-lite';
+const MODELO_DE_RESERVA_POR_DEFECTO = 'gemini-3.1-flash-lite';
 
-// Pasado este tiempo se da Gemini por caído y se pasa al respaldo. Se puede cambiar con
-// GEMINI_TIMEOUT_MS: con fotos difíciles Gemini puede tardar más
-const TIMEOUT_GEMINI_POR_DEFECTO_MS = 20_000;
+// Cada intento con Gemini tiene como máximo GEMINI_TIMEOUT_MS, y entre todos los intentos
+// GEMINI_TOTAL_TIMEOUT_MS: pasado ese tiempo se da Gemini por caído y la app pasa a OpenRouter.
+// Con el de OpenRouter (35 s), en el peor caso el usuario espera alrededor de un minuto
+const TIMEOUT_GEMINI_POR_DEFECTO_MS = 15_000;
+const TIMEOUT_TOTAL_GEMINI_POR_DEFECTO_MS = 25_000;
+// Si queda menos que esto, otro intento no llegaría a responder
+const TIEMPO_MINIMO_POR_INTENTO_GEMINI_MS = 4_000;
+// Un 503 «high demand» suele pasar en segundos: se espera un poco y se repite con el mismo modelo
+const ESPERA_ANTES_DE_REPETIR_MS = 500;
+// Cuántas veces se pide a cada modelo mientras esté saturado
+const INTENTOS_POR_MODELO = 2;
 
 // name, quantity y unit_price se llaman como en ReceiptItemDto para pasarlos tal cual.
 // unit_price viene a null si no se ha podido leer: el usuario lo completa al revisar.
@@ -108,8 +121,10 @@ const ESQUEMA_RESPUESTA = {
 export class ScannerService {
   private readonly logger = new Logger(ScannerService.name);
   private readonly gemini: GoogleGenAI | null;
-  private readonly modelo: string;
+  // El principal y, si lo hay, el de reserva
+  private readonly modelosGemini: string[];
   private readonly timeoutGeminiMs: number;
+  private readonly timeoutTotalGeminiMs: number;
   // Respaldo gratuito por si Gemini falla; sin clave no se usa
   private readonly claveOpenRouter: string | null;
   private readonly modelosOpenRouter: string[];
@@ -119,7 +134,11 @@ export class ScannerService {
     // Sin clave la app arranca igual; solo falla el escaneo
     const clave = config.get<string>('GEMINI_API_KEY');
     this.gemini = clave ? new GoogleGenAI({ apiKey: clave }) : null;
-    this.modelo = config.get<string>('GEMINI_MODEL') ?? MODELO_POR_DEFECTO;
+    const principal = config.get<string>('GEMINI_MODEL')?.trim() || MODELO_POR_DEFECTO;
+    const reserva = (
+      config.get<string>('GEMINI_FALLBACK_MODEL') ?? MODELO_DE_RESERVA_POR_DEFECTO
+    ).trim();
+    this.modelosGemini = reserva && reserva !== principal ? [principal, reserva] : [principal];
     this.claveOpenRouter = config.get<string>('OPENROUTER_API_KEY') || null;
     const modelos = (config.get<string>('OPENROUTER_MODELS') ?? '')
       .split(',')
@@ -129,6 +148,10 @@ export class ScannerService {
     this.timeoutGeminiMs = leerMilisegundos(
       config.get<string>('GEMINI_TIMEOUT_MS'),
       TIMEOUT_GEMINI_POR_DEFECTO_MS,
+    );
+    this.timeoutTotalGeminiMs = leerMilisegundos(
+      config.get<string>('GEMINI_TOTAL_TIMEOUT_MS'),
+      TIMEOUT_TOTAL_GEMINI_POR_DEFECTO_MS,
     );
     this.timeoutOpenRouterMs = leerMilisegundos(
       config.get<string>('OPENROUTER_TIMEOUT_MS'),
@@ -229,11 +252,59 @@ export class ScannerService {
     });
   }
 
+  // El modelo principal y, si está saturado, sin cupo, no existe o no responde, el de reserva.
+  // Con un 503 (saturado) se repite con el mismo modelo tras una pausa corta. Todo dentro de
+  // GEMINI_TOTAL_TIMEOUT_MS. Si no lee ninguno, el error del último intento
   private async leerConGemini(imagen: Express.Multer.File): Promise<string | undefined> {
+    const limite = Date.now() + this.timeoutTotalGeminiMs;
+    const intentos = this.modelosGemini.flatMap((modelo) =>
+      Array<string>(INTENTOS_POR_MODELO).fill(modelo),
+    );
+    let ultimoError: unknown = new Error('No Gemini model configured');
+    let modeloDescartado: string | null = null;
+
+    for (const [indice, modelo] of intentos.entries()) {
+      if (modelo === modeloDescartado) continue;
+      const restante = limite - Date.now();
+      // El primer intento se hace siempre; los siguientes, solo si queda tiempo para responder
+      if (indice > 0 && restante < TIEMPO_MINIMO_POR_INTENTO_GEMINI_MS) {
+        this.logger.warn('Gemini time budget used up, no more attempts');
+        break;
+      }
+      // Mismo modelo que el intento anterior = estaba saturado
+      if (intentos[indice - 1] === modelo) await esperar(ESPERA_ANTES_DE_REPETIR_MS);
+      const timeoutMs = indice === 0 ? this.timeoutGeminiMs : Math.min(this.timeoutGeminiMs, restante);
+      try {
+        return await this.pedirAGemini(imagen, modelo, timeoutMs);
+      } catch (error) {
+        ultimoError = error;
+        // La clave no vale para ningún modelo
+        if (esClaveInvalida(error)) break;
+        if (esSaturado(error)) continue;
+        // Sin respuesta, sin cupo (429), un modelo que ya no existe (404) o un fallo de red: el
+        // de reserva
+        if (esTiempoAgotado(error) || !(error instanceof ApiError) || [404, 429].includes(error.status)) {
+          modeloDescartado = modelo;
+          continue;
+        }
+        // Otro 4xx es la foto: otro modelo diría lo mismo
+        break;
+      }
+    }
+    throw errorParaElCliente(ultimoError);
+  }
+
+  // Una petición a un modelo de Gemini. Lanza el error del SDK tal cual: leerConGemini decide si
+  // se repite, se prueba el de reserva o se para
+  private async pedirAGemini(
+    imagen: Express.Multer.File,
+    modelo: string,
+    timeoutMs: number,
+  ): Promise<string | undefined> {
     const gemini = this.gemini as GoogleGenAI;
     const inicio = Date.now();
     const segundos = () => ((Date.now() - inicio) / 1000).toFixed(1);
-    this.logger.log(`Reading with Gemini (${this.modelo})`);
+    this.logger.log(`Reading with Gemini (${modelo})`);
     // Con fotos difíciles Gemini puede tardar mucho: así el log muestra que sigue esperando
     const aviso = setInterval(
       () => this.logger.log(`Still waiting for Gemini... ${segundos()} s`),
@@ -243,7 +314,7 @@ export class ScannerService {
     let respuesta: GenerateContentResponse;
     try {
       respuesta = await gemini.models.generateContent({
-        model: this.modelo,
+        model: modelo,
         contents: [
           {
             role: 'user',
@@ -261,29 +332,13 @@ export class ScannerService {
         config: {
           responseMimeType: 'application/json',
           responseSchema: ESQUEMA_RESPUESTA,
-          abortSignal: AbortSignal.timeout(this.timeoutGeminiMs),
+          abortSignal: AbortSignal.timeout(timeoutMs),
         },
       });
     } catch (error) {
       // Al cliente solo le llega un mensaje genérico; el error real queda en el log
-      this.logger.error(`Gemini error after ${segundos()} s: ${String(error)}`);
-
-      if (esClaveInvalida(error)) {
-        // El error real (clave no válida) ya está en el registro, justo arriba
-        throw new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
-      }
-      // El SDK corta la petición con un AbortError cuando se agota el tiempo
-      if (esTiempoAgotado(error)) {
-        throw new GatewayTimeoutException('El escáner de tickets ha tardado demasiado. Inténtalo otra vez');
-      }
-      // 429 = se ha agotado el límite gratuito de Gemini
-      if (error instanceof ApiError && error.status === 429) {
-        throw new HttpException(
-          'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-      throw new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
+      this.logger.error(`Gemini (${modelo}) error after ${segundos()} s: ${String(error)}`);
+      throw error;
     } finally {
       clearInterval(aviso);
     }
@@ -291,7 +346,7 @@ export class ScannerService {
     // thinking = tokens que Gemini gasta "pensando" antes de responder; suele ser lo que más tarda
     const uso = respuesta.usageMetadata;
     this.logger.log(
-      `Gemini answered in ${segundos()} s ` +
+      `Gemini (${modelo}) answered in ${segundos()} s ` +
         `(finish: ${respuesta.candidates?.[0]?.finishReason ?? 'unknown'}, ` +
         `tokens: prompt ${uso?.promptTokenCount ?? '?'}, ` +
         `thinking ${uso?.thoughtsTokenCount ?? 0}, output ${uso?.candidatesTokenCount ?? '?'})`,
@@ -302,6 +357,32 @@ export class ScannerService {
     return respuesta.text;
   }
 }
+
+// Lo que le llega al cliente cuando no ha leído ningún modelo de Gemini (el error real ya está en
+// el registro)
+function errorParaElCliente(error: unknown): HttpException {
+  // El error real (clave no válida) ya está en el registro
+  if (esClaveInvalida(error)) return new ServiceUnavailableException(ESCANER_NO_CONFIGURADO);
+  // El SDK corta la petición con un AbortError cuando se agota el tiempo
+  if (esTiempoAgotado(error)) {
+    return new GatewayTimeoutException('El escáner de tickets ha tardado demasiado. Inténtalo otra vez');
+  }
+  // 429 = se ha agotado el límite gratuito de Gemini
+  if (error instanceof ApiError && error.status === 429) {
+    return new HttpException(
+      'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+  return new BadGatewayException('El escáner de tickets no está disponible ahora. Inténtalo más tarde');
+}
+
+// 503 «This model is currently experiencing high demand» o un 500 de Google: suele pasar en segundos
+function esSaturado(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 500;
+}
+
+const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 
 // Milisegundos de una variable de entorno; si falta o no es un número válido, el valor por defecto
 function leerMilisegundos(valor: string | undefined, porDefecto: number): number {

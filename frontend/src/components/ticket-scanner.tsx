@@ -36,7 +36,8 @@ export function scanTicket(
 // (scanner.service.ts) y sí merece probar el lector de reserva. El otro es el límite de lecturas
 // por persona (20 por hora, scanner.controller.ts): OpenRouter daría el mismo 429, así que se
 // avisa sin reintentar
-const PROVIDER_LIMIT_MESSAGE = 'Ticket scanner limit reached, try again later';
+const PROVIDER_LIMIT_MESSAGE =
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde';
 export const SCANNER_RATE_LIMITED =
   'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.';
 

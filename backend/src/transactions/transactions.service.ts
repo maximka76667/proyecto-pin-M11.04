@@ -27,7 +27,7 @@ import {
   type MoneyNotice,
 } from './expense.events';
 import { buildExpenseRows, MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
-import { centsToAmount } from './expense-split';
+import { centsToAmount, splitReceipt } from './expense-split';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { SettleDebtDto } from './dto/settle-debt.dto';
 import {
@@ -190,10 +190,7 @@ export class TransactionsService {
     // el total del ticket pero no genera deuda
     let totalCents = 0;
     let unassignedCents = 0;
-    // Céntimos sobrantes repartidos hasta ahora: rotan entre las personas producto a producto,
-    // igual que la vista previa de receipt-split.tsx (H17)
-    let splitOffset = 0;
-    const lines = dto.items.map((item) => {
+    const receiptLines = dto.items.map((item) => {
       const cents = this.itemCents(item) * item.quantity;
       totalCents += cents;
 
@@ -205,6 +202,13 @@ export class TransactionsService {
       if (ids.length === 0) {
         unassignedCents += cents;
       }
+      return { cents, participantIds: ids };
+    });
+    // El ticket se reparte entero de una vez: los céntimos sobrantes de cada producto van a quien
+    // menos lleva en todo el ticket, igual que la vista previa de receipt-split.tsx
+    const splits = splitReceipt(receiptLines, payerId);
+    const lines = dto.items.map((item, index) => {
+      const { cents, participantIds: ids } = receiptLines[index];
       const rows = buildExpenseRows({
         apartmentId: dto.apartment_id,
         payerId,
@@ -214,9 +218,8 @@ export class TransactionsService {
         category: dto.category,
         date,
         participantIds: ids,
-        splitOffset,
+        split: splits[index],
       });
-      if (ids.length > 0) splitOffset += cents % ids.length;
       return { ids, rows };
     });
 

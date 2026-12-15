@@ -9,7 +9,7 @@ import { ExpensePalette as C } from '@/constants/expense-palette';
 import { LIME_GLOW } from '@/constants/glow';
 import { Theme as Jomis, PersonColors, tone, type PersonColor } from '@/constants/theme';
 import { api, ApiError, errorMessage, Member } from '@/lib/api';
-import { splitExpense } from '@/lib/expense-split';
+import { splitReceipt } from '@/lib/expense-split';
 import { formatEuros } from '@/lib/expenses';
 import { initialOf } from '@/lib/members';
 
@@ -50,7 +50,7 @@ export function receiptRequestItemsWithAssignees(
 }
 
 // Same rule as the backend (createFromReceipt): every product is its own expense, split exactly
-// between the people who share it (see splitExpense). Whoever pays never owes anything to
+// between the people who share it (see splitReceipt). Whoever pays never owes anything to
 // themselves. `debts` is what each roommate owes the payer; `shares` is each active participant's
 // share across the shared products (including the payer when they participate).
 export function receiptDebts(
@@ -62,20 +62,23 @@ export function receiptDebts(
   const shares = new Map<string, number>();
   let unassignedCents = 0;
   let totalCents = 0;
-  // Céntimos sobrantes repartidos hasta ahora: rotan producto a producto, igual que el servidor
-  let splitOffset = 0;
-  for (const item of items) {
-    if (item.unit_price === null) continue;
-    const cents = Math.round(Number(item.unit_price) * 100) * item.quantity;
+  const lines = items
+    .filter((item) => item.unit_price !== null)
+    .map((item) => ({
+      cents: Math.round(Number(item.unit_price) * 100) * item.quantity,
+      participantIds: [...new Set(assignedOf(item))],
+    }));
+  // The whole ticket is split at once, like the server: leftover cents go to whoever is furthest
+  // below their fair share of the ticket
+  const splits = splitReceipt(lines, payerId);
+  for (const [index, { cents, participantIds }] of lines.entries()) {
     totalCents += cents;
-    const ids = [...new Set(assignedOf(item))];
-    if (ids.length === 0) {
+    if (participantIds.length === 0) {
       unassignedCents += cents;
       continue;
     }
 
-    const split = splitExpense(cents, payerId, ids, splitOffset);
-    splitOffset += cents % ids.length;
+    const split = splits[index];
     for (const [id, owed] of split.debts) {
       debts.set(id, (debts.get(id) ?? 0) + owed);
       shares.set(id, (shares.get(id) ?? 0) + owed);

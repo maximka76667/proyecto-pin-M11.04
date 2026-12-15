@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiError } from '@google/genai';
-import { extraerJsonDelTicket } from './openrouter';
+import {
+  extraerJsonDelTicket,
+  TIEMPO_MINIMO_POR_INTENTO_MS,
+  TIMEOUT_POR_MODELO_MS,
+  TIMEOUT_TOTAL_OPENROUTER_MS,
+} from './openrouter';
 import { ScannerService } from './scanner.service';
 
 // Gemini y OpenRouter se simulan: los tests no llaman a ninguna API real
@@ -28,7 +33,10 @@ function crearServicio(opciones: {
   openRouter?: string | null;
   modelos?: string;
   timeoutGemini?: string;
+  timeoutTotalGemini?: string;
   timeoutOpenRouter?: string;
+  modeloGemini?: string;
+  reservaGemini?: string;
 } = {}) {
   const { gemini = 'clave-gemini', openRouter = 'clave-openrouter', modelos } = opciones;
   const valores: Record<string, string | undefined> = {
@@ -36,7 +44,10 @@ function crearServicio(opciones: {
     OPENROUTER_API_KEY: openRouter ?? undefined,
     OPENROUTER_MODELS: modelos,
     GEMINI_TIMEOUT_MS: opciones.timeoutGemini,
+    GEMINI_TOTAL_TIMEOUT_MS: opciones.timeoutTotalGemini,
     OPENROUTER_TIMEOUT_MS: opciones.timeoutOpenRouter,
+    GEMINI_MODEL: opciones.modeloGemini,
+    GEMINI_FALLBACK_MODEL: opciones.reservaGemini,
   };
   const config = { get: (nombre: string) => valores[nombre] };
   return new ScannerService(config as unknown as ConfigService);
@@ -343,6 +354,152 @@ describe('ScannerService: tiempos máximos', () => {
 
     expect(resultado.provider).toBe('openrouter');
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ScannerService: Gemini saturado, reintentos y modelo de reserva', () => {
+  const ERROR_503 = new ApiError({
+    message: 'This model is currently experiencing high demand',
+    status: 503,
+  });
+  const modelosPedidos = () =>
+    generateContent.mock.calls.map(([peticion]: [{ model: string }]) => peticion.model);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    generateContent.mockReset();
+    fetchSimulado.mockReset();
+    global.fetch = fetchSimulado as unknown as typeof fetch;
+    for (const nivel of ['log', 'debug', 'warn', 'error'] as const) {
+      jest.spyOn(Logger.prototype, nivel).mockImplementation(() => undefined);
+    }
+  });
+
+  it('por defecto lee con gemini-3.5-flash-lite', async () => {
+    generateContent.mockResolvedValue({ text: TICKET_JSON });
+
+    await crearServicio().escanearTicket(crearImagen(), 'gemini');
+
+    expect(modelosPedidos()).toEqual(['gemini-3.5-flash-lite']);
+  });
+
+  it('si está saturado (503), lo repite con el mismo modelo y lee el ticket', async () => {
+    generateContent.mockRejectedValueOnce(ERROR_503).mockResolvedValueOnce({ text: TICKET_JSON });
+
+    const resultado = await crearServicio().escanearTicket(crearImagen(), 'gemini');
+
+    expect(resultado.provider).toBe('gemini');
+    expect(modelosPedidos()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
+  });
+
+  it('si sigue saturado, pasa al modelo de reserva (gemini-3.1-flash-lite)', async () => {
+    generateContent
+      .mockRejectedValueOnce(ERROR_503)
+      .mockRejectedValueOnce(ERROR_503)
+      .mockResolvedValueOnce({ text: TICKET_JSON });
+
+    const resultado = await crearServicio().escanearTicket(crearImagen(), 'gemini');
+
+    expect(resultado.provider).toBe('gemini');
+    expect(modelosPedidos()).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+    ]);
+  });
+
+  it.each([
+    ['sin cupo (429)', new ApiError({ message: 'quota', status: 429 })],
+    ['un modelo que ya no existe (404)', new ApiError({ message: 'not found', status: 404 })],
+    ['un fallo de red', new Error('fetch failed')],
+  ])('con %s no repite el mismo modelo: pasa directamente al de reserva', async (_, error) => {
+    generateContent.mockRejectedValueOnce(error).mockResolvedValueOnce({ text: TICKET_JSON });
+
+    await crearServicio().escanearTicket(crearImagen(), 'gemini');
+
+    expect(modelosPedidos()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  });
+
+  it('si el principal no responde a tiempo, prueba el de reserva', async () => {
+    geminiQueNoResponde();
+
+    const error = await crearServicio({ timeoutGemini: '30' })
+      .escanearTicket(crearImagen(), 'gemini')
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GatewayTimeoutException);
+    expect(modelosPedidos()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  });
+
+  it('si fallan los dos modelos de Gemini, sin provider lee OpenRouter', async () => {
+    generateContent.mockRejectedValue(ERROR_503);
+    fetchSimulado.mockResolvedValue(respuestaDeOpenRouter(TICKET_JSON));
+
+    const resultado = await crearServicio().escanearTicket(crearImagen());
+
+    expect(resultado.provider).toBe('openrouter');
+    expect(generateContent).toHaveBeenCalledTimes(4);
+  });
+
+  it('con una clave que no vale no prueba más modelos: 503', async () => {
+    generateContent.mockRejectedValue(
+      new ApiError({ message: 'API key not valid. Please pass a valid API key.', status: 400 }),
+    );
+
+    const error = await crearServicio({ openRouter: null })
+      .escanearTicket(crearImagen())
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 400 de la foto no se repite ni pasa al de reserva', async () => {
+    generateContent.mockRejectedValue(new ApiError({ message: 'Invalid image', status: 400 }));
+
+    await expect(
+      crearServicio({ openRouter: null }).escanearTicket(crearImagen()),
+    ).rejects.toThrow(BadGatewayException);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('con GEMINI_FALLBACK_MODEL vacío solo usa el principal', async () => {
+    generateContent.mockRejectedValue(ERROR_503);
+
+    await crearServicio({ reservaGemini: '', openRouter: null })
+      .escanearTicket(crearImagen())
+      .catch(() => undefined);
+
+    expect(modelosPedidos()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
+  });
+
+  it('GEMINI_MODEL y GEMINI_FALLBACK_MODEL cambian los modelos', async () => {
+    generateContent.mockRejectedValueOnce(new ApiError({ message: 'quota', status: 429 }));
+    generateContent.mockResolvedValueOnce({ text: TICKET_JSON });
+
+    await crearServicio({ modeloGemini: 'modelo-a', reservaGemini: 'modelo-b' }).escanearTicket(
+      crearImagen(),
+      'gemini',
+    );
+
+    expect(modelosPedidos()).toEqual(['modelo-a', 'modelo-b']);
+  });
+
+  it('pasado el tiempo total de Gemini no hace más intentos', async () => {
+    geminiQueNoResponde();
+
+    await crearServicio({ timeoutGemini: '30', timeoutTotalGemini: '20' })
+      .escanearTicket(crearImagen(), 'gemini')
+      .catch(() => undefined);
+
+    // El primero se intenta siempre; al de reserva ya no le queda tiempo
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('con los tiempos por defecto de OpenRouter, si el primer modelo agota el suyo aún se prueba el segundo', () => {
+    expect(TIMEOUT_TOTAL_OPENROUTER_MS - TIMEOUT_POR_MODELO_MS).toBeGreaterThanOrEqual(
+      TIEMPO_MINIMO_POR_INTENTO_MS,
+    );
   });
 });
 

@@ -55,3 +55,10 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Prueba a mano del escáner con tickets reales (SROIE): solo en local, gasta cupo de Gemini y
+# OpenRouter. Los tickets, las lecturas, los informes, el script que los descarga y el spec
+test/tickets/dataset/
+test/tickets/resultados/
+scripts/descargar-tickets-sroie.js
+src/scanner/scanner.sroie.spec.ts
