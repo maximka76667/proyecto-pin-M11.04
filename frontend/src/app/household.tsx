@@ -252,7 +252,7 @@ export default function Household() {
             <LoadingIndicator size={32} />
           ) : (
             <Text style={styles.buttonText}>
-              {mode === 'create' ? 'Crea JOMIS' : 'Únete a JOMIS'}
+              {mode === 'create' ? 'Crea tu JOM' : 'Únete a tu JOM'}
             </Text>
           )}
         </Pressable>

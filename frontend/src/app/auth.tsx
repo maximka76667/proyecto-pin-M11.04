@@ -288,14 +288,14 @@ export default function Auth() {
             <Text style={styles.title} accessibilityRole="header">
               HOLA DE NUEVO
             </Text>
-            <Text style={styles.subtitle}>Inicia sesión para volver a JOMIS</Text>
+            <Text style={styles.subtitle}>Inicia sesión para volver a tu JOM</Text>
           </>
         ) : (
           <>
             <Text style={[styles.title, styles.registerTitle]} accessibilityRole="header">
               REGISTRO
             </Text>
-            <Text style={styles.subtitle}>Empieza a compartir JOMIS</Text>
+            <Text style={styles.subtitle}>Empieza a compartir tu JOM</Text>
           </>
         )}
 
@@ -304,7 +304,7 @@ export default function Auth() {
             {verificationPending ? (
               <Notice tone="success" icon="email-check-outline">
                 Confirma tu email. Te hemos enviado un enlace a {email}. Al verificarlo,{' '}
-                {houseMode === 'create' ? 'se creará tu JOMIS' : 'te unirás a JOMIS con ese código'}
+                {houseMode === 'create' ? 'se creará tu JOM' : 'te unirás a la JOM con ese código'}
                 .
               </Notice>
             ) : null}
@@ -321,7 +321,7 @@ export default function Auth() {
             ) : null}
             {params.verified ? (
               <Notice tone="success" icon="email-check-outline">
-                Email verificado correctamente. Ya puedes entrar en JOMIS.
+                Email verificado correctamente. Ya puedes entrar en tu JOM.
               </Notice>
             ) : null}
           </View>
@@ -341,8 +341,8 @@ export default function Auth() {
             ) : (
               <Toggle
                 options={[
-                  { value: 'create', label: 'Crea JOMIS' },
-                  { value: 'join', label: 'Únete a JOMIS' },
+                  { value: 'create', label: 'Crea una JOM' },
+                  { value: 'join', label: 'Únete a una JOM' },
                 ]}
                 value={houseMode}
                 onChange={(value) => {
@@ -407,7 +407,7 @@ export default function Auth() {
               {!isLogin && houseMode === 'create' ? (
                 <>
                   <AuthInput
-                    label="Nombre de tu JOMIS"
+                    label="Nombre de tu JOM"
                     placeholder="p. ej. Piso Valencia"
                     value={householdName}
                     onChangeText={edit('householdName', setHouseholdName)}
@@ -445,7 +445,9 @@ export default function Auth() {
 
             <View style={styles.actions}>
               <PillButton
-                title={isLogin ? 'Entrar' : houseMode === 'create' ? 'Crea JOMIS' : 'Únete a JOMIS'}
+                title={
+                  isLogin ? 'Entrar' : houseMode === 'create' ? 'Crea tu JOM' : 'Únete a tu JOM'
+                }
                 onPress={submit}
                 loading={loading}
               />

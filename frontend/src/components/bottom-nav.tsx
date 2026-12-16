@@ -145,7 +145,7 @@ export function BottomNav() {
   if (Platform.OS === 'web' && windowWidth >= DESKTOP_MIN_WIDTH) {
     return (
       <View accessibilityRole="tablist" style={styles.rail}>
-        <Text style={styles.railBrand}>JOMIS</Text>
+        <Text style={styles.railBrand}>JOM</Text>
         {tabs.map((tab, index) => {
           const active = isTabActive(tab.href, pathname);
           return (

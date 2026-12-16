@@ -104,8 +104,8 @@ export const PL: TranslationTable = {
   'Tu hogar, en buenas manos': 'Twój dom w dobrych rękach',
   'HOLA DE NUEVO': 'WITAJ PONOWNIE',
   REGISTRO: 'REJESTRACJA',
-  'Te damos la bienvenida a JOMIS': 'Witaj w JOMIS',
-  'Inicia sesión para volver a JOMIS': 'Zaloguj się, aby wrócić do JOMIS',
+  'Te damos la bienvenida a tu JOM': 'Witaj w swoim JOM',
+  'Inicia sesión para volver a tu JOM': 'Zaloguj się, aby wrócić do swojego JOM',
   'Inicia sesión': 'Zaloguj się',
   'Iniciar sesión': 'Zaloguj się',
   Entrar: 'Zaloguj się',
@@ -135,8 +135,8 @@ export const PL: TranslationTable = {
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Twoja sesja wygasła. Zaloguj się ponownie',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Hasło zostało zresetowane. Zaloguj się nowym hasłem.',
-  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
-    'Adres e-mail zweryfikowany. Możesz już wejść do JOMIS.',
+  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
+    'Adres e-mail zweryfikowany. Możesz już wejść do swojego JOM.',
   'La conexión con Google se ha cancelado.': 'Logowanie przez Google zostało anulowane.',
   'No se pudo conectar con Google.': 'Nie udało się połączyć z Google.',
   'Google no devolvió una sesión válida.': 'Google nie zwróciło poprawnej sesji.',
@@ -194,12 +194,14 @@ export const PL: TranslationTable = {
   'Configuremos tu hogar': 'Skonfigurujmy Twój dom',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Utwórz nowy dom lub dołącz do tego, który założył Twój współlokator.',
-  'Crea JOMIS': 'Utwórz JOMIS',
-  'Únete a JOMIS': 'Dołącz do JOMIS',
+  'Crea tu JOM': 'Utwórz swój JOM',
+  'Crea una JOM': 'Utwórz JOM',
+  'Únete a tu JOM': 'Dołącz do swojego JOM',
+  'Únete a una JOM': 'Dołącz do JOM',
   'Crear nuevo': 'Utwórz nowy',
   'Unirme a un hogar': 'Dołącz do domu',
   'Unirme a este hogar': 'Dołącz do tego domu',
-  'Nombre de tu JOMIS': 'Nazwa Twojego JOMIS',
+  'Nombre de tu JOM': 'Nazwa Twojego JOM',
   'Nombre del hogar': 'Nazwa domu',
   Dirección: 'Adres',
   'p. ej. Piso Centro': 'np. Mieszkanie Centrum',
@@ -216,8 +218,8 @@ export const PL: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'Nie znaleźliśmy domu o takim linku lub kodzie. Sprawdź dane i spróbuj ponownie.',
   'Usa entre 3 y 50 letras o números.': 'Użyj od 3 do 50 liter lub cyfr.',
-  'se creará tu JOMIS': 'zostanie utworzony JOMIS',
-  'te unirás a JOMIS con ese código': 'dołączysz do JOMIS za pomocą tego kodu',
+  'se creará tu JOM': 'zostanie utworzony Twój JOM',
+  'te unirás a la JOM con ese código': 'dołączysz do JOM za pomocą tego kodu',
   'Organiza tu casa.': 'Zorganizuj swój dom.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Kontroluj wydatki, zadania, zakupy i kalendarze w jednym miejscu.',
@@ -227,7 +229,7 @@ export const PL: TranslationTable = {
   'Tareas sin discusiones.': 'Zadania bez kłótni.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Dziel domowe obowiązki zgodnie z dostępnością każdego z Was.',
-  'Empieza a compartir JOMIS': 'Zacznij korzystać z JOMIS',
+  'Empieza a compartir tu JOM': 'Zacznij dzielić swój JOM',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Twój dom w pigułce: tutaj zaczynasz za każdym razem, gdy otwierasz aplikację.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -327,7 +329,7 @@ export const PL: TranslationTable = {
   TAREAS: 'ZADANIA',
   'Revisa las labores pendientes': 'Sprawdź oczekujące obowiązki',
   'Personaliza las tareas necesarias en el hogar': 'Dostosuj domowe obowiązki',
-  'ESTADO JOMIS': 'STATUS JOMIS',
+  'ESTADO JOM': 'STATUS JOM',
   CONFIGURACIÓN: 'USTAWIENIA',
   'Te toca a ti': 'Twoja kolej',
   'Solicitudes recibidas': 'Otrzymane prośby',
@@ -566,7 +568,7 @@ export const PL: TranslationTable = {
   TICKET: 'PARAGON',
   'PARA TI': 'DLA CIEBIE',
   BALANCE: 'SALDO',
-  'BALANCE JOMIS': 'SALDO JOMIS',
+  'BALANCE JOM': 'SALDO JOM',
   'Consulta los movimientos': 'Sprawdź historię transakcji',
   MOVIMIENTOS: 'TRANSAKCJE',
   'Comprueba las transacciones detalladas': 'Sprawdź szczegółowe transakcje',
@@ -654,7 +656,7 @@ export const PL: TranslationTable = {
   RECIBES: 'OTRZYMUJESZ',
   RECIBISTE: 'OTRZYMAŁEŚ/AŚ',
   'Digitaliza y divide tickets': 'Skanuj i dziel paragony',
-  'Divide los gastos entre tus JOMIS y tú': 'Podziel wydatki między siebie i JOMIS',
+  'Divide los gastos entre tus JOMIS y tú': 'Podziel wydatki między siebie i współlokatorów',
   'Encuadra el ticket completo': 'Wykadruj cały paragon',
   'Colócalo plano y con buena luz para leer todos los precios con precisión.':
     'Połóż go płasko w dobrym świetle, aby dokładnie odczytać wszystkie ceny.',
@@ -758,7 +760,7 @@ export const PL: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'Nie znaleziono domu powiązanego z Twoim kontem.',
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIS',
+  JOMIES: 'JOMIES',
   'Anota con quién compartes casa': 'Zobacz, z kim dzielisz mieszkanie',
   '¿Con quién vives?': 'Z kim mieszkasz?',
   'Cargando JOMIS': 'Ładowanie JOMIS',

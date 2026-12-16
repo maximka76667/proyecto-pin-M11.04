@@ -330,7 +330,7 @@ export default function Transactions() {
             )}>
             {({ width }) => (
               <>
-                <Text style={styles.balanceLabel}>BALANCE JOMIS</Text>
+                <Text style={styles.balanceLabel}>BALANCE JOM</Text>
                 {/* El mensaje, justo debajo del título, en la mitad izquierda (a la derecha va la
                     cantidad) */}
                 <Text

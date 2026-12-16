@@ -104,8 +104,8 @@ export const VA: TranslationTable = {
   'Tu hogar, en buenas manos': 'La teua llar, en bones mans',
   'HOLA DE NUEVO': 'HOLA DE NOU',
   REGISTRO: 'REGISTRE',
-  'Te damos la bienvenida a JOMIS': 'Benvingut/da a JOMIS',
-  'Inicia sesión para volver a JOMIS': 'Inicia sessió per a tornar a JOMIS',
+  'Te damos la bienvenida a tu JOM': 'Benvingut/da al teu JOM',
+  'Inicia sesión para volver a tu JOM': 'Inicia sessió per a tornar al teu JOM',
   'Inicia sesión': 'Inicia sessió',
   'Iniciar sesión': 'Iniciar sessió',
   Entrar: 'Entrar',
@@ -136,8 +136,8 @@ export const VA: TranslationTable = {
     'La teua sessió ha caducat. Torna a iniciar sessió',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Contrasenya restablida. Inicia sessió amb la contrasenya nova.',
-  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
-    'Correu verificat correctament. Ja pots entrar a JOMIS.',
+  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
+    'Correu verificat correctament. Ja pots entrar al teu JOM.',
   'La conexión con Google se ha cancelado.': "La connexió amb Google s'ha cancel·lat.",
   'No se pudo conectar con Google.': "No s'ha pogut connectar amb Google.",
   'Google no devolvió una sesión válida.': 'Google no ha tornat una sessió vàlida.',
@@ -196,12 +196,14 @@ export const VA: TranslationTable = {
   'Configuremos tu hogar': 'Configurem la teua llar',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Crea una llar nova o unix-te a una que ja haja creat el teu company de pis.',
-  'Crea JOMIS': 'Crea JOMIS',
-  'Únete a JOMIS': 'Unix-te a JOMIS',
+  'Crea tu JOM': 'Crea el teu JOM',
+  'Crea una JOM': 'Crea un JOM',
+  'Únete a tu JOM': 'Unix-te al teu JOM',
+  'Únete a una JOM': 'Unix-te a un JOM',
   'Crear nuevo': 'Crear nou',
   'Unirme a un hogar': 'Unir-me a una llar',
   'Unirme a este hogar': 'Unir-me a esta llar',
-  'Nombre de tu JOMIS': 'Nom de JOMIS',
+  'Nombre de tu JOM': 'Nom del teu JOM',
   'Nombre del hogar': 'Nom de la llar',
   Dirección: 'Adreça',
   'p. ej. Piso Centro': 'p. ex. Pis Centre',
@@ -219,8 +221,8 @@ export const VA: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'No hem trobat cap casa amb eixe enllaç o codi. Comprova les dades i torna-ho a intentar.',
   'Usa entre 3 y 50 letras o números.': 'Usa entre 3 i 50 lletres o números.',
-  'se creará tu JOMIS': 'es crearà JOMIS',
-  'te unirás a JOMIS con ese código': "t'uniràs a JOMIS amb eixe codi",
+  'se creará tu JOM': 'es crearà el teu JOM',
+  'te unirás a la JOM con ese código': "t'uniràs al JOM amb eixe codi",
   'Organiza tu casa.': 'Organitza ta casa.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Porta el control de despeses, tasques, compres i calendaris en un mateix lloc.',
@@ -230,7 +232,7 @@ export const VA: TranslationTable = {
   'Tareas sin discusiones.': 'Tasques sense discussions.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Repartix les tasques de casa segons la disponibilitat de cadascú.',
-  'Empieza a compartir JOMIS': 'Comença a compartir JOMIS',
+  'Empieza a compartir tu JOM': 'Comença a compartir el teu JOM',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     "La teua llar d'un colp d'ull: ací comences cada vegada que obris l'app.",
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -331,7 +333,7 @@ export const VA: TranslationTable = {
   TAREAS: 'TASQUES',
   'Revisa las labores pendientes': 'Revisa les tasques pendents',
   'Personaliza las tareas necesarias en el hogar': 'Personalitza les tasques necessàries a casa',
-  'ESTADO JOMIS': 'ESTAT JOMIS',
+  'ESTADO JOM': 'ESTAT JOM',
   CONFIGURACIÓN: 'CONFIGURACIÓ',
   'Te toca a ti': 'Et toca a tu',
   'Solicitudes recibidas': 'Sol·licituds rebudes',
@@ -573,7 +575,7 @@ export const VA: TranslationTable = {
   TICKET: 'TIQUET',
   'PARA TI': 'PER A TU',
   BALANCE: 'BALANÇ',
-  'BALANCE JOMIS': 'BALANÇ JOMIS',
+  'BALANCE JOM': 'BALANÇ JOM',
   'Consulta los movimientos': 'Consulta els moviments',
   MOVIMIENTOS: 'MOVIMENTS',
   'Comprueba las transacciones detalladas': 'Comprova les transaccions detallades',
@@ -763,7 +765,7 @@ export const VA: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     "No s'ha trobat cap llar associada al teu compte.",
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIS',
+  JOMIES: 'JOMIES',
   'Anota con quién compartes casa': 'Anota amb qui compartixes casa',
   '¿Con quién vives?': 'Amb qui vius?',
   'Cargando JOMIS': 'Carregant JOMIS',

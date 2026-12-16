@@ -104,8 +104,8 @@ export const EN: TranslationTable = {
   'Tu hogar, en buenas manos': 'Your home, in good hands',
   'HOLA DE NUEVO': 'WELCOME BACK',
   REGISTRO: 'SIGN UP',
-  'Te damos la bienvenida a JOMIS': 'Welcome to JOMIS',
-  'Inicia sesión para volver a JOMIS': 'Sign in to return to JOMIS',
+  'Te damos la bienvenida a tu JOM': 'Welcome to your JOM',
+  'Inicia sesión para volver a tu JOM': 'Sign in to return to your JOM',
   'Inicia sesión': 'Sign in',
   'Iniciar sesión': 'Sign in',
   Entrar: 'Sign in',
@@ -136,8 +136,8 @@ export const EN: TranslationTable = {
     'Your session has expired. Please sign in again',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Password reset. Sign in with your new password.',
-  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
-    'Email verified successfully. You can now enter JOMIS.',
+  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
+    'Email verified successfully. You can now enter your JOM.',
   'La conexión con Google se ha cancelado.': 'Google sign-in was cancelled.',
   'No se pudo conectar con Google.': 'Could not connect with Google.',
   'Google no devolvió una sesión válida.': 'Google did not return a valid session.',
@@ -196,12 +196,14 @@ export const EN: TranslationTable = {
   'Configuremos tu hogar': "Let's set up your home",
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Create a new home or join one already created by your roommate.',
-  'Crea JOMIS': 'Create JOMIS',
-  'Únete a JOMIS': 'Join JOMIS',
+  'Crea tu JOM': 'Create your JOM',
+  'Crea una JOM': 'Create a JOM',
+  'Únete a tu JOM': 'Join your JOM',
+  'Únete a una JOM': 'Join a JOM',
   'Crear nuevo': 'Create new',
   'Unirme a un hogar': 'Join a home',
   'Unirme a este hogar': 'Join this home',
-  'Nombre de tu JOMIS': 'Name of your JOMIS',
+  'Nombre de tu JOM': 'Name of your JOM',
   'Nombre del hogar': 'Home name',
   Dirección: 'Address',
   'p. ej. Piso Centro': 'e.g. City Flat',
@@ -218,8 +220,8 @@ export const EN: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'We could not find a home with that link or code. Check the details and try again.',
   'Usa entre 3 y 50 letras o números.': 'Use between 3 and 50 letters or numbers.',
-  'se creará tu JOMIS': 'your JOMIS will be created',
-  'te unirás a JOMIS con ese código': 'you will join JOMIS with that code',
+  'se creará tu JOM': 'your JOM will be created',
+  'te unirás a la JOM con ese código': 'you will join the JOM with that code',
   'Organiza tu casa.': 'Organise your home.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Keep track of expenses, chores, shopping and calendars all in one place.',
@@ -229,7 +231,7 @@ export const EN: TranslationTable = {
   'Tareas sin discusiones.': 'Hassle-free chores.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     "Split household chores based on everyone's availability.",
-  'Empieza a compartir JOMIS': 'Start sharing JOMIS',
+  'Empieza a compartir tu JOM': 'Start sharing your JOM',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Your home at a glance: this is where you start whenever you open the app.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -330,7 +332,7 @@ export const EN: TranslationTable = {
   TAREAS: 'CHORES',
   'Revisa las labores pendientes': 'Check your pending chores',
   'Personaliza las tareas necesarias en el hogar': 'Customise the chores needed at home',
-  'ESTADO JOMIS': 'JOMIS STATUS',
+  'ESTADO JOM': 'JOM STATUS',
   CONFIGURACIÓN: 'SETTINGS',
   'Te toca a ti': 'Up to you',
   'Solicitudes recibidas': 'Received requests',
@@ -569,7 +571,7 @@ export const EN: TranslationTable = {
   TICKET: 'RECEIPT',
   'PARA TI': 'FOR YOU',
   BALANCE: 'BALANCE',
-  'BALANCE JOMIS': 'JOMIS BALANCE',
+  'BALANCE JOM': 'JOM BALANCE',
   'Consulta los movimientos': 'Check your transactions',
   MOVIMIENTOS: 'TRANSACTIONS',
   'Comprueba las transacciones detalladas': 'Inspect detailed transactions',
@@ -758,7 +760,7 @@ export const EN: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'No home associated with your account was found.',
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIS',
+  JOMIES: 'JOMIES',
   'Anota con quién compartes casa': 'See who you share a home with',
   '¿Con quién vives?': 'Who do you live with?',
   'Cargando JOMIS': 'Loading JOMIS',

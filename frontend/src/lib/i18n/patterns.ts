@@ -2135,17 +2135,17 @@ export function translatePattern(
   }
   if (
     (m = text.match(
-      /^Confirma tu email\. Te hemos enviado un enlace a (.+)\. Al verificarlo, (se creará tu JOMIS|te unirás a JOMIS con ese código)\.$/,
+      /^Confirma tu email\. Te hemos enviado un enlace a (.+)\. Al verificarlo, (se creará tu JOM|te unirás a la JOM con ese código)\.$/,
     ))
   ) {
     const [, mail, tail] = m;
-    const creating = tail === 'se creará tu JOMIS';
+    const creating = tail === 'se creará tu JOM';
     return {
-      en: `Confirm your email. We sent a link to ${mail}. Once verified, ${creating ? 'JOMIS will be created' : 'you will join JOMIS with that code'}.`,
-      va: `Confirma el teu correu. T'hem enviat un enllaç a ${mail}. En verificar-lo, ${creating ? 'es crearà JOMIS' : "t'uniràs a JOMIS amb eixe codi"}.`,
-      eu: `Berretsi zure posta elektronikoa. Esteka bat bidali dugu ${mail} helbidera. Egiaztatutakoan, ${creating ? 'JOMIS sortuko da' : 'kode horrekin JOMISera batuko zara'}.`,
-      pl: `Potwierdź swój e-mail. Wysłaliśmy link na adres ${mail}. Po weryfikacji ${creating ? 'JOMIS zostanie utworzony' : 'dołączysz do JOMIS z tym kodem'}.`,
-      ru: `Подтвердите почту. Мы отправили ссылку на ${mail}. После подтверждения ${creating ? 'JOMIS будет создан' : 'вы присоединитесь к JOMIS по этому коду'}.`,
+      en: `Confirm your email. We sent a link to ${mail}. Once verified, ${creating ? 'your JOM will be created' : 'you will join the JOM with that code'}.`,
+      va: `Confirma el teu correu. T'hem enviat un enllaç a ${mail}. En verificar-lo, ${creating ? 'es crearà la teua JOM' : "t'uniràs a la JOM amb eixe codi"}.`,
+      eu: `Berretsi zure posta elektronikoa. Esteka bat bidali dugu ${mail} helbidera. Egiaztatutakoan, ${creating ? 'zure JOM sortuko da' : 'kode horrekin JOMera batuko zara'}.`,
+      pl: `Potwierdź swój e-mail. Wysłaliśmy link na adres ${mail}. Po weryfikacji ${creating ? 'Twój dom JOM zostanie utworzony' : 'dołączysz do JOM z tym kodem'}.`,
+      ru: `Подтвердите почту. Мы отправили ссылку на ${mail}. После подтверждения ${creating ? 'ваш дом JOM будет создан' : 'вы присоединитесь к JOM по этому коду'}.`,
     }[lang];
   }
   if ((m = text.match(/^Has abandonado (.+)$/))) {

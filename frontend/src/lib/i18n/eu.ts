@@ -104,8 +104,8 @@ export const EU: TranslationTable = {
   'Tu hogar, en buenas manos': 'Zure etxea, esku onetan',
   'HOLA DE NUEVO': 'KAIXO BERRIRO',
   REGISTRO: 'ERREGISTROA',
-  'Te damos la bienvenida a JOMIS': 'Ongi etorri JOMISera',
-  'Inicia sesión para volver a JOMIS': 'Hasi saioa JOMISera itzultzeko',
+  'Te damos la bienvenida a tu JOM': 'Ongi etorri zure JOMera',
+  'Inicia sesión para volver a tu JOM': 'Hasi saioa zure JOMera itzultzeko',
   'Inicia sesión': 'Hasi saioa',
   'Iniciar sesión': 'Hasi saioa',
   Entrar: 'Sartu',
@@ -135,8 +135,8 @@ export const EU: TranslationTable = {
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Saioa amaitu da. Hasi saioa berriro',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Pasahitza berrezarri da. Hasi saioa pasahitz berriarekin.',
-  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
-    'Posta behar bezala berretsi da. JOMISen sar zaitezke.',
+  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
+    'Posta behar bezala berretsi da. Zure JOMean sar zaitezke.',
   'La conexión con Google se ha cancelado.': 'Google-rekin konexioa bertan behera utzi da.',
   'No se pudo conectar con Google.': 'Ezin izan da Google-rekin konektatu.',
   'Google no devolvió una sesión válida.': 'Google-k ez du baliozko saiorik itzuli.',
@@ -195,12 +195,14 @@ export const EU: TranslationTable = {
   'Configuremos tu hogar': 'Konfigura dezagun zure etxea',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Sortu etxe berri bat edo batu pisukide batek sortutako batera.',
-  'Crea JOMIS': 'Sortu JOMIS',
-  'Únete a JOMIS': 'Batu JOMISera',
+  'Crea tu JOM': 'Sortu zure JOMa',
+  'Crea una JOM': 'Sortu JOM bat',
+  'Únete a tu JOM': 'Batu zure JOMera',
+  'Únete a una JOM': 'Batu JOM batera',
   'Crear nuevo': 'Sortu berria',
   'Unirme a un hogar': 'Batu etxe batera',
   'Unirme a este hogar': 'Batu etxe honetara',
-  'Nombre de tu JOMIS': 'JOMISen izena',
+  'Nombre de tu JOM': 'Zure JOMaren izena',
   'Nombre del hogar': 'Etxearen izena',
   Dirección: 'Helbidea',
   'p. ej. Piso Centro': 'adib. Erdialdeko Pisua',
@@ -218,8 +220,8 @@ export const EU: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'Ez dugu esteka edo kode hori duen etxerik aurkitu. Egiaztatu datuak eta saiatu berriro.',
   'Usa entre 3 y 50 letras o números.': 'Erabili 3 eta 50 letra edo zenbaki artean.',
-  'se creará tu JOMIS': 'JOMIS sortuko da',
-  'te unirás a JOMIS con ese código': 'kode horrekin JOMISera batuko zara',
+  'se creará tu JOM': 'zure JOMa sortuko da',
+  'te unirás a la JOM con ese código': 'kode horrekin JOMera batuko zara',
   'Organiza tu casa.': 'Antolatu zure etxea.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Kontrolatu gastuak, zereginak, erosketak eta egutegiak leku berean.',
@@ -229,7 +231,7 @@ export const EU: TranslationTable = {
   'Tareas sin discusiones.': 'Zereginak eztabaidarik gabe.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Banatu etxeko zereginak bakoitzaren eskuragarritasunaren arabera.',
-  'Empieza a compartir JOMIS': 'Hasi JOMIS partekatzen',
+  'Empieza a compartir tu JOM': 'Hasi zure JOMa partekatzen',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Zure etxea begirada batean: aplikazioa irekitzen duzun bakoitzean hemen hasten zara.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -330,7 +332,7 @@ export const EU: TranslationTable = {
   TAREAS: 'ZEREGINAK',
   'Revisa las labores pendientes': 'Berrikusi egiteke dauden zereginak',
   'Personaliza las tareas necesarias en el hogar': 'Pertsonalizatu etxeko zereginak',
-  'ESTADO JOMIS': 'JOMIS EGOERA',
+  'ESTADO JOM': 'JOM EGOERA',
   CONFIGURACIÓN: 'EZARPENAK',
   'Te toca a ti': 'Zuri dagokizu',
   'Solicitudes recibidas': 'Jasotako eskaerak',
@@ -571,7 +573,7 @@ export const EU: TranslationTable = {
   TICKET: 'TIKETA',
   'PARA TI': 'ZURETZAT',
   BALANCE: 'SALDOA',
-  'BALANCE JOMIS': 'JOMIS SALDOA',
+  'BALANCE JOM': 'JOM SALDOA',
   'Consulta los movimientos': 'Kontsultatu mugimenduak',
   MOVIMIENTOS: 'MUGIMENDUAK',
   'Comprueba las transacciones detalladas': 'Ikusi transakzio xehatuak',
@@ -660,7 +662,7 @@ export const EU: TranslationTable = {
   RECIBES: 'JASOTZEN DUZU',
   RECIBISTE: 'JASO ZENUEN',
   'Digitaliza y divide tickets': 'Digitalizatu eta banatu tiketak',
-  'Divide los gastos entre tus JOMIS y tú': 'Banatu gastuak zure JOMIS eta zure artean',
+  'Divide los gastos entre tus JOMIS y tú': 'Banatu gastuak zure JOMkideen eta zure artean',
   'Encuadra el ticket completo': 'Koadratu tiketa osorik',
   'Colócalo plano y con buena luz para leer todos los precios con precisión.':
     'Jarri lau eta argi onarekin prezio guztiak ondo irakurtzeko.',
@@ -725,12 +727,12 @@ export const EU: TranslationTable = {
   'La cantidad debe ser un número entero mayor que cero.':
     'Kopuruak zero baino handiagoa den zenbaki osoa izan behar du.',
 
-  // ── Profila, JOMIS eta Dokumentuak ──────────────────────────────────────────────────────
+  // ── Profila, JOMKIDEAK eta Dokumentuak ──────────────────────────────────────────────────
   PERFIL: 'PROFILA',
   'Mi cuenta': 'Nire kontua',
   'Incluye información relevante': 'Informazio garrantzitsua biltzen du',
   'Cargando perfil': 'Profila kargatzen',
-  'Ver JOMIS': 'Ikusi JOMIS',
+  'Ver JOMIS': 'Ikusi JOMKIDEAK',
   'Todavía no tienes hogar': 'Oraindik ez duzu etxerik',
   Documentos: 'Dokumentuak',
   DOCUMENTOS: 'DOKUMENTUAK',
@@ -762,11 +764,11 @@ export const EU: TranslationTable = {
   'No se ha encontrado el código de invitación.': 'Ez da gonbidapen-kodea aurkitu.',
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'Ez da zure kontuarekin lotutako etxerik aurkitu.',
-  JOMIS: 'JOMIS',
-  JOMIES: 'JOMIS',
+  JOMIS: 'JOMKIDEAK',
+  JOMIES: 'JOMKIDEAK',
   'Anota con quién compartes casa': 'Ikusi norekin partekatzen duzun etxea',
   '¿Con quién vives?': 'Norekin bizi zara?',
-  'Cargando JOMIS': 'JOMIS kargatzen',
+  'Cargando JOMIS': 'JOMkideak kargatzen',
   Administrador: 'Administratzailea',
   Miembro: 'Kidea',
   'Hacer admin': 'Egin administratzaile',
