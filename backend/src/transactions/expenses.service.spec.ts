@@ -58,9 +58,11 @@ describe('ExpensesService', () => {
     category: 'supplies',
     date: new Date('2026-11-01'),
     payer_participates: true,
+    // 9,00 entre el pagador, Ana y Bruno: 3,00 cada uno. Sin el importe, editar solo el concepto
+    // conserva las deudas de ahora y no tendría qué conservar
     transactions: [
-      { id: 'deuda-ana', to_user_id: ANA },
-      { id: 'deuda-bruno', to_user_id: BRUNO },
+      { id: 'deuda-ana', to_user_id: ANA, amount: '3.00' },
+      { id: 'deuda-bruno', to_user_id: BRUNO, amount: '3.00' },
     ],
     ...cambios,
   });

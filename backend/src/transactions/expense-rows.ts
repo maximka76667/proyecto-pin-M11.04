@@ -5,6 +5,11 @@ import { centsToAmount, ExpenseSplit, splitExpense } from './expense-split';
 // Un ticket no puede sumar más de 10.000,00 € (en céntimos)
 export const MAX_RECEIPT_TOTAL_CENTS = 1_000_000;
 
+// Con unos pocos céntimos, el reparto puede dejarlos todos en la parte del que paga (0,01 € entre
+// dos: el céntimo va a quien va antes por id). Un gasto manual así no tendría ninguna deuda
+export const IMPORTE_SIN_DEUDAS =
+  'El importe es demasiado pequeño para repartirlo: a nadie le tocaría pagar nada';
+
 export interface ExpenseInput {
   apartmentId: string;
   payerId: string;

@@ -108,7 +108,10 @@ function crearModelo(nombre: string) {
     return copia;
   };
   const crear = (data: Fila) => {
-    const fila: Fila = { id: randomUUID(), created_at: new Date(), ...data };
+    // Una cuenta nace sin eliminar, como en Prisma (deleted_at null): sin el campo, conRelaciones
+    // lo devolvería como [] y el canje de código la daría por eliminada
+    const porDefecto: Fila = nombre === 'user' ? { deleted_at: null } : {};
+    const fila: Fila = { id: randomUUID(), created_at: new Date(), ...porDefecto, ...data };
     if (nombre === 'user' && filas().some((f) => f.email && f.email === fila.email)) {
       throw errorDePrisma('P2002');
     }
@@ -511,6 +514,7 @@ describe('PA-1014.06 · verificación del email al crear una cuenta', () => {
           password_hash: 'hash-de-su-contrasena',
           google_subject: null,
           email_verified_at: new Date('2026-11-01T00:00:00.000Z'),
+          deleted_at: null,
         },
       ]);
       googleDevuelve({ sub: 'google-sub-3', email: 'existente@gmail.com', name: 'Existente' });

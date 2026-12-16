@@ -1,6 +1,7 @@
 
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsEnum,
@@ -45,6 +46,8 @@ export class CreateTransactionDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
+  // Tope como en los demás DTO (participant_ids, user_ids): una casa no tiene más de 100 personas
+  @ArrayMaxSize(100)
   @Matches(UUID_REGEX, {
     each: true,
     message: 'to_user_ids must contain valid UUIDs',

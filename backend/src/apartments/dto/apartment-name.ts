@@ -1,4 +1,4 @@
-// Nombre de la casa: al crearla, al renombrarla (UpdateApartmentDto hereda de CreateApartmentDto)
+// Nombre de la casa: al crearla, al renombrarla (UpdateApartmentDto repite las reglas)
 // y al registrarse con casa. Antes solo valían letras sin tilde y números, sin espacios: «Piso
 // Núñez» se rechazaba y la app quitaba los espacios sin avisar (F13). Ahora valen letras de
 // cualquier idioma, números y espacios, con 3 a 50 caracteres en total. Desde H36 también la

@@ -137,7 +137,9 @@ export class GoogleCalendarService {
       // red daba 500 y la cuenta se quedaba conectada
       try {
         const token = this.decrypt(connection.refresh_token);
-        const res = await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+        // Con tiempo máximo, como las demás llamadas a Google: sin él, si Google no respondía la
+        // petición se quedaba colgada. El token va en el cuerpo y no en la URL, que acaba en logs
+        const res = await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(15_000) });
         if (!res.ok) this.logger.warn(`Google Calendar disconnect: revoke answered ${res.status}; connection removed anyway`);
       } catch (error) {
         this.logger.warn(`Google Calendar disconnect: revoke failed (${error instanceof Error ? error.name : 'unknown'}); connection removed anyway`);
@@ -355,9 +357,11 @@ export class GoogleCalendarService {
 
   private resolveCallbackUri(origin?: string) {
     if (origin) {
-      const frontendOrigin = new URL(origin);
-      const isLocalhost = frontendOrigin.hostname === 'localhost' || frontendOrigin.hostname === '127.0.0.1';
-      if (process.env.NODE_ENV !== 'production' && isLocalhost && frontendOrigin.protocol === 'http:') {
+      // Una cabecera Origin que no es una URL («null» desde un iframe aislado o un archivo local)
+      // daba 500 al leerla. No es localhost: se usa el retorno web configurado
+      const frontendOrigin = URL.canParse(origin) ? new URL(origin) : null;
+      const isLocalhost = frontendOrigin?.hostname === 'localhost' || frontendOrigin?.hostname === '127.0.0.1';
+      if (frontendOrigin && process.env.NODE_ENV !== 'production' && isLocalhost && frontendOrigin.protocol === 'http:') {
         return new URL('/availability', frontendOrigin).toString();
       }
 

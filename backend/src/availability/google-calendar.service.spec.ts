@@ -137,7 +137,11 @@ describe('GoogleCalendarService', () => {
 
       await service.disconnect('user-1');
 
-      expect(String(fetchSpy.mock.calls[0][0])).toBe('https://oauth2.googleapis.com/revoke?token=refresh-token');
+      // El token va en el cuerpo, no en la URL (que acaba en logs), y con tiempo máximo
+      expect(String(fetchSpy.mock.calls[0][0])).toBe('https://oauth2.googleapis.com/revoke');
+      const init = fetchSpy.mock.calls[0][1];
+      expect(String(init?.body)).toBe('token=refresh-token');
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       expect(prisma.googleCalendarConnection.deleteMany).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
     });
 

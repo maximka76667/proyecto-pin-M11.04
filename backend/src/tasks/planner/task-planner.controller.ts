@@ -1,8 +1,8 @@
 import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { esUuid } from '../../common/uuid';
-import { esFechaReal } from '../../common/validators/real-date.validator';
-import { ApplyPlanDto, ValidatePlanDto } from './dto/plan-apartment.dto';
+import { esDiaDeTurnoValido } from '../dto/due-date-range.validator';
+import { ApplyPlanDto, SEMANA_NO_VALIDA, ValidatePlanDto } from './dto/plan-apartment.dto';
 import { TaskPlannerService } from './task-planner.service';
 
 @Controller('tasks/plan')
@@ -23,8 +23,8 @@ export class TaskPlannerController {
       throw new BadRequestException('apartment_id debe ser un UUID válido');
     }
     // Un día que no existe (2026-99-99) daba un 500 al calcular la semana
-    if (weekStart !== undefined && !esFechaReal(weekStart)) {
-      throw new BadRequestException('week_start debe ser un día real con el formato AAAA-MM-DD');
+    if (weekStart !== undefined && !esDiaDeTurnoValido(weekStart)) {
+      throw new BadRequestException(SEMANA_NO_VALIDA);
     }
     return this.plannerService.preview(
       apartmentId,

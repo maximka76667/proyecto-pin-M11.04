@@ -189,6 +189,17 @@ export default function RootLayout() {
     return escucharToques();
   }, [routeChecked]);
 
+  // routeChecked solo pasa a true una vez. Después, al navegar sin sesión a una pantalla protegida
+  // (p. ej. Atrás en el navegador tras cerrar sesión), la pantalla se montaba un instante antes de
+  // que el efecto de arriba redirigiera al login. Esta comprobación es síncrona y se hace en cada
+  // render: con ella no se monta (auditoría del 16-12)
+  const blockedWithoutSession =
+    tokenLoaded &&
+    !hasAuthToken() &&
+    !(pathname === '/auth' && urlAuthReturn) &&
+    routeWithoutSession(pathname) !== null;
+  const showApp = routeChecked && Boolean(fontsLoaded || fontError) && !blockedWithoutSession;
+
   return (
     <PaperProvider theme={colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme}>
       <ThemeProvider value={NAV_THEME}>
@@ -197,7 +208,7 @@ export default function RootLayout() {
         {/* La barra va debajo del Stack y solo se pinta en las páginas a las que lleva */}
         <DemoSafeArea>
           <View style={styles.app}>
-            {routeChecked && (fontsLoaded || fontError) ? (
+            {showApp ? (
               <Stack
                 screenOptions={{
                   headerShown: false,
@@ -207,9 +218,9 @@ export default function RootLayout() {
             ) : (
               <RouteLoading />
             )}
-            {routeChecked && (fontsLoaded || fontError) ? <BottomNav /> : null}
+            {showApp ? <BottomNav /> : null}
             {/* Recorrido del tutorial por la barra (UT1148), por encima de todo */}
-            {routeChecked && (fontsLoaded || fontError) ? <TabTour /> : null}
+            {showApp ? <TabTour /> : null}
           </View>
         </DemoSafeArea>
       </ThemeProvider>

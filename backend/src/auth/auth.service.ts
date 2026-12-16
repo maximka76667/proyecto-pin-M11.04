@@ -572,17 +572,23 @@ export class AuthService {
       redirect_uri: redirectUri,
       grant_type: 'authorization_code',
     });
+    // Con tiempo máximo, como en Google Calendar: sin él, si Google no respondía la vuelta del
+    // login se quedaba colgada. Al agotarse, el controlador vuelve a la app con google_error=1
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
+      signal: AbortSignal.timeout(15_000),
     });
     const token = (await tokenResponse.json()) as { access_token?: string };
     if (!tokenResponse.ok || !token.access_token)
       throw new UnauthorizedException('No se pudo conectar con Google');
     const profileResponse = await fetch(
       'https://openidconnect.googleapis.com/v1/userinfo',
-      { headers: { Authorization: `Bearer ${token.access_token}` } },
+      {
+        headers: { Authorization: `Bearer ${token.access_token}` },
+        signal: AbortSignal.timeout(15_000),
+      },
     );
     const profile = (await profileResponse.json()) as {
       sub?: string;

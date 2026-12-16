@@ -29,9 +29,12 @@ function assertUuid(value: string | undefined) {
 // Con el límite, multer corta la subida en 10 MB en vez de cargar el archivo entero en
 // memoria; el filtro convierte su 413 en un 400 con el mensaje de «más de 10 MB». Los topes de
 // campos cortan los formularios con campos de sobra, como en el escáner: la app solo manda
-// apartment_id, name y file o url (la url admite 2048 caracteres, de ahí fieldSize)
+// apartment_id, name y file o url (la url admite 2048 caracteres, de ahí fieldSize).
+// defParamCharset: multer lee el nombre del archivo en latin1 si la petición no dice otra cosa, y
+// los navegadores lo mandan en UTF-8: «Recibo_año.pdf» se guardaba como «Recibo_aÃ±o.pdf»
 const SUBIDA = FileInterceptor('file', {
   limits: { fileSize: PESO_MAXIMO_DOCUMENTO, files: 1, fields: 6, fieldSize: 8192, parts: 8 },
+  defParamCharset: 'utf8',
 });
 
 @Controller('documents')

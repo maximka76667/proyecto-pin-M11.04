@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { verificationPage } from '../auth.controller';
@@ -91,13 +91,18 @@ export class EmailChangeController {
     return this.emailChange.requestChange(userId, dto);
   }
 
-  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo
+  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo. Sin límite:
+  // con sesión, no piden contraseña ni mandan correos. Heredaban el de la clase (5 cada 15 min
+  // por usuario, el de change-email) y Perfil, que lo consulta al abrirse, dejaba de ver el aviso
+  // del cambio pendiente a la sexta vez (auditoría del 16-12)
   @Get('change-email')
+  @SkipThrottle({ account: true, sweep: true })
   pendingEmailChange(@CurrentUser() userId: string) {
     return this.emailChange.pendingChange(userId);
   }
 
   @Delete('change-email')
+  @SkipThrottle({ account: true, sweep: true })
   cancelEmailChange(@CurrentUser() userId: string) {
     return this.emailChange.cancelChange(userId);
   }
