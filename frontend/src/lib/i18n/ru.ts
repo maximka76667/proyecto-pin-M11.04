@@ -796,6 +796,7 @@ export const RU: TranslationTable = {
   'Cambiar archivo (opcional)': 'Сменить файл (необязательно)',
   'Máximo 10 MB.': 'Максимум 10 МБ.',
   'El archivo no puede superar los 10 MB': 'Файл не может превышать 10 МБ',
+  'El formulario tiene datos de más': 'В форме есть лишние данные',
   'Solo se admiten PDF, JPG, PNG o WebP': 'Допускаются только файлы PDF, JPG, PNG или WebP',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     'Ссылка должна вести на Google Docs, Sheets, Slides или Drive (https://docs.google.com/…)',

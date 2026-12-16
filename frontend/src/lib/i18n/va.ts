@@ -799,6 +799,7 @@ export const VA: TranslationTable = {
   'Cambiar archivo (opcional)': 'Canviar arxiu (opcional)',
   'Máximo 10 MB.': 'Màxim 10 MB.',
   'El archivo no puede superar los 10 MB': "L'arxiu no pot superar els 10 MB",
+  'El formulario tiene datos de más': 'El formulari té dades de més',
   'Solo se admiten PDF, JPG, PNG o WebP': 'Només s’admeten PDF, JPG, PNG o WebP',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     "L'enllaç ha de ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)",

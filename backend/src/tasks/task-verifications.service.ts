@@ -102,7 +102,9 @@ export class TaskVerificationsService {
 
       if (candidates.length === 0) {
         const { count } = await tx.taskAssignment.updateMany({
-          where: { id: assignmentId, status: { in: SUBMITTABLE } },
+          // También el dueño: si un intercambio se acepta mientras tanto, el turno ya es de otra
+        // persona, que podría acabar de verificadora de su propio turno
+        where: { id: assignmentId, user_id: userId, status: { in: SUBMITTABLE } },
           data: {
             status: AssignmentStatus.completed,
             submitted_at: entregadaEn,
@@ -120,7 +122,9 @@ export class TaskVerificationsService {
 
       const verifierId = this.pickRandom(candidates);
       const { count } = await tx.taskAssignment.updateMany({
-        where: { id: assignmentId, status: { in: SUBMITTABLE } },
+        // También el dueño: si un intercambio se acepta mientras tanto, el turno ya es de otra
+        // persona, que podría acabar de verificadora de su propio turno
+        where: { id: assignmentId, user_id: userId, status: { in: SUBMITTABLE } },
         data: {
           status: AssignmentStatus.waiting_verification,
           submitted_at: entregadaEn,

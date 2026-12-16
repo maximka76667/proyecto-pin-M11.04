@@ -107,9 +107,16 @@ export function useAppLanguage(): AppLanguage {
   );
 }
 
+// Solo las claves propias del diccionario. Con dict[text] a secas, una nota o un nombre como
+// «__proto__» o «constructor» devolvía lo que hereda cualquier objeto en vez de un texto, y la
+// pantalla de quien tiene la app en otro idioma se rompía al pintarlo
+function lookup(dict: Record<string, string>, key: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
+}
+
 function translateSingle(text: string, lang: NonSpanishLanguage): string {
   const dict = DICTIONARIES[lang] as Record<string, string>;
-  const exact = dict[text];
+  const exact = lookup(dict, text);
   if (exact !== undefined) return exact;
 
   // Coincidencia ignorando espacios de los extremos pero conservándolos en la salida
@@ -125,7 +132,7 @@ function translateSingle(text: string, lang: NonSpanishLanguage): string {
   }
 
   // Patrones dinámicos (notificaciones del backend, balance, tiempos, plurales, etc.)
-  const patternHit = translatePattern(trimmed, lang, (part) => dict[part] ?? part);
+  const patternHit = translatePattern(trimmed, lang, (part) => lookup(dict, part) ?? part);
   if (patternHit !== null) return patternHit;
 
   // Fechas cortas sueltas («23 nov»)

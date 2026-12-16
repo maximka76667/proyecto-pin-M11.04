@@ -37,11 +37,14 @@ export class UsersController {
   @Post('me/avatar')
   // Con el límite, multer corta la subida en 5 MB en vez de cargar el archivo entero en
   // memoria; el filtro convierte su 413 en el 400 que pide la PA-1016.06
-  // El guard da el 401 antes de que FileInterceptor lea la imagen en memoria
+  // El guard da el 401 antes de que FileInterceptor lea la imagen en memoria. La app solo manda
+  // "image": los topes de campos cortan los formularios con campos de sobra, como en el escáner
   @UseGuards(AuthenticatedGuard)
   @UseFilters(ImagenDemasiadoGrandeFilter)
   @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: PESO_MAXIMO_AVATAR, files: 1 } }),
+    FileInterceptor('image', {
+      limits: { fileSize: PESO_MAXIMO_AVATAR, files: 1, fields: 2, fieldSize: 1024, parts: 3 },
+    }),
   )
   uploadAvatar(
     @CurrentUser() userId: string,

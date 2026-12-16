@@ -117,6 +117,19 @@ export class EmailChangeService {
     return { cancelled: count > 0 };
   }
 
+  // Lo que enseña la página del enlace del correo nuevo antes de pulsar el botón. No cambia nada:
+  // los escáneres de los correos abren los enlaces solos
+  async confirmStatus(token: string): Promise<'valid' | 'invalid' | 'used'> {
+    const change = await this.prisma.emailChangeToken.findUnique({
+      where: { token_hash: this.auth.tokenHash(token) },
+      select: { consumed_at: true, expires_at: true },
+    });
+    if (!change) return 'invalid';
+    if (change.consumed_at) return 'used';
+    if (change.expires_at <= new Date()) return 'invalid';
+    return 'valid';
+  }
+
   async confirmChange(token: string): Promise<EmailChangeResult> {
     const change = await this.prisma.emailChangeToken.findUnique({
       where: { token_hash: this.auth.tokenHash(token) },

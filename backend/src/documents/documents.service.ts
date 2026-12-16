@@ -15,6 +15,7 @@ import {
   DOCUMENTO_NO_VALIDO,
   EXTENSION_DE,
   MAX_DOCUMENTOS_POR_PISO,
+  nombreDeDescarga,
   PESO_MAXIMO_DOCUMENTO,
   tipoDeDocumento,
 } from './document-file';
@@ -283,7 +284,7 @@ export class DocumentsService {
       mime,
       content: file.buffer,
       size: file.size,
-      originalName: (file.originalname ?? '').slice(0, 120) || null,
+      originalName: nombreDeDescarga(file.originalname, mime),
     };
   }
  

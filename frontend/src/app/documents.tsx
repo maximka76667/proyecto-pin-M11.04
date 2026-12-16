@@ -45,6 +45,7 @@ import {
   formatDate,
   formatSize,
   isGoogleLink,
+  safeDocumentUrl,
   withDownloadParam,
   type ApartmentDocument,
   type DocumentAccess,
@@ -116,11 +117,12 @@ export default function Documents() {
     if (tab) tab.opener = null;
     try {
       const access: DocumentAccess = await api('GET', `/documents/${doc.id}/access`);
+      const url = safeDocumentUrl(access.url);
       if (Platform.OS === 'web') {
-        if (tab) tab.location.replace(access.url);
-        else window.location.assign(access.url);
+        if (tab) tab.location.replace(url);
+        else window.location.assign(url);
       } else {
-        await WebBrowser.openBrowserAsync(access.url);
+        await WebBrowser.openBrowserAsync(url);
       }
     } catch (e) {
       tab?.close();
@@ -140,7 +142,7 @@ export default function Documents() {
     try {
       const access: DocumentAccess = await api('GET', `/documents/${doc.id}/access`);
       const filename = documentDownloadName(doc);
-      const downloadUrl = withDownloadParam(access.url, filename);
+      const downloadUrl = withDownloadParam(safeDocumentUrl(access.url), filename);
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
         const anchor = document.createElement('a');
         anchor.href = downloadUrl;

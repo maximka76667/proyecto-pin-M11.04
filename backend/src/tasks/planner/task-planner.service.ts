@@ -687,7 +687,10 @@ export class TaskPlannerService {
       ((taken[assignment.user_id] ??= {})[date] ??= []).push({
         start,
         end: start + (assignment.task.duration_minutes ?? 30),
-        label: assignment.task.title,
+        // El título solo si la tarea es de esta casa: el de otra casa en la que también vive esa
+        // persona no es asunto de quien reparte, y saldría tal cual en el mensaje del choque
+        label:
+          assignment.task.apartment_id === apartmentId ? assignment.task.title : undefined,
       });
     }
 

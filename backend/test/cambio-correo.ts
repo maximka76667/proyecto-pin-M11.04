@@ -64,6 +64,10 @@ export const MENSAJES = {
     invalido: 'Este enlace no es válido o ha caducado',
     ocupado: 'Ese correo ya lo usa otra cuenta. Tu correo no ha cambiado',
   },
+  confirmar: {
+    pregunta: 'Confirma tu correo nuevo',
+    boton: 'Confirmar el cambio',
+  },
   deshacer: {
     pregunta: '¿No has sido tú quien ha cambiado el correo?',
     boton: 'Deshacer el cambio',
@@ -209,12 +213,20 @@ export const pedirCambio = (contexto: Contexto, token: string, cuerpo: object) =
     .set('Authorization', `Bearer ${token}`)
     .send(cuerpo);
 
-export const confirmar = (contexto: Contexto, tokenDelEnlace?: string) =>
+// El enlace del correo nuevo: abrirlo (GET, solo enseña el botón) y pulsar el botón (POST de un
+// formulario, como lo manda el navegador). Solo el POST cambia el correo
+export const paginaConfirmar = (contexto: Contexto, tokenDelEnlace?: string) =>
   request(contexto.app.getHttpServer()).get(
     tokenDelEnlace === undefined
       ? '/auth/confirm-email-change'
       : `/auth/confirm-email-change?token=${encodeURIComponent(tokenDelEnlace)}`,
   );
+
+export const confirmar = (contexto: Contexto, tokenDelEnlace: string) =>
+  request(contexto.app.getHttpServer())
+    .post('/auth/confirm-email-change')
+    .type('form')
+    .send({ token: tokenDelEnlace });
 
 // El enlace "No he sido yo": abrirlo (GET, solo enseña el botón) y pulsar el botón (POST de un
 // formulario, como lo manda el navegador)

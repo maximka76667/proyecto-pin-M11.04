@@ -797,6 +797,7 @@ export const PL: TranslationTable = {
   'Cambiar archivo (opcional)': 'Zmień plik (opcjonalnie)',
   'Máximo 10 MB.': 'Maksymalnie 10 MB.',
   'El archivo no puede superar los 10 MB': 'Plik nie może przekraczać 10 MB',
+  'El formulario tiene datos de más': 'Formularz zawiera nadmiarowe dane',
   'Solo se admiten PDF, JPG, PNG o WebP': 'Dozwolone są tylko pliki PDF, JPG, PNG lub WebP',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     'Link musi pochodzić z Google Docs, Sheets, Slides lub Drive (https://docs.google.com/…)',

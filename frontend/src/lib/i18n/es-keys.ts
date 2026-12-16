@@ -712,6 +712,7 @@ export const BASE_TEXTS = [
   'Cambiar archivo (opcional)',
   'Máximo 10 MB.',
   'El archivo no puede superar los 10 MB',
+  'El formulario tiene datos de más',
   'Solo se admiten PDF, JPG, PNG o WebP',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)',
   'Comparte el documento en Google con tus compañeros (acceso a «cualquiera con el enlace» o a sus cuentas), si no, no podrán abrirlo.',

@@ -797,6 +797,7 @@ export const EU: TranslationTable = {
   'Cambiar archivo (opcional)': 'Aldatu fitxategia (aukerakoa)',
   'Máximo 10 MB.': 'Gehienez 10 MB.',
   'El archivo no puede superar los 10 MB': 'Fitxategiak ezin du 10 MB gainditu',
+  'El formulario tiene datos de más': 'Inprimakiak datu gehiegi ditu',
   'Solo se admiten PDF, JPG, PNG o WebP': 'PDF, JPG, PNG edo WebP soilik onartzen dira',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     'Estekak Google Docs, Sheets, Slides edo Drive-koa izan behar du (https://docs.google.com/…)',

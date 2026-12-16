@@ -67,15 +67,18 @@ export class AccountService {
     if (user.password_hash) {
       const ahora = Date.now();
       const previos = this.fallos.get(userId);
-      if (previos && previos.hasta > ahora && previos.cuenta >= MAX_FALLOS) {
+      const vigente = previos && previos.hasta > ahora ? previos : undefined;
+      if (vigente && vigente.cuenta >= MAX_FALLOS) {
         throw new HttpException(DEMASIADOS_INTENTOS, HttpStatus.TOO_MANY_REQUESTS);
       }
+      // El intento se apunta como fallo ANTES de comparar (bcrypt tarda): si se apuntase después,
+      // muchas peticiones a la vez pasarían todas la comprobación y el tope de 5 no frenaría nada.
+      // Si la contraseña es buena, se borra abajo
+      this.fallos.set(userId, {
+        cuenta: (vigente?.cuenta ?? 0) + 1,
+        hasta: vigente?.hasta ?? ahora + VENTANA_MS,
+      });
       if (!dto.password || !(await bcrypt.compare(dto.password, user.password_hash))) {
-        const vigente = previos && previos.hasta > ahora;
-        this.fallos.set(userId, {
-          cuenta: vigente ? previos.cuenta + 1 : 1,
-          hasta: vigente ? previos.hasta : ahora + VENTANA_MS,
-        });
         throw new BadRequestException(CONTRASENA_INCORRECTA);
       }
       this.fallos.delete(userId);

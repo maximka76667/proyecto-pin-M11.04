@@ -537,23 +537,23 @@ describe('TaskPlannerService', () => {
       expect(result.items[0].issues[0]).toContain('09:00 a 11:00');
     });
 
-    it('marca el solape con una tarea que la persona ya tiene asignada', async () => {
-      prisma.taskAssignment.findMany.mockResolvedValue([
-        {
-          task_id: TASK2,
-          user_id: LUIS,
-          status: 'pending',
-          due_date: new Date(`${MONDAY}T00:00:00.000Z`),
-          due_time: '10:00',
-          start_minute: 540,
-          // de otro piso: no cuenta como ya repartida aquí, pero ocupa a Luis
-          task: {
-            apartment_id: 'otro-piso',
-            title: 'Regar plantas',
-            duration_minutes: 60,
-          },
-        },
-      ]);
+    // Una tarea que Luis ya tiene ese lunes de 10:00 a 11:00, de esta casa o de otra
+    const asignadaALuis = (apartmentId: string) => ({
+      task_id: TASK2,
+      user_id: LUIS,
+      status: 'pending',
+      due_date: new Date(`${MONDAY}T00:00:00.000Z`),
+      due_time: '10:00',
+      start_minute: 540,
+      task: {
+        apartment_id: apartmentId,
+        title: 'Regar plantas',
+        duration_minutes: 60,
+      },
+    });
+
+    it('marca el solape con una tarea que la persona ya tiene asignada en esta casa', async () => {
+      prisma.taskAssignment.findMany.mockResolvedValue([asignadaALuis(APARTMENT)]);
 
       const result = await service.validate(
         APARTMENT,
@@ -564,9 +564,26 @@ describe('TaskPlannerService', () => {
 
       expect(result.valid).toBe(false);
       // Dice cuál es la tarea y en qué horas está, no solo que hay un solape
-      expect(result.items[0].issues[0]).toContain(
-        'Luis ya tiene «Regar plantas» de 10:00 a 11:00',
+      expect(result.items[0].issues).toContainEqual(
+        expect.stringContaining('Luis ya tiene «Regar plantas» de 10:00 a 11:00'),
       );
+    });
+
+    it('si la tarea es de otra casa, marca el solape sin decir su título', async () => {
+      // De otro piso: no cuenta como ya repartida aquí, pero ocupa a Luis. Su título no es asunto
+      // de esta casa
+      prisma.taskAssignment.findMany.mockResolvedValue([asignadaALuis('otro-piso')]);
+
+      const result = await service.validate(
+        APARTMENT,
+        ANA,
+        [item({ date: MONDAY, time: '10:30' })],
+        TODAY,
+      );
+
+      expect(result.valid).toBe(false);
+      expect(result.items[0].issues[0]).toContain('Luis ya tiene otra tarea de 10:00 a 11:00');
+      expect(result.items[0].issues.join(' ')).not.toContain('Regar plantas');
     });
 
     it('marca una tarea semanal que ya está repartida esa semana', async () => {
