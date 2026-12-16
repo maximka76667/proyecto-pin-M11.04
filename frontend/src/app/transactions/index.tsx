@@ -205,6 +205,9 @@ export default function Transactions() {
   // después del aviso de éxito (F14). El ref corta el segundo toque antes de que se pinte el estado
   const [deleting, setDeleting] = useState(false);
   const deletingRef = useRef(false);
+  // Por qué no se ha podido borrar, dentro del diálogo: el toast se pintaba debajo y no se veía
+  // (auditoría del 16-12; p. ej. el 409 de un gasto con alguien que ya no vive en la casa)
+  const [deleteError, setDeleteError] = useState('');
   // Solo claves propias: con `?notice=__proto__` salía Object.prototype y la app se quedaba en blanco
   const noticeText =
     notice && Object.prototype.hasOwnProperty.call(notices, notice) ? notices[notice] : undefined;
@@ -239,6 +242,7 @@ export default function Transactions() {
     if (!transactionToDelete || deletingRef.current) return;
     deletingRef.current = true;
     setDeleting(true);
+    setDeleteError('');
     try {
       const { kind, id, version } = transactionToDelete;
       await api(
@@ -250,7 +254,7 @@ export default function Transactions() {
       toast.show('Gasto eliminado correctamente.');
       reloadAfterChange();
     } catch (e) {
-      toast.show(errorMessage(e), 'error');
+      setDeleteError(errorMessage(e));
     } finally {
       deletingRef.current = false;
       setDeleting(false);
@@ -478,6 +482,7 @@ export default function Transactions() {
         onDelete={(target) => {
           setSelectedId(null);
           router.setParams({ expenseId: undefined });
+          setDeleteError('');
           setTransactionToDelete(target);
         }}
       />
@@ -516,6 +521,7 @@ export default function Transactions() {
         }}
         onConfirm={() => void deleteTransaction()}
         loading={deleting}
+        error={deleteError}
       />
       <Toast
         visible={toast.visible || Boolean(noticeText)}

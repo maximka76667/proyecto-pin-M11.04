@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/localized-ui';
 import { BackButton } from '@/components/back-button';
+import { PrimaryButton } from '@/components/form-kit';
 import { ExpensePalette as C } from '@/constants/expense-palette';
 import { hasAuthToken } from '@/lib/api';
 
@@ -128,6 +129,10 @@ export default function PrivacyScreen() {
               ))}
             </View>
           ))}
+          {/* Al acabar de leer, sin tener que subir hasta la flecha de arriba */}
+          <View style={styles.footer}>
+            <PrimaryButton label="Volver" onPress={goBack} />
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -141,6 +146,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: FONT, fontSize: 28, fontWeight: '600', color: C.text, marginTop: 8 },
   updated: { fontFamily: FONT, fontSize: 13, color: C.textSecondary },
   section: { gap: 8 },
+  footer: { marginTop: 16 },
   sectionTitle: { fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.text },
   text: { fontFamily: FONT, fontSize: 15, lineHeight: 22, color: C.secondary },
 });
