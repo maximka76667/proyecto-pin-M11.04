@@ -459,7 +459,7 @@ export default function Auth() {
                 <Text style={styles.linkText}>
                   {isLogin
                     ? 'Política de privacidad'
-                    : 'Al registrarte aceptas la política de privacidad'}
+                    : 'Al registrarte, confirmas que has leído la política de privacidad'}
                 </Text>
               </Pressable>
               {isLogin ? (

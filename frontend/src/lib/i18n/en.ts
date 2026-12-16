@@ -883,7 +883,7 @@ export const EN: TranslationTable = {
   'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'If you can\'t find the link or it has expired, sign up again with the same email and we\'ll send you another one.',
   'p. ej. Piso Valencia': 'e.g. Valencia flat',
   'Política de privacidad': 'Privacy policy',
-  'Al registrarte aceptas la política de privacidad': 'By signing up you accept the privacy policy',
+  'Al registrarte, confirmas que has leído la política de privacidad': 'By signing up, you confirm that you have read the privacy policy',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Couldn\'t connect Google Calendar. Try again.',
   'Guardar sin horas': 'Save without hours',
   'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'With no available hours you won\'t be given chores in the split. Save anyway?',
@@ -994,24 +994,84 @@ export const EN: TranslationTable = {
   'Tarea atrasada': 'Overdue chore',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
-  'Última actualización: diciembre de 2026': 'Last updated: December 2026',
-  'Qué datos guardamos': 'What data we store',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.': 'Your account: name, email, your encrypted password (never in plain text) and, if you add one, your photo.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.': 'Your house: its name, its address and who lives in it.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.': 'What you do in the app: chores, shifts and points, expenses and payments, the documents and notes you upload, your availability and your chore preferences.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.': 'If you connect Google Calendar, the times you\'re busy, so we don\'t give you chores then.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.': 'The notices we send you and, on your phone, the identifier used to send you notifications.',
-  'Para qué los usamos': 'What we use it for',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.': 'Only to make the app work: splitting chores, working out who owes whom, keeping the house\'s documents and letting you know what\'s your turn.',
-  'No los usamos para publicidad ni los vendemos.': 'We don\'t use it for advertising and we don\'t sell it.',
-  'Quién puede verlos': 'Who can see it',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.': 'The people in your house see what you share in it: your name and photo, your chores, the expenses you take part in, the documents and the notes.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).': 'To work we use these services: Supabase (database and files), Vercel (the web version), Expo (phone notifications), Google (signing in with Google and the calendar, if you choose to) and Gmail (the app\'s emails).',
-  'Cuánto tiempo': 'How long',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.': 'For as long as you have an account. If you leave a house, your past expenses and shifts stay there, because they\'re part of everyone else\'s accounts.',
-  'Tus derechos': 'Your rights',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.': 'You can see and correct your data in Profile, and change your email and password.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».': 'You can delete your account in Profile → "Delete my account" (you have to leave your house first). Your email, photo, sessions, notifications, calendar and notes are deleted; in the house\'s past expenses and shifts you\'ll appear as "Deleted user".',
+  'Última actualización: 16 de diciembre de 2026':
+    'Last updated: 16 December 2026',
+  'Esta política informa sobre el tratamiento de los datos personales de quienes utilizan JOMIS, conforme al Reglamento (UE) 2016/679, General de Protección de Datos (RGPD), y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).':
+    'This policy describes how the personal data of JOMIS users is processed, in accordance with Regulation (EU) 2016/679, the General Data Protection Regulation (GDPR), and Spanish Organic Law 3/2018 on the Protection of Personal Data and Guarantee of Digital Rights (LOPDGDD).',
+  'Responsable del tratamiento':
+    'Data controller',
+  'El responsable del tratamiento de los datos personales es el equipo de desarrollo de JOMIS.':
+    'The controller of the personal data is the JOMIS development team.',
+  'Para cualquier cuestión relacionada con la privacidad o con el ejercicio de sus derechos, el usuario puede escribir a jomis.hogar@gmail.com.':
+    'For any question about privacy or about exercising their rights, users can write to jomis.hogar@gmail.com.',
+  'Datos que se tratan':
+    'Data processed',
+  'Datos de identificación y contacto: nombre, dirección de correo electrónico, credenciales de acceso, fotografía de perfil si el usuario la añade y, si inicia sesión con Google, el identificador de su cuenta de Google.':
+    'Identification and contact data: name, email address, login credentials, a profile photo if the user adds one and, if they sign in with Google, their Google account identifier.',
+  'Datos del hogar: nombre y dirección del hogar y relación de sus miembros.':
+    'Household data: name and address of the household and list of its members.',
+  'Datos de uso del servicio: tareas, turnos y puntuaciones; gastos, deudas y pagos; documentos y notas incorporados al hogar; disponibilidad horaria y preferencias de tareas; y notificaciones enviadas.':
+    'Service usage data: chores, shifts and points; expenses, debts and payments; documents and notes added to the household; availability and chore preferences; and notifications sent.',
+  'Datos de Google Calendar, solo si el usuario conecta su calendario: fecha, hora y título de sus eventos. El título solo lo ve el propio usuario; para los demás miembros del hogar, esos intervalos únicamente figuran como no disponibles.':
+    'Google Calendar data, only if the user connects their calendar: date, time and title of their events. Only the user can see the title; for the other household members, those time slots only appear as unavailable.',
+  'Imágenes de tiques de compra, solo si el usuario utiliza el escáner: se procesan para extraer los productos y los importes y no se conservan.':
+    'Images of shopping receipts, only if the user uses the scanner: they are processed to extract the items and amounts and are not kept.',
+  'Identificador del dispositivo para el envío de notificaciones, solo si el usuario las autoriza.':
+    'Device identifier for sending notifications, only if the user allows them.',
+  'Datos técnicos de conexión, como la dirección IP, que se utilizan de forma temporal para proteger el servicio frente a usos abusivos.':
+    'Technical connection data, such as the IP address, used temporarily to protect the service against abuse.',
+  'Finalidades y base jurídica':
+    'Purposes and legal basis',
+  'Prestar el servicio que el usuario solicita al registrarse: gestionar su cuenta y su hogar, organizar el reparto de tareas, calcular los gastos compartidos, conservar los documentos del hogar y enviar las comunicaciones propias del servicio, como la verificación del correo, la recuperación de la contraseña y los avisos de seguridad. La base jurídica es la ejecución del contrato de prestación del servicio (art. 6.1.b del RGPD).':
+    'Providing the service the user requests when signing up: managing their account and household, organising chores, calculating shared expenses, keeping the household documents and sending the communications inherent to the service, such as email verification, password recovery and security notices. The legal basis is the performance of the service contract (Art. 6(1)(b) GDPR).',
+  'Ofrecer las funciones opcionales: la conexión con Google Calendar, el escáner de tiques y las notificaciones en el dispositivo. La base jurídica es el consentimiento del usuario (art. 6.1.a del RGPD), que se presta al activar o utilizar cada función y puede retirarse en cualquier momento desconectando el calendario, dejando de utilizar el escáner o revocando el permiso de notificaciones, sin que ello afecte a la licitud del tratamiento previo.':
+    'Offering the optional features: the Google Calendar connection, the receipt scanner and notifications on the device. The legal basis is the user\'s consent (Art. 6(1)(a) GDPR), given when enabling or using each feature, which can be withdrawn at any time by disconnecting the calendar, no longer using the scanner or revoking the notification permission, without affecting the lawfulness of prior processing.',
+  'Garantizar la seguridad del servicio y prevenir usos abusivos. La base jurídica es el interés legítimo del responsable (art. 6.1.f del RGPD).':
+    'Ensuring the security of the service and preventing abuse. The legal basis is the legitimate interest of the controller (Art. 6(1)(f) GDPR).',
+  'Los datos no se utilizan con fines publicitarios ni se ceden a terceros con fines comerciales.':
+    'The data is not used for advertising and is not disclosed to third parties for commercial purposes.',
+  'Destinatarios y encargados del tratamiento':
+    'Recipients and processors',
+  'Los demás miembros del hogar pueden consultar la información que se comparte en él: nombre y fotografía, tareas y turnos, gastos en los que el usuario participa, documentos y notas.':
+    'The other household members can see the information shared in it: name and photo, chores and shifts, expenses the user takes part in, documents and notes.',
+  'Para prestar el servicio, JOMIS recurre a proveedores que tratan los datos por cuenta del responsable, en calidad de encargados del tratamiento: Supabase (base de datos y almacenamiento de archivos), Vercel (alojamiento de la versión web), Expo (envío de notificaciones) y Google (inicio de sesión con Google, Google Calendar y envío de correos electrónicos mediante Gmail).':
+    'To provide the service, JOMIS relies on providers that process data on behalf of the controller, as data processors: Supabase (database and file storage), Vercel (hosting of the web version), Expo (sending notifications) and Google (Google sign-in, Google Calendar and sending emails through Gmail).',
+  'Cuando el usuario utiliza el escáner de tiques, la imagen se envía a Google Gemini para extraer su contenido y, si este servicio no está disponible, a OpenRouter, que la remite a un proveedor de modelos de inteligencia artificial.':
+    'When the user uses the receipt scanner, the image is sent to Google Gemini to extract its content and, if that service is unavailable, to OpenRouter, which forwards it to an artificial intelligence model provider.',
+  'Fuera de estos supuestos, los datos solo se comunicarán a terceros cuando exista una obligación legal.':
+    'Outside these cases, data will only be disclosed to third parties where there is a legal obligation.',
+  'Transferencias internacionales':
+    'International transfers',
+  'Algunos de estos proveedores tienen su sede en Estados Unidos o pueden tratar los datos fuera del Espacio Económico Europeo. Estas transferencias se realizan con las garantías previstas en el RGPD: la adhesión del proveedor al Marco de Privacidad de Datos UE-EE. UU. o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea.':
+    'Some of these providers are based in the United States or may process data outside the European Economic Area. These transfers take place with the safeguards provided for in the GDPR: the provider\'s participation in the EU-U.S. Data Privacy Framework or, failing that, the standard contractual clauses approved by the European Commission.',
+  'Plazo de conservación':
+    'Retention period',
+  'Los datos se conservan mientras la cuenta del usuario permanezca activa.':
+    'Data is kept for as long as the user\'s account remains active.',
+  'Cuando el usuario abandona un hogar, los gastos, pagos y turnos en los que participó, así como los documentos que incorporó, se mantienen en él, ya que forman parte de la gestión común de los demás miembros.':
+    'When the user leaves a household, the expenses, payments and shifts they took part in, as well as the documents they added, remain in it, as they are part of the shared management of the other members.',
+  'Cuando el usuario elimina su cuenta, se suprimen su correo electrónico, su fotografía, sus sesiones, la conexión con su calendario, su disponibilidad, sus preferencias, sus notificaciones y sus notas. Sus gastos, pagos y turnos anteriores se conservan sin su nombre ni su correo, con la mención «Usuario eliminado», para no alterar las cuentas de los demás miembros del hogar.':
+    'When the user deletes their account, their email address, photo, sessions, calendar connection, availability, preferences, notifications and notes are erased. Their past expenses, payments and shifts are kept without their name or email, labelled "Deleted user", so as not to alter the accounts of the other household members.',
+  'Derechos del usuario':
+    'User\'s rights',
+  'El usuario puede ejercer en cualquier momento los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad de sus datos, así como retirar el consentimiento prestado.':
+    'Users can at any time exercise their rights of access, rectification, erasure, objection, restriction of processing and data portability, and withdraw any consent given.',
+  'Desde el apartado Perfil de la aplicación puede consultar y rectificar sus datos y eliminar su cuenta. Para ejercer cualquier otro derecho, puede escribir a jomis.hogar@gmail.com indicando el derecho que desea ejercer.':
+    'In the Profile section of the app they can view and correct their data and delete their account. To exercise any other right, they can write to jomis.hogar@gmail.com stating the right they wish to exercise.',
+  'Si considera que el tratamiento de sus datos no se ajusta a la normativa, puede presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).':
+    'If they consider that the processing of their data does not comply with the law, they can lodge a complaint with the Spanish Data Protection Agency (www.aepd.es).',
+  'Edad mínima':
+    'Minimum age',
+  'Para registrarse en JOMIS es necesario tener al menos 14 años, conforme al artículo 7 de la LOPDGDD. Los menores de esa edad solo pueden utilizar el servicio con el consentimiento de quien ejerza su patria potestad o tutela.':
+    'To sign up for JOMIS you must be at least 14 years old, in accordance with Article 7 of the LOPDGDD. Children under that age may only use the service with the consent of whoever holds parental authority or guardianship over them.',
+  'Seguridad':
+    'Security',
+  'JOMIS aplica las medidas técnicas y organizativas adecuadas para proteger los datos personales frente a su pérdida, uso indebido o acceso no autorizado.':
+    'JOMIS applies appropriate technical and organisational measures to protect personal data against loss, misuse or unauthorised access.',
+  'Cambios en esta política':
+    'Changes to this policy',
+  'Esta política puede actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La fecha de la última actualización figura al principio de este documento.':
+    'This policy may be updated to reflect changes in the service or in the applicable law. The date of the last update appears at the beginning of this document.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
   'No puedes abandonar la casa con deudas pendientes': 'You can\'t leave the house with pending debts',
@@ -1132,6 +1192,8 @@ export const EN: TranslationTable = {
   'No se ha encontrado el gasto': 'Expense not found',
   'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Debt payments can\'t be edited or deleted from here',
   'Todas las personas del gasto tienen que vivir en la casa': 'Everyone in the expense has to live in the house',
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
+    "Someone in this expense no longer lives in the house: it can't be deleted and its amount or people can't be changed",
   'Solo puedes apuntar gastos que hayas pagado tú': 'You can only log expenses you paid yourself',
   'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Choose at least one other person: an expense that\'s only yours doesn\'t create debts',
   'Elige al menos a una persona que deba el gasto': 'Choose at least one person who owes the expense',

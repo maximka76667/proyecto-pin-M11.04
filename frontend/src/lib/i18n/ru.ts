@@ -887,7 +887,7 @@ export const RU: TranslationTable = {
   'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Если не можете найти ссылку или срок её действия истёк, зарегистрируйтесь снова с той же почтой, и мы пришлём новую.',
   'p. ej. Piso Valencia': 'напр. Квартира в Валенсии',
   'Política de privacidad': 'Политика конфиденциальности',
-  'Al registrarte aceptas la política de privacidad': 'Регистрируясь, вы принимаете политику конфиденциальности',
+  'Al registrarte, confirmas que has leído la política de privacidad': 'Регистрируясь, вы подтверждаете, что ознакомились с политикой конфиденциальности',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Не удалось подключить Google Календарь. Попробуйте ещё раз.',
   'Guardar sin horas': 'Сохранить без часов',
   'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Без свободных часов вам не назначат задачи при распределении. Всё равно сохранить?',
@@ -998,24 +998,84 @@ export const RU: TranslationTable = {
   'Tarea atrasada': 'Просроченная задача',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
-  'Última actualización: diciembre de 2026': 'Последнее обновление: декабрь 2026 г.',
-  'Qué datos guardamos': 'Какие данные мы храним',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.': 'Ваш аккаунт: имя, почта, зашифрованный пароль (никогда в открытом виде) и, если добавите, ваше фото.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.': 'Ваш дом: его название, адрес и кто в нём живёт.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.': 'Что вы делаете в приложении: задачи, смены и баллы, расходы и платежи, загружаемые документы и заметки, ваша доступность и предпочтения задач.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.': 'Если вы подключите Google Календарь, часы, когда вы заняты, чтобы не давать вам задачи в это время.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.': 'Уведомления, которые мы вам отправляем, и на телефоне — идентификатор для отправки уведомлений.',
-  'Para qué los usamos': 'Для чего мы их используем',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.': 'Только для работы приложения: распределять задачи, считать, кто кому должен, хранить документы дома и сообщать, что ваша очередь.',
-  'No los usamos para publicidad ni los vendemos.': 'Мы не используем их для рекламы и не продаём.',
-  'Quién puede verlos': 'Кто может их видеть',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.': 'Люди из вашего дома видят то, чем вы в нём делитесь: ваше имя и фото, ваши задачи, расходы, в которых вы участвуете, документы и заметки.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).': 'Для работы мы используем такие сервисы: Supabase (база данных и файлы), Vercel (веб-версия), Expo (уведомления на телефоне), Google (вход через Google и календарь, если вы этого захотите) и Gmail (письма приложения).',
-  'Cuánto tiempo': 'Как долго',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.': 'Пока у вас есть аккаунт. Если вы уйдёте из дома, ваши прошлые расходы и смены останутся в нём, потому что они входят в расчёты остальных.',
-  'Tus derechos': 'Ваши права',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.': 'Вы можете смотреть и исправлять свои данные в профиле, а также менять почту и пароль.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».': 'Удалить аккаунт можно в разделе Профиль → «Удалить мой аккаунт» (сначала нужно выйти из дома). Удаляются ваша почта, фото, сеансы, уведомления, календарь и заметки; в прошлых расходах и сменах дома вы будете отображаться как «Удалённый пользователь».',
+  'Última actualización: 16 de diciembre de 2026':
+    'Последнее обновление: 16 декабря 2026 г.',
+  'Esta política informa sobre el tratamiento de los datos personales de quienes utilizan JOMIS, conforme al Reglamento (UE) 2016/679, General de Protección de Datos (RGPD), y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).':
+    'Настоящая политика описывает обработку персональных данных пользователей JOMIS в соответствии с Регламентом (ЕС) 2016/679, Общим регламентом по защите данных (GDPR), и Органическим законом Испании 3/2018 о защите персональных данных и гарантиях цифровых прав (LOPDGDD).',
+  'Responsable del tratamiento':
+    'Ответственный за обработку',
+  'El responsable del tratamiento de los datos personales es el equipo de desarrollo de JOMIS.':
+    'Ответственным за обработку персональных данных является команда разработчиков JOMIS.',
+  'Para cualquier cuestión relacionada con la privacidad o con el ejercicio de sus derechos, el usuario puede escribir a jomis.hogar@gmail.com.':
+    'По любым вопросам, связанным с конфиденциальностью или осуществлением своих прав, пользователь может написать на адрес jomis.hogar@gmail.com.',
+  'Datos que se tratan':
+    'Обрабатываемые данные',
+  'Datos de identificación y contacto: nombre, dirección de correo electrónico, credenciales de acceso, fotografía de perfil si el usuario la añade y, si inicia sesión con Google, el identificador de su cuenta de Google.':
+    'Идентификационные и контактные данные: имя, адрес электронной почты, учётные данные для входа, фотография профиля, если пользователь её добавит, а при входе через Google — идентификатор его аккаунта Google.',
+  'Datos del hogar: nombre y dirección del hogar y relación de sus miembros.':
+    'Данные о доме: название и адрес дома и список его участников.',
+  'Datos de uso del servicio: tareas, turnos y puntuaciones; gastos, deudas y pagos; documentos y notas incorporados al hogar; disponibilidad horaria y preferencias de tareas; y notificaciones enviadas.':
+    'Данные об использовании сервиса: задачи, дежурства и баллы; расходы, долги и платежи; документы и заметки, добавленные в дом; доступность и предпочтения по задачам; а также отправленные уведомления.',
+  'Datos de Google Calendar, solo si el usuario conecta su calendario: fecha, hora y título de sus eventos. El título solo lo ve el propio usuario; para los demás miembros del hogar, esos intervalos únicamente figuran como no disponibles.':
+    'Данные Google Календаря, только если пользователь подключит свой календарь: дата, время и название его событий. Название видит только сам пользователь; для остальных участников дома эти промежутки отображаются только как недоступные.',
+  'Imágenes de tiques de compra, solo si el usuario utiliza el escáner: se procesan para extraer los productos y los importes y no se conservan.':
+    'Изображения чеков, только если пользователь использует сканер: они обрабатываются для извлечения товаров и сумм и не сохраняются.',
+  'Identificador del dispositivo para el envío de notificaciones, solo si el usuario las autoriza.':
+    'Идентификатор устройства для отправки уведомлений, только если пользователь их разрешит.',
+  'Datos técnicos de conexión, como la dirección IP, que se utilizan de forma temporal para proteger el servicio frente a usos abusivos.':
+    'Технические данные подключения, такие как IP-адрес, которые временно используются для защиты сервиса от злоупотреблений.',
+  'Finalidades y base jurídica':
+    'Цели и правовое основание',
+  'Prestar el servicio que el usuario solicita al registrarse: gestionar su cuenta y su hogar, organizar el reparto de tareas, calcular los gastos compartidos, conservar los documentos del hogar y enviar las comunicaciones propias del servicio, como la verificación del correo, la recuperación de la contraseña y los avisos de seguridad. La base jurídica es la ejecución del contrato de prestación del servicio (art. 6.1.b del RGPD).':
+    'Предоставление сервиса, который пользователь запрашивает при регистрации: управление его аккаунтом и домом, организация распределения задач, расчёт общих расходов, хранение документов дома и отправка сообщений, связанных с сервисом, таких как подтверждение почты, восстановление пароля и уведомления о безопасности. Правовым основанием является исполнение договора об оказании услуги (ст. 6(1)(b) GDPR).',
+  'Ofrecer las funciones opcionales: la conexión con Google Calendar, el escáner de tiques y las notificaciones en el dispositivo. La base jurídica es el consentimiento del usuario (art. 6.1.a del RGPD), que se presta al activar o utilizar cada función y puede retirarse en cualquier momento desconectando el calendario, dejando de utilizar el escáner o revocando el permiso de notificaciones, sin que ello afecte a la licitud del tratamiento previo.':
+    'Предоставление дополнительных функций: подключения к Google Календарю, сканера чеков и уведомлений на устройстве. Правовым основанием является согласие пользователя (ст. 6(1)(a) GDPR), которое даётся при включении или использовании каждой функции и может быть отозвано в любой момент путём отключения календаря, отказа от использования сканера или отзыва разрешения на уведомления, без ущерба для законности предшествующей обработки.',
+  'Garantizar la seguridad del servicio y prevenir usos abusivos. La base jurídica es el interés legítimo del responsable (art. 6.1.f del RGPD).':
+    'Обеспечение безопасности сервиса и предотвращение злоупотреблений. Правовым основанием является законный интерес ответственного (ст. 6(1)(f) GDPR).',
+  'Los datos no se utilizan con fines publicitarios ni se ceden a terceros con fines comerciales.':
+    'Данные не используются в рекламных целях и не передаются третьим лицам в коммерческих целях.',
+  'Destinatarios y encargados del tratamiento':
+    'Получатели и обработчики',
+  'Los demás miembros del hogar pueden consultar la información que se comparte en él: nombre y fotografía, tareas y turnos, gastos en los que el usuario participa, documentos y notas.':
+    'Остальные участники дома могут просматривать информацию, которой в нём делятся: имя и фотографию, задачи и дежурства, расходы, в которых участвует пользователь, документы и заметки.',
+  'Para prestar el servicio, JOMIS recurre a proveedores que tratan los datos por cuenta del responsable, en calidad de encargados del tratamiento: Supabase (base de datos y almacenamiento de archivos), Vercel (alojamiento de la versión web), Expo (envío de notificaciones) y Google (inicio de sesión con Google, Google Calendar y envío de correos electrónicos mediante Gmail).':
+    'Для предоставления сервиса JOMIS привлекает поставщиков, которые обрабатывают данные от имени ответственного в качестве обработчиков: Supabase (база данных и хранение файлов), Vercel (хостинг веб-версии), Expo (отправка уведомлений) и Google (вход через Google, Google Календарь и отправка электронных писем через Gmail).',
+  'Cuando el usuario utiliza el escáner de tiques, la imagen se envía a Google Gemini para extraer su contenido y, si este servicio no está disponible, a OpenRouter, que la remite a un proveedor de modelos de inteligencia artificial.':
+    'Когда пользователь использует сканер чеков, изображение отправляется в Google Gemini для извлечения его содержимого, а если этот сервис недоступен — в OpenRouter, который передаёт его поставщику моделей искусственного интеллекта.',
+  'Fuera de estos supuestos, los datos solo se comunicarán a terceros cuando exista una obligación legal.':
+    'Вне этих случаев данные передаются третьим лицам только при наличии законной обязанности.',
+  'Transferencias internacionales':
+    'Международная передача данных',
+  'Algunos de estos proveedores tienen su sede en Estados Unidos o pueden tratar los datos fuera del Espacio Económico Europeo. Estas transferencias se realizan con las garantías previstas en el RGPD: la adhesión del proveedor al Marco de Privacidad de Datos UE-EE. UU. o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea.':
+    'Некоторые из этих поставщиков находятся в США или могут обрабатывать данные за пределами Европейской экономической зоны. Такая передача осуществляется с гарантиями, предусмотренными GDPR: участием поставщика в Рамочной программе конфиденциальности данных ЕС–США или, при её отсутствии, стандартными договорными условиями, утверждёнными Европейской комиссией.',
+  'Plazo de conservación':
+    'Срок хранения',
+  'Los datos se conservan mientras la cuenta del usuario permanezca activa.':
+    'Данные хранятся, пока аккаунт пользователя остаётся активным.',
+  'Cuando el usuario abandona un hogar, los gastos, pagos y turnos en los que participó, así como los documentos que incorporó, se mantienen en él, ya que forman parte de la gestión común de los demás miembros.':
+    'Когда пользователь покидает дом, расходы, платежи и дежурства, в которых он участвовал, а также добавленные им документы остаются в нём, поскольку они являются частью общего управления остальных участников.',
+  'Cuando el usuario elimina su cuenta, se suprimen su correo electrónico, su fotografía, sus sesiones, la conexión con su calendario, su disponibilidad, sus preferencias, sus notificaciones y sus notas. Sus gastos, pagos y turnos anteriores se conservan sin su nombre ni su correo, con la mención «Usuario eliminado», para no alterar las cuentas de los demás miembros del hogar.':
+    'Когда пользователь удаляет аккаунт, удаляются его адрес электронной почты, фотография, сеансы, подключение к календарю, доступность, предпочтения, уведомления и заметки. Его прежние расходы, платежи и дежурства сохраняются без его имени и адреса почты, с пометкой «Удалённый пользователь», чтобы не изменять расчёты остальных участников дома.',
+  'Derechos del usuario':
+    'Права пользователя',
+  'El usuario puede ejercer en cualquier momento los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad de sus datos, así como retirar el consentimiento prestado.':
+    'Пользователь может в любой момент воспользоваться правами на доступ, исправление, удаление, возражение, ограничение обработки и переносимость своих данных, а также отозвать данное согласие.',
+  'Desde el apartado Perfil de la aplicación puede consultar y rectificar sus datos y eliminar su cuenta. Para ejercer cualquier otro derecho, puede escribir a jomis.hogar@gmail.com indicando el derecho que desea ejercer.':
+    'В разделе «Профиль» приложения он может просматривать и исправлять свои данные и удалить аккаунт. Чтобы воспользоваться любым другим правом, он может написать на адрес jomis.hogar@gmail.com, указав, каким правом хочет воспользоваться.',
+  'Si considera que el tratamiento de sus datos no se ajusta a la normativa, puede presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).':
+    'Если пользователь считает, что обработка его данных не соответствует законодательству, он может подать жалобу в Испанское агентство по защите данных (www.aepd.es).',
+  'Edad mínima':
+    'Минимальный возраст',
+  'Para registrarse en JOMIS es necesario tener al menos 14 años, conforme al artículo 7 de la LOPDGDD. Los menores de esa edad solo pueden utilizar el servicio con el consentimiento de quien ejerza su patria potestad o tutela.':
+    'Для регистрации в JOMIS необходимо быть не моложе 14 лет в соответствии со статьёй 7 LOPDGDD. Лица младше этого возраста могут пользоваться сервисом только с согласия тех, кто осуществляет над ними родительские права или опеку.',
+  'Seguridad':
+    'Безопасность',
+  'JOMIS aplica las medidas técnicas y organizativas adecuadas para proteger los datos personales frente a su pérdida, uso indebido o acceso no autorizado.':
+    'JOMIS применяет надлежащие технические и организационные меры для защиты персональных данных от утраты, неправомерного использования или несанкционированного доступа.',
+  'Cambios en esta política':
+    'Изменения настоящей политики',
+  'Esta política puede actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La fecha de la última actualización figura al principio de este documento.':
+    'Настоящая политика может обновляться с учётом изменений в сервисе или применимом законодательстве. Дата последнего обновления указана в начале этого документа.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
   'No puedes abandonar la casa con deudas pendientes': 'Нельзя покинуть дом с непогашенными долгами',
@@ -1136,6 +1196,8 @@ export const RU: TranslationTable = {
   'No se ha encontrado el gasto': 'Расход не найден',
   'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Платежи по долгам нельзя изменять или удалять отсюда',
   'Todas las personas del gasto tienen que vivir en la casa': 'Все участники расхода должны жить в доме',
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
+    'В этом расходе есть человек, который больше не живёт в доме: его нельзя удалить или изменить сумму и участников',
   'Solo puedes apuntar gastos que hayas pagado tú': 'Можно записывать только расходы, которые оплатили вы',
   'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Выберите хотя бы ещё одного человека: расход только на вас не создаёт долгов',
   'Elige al menos a una persona que deba el gasto': 'Выберите хотя бы одного человека, который должен за расход',

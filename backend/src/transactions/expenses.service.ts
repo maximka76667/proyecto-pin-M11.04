@@ -30,6 +30,13 @@ import { fechaDeCursor } from './fecha-de-cursor';
 const CAMBIADO =
   'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar';
 
+// C1 (auditoría del 16-12, decidido por Unai): quien se fue de la casa salió con las cuentas a
+// cero. Si después el pagador borraba el gasto o cambiaba su reparto, esa persona pasaba a deber o
+// a cobrar sin poder saldarlo, y quien quedaba en la casa con ese saldo ya no podía irse ni borrar
+// su cuenta. Cambiar solo el concepto, la categoría o la fecha sí se deja
+export const GASTO_CON_EX_MIEMBRO =
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas';
+
 interface Persona {
   id: string;
   full_name: string;
@@ -451,7 +458,9 @@ export class ExpensesService {
           : 'Elige al menos a otra persona, además de quien paga, para repartir el gasto',
       );
     }
+    const deudoresActuales = actuales.map((deuda) => deuda.to_user_id);
     if (cambiaElReparto) {
+      await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudoresActuales);
       await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()]);
     }
 
@@ -462,6 +471,7 @@ export class ExpensesService {
     // deuda. Ver enSerializable
     const actualizado = await enSerializable(this.prisma, async (tx) => {
       if (cambiaElReparto) {
+        await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudoresActuales, tx);
         await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()], tx);
       }
       // Esta escritura va la primera: si la versión ya no coincide no se toca nada más
@@ -547,8 +557,13 @@ export class ExpensesService {
     if (expense.version !== version) {
       throw new ConflictException(CAMBIADO);
     }
+    const deudores = expense.transactions.map((deuda) => deuda.to_user_id);
+    await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudores);
 
-    await this.prisma.$transaction(async (tx) => {
+    // Serializable, como salir de la casa: si un deudor se va a la vez, una de las dos se repite y
+    // ve lo que hizo la otra
+    await enSerializable(this.prisma, async (tx) => {
+      await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudores, tx);
       // Las deudas se borran en cascada con el gasto
       const { count } = await tx.expense.deleteMany({ where: { id, version } });
       if (count === 0) {
@@ -612,8 +627,13 @@ export class ExpensesService {
     if (receipt.version !== version) {
       throw new ConflictException(CAMBIADO);
     }
+    const deudores = receipt.expenses.flatMap((producto) =>
+      producto.transactions.map((deuda) => deuda.to_user_id),
+    );
+    await this.asegurarDeudoresEnLaCasa(receipt.apartment_id, deudores);
 
-    await this.prisma.$transaction(async (tx) => {
+    await enSerializable(this.prisma, async (tx) => {
+      await this.asegurarDeudoresEnLaCasa(receipt.apartment_id, deudores, tx);
       const { count } = await tx.receipt.deleteMany({ where: { id, version } });
       if (count === 0) {
         throw new ConflictException(CAMBIADO);
@@ -716,6 +736,22 @@ export class ExpensesService {
       );
     }
     return expense;
+  }
+
+  // C1: 409 si alguno de los que deben en el gasto ya no vive en la casa. Ver GASTO_CON_EX_MIEMBRO
+  private async asegurarDeudoresEnLaCasa(
+    apartmentId: string,
+    deudorIds: string[],
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    const distintos = [...new Set(deudorIds)];
+    if (distintos.length === 0) return;
+    const enLaCasa = await client.userApartment.count({
+      where: { apartment_id: apartmentId, user_id: { in: distintos } },
+    });
+    if (enLaCasa !== distintos.length) {
+      throw new ConflictException(GASTO_CON_EX_MIEMBRO);
+    }
   }
 
   private async asegurarMiembros(

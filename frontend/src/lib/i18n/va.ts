@@ -889,7 +889,7 @@ export const VA: TranslationTable = {
   'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Si no trobes l\'enllaç o ha caducat, torna a registrar-te amb el mateix correu i t\'enviarem un altre.',
   'p. ej. Piso Valencia': 'p. ex. Pis València',
   'Política de privacidad': 'Política de privacitat',
-  'Al registrarte aceptas la política de privacidad': 'En registrar-te acceptes la política de privacitat',
+  'Al registrarte, confirmas que has leído la política de privacidad': 'En registrar-te, confirmes que has llegit la política de privacitat',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'No s\'ha pogut connectar Google Calendar. Torna-ho a intentar.',
   'Guardar sin horas': 'Guardar sense hores',
   'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Sense cap hora disponible no se t\'assignaran tasques en el repartiment. Vols guardar igualment?',
@@ -1000,24 +1000,84 @@ export const VA: TranslationTable = {
   'Tarea atrasada': 'Tasca endarrerida',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
-  'Última actualización: diciembre de 2026': 'Última actualització: desembre de 2026',
-  'Qué datos guardamos': 'Quines dades guardem',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.': 'El teu compte: nom, correu, la contrasenya xifrada (mai en clar) i, si la poses, la teua foto.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.': 'La teua casa: el seu nom, la seua adreça i qui hi viu.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.': 'El que fas en l\'app: tasques, torns i punts, despeses i pagaments, documents i notes que puges, la teua disponibilitat i les teues preferències de tasques.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.': 'Si connectes Google Calendar, les hores en què estàs ocupat, per a no donar-te tasques a eixes hores.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.': 'Els avisos que t\'enviem i, en el mòbil, l\'identificador per a enviar-te notificacions.',
-  'Para qué los usamos': 'Per a què les fem servir',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.': 'Només perquè l\'app funcione: repartir les tasques, calcular qui deu a qui, guardar els documents de la casa i avisar-te del que et toca.',
-  'No los usamos para publicidad ni los vendemos.': 'No les fem servir per a publicitat ni les venem.',
-  'Quién puede verlos': 'Qui les pot veure',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.': 'Les persones de la teua casa veuen el que hi comparteixes: el teu nom i la teua foto, les teues tasques, les despeses en què participes, els documents i les notes.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).': 'Per a funcionar fem servir estos servicis: Supabase (base de dades i fitxers), Vercel (la versió web), Expo (notificacions en el mòbil), Google (entrar amb Google i el calendari, si ho tries) i Gmail (els correus de l\'app).',
-  'Cuánto tiempo': 'Quant de temps',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.': 'Mentre tingues compte. Si ixes d\'una casa, les teues despeses i torns antics s\'hi queden, perquè formen part dels comptes dels altres.',
-  'Tus derechos': 'Els teus drets',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.': 'Pots veure i corregir les teues dades en Perfil, i canviar el teu correu i la teua contrasenya.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».': 'Pots eliminar el teu compte en Perfil → «Eliminar el meu compte» (abans has d\'eixir de la teua casa). S\'esborren el teu correu, la teua foto, les teues sessions, els teus avisos, el teu calendari i les teues notes; en les despeses i torns antics de la casa eixiràs com «Usuari eliminat».',
+  'Última actualización: 16 de diciembre de 2026':
+    'Última actualització: 16 de desembre de 2026',
+  'Esta política informa sobre el tratamiento de los datos personales de quienes utilizan JOMIS, conforme al Reglamento (UE) 2016/679, General de Protección de Datos (RGPD), y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).':
+    'Esta política informa sobre el tractament de les dades personals de qui utilitza JOMIS, d’acord amb el Reglament (UE) 2016/679, General de Protecció de Dades (RGPD), i amb la Llei Orgànica 3/2018, de Protecció de Dades Personals i garantia dels drets digitals (LOPDGDD).',
+  'Responsable del tratamiento':
+    'Responsable del tractament',
+  'El responsable del tratamiento de los datos personales es el equipo de desarrollo de JOMIS.':
+    'El responsable del tractament de les dades personals és l’equip de desenvolupament de JOMIS.',
+  'Para cualquier cuestión relacionada con la privacidad o con el ejercicio de sus derechos, el usuario puede escribir a jomis.hogar@gmail.com.':
+    'Per a qualsevol qüestió relacionada amb la privacitat o amb l’exercici dels seus drets, l’usuari pot escriure a jomis.hogar@gmail.com.',
+  'Datos que se tratan':
+    'Dades que es tracten',
+  'Datos de identificación y contacto: nombre, dirección de correo electrónico, credenciales de acceso, fotografía de perfil si el usuario la añade y, si inicia sesión con Google, el identificador de su cuenta de Google.':
+    'Dades d’identificació i contacte: nom, adreça de correu electrònic, credencials d’accés, fotografia de perfil si l’usuari l’afig i, si inicia sessió amb Google, l’identificador del seu compte de Google.',
+  'Datos del hogar: nombre y dirección del hogar y relación de sus miembros.':
+    'Dades de la llar: nom i adreça de la llar i relació dels seus membres.',
+  'Datos de uso del servicio: tareas, turnos y puntuaciones; gastos, deudas y pagos; documentos y notas incorporados al hogar; disponibilidad horaria y preferencias de tareas; y notificaciones enviadas.':
+    'Dades d’ús del servei: tasques, torns i puntuacions; despeses, deutes i pagaments; documents i notes incorporats a la llar; disponibilitat horària i preferències de tasques; i notificacions enviades.',
+  'Datos de Google Calendar, solo si el usuario conecta su calendario: fecha, hora y título de sus eventos. El título solo lo ve el propio usuario; para los demás miembros del hogar, esos intervalos únicamente figuran como no disponibles.':
+    'Dades de Google Calendar, només si l’usuari connecta el seu calendari: data, hora i títol dels seus esdeveniments. El títol només el veu el mateix usuari; per a la resta de membres de la llar, eixos intervals únicament figuren com a no disponibles.',
+  'Imágenes de tiques de compra, solo si el usuario utiliza el escáner: se procesan para extraer los productos y los importes y no se conservan.':
+    'Imatges de tiquets de compra, només si l’usuari utilitza l’escàner: es processen per a extraure’n els productes i els imports i no es conserven.',
+  'Identificador del dispositivo para el envío de notificaciones, solo si el usuario las autoriza.':
+    'Identificador del dispositiu per a l’enviament de notificacions, només si l’usuari les autoritza.',
+  'Datos técnicos de conexión, como la dirección IP, que se utilizan de forma temporal para proteger el servicio frente a usos abusivos.':
+    'Dades tècniques de connexió, com l’adreça IP, que s’utilitzen de manera temporal per a protegir el servei davant d’usos abusius.',
+  'Finalidades y base jurídica':
+    'Finalitats i base jurídica',
+  'Prestar el servicio que el usuario solicita al registrarse: gestionar su cuenta y su hogar, organizar el reparto de tareas, calcular los gastos compartidos, conservar los documentos del hogar y enviar las comunicaciones propias del servicio, como la verificación del correo, la recuperación de la contraseña y los avisos de seguridad. La base jurídica es la ejecución del contrato de prestación del servicio (art. 6.1.b del RGPD).':
+    'Prestar el servei que l’usuari sol·licita en registrar-se: gestionar el seu compte i la seua llar, organitzar el repartiment de tasques, calcular les despeses compartides, conservar els documents de la llar i enviar les comunicacions pròpies del servei, com la verificació del correu, la recuperació de la contrasenya i els avisos de seguretat. La base jurídica és l’execució del contracte de prestació del servei (art. 6.1.b del RGPD).',
+  'Ofrecer las funciones opcionales: la conexión con Google Calendar, el escáner de tiques y las notificaciones en el dispositivo. La base jurídica es el consentimiento del usuario (art. 6.1.a del RGPD), que se presta al activar o utilizar cada función y puede retirarse en cualquier momento desconectando el calendario, dejando de utilizar el escáner o revocando el permiso de notificaciones, sin que ello afecte a la licitud del tratamiento previo.':
+    'Oferir les funcions opcionals: la connexió amb Google Calendar, l’escàner de tiquets i les notificacions en el dispositiu. La base jurídica és el consentiment de l’usuari (art. 6.1.a del RGPD), que es presta en activar o utilitzar cada funció i es pot retirar en qualsevol moment desconnectant el calendari, deixant d’utilitzar l’escàner o revocant el permís de notificacions, sense que això afecte la licitud del tractament previ.',
+  'Garantizar la seguridad del servicio y prevenir usos abusivos. La base jurídica es el interés legítimo del responsable (art. 6.1.f del RGPD).':
+    'Garantir la seguretat del servei i previndre usos abusius. La base jurídica és l’interés legítim del responsable (art. 6.1.f del RGPD).',
+  'Los datos no se utilizan con fines publicitarios ni se ceden a terceros con fines comerciales.':
+    'Les dades no s’utilitzen amb finalitats publicitàries ni se cedeixen a tercers amb finalitats comercials.',
+  'Destinatarios y encargados del tratamiento':
+    'Destinataris i encarregats del tractament',
+  'Los demás miembros del hogar pueden consultar la información que se comparte en él: nombre y fotografía, tareas y turnos, gastos en los que el usuario participa, documentos y notas.':
+    'La resta de membres de la llar poden consultar la informació que s’hi comparteix: nom i fotografia, tasques i torns, despeses en què l’usuari participa, documents i notes.',
+  'Para prestar el servicio, JOMIS recurre a proveedores que tratan los datos por cuenta del responsable, en calidad de encargados del tratamiento: Supabase (base de datos y almacenamiento de archivos), Vercel (alojamiento de la versión web), Expo (envío de notificaciones) y Google (inicio de sesión con Google, Google Calendar y envío de correos electrónicos mediante Gmail).':
+    'Per a prestar el servei, JOMIS recorre a proveïdors que tracten les dades per compte del responsable, en qualitat d’encarregats del tractament: Supabase (base de dades i emmagatzematge d’arxius), Vercel (allotjament de la versió web), Expo (enviament de notificacions) i Google (inici de sessió amb Google, Google Calendar i enviament de correus electrònics mitjançant Gmail).',
+  'Cuando el usuario utiliza el escáner de tiques, la imagen se envía a Google Gemini para extraer su contenido y, si este servicio no está disponible, a OpenRouter, que la remite a un proveedor de modelos de inteligencia artificial.':
+    'Quan l’usuari utilitza l’escàner de tiquets, la imatge s’envia a Google Gemini per a extraure’n el contingut i, si este servei no està disponible, a OpenRouter, que la remet a un proveïdor de models d’intel·ligència artificial.',
+  'Fuera de estos supuestos, los datos solo se comunicarán a terceros cuando exista una obligación legal.':
+    'Fora d’estos supòsits, les dades només es comunicaran a tercers quan hi haja una obligació legal.',
+  'Transferencias internacionales':
+    'Transferències internacionals',
+  'Algunos de estos proveedores tienen su sede en Estados Unidos o pueden tratar los datos fuera del Espacio Económico Europeo. Estas transferencias se realizan con las garantías previstas en el RGPD: la adhesión del proveedor al Marco de Privacidad de Datos UE-EE. UU. o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea.':
+    'Alguns d’estos proveïdors tenen la seu als Estats Units o poden tractar les dades fora de l’Espai Econòmic Europeu. Estes transferències es fan amb les garanties previstes en el RGPD: l’adhesió del proveïdor al Marc de Privacitat de Dades UE-EUA o, si no, les clàusules contractuals tipus aprovades per la Comissió Europea.',
+  'Plazo de conservación':
+    'Termini de conservació',
+  'Los datos se conservan mientras la cuenta del usuario permanezca activa.':
+    'Les dades es conserven mentre el compte de l’usuari continue actiu.',
+  'Cuando el usuario abandona un hogar, los gastos, pagos y turnos en los que participó, así como los documentos que incorporó, se mantienen en él, ya que forman parte de la gestión común de los demás miembros.':
+    'Quan l’usuari abandona una llar, les despeses, els pagaments i els torns en què va participar, així com els documents que hi va incorporar, s’hi mantenen, ja que formen part de la gestió comuna de la resta de membres.',
+  'Cuando el usuario elimina su cuenta, se suprimen su correo electrónico, su fotografía, sus sesiones, la conexión con su calendario, su disponibilidad, sus preferencias, sus notificaciones y sus notas. Sus gastos, pagos y turnos anteriores se conservan sin su nombre ni su correo, con la mención «Usuario eliminado», para no alterar las cuentas de los demás miembros del hogar.':
+    'Quan l’usuari elimina el seu compte, se suprimeixen el seu correu electrònic, la seua fotografia, les seues sessions, la connexió amb el seu calendari, la seua disponibilitat, les seues preferències, les seues notificacions i les seues notes. Les seues despeses, pagaments i torns anteriors es conserven sense el seu nom ni el seu correu, amb la menció «Usuari eliminat», per a no alterar els comptes de la resta de membres de la llar.',
+  'Derechos del usuario':
+    'Drets de l’usuari',
+  'El usuario puede ejercer en cualquier momento los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad de sus datos, así como retirar el consentimiento prestado.':
+    'L’usuari pot exercir en qualsevol moment els drets d’accés, rectificació, supressió, oposició, limitació del tractament i portabilitat de les seues dades, així com retirar el consentiment prestat.',
+  'Desde el apartado Perfil de la aplicación puede consultar y rectificar sus datos y eliminar su cuenta. Para ejercer cualquier otro derecho, puede escribir a jomis.hogar@gmail.com indicando el derecho que desea ejercer.':
+    'Des de l’apartat Perfil de l’aplicació pot consultar i rectificar les seues dades i eliminar el seu compte. Per a exercir qualsevol altre dret, pot escriure a jomis.hogar@gmail.com indicant el dret que vol exercir.',
+  'Si considera que el tratamiento de sus datos no se ajusta a la normativa, puede presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).':
+    'Si considera que el tractament de les seues dades no s’ajusta a la normativa, pot presentar una reclamació davant de l’Agència Espanyola de Protecció de Dades (www.aepd.es).',
+  'Edad mínima':
+    'Edat mínima',
+  'Para registrarse en JOMIS es necesario tener al menos 14 años, conforme al artículo 7 de la LOPDGDD. Los menores de esa edad solo pueden utilizar el servicio con el consentimiento de quien ejerza su patria potestad o tutela.':
+    'Per a registrar-se en JOMIS cal tindre almenys 14 anys, d’acord amb l’article 7 de la LOPDGDD. Els menors d’eixa edat només poden utilitzar el servei amb el consentiment de qui exercisca la pàtria potestat o la tutela.',
+  'Seguridad':
+    'Seguretat',
+  'JOMIS aplica las medidas técnicas y organizativas adecuadas para proteger los datos personales frente a su pérdida, uso indebido o acceso no autorizado.':
+    'JOMIS aplica les mesures tècniques i organitzatives adequades per a protegir les dades personals davant de la pèrdua, l’ús indegut o l’accés no autoritzat.',
+  'Cambios en esta política':
+    'Canvis en esta política',
+  'Esta política puede actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La fecha de la última actualización figura al principio de este documento.':
+    'Esta política es pot actualitzar per a reflectir canvis en el servei o en la normativa aplicable. La data de l’última actualització figura al principi d’este document.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
   'No puedes abandonar la casa con deudas pendientes': 'No pots abandonar la casa amb deutes pendents',
@@ -1138,6 +1198,8 @@ export const VA: TranslationTable = {
   'No se ha encontrado el gasto': 'No s\'ha trobat la despesa',
   'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Els pagaments de deutes no es poden editar ni esborrar des d\'ací',
   'Todas las personas del gasto tienen que vivir en la casa': 'Totes les persones de la despesa han de viure a la casa',
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
+    'En esta despesa hi ha algú que ja no viu a la casa: no es pot eliminar ni canviar l’import o les persones',
   'Solo puedes apuntar gastos que hayas pagado tú': 'Només pots apuntar despeses que hages pagat tu',
   'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Tria almenys una altra persona: una despesa només teua no genera deutes',
   'Elige al menos a una persona que deba el gasto': 'Tria almenys una persona que deu la despesa',

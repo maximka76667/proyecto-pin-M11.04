@@ -51,8 +51,9 @@ ${redirectUri ? `<input type="hidden" name="redirect_uri" value="${escapeHtml(re
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  // Registrar un correo sin verificar ya no da «en uso» y manda otro enlace: 5 por correo cada
-  // 15 min, para que nadie pueda llenar la bandeja de otra persona
+  // Registrar un correo sin verificar ya no da «en uso» y manda otro enlace: 5 por correo e IP
+  // cada 15 min (C2: solo por correo, un desconocido dejaba a su dueño sin poder registrarse), y
+  // el límite "sweep" por IP
   @Post('register')
   @UseGuards(PasswordThrottlerGuard)
   @Throttle({ account: { limit: 5, ttl: FIFTEEN_MINUTES } })
