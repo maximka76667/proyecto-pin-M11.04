@@ -65,12 +65,7 @@ function destinoFinal(ruta: string, siguiente: (ruta: string) => string | null) 
 describe('PA-1698.01 Navegación principal', () => {
   it('la barra tiene Inicio, Calendario, Dinero y Tú, en ese orden y sin repetir destino', () => {
     expect(NAV_TABS.map((tab) => tab.label)).toEqual(['Inicio', 'Calendario', 'Dinero', 'Tú']);
-    expect(NAV_TABS.map((tab) => tab.href)).toEqual([
-      '/',
-      '/chores',
-      '/transactions',
-      '/profile',
-    ]);
+    expect(NAV_TABS.map((tab) => tab.href)).toEqual(['/', '/chores', '/transactions', '/profile']);
     expect(new Set(NAV_TABS.map((tab) => tab.href)).size).toBe(NAV_TABS.length);
   });
 
@@ -126,13 +121,14 @@ describe('PA-1698.01 Navegación principal', () => {
 });
 
 describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
-  it('sin sesión, cualquier ruta interna lleva al login', () => {
+  it('sin sesión, cualquier ruta interna lleva a la bienvenida', () => {
     for (const ruta of RUTAS_INTERNAS) {
-      expect(routeWithoutSession(ruta)).toBe('/auth');
+      expect(routeWithoutSession(ruta)).toBe('/welcome');
     }
   });
 
-  it('sin sesión, el login y recuperar la contraseña no redirigen', () => {
+  it('sin sesión, bienvenida, login y recuperar la contraseña no redirigen', () => {
+    expect(routeWithoutSession('/welcome')).toBeNull();
     expect(routeWithoutSession('/auth')).toBeNull();
     expect(routeWithoutSession('/forgot-password')).toBeNull();
   });
@@ -208,7 +204,7 @@ describe('PA-1698.02 Rutas protegidas sin sesión o sin contexto', () => {
   });
 
   it('cada estado acaba en la pantalla que le corresponde', () => {
-    expect(destinoFinal('/chores/plan', routeWithoutSession).final).toBe('/auth');
+    expect(destinoFinal('/chores/plan', routeWithoutSession).final).toBe('/welcome');
     expect(destinoFinal('/chores/plan', (r) => routeForUser(r, SIN_HOGAR)).final).toBe('/');
     expect(destinoFinal('/chores/plan', (r) => routeForUser(r, BIENVENIDA)).final).toBe(
       '/tutorial',
