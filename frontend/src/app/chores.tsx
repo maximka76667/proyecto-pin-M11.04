@@ -385,11 +385,19 @@ export default function ChoresScreen() {
       Boolean(request.from_assignment) &&
       Boolean(request.to_assignment),
   );
-  const receivedSwaps = pendingSwaps.filter((request) => request.to_user_id === USER_ID);
   const sentSwaps = pendingSwaps.filter((request) => request.from_user_id === USER_ID);
   // Mientras la solicitud enviada siga pendiente, la tarea se muestra en «Solicitudes enviadas»
   // y no se repite en «Te toca a ti»
   const sentSwapAssignmentIds = new Set(sentSwaps.map((request) => request.from_assignment.id));
+  // Cada solicitud sale solo en los dos días que intercambia: el de la tarea que se ofrece y el
+  // de la que se pide a cambio, no en todos los días de la semana
+  const onSelectedDay = (request: SwapRequest) =>
+    dateKey(request.from_assignment.due_date) === selectedDay ||
+    dateKey(request.to_assignment.due_date) === selectedDay;
+  const receivedSwaps = pendingSwaps.filter(
+    (request) => request.to_user_id === USER_ID && onSelectedDay(request),
+  );
+  const daySentSwaps = sentSwaps.filter(onSelectedDay);
 
   // Las tareas del día, agrupadas por quién tiene que hacer algo ahora
   const withKind = dayRows.map((row) => ({ row, kind: taskKind(row.assignment, USER_ID) }));
@@ -615,9 +623,9 @@ export default function ChoresScreen() {
               ))}
             </TaskSection>
           ) : null}
-          {sentSwaps.length > 0 ? (
-            <TaskSection title="Solicitudes enviadas" count={sentSwaps.length}>
-              {sentSwaps.map((request) => (
+          {daySentSwaps.length > 0 ? (
+            <TaskSection title="Solicitudes enviadas" count={daySentSwaps.length}>
+              {daySentSwaps.map((request) => (
                 <SwipeRow
                   key={request.id}
                   disabled={busy}
