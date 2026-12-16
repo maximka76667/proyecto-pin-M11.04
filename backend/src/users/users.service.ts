@@ -243,51 +243,53 @@ export class UsersService {
       throw new BadRequestException(IMAGEN_NO_VALIDA);
     }
 
-    // Si no se puede leer (p. ej. la columna aún no existe), se sube igual y no se borra nada
-    const anterior = await this.prisma.user
-      .findUnique({ where: { id: userId }, select: { avatar_url: true } })
-      .catch(() => null);
+    const anterior = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatar_url: true },
+    });
+    if (!anterior) throw new NotFoundException('Usuario no encontrado');
     const avatarUrl = await this.uploadToSupabaseStorage(userId, file, tipo);
 
+    // Cualquier fallo al guardar es un error de verdad. Antes se daba por «la columna aún no
+    // existe» y se respondía 200 con la foto nueva sin haberla guardado (auditoría del 16-12)
     try {
       await this.prisma.user.update({
         where: { id: userId },
         data: { avatar_url: avatarUrl },
       });
-      // La foto vieja se borra solo cuando la nueva ya está guardada: si algo falla antes, el
-      // perfil sigue apuntando a la anterior y tiene que existir
-      if (anterior?.avatar_url && anterior.avatar_url !== avatarUrl) {
-        await this.deleteFromSupabaseStorage(userId, anterior.avatar_url);
-      }
-      return this.getProfile(userId);
     } catch (error) {
+      // La foto nueva no ha llegado al perfil: se borra para no dejarla suelta en Storage
+      await this.deleteFromSupabaseStorage(userId, avatarUrl);
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
       ) {
         throw new NotFoundException('Usuario no encontrado');
       }
-      // Fallback si avatar_url aún no existe en BD: devolvemos perfil con el avatarUrl
-      const baseProfile = await this.getProfile(userId);
-      return { ...baseProfile, avatar_url: avatarUrl };
+      throw error;
     }
+    // La foto vieja se borra solo cuando la nueva ya está guardada: si algo falla antes, el
+    // perfil sigue apuntando a la anterior y tiene que existir
+    if (anterior.avatar_url && anterior.avatar_url !== avatarUrl) {
+      await this.deleteFromSupabaseStorage(userId, anterior.avatar_url);
+    }
+    return this.getProfile(userId);
   }
 
+  // Primero se quita del perfil y después de Storage, como al cambiarla: antes se borraba el
+  // archivo primero y, si fallaba el guardado, el perfil apuntaba a una foto que ya no existía
   async removeAvatar(userId: string) {
-    try {
-      const existingUser = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { avatar_url: true },
-      });
-      if (existingUser?.avatar_url) {
-        await this.deleteFromSupabaseStorage(userId, existingUser.avatar_url);
-      }
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatar_url: true },
+    });
+    if (!existingUser) throw new NotFoundException('Usuario no encontrado');
 
+    try {
       await this.prisma.user.update({
         where: { id: userId },
         data: { avatar_url: null },
       });
-      return this.getProfile(userId);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -295,9 +297,12 @@ export class UsersService {
       ) {
         throw new NotFoundException('Usuario no encontrado');
       }
-      const baseProfile = await this.getProfile(userId);
-      return { ...baseProfile, avatar_url: null };
+      throw error;
     }
+    if (existingUser.avatar_url) {
+      await this.deleteFromSupabaseStorage(userId, existingUser.avatar_url);
+    }
+    return this.getProfile(userId);
   }
 
   // Tutorial de bienvenida (UT1148). Solo escribe si todavía no estaba marcado, así que se

@@ -17,16 +17,17 @@ const MAX_PER_EMAIL = 50;
 export class LoginAttempts {
   private readonly failures = new Map<string, number[]>();
 
-  assertAllowed(email: string, ip: string) {
+  // Comprueba el límite y apunta el intento como fallo ANTES de comparar la contraseña, que
+  // tarda (bcrypt). Si se apuntase después, muchas peticiones a la vez pasarían todas la
+  // comprobación con el contador a cero. Si la contraseña era buena, recordSuccess lo quita.
+  // Devuelve la marca de tiempo del intento, que es lo que recordSuccess necesita para quitarlo
+  reserveAttempt(email: string, ip: string) {
     if (
       this.recent(this.pairKey(email, ip)) >= MAX_PER_EMAIL_AND_IP ||
       this.recent(this.emailKey(email)) >= MAX_PER_EMAIL
     ) {
       throw new HttpException(TOO_MANY_ATTEMPTS, HttpStatus.TOO_MANY_REQUESTS);
     }
-  }
-
-  recordFailure(email: string, ip: string) {
     const now = Date.now();
     for (const key of [this.pairKey(email, ip), this.emailKey(email)]) {
       const list = this.prune(key, now);
@@ -38,13 +39,21 @@ export class LoginAttempts {
     if (this.failures.size > 10_000) {
       for (const key of this.failures.keys()) this.recent(key);
     }
+    return now;
   }
 
   // Entrar bien borra los fallos de esa IP: quien se equivoca unas veces y acierta no arrastra
-  // el contador. Los del correo en total se quedan, para que acertar desde una IP no limpie
-  // el rastro de un ataque desde otras
-  recordSuccess(email: string, ip: string) {
+  // el contador. Del correo en total solo se quita este intento, que no ha sido un fallo: los
+  // demás se quedan, para que acertar desde una IP no limpie el rastro de un ataque desde otras
+  recordSuccess(email: string, ip: string, attempt: number) {
     this.failures.delete(this.pairKey(email, ip));
+    const key = this.emailKey(email);
+    const list = this.failures.get(key);
+    const index = list?.indexOf(attempt) ?? -1;
+    if (list && index !== -1) {
+      list.splice(index, 1);
+      if (list.length === 0) this.failures.delete(key);
+    }
   }
 
   private recent(key: string) {

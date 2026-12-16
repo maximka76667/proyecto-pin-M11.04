@@ -20,6 +20,9 @@ type ConfirmDialogProps = {
   tone?: 'danger' | 'primary';
   // Mientras se envía: rueda en el botón y los dos botones desactivados
   loading?: boolean;
+  // Por qué no se ha podido hacer, dentro del diálogo. Un toast de la pantalla se pinta debajo del
+  // Modal y no se veía (auditoría del 16-12: borrar un gasto en Dinero fallaba sin aviso visible)
+  error?: string;
 };
 
 // Confirmación genérica (cerrar sesión, abandonar la casa…) con el diseño oscuro de la app: la
@@ -34,6 +37,7 @@ export function ConfirmDialog({
   onConfirm,
   tone = 'danger',
   loading = false,
+  error,
 }: ConfirmDialogProps) {
   const primary = tone === 'primary';
   const onConfirmColor = primary ? C.onPrimary : C.text;
@@ -52,6 +56,11 @@ export function ConfirmDialog({
           </View>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             <Pressable
               onPress={onCancel}
@@ -116,6 +125,7 @@ const styles = StyleSheet.create({
   iconPrimary: { backgroundColor: C.accent },
   title: { fontFamily: FONT, fontSize: 20, fontWeight: '600', color: C.text },
   message: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.secondary },
+  error: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.error },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   button: {
     flex: 1,

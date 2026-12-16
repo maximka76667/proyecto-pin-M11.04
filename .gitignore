@@ -1,0 +1,23 @@
+# Raíz del monorepo. backend/ y frontend/ tienen su propio .gitignore; este cubre lo que se cree
+# fuera de ellos. Sin él entró un .env con la contraseña de la base en el commit 982a11e
+
+# dotenv: ninguno se sube, salvo el ejemplo sin valores
+.env
+.env.*
+!.env.example
+
+# Dependencias y compilados (por si alguien hace npm install en la raíz)
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Claves y certificados
+*.pem
+*.key
+*.p12
+*.jks
+
+# Logs y sistema
+*.log
+.DS_Store
+Thumbs.db

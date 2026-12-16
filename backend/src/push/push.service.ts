@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AvisoCreado } from '../notifications/notification.events';
 
@@ -35,12 +36,24 @@ export class PushService {
   // El móvil queda asociado a quien acaba de iniciar sesión en él. Si el token era de otra
   // cuenta (dos personas que comparten móvil), pasa a esta: la anterior ya cerró sesión allí
   async registrar(userId: string, token: string) {
-    // created_at hace de «último registro»: volver a iniciar sesión en un móvil lo pone el primero
-    await this.prisma.pushToken.upsert({
-      where: { token },
-      create: { user_id: userId, token },
-      update: { user_id: userId, created_at: new Date() },
-    });
+    // created_at hace de «último registro»: volver a iniciar sesión en un móvil lo pone el primero.
+    // upsert no es atómico en Prisma: si dos peticiones con el mismo token llegan a la vez, las
+    // dos ven que no existe, una lo crea y la otra choca con el índice único (P2002, antes 500).
+    // Al repetirla, el token ya existe y se actualiza
+    for (let intento = 1; ; intento++) {
+      try {
+        await this.prisma.pushToken.upsert({
+          where: { token },
+          create: { user_id: userId, token },
+          update: { user_id: userId, created_at: new Date() },
+        });
+        break;
+      } catch (error) {
+        const choque =
+          error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+        if (!choque || intento >= 2) throw error;
+      }
+    }
 
     const sobrantes = await this.prisma.pushToken.findMany({
       where: { user_id: userId },

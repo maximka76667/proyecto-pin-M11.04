@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Patch, Query } from 
 import { CurrentUser } from '../common/current-user.decorator';
 import { CompleteAssignmentDto } from './dto/complete-assignment.dto';
 import { PointsService } from './points.service';
+import { esUuid } from '../common/uuid';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,7 +30,8 @@ export class PointsController {
     @Query('month') month: string | undefined,
     @CurrentUser() userId: string,
   ) {
-    if (!apartmentId || !UUID_PATTERN.test(apartmentId)) {
+    // esUuid y no UUID_PATTERN.test: ?apartment_id[]=… (un array) pasaba la regex y daba 500
+    if (!esUuid(apartmentId)) {
       throw new BadRequestException('apartment_id debe ser un UUID válido');
     }
     return this.pointsService.getMyPoints(apartmentId, userId, month);
@@ -42,7 +44,8 @@ export class PointsController {
     @Query('month') month: string | undefined,
     @CurrentUser() userId: string,
   ) {
-    if (!apartmentId || !UUID_PATTERN.test(apartmentId)) {
+    // esUuid y no UUID_PATTERN.test: ?apartment_id[]=… (un array) pasaba la regex y daba 500
+    if (!esUuid(apartmentId)) {
       throw new BadRequestException('apartment_id debe ser un UUID válido');
     }
     return this.pointsService.getRanking(apartmentId, userId, month);

@@ -12,6 +12,10 @@ export async function asegurarMiembro(
   apartmentId: string,
   userId: string,
 ): Promise<void> {
+  // ?apartment_id=a&apartment_id=b llega como array: Prisma lo rechazaba y la respuesta era 500
+  if (typeof apartmentId === 'object' && apartmentId !== null) {
+    throw new ForbiddenException(NO_PERTENECES);
+  }
   let miembro: { user_id: string } | null;
   try {
     miembro = await prisma.userApartment.findUnique({

@@ -137,7 +137,9 @@ export class GoogleCalendarService {
       // red daba 500 y la cuenta se quedaba conectada
       try {
         const token = this.decrypt(connection.refresh_token);
-        const res = await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' });
+        // Con tiempo máximo, como las demás llamadas a Google: sin él, si Google no respondía la
+        // petición se quedaba colgada. El token va en el cuerpo y no en la URL, que acaba en logs
+        const res = await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(15_000) });
         if (!res.ok) this.logger.warn(`Google Calendar disconnect: revoke answered ${res.status}; connection removed anyway`);
       } catch (error) {
         this.logger.warn(`Google Calendar disconnect: revoke failed (${error instanceof Error ? error.name : 'unknown'}); connection removed anyway`);
@@ -215,14 +217,17 @@ export class GoogleCalendarService {
       } while (pageToken);
     }
 
+    // Los eventos se recortan al rango pedido ANTES de partirlos en días: un evento de años (o uno
+    // malicioso en un calendario compartido) se expandía día a día entero y solo después se
+    // filtraba, y podía tener el servidor ocupado. Los días fuera del rango se descartan igual abajo
     const blocks = events.flatMap((event) => {
       if (!event.id || !event.start || !event.end) return [];
       // Expand all-day events to one calendar block for each occupied date.
       if (!event.start.dateTime || !event.end.dateTime) {
         if (!event.start.date || !event.end.date) return [];
         const blocks = [];
-        const day = new Date(`${event.start.date}T00:00:00.000Z`);
-        const lastDay = new Date(`${event.end.date}T00:00:00.000Z`);
+        const day = new Date(Math.max(new Date(`${event.start.date}T00:00:00.000Z`).getTime(), rangeStart.getTime()));
+        const lastDay = new Date(Math.min(new Date(`${event.end.date}T00:00:00.000Z`).getTime(), rangeEnd.getTime()));
         while (day < lastDay) {
           const date = day.toISOString().slice(0, 10);
           const begin = new Date(`${date}T00:00:00.000Z`);
@@ -236,13 +241,15 @@ export class GoogleCalendarService {
       const finish = new Date(event.end.dateTime);
       if (!Number.isFinite(begin.getTime()) || !Number.isFinite(finish.getTime()) || finish <= begin) return [];
       const timedBlocks = [];
-      let segmentStart = begin;
-      while (segmentStart < finish) {
+      // Con un día de margen (apiStart, apiEnd): los cortes siguen cayendo a medianoche local
+      let segmentStart = new Date(Math.max(begin.getTime(), apiStart.getTime()));
+      const segmentsEnd = new Date(Math.min(finish.getTime(), apiEnd.getTime()));
+      while (segmentStart < segmentsEnd) {
         const date = this.localDate(segmentStart);
         const nextDate = new Date(`${date}T00:00:00.000Z`);
         nextDate.setUTCDate(nextDate.getUTCDate() + 1);
         const dayEnd = this.localDateStart(nextDate.toISOString().slice(0, 10));
-        const segmentEnd = new Date(Math.min(finish.getTime(), dayEnd.getTime()));
+        const segmentEnd = new Date(Math.min(segmentsEnd.getTime(), dayEnd.getTime()));
         timedBlocks.push({
           id: createHash('sha256').update(`${userId}:${event.calendarId}:${event.id}:${date}`).digest('hex'),
           user_id: userId,
@@ -350,9 +357,11 @@ export class GoogleCalendarService {
 
   private resolveCallbackUri(origin?: string) {
     if (origin) {
-      const frontendOrigin = new URL(origin);
-      const isLocalhost = frontendOrigin.hostname === 'localhost' || frontendOrigin.hostname === '127.0.0.1';
-      if (process.env.NODE_ENV !== 'production' && isLocalhost && frontendOrigin.protocol === 'http:') {
+      // Una cabecera Origin que no es una URL («null» desde un iframe aislado o un archivo local)
+      // daba 500 al leerla. No es localhost: se usa el retorno web configurado
+      const frontendOrigin = URL.canParse(origin) ? new URL(origin) : null;
+      const isLocalhost = frontendOrigin?.hostname === 'localhost' || frontendOrigin?.hostname === '127.0.0.1';
+      if (frontendOrigin && process.env.NODE_ENV !== 'production' && isLocalhost && frontendOrigin.protocol === 'http:') {
         return new URL('/availability', frontendOrigin).toString();
       }
 
@@ -417,7 +426,10 @@ export class GoogleCalendarService {
   private decrypt(value: string) {
     const [iv, tag, content] = value.split('.').map((part) => Buffer.from(part, 'base64url'));
     const key = createHash('sha256').update(this.signingKey()).digest();
-    const decipher = createDecipheriv('aes-256-gcm', key, iv);
+    // La etiqueta tiene que medir los 16 bytes que da encrypt: sin authTagLength, Node acepta
+    // también etiquetas recortadas (hasta 4 bytes), mucho más fáciles de falsificar
+    const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+    if (!tag || tag.length !== 16) throw new Error('Invalid Google token authentication tag');
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(content), decipher.final()]).toString('utf8');
   }

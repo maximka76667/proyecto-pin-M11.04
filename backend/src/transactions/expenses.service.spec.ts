@@ -7,7 +7,7 @@ import {
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
-import { ExpensesService } from './expenses.service';
+import { ExpensesService, GASTO_CON_EX_MIEMBRO } from './expenses.service';
 
 // Editar y borrar gastos: solo quien pagó, con la versión que cargó, reescribiendo las deudas
 // en el sitio y recalculando el total del ticket cuando el gasto es un producto de un ticket.
@@ -41,7 +41,12 @@ describe('ExpensesService', () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
-    userApartment: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
+    userApartment: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      count: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
 
@@ -58,9 +63,11 @@ describe('ExpensesService', () => {
     category: 'supplies',
     date: new Date('2026-11-01'),
     payer_participates: true,
+    // 9,00 entre el pagador, Ana y Bruno: 3,00 cada uno. Sin el importe, editar solo el concepto
+    // conserva las deudas de ahora y no tendría qué conservar
     transactions: [
-      { id: 'deuda-ana', to_user_id: ANA },
-      { id: 'deuda-bruno', to_user_id: BRUNO },
+      { id: 'deuda-ana', to_user_id: ANA, amount: '3.00' },
+      { id: 'deuda-bruno', to_user_id: BRUNO, amount: '3.00' },
     ],
     ...cambios,
   });
@@ -93,6 +100,11 @@ describe('ExpensesService', () => {
         Promise.resolve(
           where.user_id.in.filter((id) => id !== AJENO).map((user_id) => ({ user_id })),
         ),
+    );
+    // Cuántos de los pedidos viven en la casa: todos menos AJENO (C1, auditoría del 16-12)
+    prisma.userApartment.count.mockImplementation(
+      ({ where }: { where: { user_id: { in: string[] } } }) =>
+        Promise.resolve(where.user_id.in.filter((id) => id !== AJENO).length),
     );
     // Todos son de la casa menos AJENO (UT1017, PA-1017.01)
     prisma.userApartment.findUnique.mockImplementation(
@@ -266,23 +278,59 @@ describe('ExpensesService', () => {
     });
 
     // Auditoría del 12-12 (M4): sin tocar las personas, subir el importe le cargaba más deuda a
-    // quien ya se fue de la casa, que no puede verla ni saldarla
+    // quien ya se fue de la casa, que no puede verla ni saldarla. C1 (auditoría del 16-12): tampoco
+    // se le puede quitar ni bajar la deuda: salió con las cuentas a cero y pasaría a cobrar de
+    // alguien que ya no puede pagarle. Es un 409 con el motivo
     describe('con alguien que ya no vive en la casa entre los deudores', () => {
       const conExMiembro = () =>
         gasto({
           transactions: [
-            { id: 'deuda-ana', to_user_id: ANA },
-            { id: 'deuda-ajeno', to_user_id: AJENO },
+            { id: 'deuda-ana', to_user_id: ANA, amount: '4.50' },
+            { id: 'deuda-ajeno', to_user_id: AJENO, amount: '4.50' },
           ],
         });
 
-      it('cambiar el importe se rechaza sin escribir nada', async () => {
+      it('cambiar el importe se rechaza con 409 sin escribir nada', async () => {
         prisma.expense.findUnique.mockResolvedValue(conExMiembro());
 
         await expect(service.update('gasto-1', cambios({ amount: '30.00' }), PAGADOR)).rejects.toThrow(
-          BadRequestException,
+          new ConflictException(GASTO_CON_EX_MIEMBRO),
         );
         expect(prisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('bajar el importe también se rechaza: le dejaría a deber al pagador', async () => {
+        prisma.expense.findUnique.mockResolvedValue(conExMiembro());
+
+        await expect(service.update('gasto-1', cambios({ amount: '1.00' }), PAGADOR)).rejects.toThrow(
+          new ConflictException(GASTO_CON_EX_MIEMBRO),
+        );
+        expect(prisma.expense.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('quitarle del reparto se rechaza sin escribir nada', async () => {
+        prisma.expense.findUnique.mockResolvedValue(conExMiembro());
+
+        await expect(
+          service.update('gasto-1', cambios({ participant_ids: [ANA, PAGADOR] }), PAGADOR),
+        ).rejects.toThrow(new ConflictException(GASTO_CON_EX_MIEMBRO));
+        expect(prisma.transaction.deleteMany).not.toHaveBeenCalled();
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('se vuelve a mirar dentro de la transacción: si se va a la vez, no se escribe nada', async () => {
+        // Al leer aún vivía en la casa; cuando la transacción vuelve a mirar, ya no
+        prisma.userApartment.count
+          .mockImplementationOnce(({ where }: { where: { user_id: { in: string[] } } }) =>
+            Promise.resolve(where.user_id.in.length),
+          )
+          .mockResolvedValueOnce(0);
+
+        await expect(service.update('gasto-1', cambios({ amount: '12.00' }), PAGADOR)).rejects.toThrow(
+          new ConflictException(GASTO_CON_EX_MIEMBRO),
+        );
+        expect(prisma.$transaction).toHaveBeenCalled();
+        expect(prisma.expense.updateMany).not.toHaveBeenCalled();
       });
 
       it('cambiar solo el concepto sí se deja', async () => {
@@ -407,6 +455,47 @@ describe('ExpensesService', () => {
       await expect(service.remove('gasto-1', 3, PAGADOR)).rejects.toThrow(ConflictException);
     });
 
+    // C1 (auditoría del 16-12): quien se fue salió con las cuentas a cero. Borrar el gasto le
+    // dejaría cobrando de quien sigue en la casa, que ya no podría irse ni borrar su cuenta
+    it('da 409 sin borrar nada si alguno de los que deben ya no vive en la casa', async () => {
+      prisma.expense.findUnique.mockResolvedValue(
+        gasto({
+          transactions: [
+            { id: 'deuda-ana', to_user_id: ANA, amount: '4.50' },
+            { id: 'deuda-ajeno', to_user_id: AJENO, amount: '4.50' },
+          ],
+        }),
+      );
+
+      await expect(service.remove('gasto-1', 3, PAGADOR)).rejects.toThrow(
+        new ConflictException(GASTO_CON_EX_MIEMBRO),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.expense.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('si el deudor se va mientras se borra, la transacción lo ve y no borra nada', async () => {
+      prisma.userApartment.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+
+      await expect(service.remove('gasto-1', 3, PAGADOR)).rejects.toThrow(
+        new ConflictException(GASTO_CON_EX_MIEMBRO),
+      );
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.expense.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('pregunta por los que deben en la casa del gasto, dentro de una transacción Serializable', async () => {
+      await service.remove('gasto-1', 3, PAGADOR);
+
+      expect(prisma.userApartment.count).toHaveBeenCalledWith({
+        where: { apartment_id: PISO, user_id: { in: [ANA, BRUNO] } },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({ isolationLevel: 'Serializable' }),
+      );
+    });
+
     it('borra el gasto con la versión en el where; las deudas caen en cascada', async () => {
       await expect(service.remove('gasto-1', 3, PAGADOR)).resolves.toEqual({ id: 'gasto-1' });
 
@@ -444,7 +533,48 @@ describe('ExpensesService', () => {
 
   describe('removeReceipt', () => {
     beforeEach(() => {
-      prisma.receipt.findUnique.mockResolvedValue({ payer_id: PAGADOR, version: 5 });
+      // Dos productos: Ana debe en los dos y Bruno en uno
+      prisma.receipt.findUnique.mockResolvedValue({
+        apartment_id: PISO,
+        payer_id: PAGADOR,
+        version: 5,
+        expenses: [
+          {
+            category: 'supplies',
+            transactions: [
+              { id: 'deuda-1-ana', to_user_id: ANA, amount: '2.00' },
+              { id: 'deuda-1-bruno', to_user_id: BRUNO, amount: '2.00' },
+            ],
+          },
+          { category: 'supplies', transactions: [{ id: 'deuda-2-ana', to_user_id: ANA, amount: '1.00' }] },
+        ],
+      });
+    });
+
+    it('da 409 sin borrar nada si alguno de los que deben ya no vive en la casa (C1)', async () => {
+      prisma.receipt.findUnique.mockResolvedValue({
+        apartment_id: PISO,
+        payer_id: PAGADOR,
+        version: 5,
+        expenses: [
+          { category: 'supplies', transactions: [{ id: 'deuda-1-ana', to_user_id: ANA, amount: '2.00' }] },
+          { category: 'supplies', transactions: [{ id: 'deuda-2-ajeno', to_user_id: AJENO, amount: '1.00' }] },
+        ],
+      });
+
+      await expect(service.removeReceipt('ticket-1', 5, PAGADOR)).rejects.toThrow(
+        new ConflictException(GASTO_CON_EX_MIEMBRO),
+      );
+      expect(prisma.receipt.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('mira a cada persona una vez aunque deba en varios productos, y otra vez dentro de la transacción', async () => {
+      await service.removeReceipt('ticket-1', 5, PAGADOR);
+
+      expect(prisma.userApartment.count).toHaveBeenCalledTimes(2);
+      expect(prisma.userApartment.count).toHaveBeenLastCalledWith({
+        where: { apartment_id: PISO, user_id: { in: [ANA, BRUNO] } },
+      });
     });
 
     it('devuelve 404 cuando el ticket no existe', async () => {

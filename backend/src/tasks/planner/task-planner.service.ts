@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -14,6 +13,7 @@ import { AssignmentStatus, Prisma, TaskStatus } from '@prisma/client';
 import { toHHmm } from '../../availability/availability.service';
 import { GoogleCalendarService } from '../../availability/google-calendar.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { asegurarMiembro } from '../../common/membership';
 import { enSerializable } from '../../prisma/serializable';
 import { TAREA_ASIGNADA, TareaAsignada } from '../task.events';
 import { busyIntervals, gapsOutside } from '../../availability/busy-time';
@@ -368,14 +368,10 @@ export class TaskPlannerService {
     );
   }
 
+  // La comprobación común: también da 403, y no 500, con un id que no es un UUID o repetido en
+  // la URL
   private async assertMember(apartmentId: string, userId: string) {
-    const membership = await this.prisma.userApartment.findUnique({
-      where: {
-        user_id_apartment_id: { user_id: userId, apartment_id: apartmentId },
-      },
-      select: { user_id: true },
-    });
-    if (!membership) throw new ForbiddenException('No perteneces a este piso');
+    await asegurarMiembro(this.prisma, apartmentId, userId);
   }
 
   private toItems(assignments: PlannedAssignment[]): PlanItem[] {
@@ -687,7 +683,10 @@ export class TaskPlannerService {
       ((taken[assignment.user_id] ??= {})[date] ??= []).push({
         start,
         end: start + (assignment.task.duration_minutes ?? 30),
-        label: assignment.task.title,
+        // El título solo si la tarea es de esta casa: el de otra casa en la que también vive esa
+        // persona no es asunto de quien reparte, y saldría tal cual en el mensaje del choque
+        label:
+          assignment.task.apartment_id === apartmentId ? assignment.task.title : undefined,
       });
     }
 

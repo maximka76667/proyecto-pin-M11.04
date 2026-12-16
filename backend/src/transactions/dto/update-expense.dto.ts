@@ -17,6 +17,7 @@ import { CATEGORIAS_DE_GASTO } from '../categorias';
 import { IsRealDate } from '../../common/validators/real-date.validator';
 import { FECHA_NO_VALIDA, IsNotFutureDate } from './not-future-date.validator';
 import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
+import { IsOptionalNotNull } from '../../common/validators/optional-not-null.validator';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,15 +29,16 @@ export class UpdateExpenseDto {
   @Min(1)
   version: number;
 
-  // Positivo, hasta 2 decimales y como mucho 10.000,00. El lookahead rechaza el cero
-  @IsOptional()
+  // Positivo, hasta 2 decimales y como mucho 10.000,00. El lookahead rechaza el cero.
+  // null da 400: con @IsOptional pasaba, el importe quedaba a 0 y se borraban las deudas
+  @IsOptionalNotNull()
   @Matches(/^(?!0+(\.0{1,2})?$)(?:(?:\d{1,4}(\.\d{1,2})?)|10000(\.0{1,2})?)$/, {
     message:
       'amount must be a positive number no greater than 10000.00 with up to 2 decimals (e.g. "12.50")',
   })
   amount?: string;
 
-  @IsOptional()
+  @IsOptionalNotNull()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
@@ -46,7 +48,7 @@ export class UpdateExpenseDto {
   @IsSingleLineText()
   concept?: string;
 
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsEnum(TransactionCategory)
   // payment y pending quedan fuera: solo los gestiona el flujo de saldar deudas
   @IsIn(CATEGORIAS_DE_GASTO)

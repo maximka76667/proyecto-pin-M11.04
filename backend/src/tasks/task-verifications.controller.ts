@@ -2,11 +2,11 @@ import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '
 import { CurrentUser } from '../common/current-user.decorator';
 import { RejectAssignmentDto } from './dto/reject-assignment.dto';
 import { TaskVerificationsService } from './task-verifications.service';
+import { esUuid } from '../common/uuid';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
+// esUuid y no una regex: un array de la query (?apartment_id[]=…) pasaba la regex y daba 500
 function assertUuid(value: string | undefined) {
-  if (!value || !UUID_PATTERN.test(value)) {
+  if (!esUuid(value)) {
     throw new BadRequestException('El identificador no es válido');
   }
 }

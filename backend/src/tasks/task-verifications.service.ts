@@ -11,6 +11,7 @@ import { monthKey } from '../points/points.service';
 import { fechaEnCasa } from '../common/app-time-zone';
 import { ENTREGA_ADELANTADA, entregaAdelantada, puntosPorEntrega } from './late-points';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import { enSerializable } from '../prisma/serializable';
 import {
   VERIFICACION_CONFIRMADA,
@@ -102,7 +103,9 @@ export class TaskVerificationsService {
 
       if (candidates.length === 0) {
         const { count } = await tx.taskAssignment.updateMany({
-          where: { id: assignmentId, status: { in: SUBMITTABLE } },
+          // También el dueño: si un intercambio se acepta mientras tanto, el turno ya es de otra
+        // persona, que podría acabar de verificadora de su propio turno
+        where: { id: assignmentId, user_id: userId, status: { in: SUBMITTABLE } },
           data: {
             status: AssignmentStatus.completed,
             submitted_at: entregadaEn,
@@ -120,7 +123,9 @@ export class TaskVerificationsService {
 
       const verifierId = this.pickRandom(candidates);
       const { count } = await tx.taskAssignment.updateMany({
-        where: { id: assignmentId, status: { in: SUBMITTABLE } },
+        // También el dueño: si un intercambio se acepta mientras tanto, el turno ya es de otra
+        // persona, que podría acabar de verificadora de su propio turno
+        where: { id: assignmentId, user_id: userId, status: { in: SUBMITTABLE } },
         data: {
           status: AssignmentStatus.waiting_verification,
           submitted_at: entregadaEn,
@@ -402,10 +407,10 @@ export class TaskVerificationsService {
     return Boolean(member);
   }
 
+  // La comprobación común: también da 403, y no 500, con un id que no es un UUID o repetido en
+  // la URL
   private async assertMember(apartmentId: string, userId: string) {
-    if (!(await this.isMember(apartmentId, userId))) {
-      throw new ForbiddenException('No perteneces a este piso');
-    }
+    await asegurarMiembro(this.prisma, apartmentId, userId);
   }
 
   private pickRandom<T>(items: T[]): T {

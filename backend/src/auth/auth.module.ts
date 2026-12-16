@@ -15,7 +15,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
   imports: [
     ThrottlerModule.forRoot({
       throttlers: [
-        // Por cuenta (usuario con sesión o email): cada ruta fija su límite con @Throttle.
+        // Por cuenta (usuario con sesión, o email + IP): cada ruta fija su límite con @Throttle.
         // La clave la calcula PasswordThrottlerGuard
         { name: 'account', ttl: FIFTEEN_MINUTES, limit: 5 },
         // Por IP, holgado: frena a quien pruebe muchas cuentas distintas desde una misma

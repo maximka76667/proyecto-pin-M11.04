@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UseGuards } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { verificationPage } from '../auth.controller';
 import { PasswordThrottlerGuard } from '../password/password-throttler.guard';
 import { ChangeEmailDto } from './dto/change-email.dto';
+import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
 import { RevertEmailChangeDto } from './dto/revert-email-change.dto';
 import {
   EmailChangeService,
@@ -22,6 +23,12 @@ const PAGE_MESSAGE: Record<EmailChangeResult, string> = {
   notice_failed:
     'No hemos podido avisar a tu correo anterior, así que tu correo no ha cambiado. Vuelve a pulsar el enlace dentro de un rato',
 };
+
+export const CONFIRM_PAGE = {
+  ask: 'Confirma tu correo nuevo',
+  askDetail: 'Pulsa el botón para que tu cuenta de JOMIS pase a usar este correo.',
+  button: 'Confirmar el cambio',
+} as const;
 
 export const REVERT_PAGE = {
   ask: '¿No has sido tú quien ha cambiado el correo?',
@@ -55,6 +62,14 @@ const REVERT_MESSAGE: Record<EmailRevertResult, [string, string?]> = {
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+function confirmForm(token: string) {
+  // Relativa a la página (/auth/confirm-email-change): vale aunque el backend esté bajo un prefijo
+  return `<form method="post" action="confirm-email-change" style="margin:24px 0 0">
+<input type="hidden" name="token" value="${escapeHtml(token)}">
+<button type="submit" style="width:100%;min-height:48px;padding:12px 24px;border:1px solid #C1D636;border-radius:999px;background:#E7FE54;color:#000000;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer">${CONFIRM_PAGE.button}</button>
+</form>`;
+}
+
 function revertForm(token: string) {
   // Relativa a la página (/auth/revert-email-change): vale aunque el backend esté bajo un prefijo
   return `<form method="post" action="revert-email-change" style="margin:24px 0 0">
@@ -76,22 +91,42 @@ export class EmailChangeController {
     return this.emailChange.requestChange(userId, dto);
   }
 
-  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo
+  // M8: el cambio pendiente (a qué correo y hasta cuándo vale el enlace) y anularlo. Sin límite:
+  // con sesión, no piden contraseña ni mandan correos. Heredaban el de la clase (5 cada 15 min
+  // por usuario, el de change-email) y Perfil, que lo consulta al abrirse, dejaba de ver el aviso
+  // del cambio pendiente a la sexta vez (auditoría del 16-12)
   @Get('change-email')
+  @SkipThrottle({ account: true, sweep: true })
   pendingEmailChange(@CurrentUser() userId: string) {
     return this.emailChange.pendingChange(userId);
   }
 
   @Delete('change-email')
+  @SkipThrottle({ account: true, sweep: true })
   cancelEmailChange(@CurrentUser() userId: string) {
     return this.emailChange.cancelChange(userId);
   }
 
-  // Lo abre el enlace del correo, en el navegador: responde una página, no JSON
+  // Lo abre el enlace del correo nuevo, en el navegador. Abrirlo NO cambia nada: enseña un botón.
+  // Los escáneres de correo abren los enlaces solos: si bastase con abrirlo, el correo de otra
+  // persona podía quedar verificado en una cuenta ajena sin que nadie pulsase nada
   @Get('confirm-email-change')
   @Throttle({ account: { limit: 20, ttl: FIFTEEN_MINUTES } })
-  async confirmEmailChange(@Query('token') token: unknown, @Res() response: Response) {
-    const result = typeof token === 'string' && token ? await this.emailChange.confirmChange(token) : 'invalid';
+  async confirmEmailChangePage(@Query('token') token: unknown, @Res() response: Response) {
+    const status =
+      typeof token === 'string' && token ? await this.emailChange.confirmStatus(token) : 'invalid';
+    const page =
+      status === 'valid'
+        ? verificationPage(CONFIRM_PAGE.ask, CONFIRM_PAGE.askDetail, confirmForm(token as string))
+        : verificationPage(PAGE_MESSAGE[status], PAGE_DETAIL[status]);
+    response.status(200).type('html').send(page);
+  }
+
+  // El botón de la página de arriba: aquí sí se cambia el correo. Responde una página, no JSON
+  @Post('confirm-email-change')
+  @Throttle({ account: { limit: 20, ttl: FIFTEEN_MINUTES } })
+  async confirmEmailChange(@Body() dto: ConfirmEmailChangeDto, @Res() response: Response) {
+    const result = await this.emailChange.confirmChange(dto.token);
     // Solo el cambio hecho manda «volver a la app»; si no ha salido, qué hacer ahora (H26)
     response
       .status(200)

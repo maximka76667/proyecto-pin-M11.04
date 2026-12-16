@@ -9,12 +9,14 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { asegurarMiembro } from '../common/membership';
 import { CreateDocumentDto, UpdateDocumentDto } from './dto/document.dto';
 import {
   DOCUMENTO_MUY_GRANDE,
   DOCUMENTO_NO_VALIDO,
   EXTENSION_DE,
   MAX_DOCUMENTOS_POR_PISO,
+  nombreDeDescarga,
   PESO_MAXIMO_DOCUMENTO,
   tipoDeDocumento,
 } from './document-file';
@@ -249,12 +251,10 @@ export class DocumentsService {
   }
  
   // Cualquier miembro del piso, y solo de su piso
+  // La comprobación común: también da 403, y no 500, con un id que no es un UUID o repetido en
+  // la URL
   private async assertMember(apartmentId: string, userId: string) {
-    const member = await this.prisma.userApartment.findUnique({
-      where: { user_id_apartment_id: { user_id: userId, apartment_id: apartmentId } },
-      select: { user_id: true },
-    });
-    if (!member) throw new ForbiddenException('No perteneces a este piso');
+    await asegurarMiembro(this.prisma, apartmentId, userId);
   }
  
   private checkedLink(value: string | undefined): string | undefined {
@@ -283,7 +283,7 @@ export class DocumentsService {
       mime,
       content: file.buffer,
       size: file.size,
-      originalName: (file.originalname ?? '').slice(0, 120) || null,
+      originalName: nombreDeDescarga(file.originalname, mime),
     };
   }
  

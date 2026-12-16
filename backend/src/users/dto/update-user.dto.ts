@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, MaxLength } from 'class-validator';
+import { IsOptionalNotNull } from '../../common/validators/optional-not-null.validator';
 import { IsRequiredText } from '../../common/validators/required-text.validator';
 import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
@@ -28,11 +29,11 @@ export class UpdateUserDto {
   full_name?: string;
 
   // Interruptor «Recordatorios de tareas» del perfil (H47): se guarda aquí y no en el móvil,
-  // porque es el servidor quien manda los recordatorios
-  @IsOptional()
+  // porque es el servidor quien manda los recordatorios. null da 400 (antes, 500 en Prisma)
+  @IsOptionalNotNull()
   @IsBoolean({ message: 'chore_reminders tiene que ser true o false' })
   chore_reminders?: boolean;
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsIn(SUPPORTED_LANGUAGES, { message: 'Idioma no soportado' })
   preferred_language?: PreferredLanguage;
 }

@@ -81,12 +81,34 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/webp': '.webp',
 };
 
-// Nombre de archivo limpio al descargar un documento guardado en Storage
+// Caracteres de control, de ancho cero y de dirección (bidi), como en el backend
+// (single-line-text.validator.ts): con ellos un nombre se puede leer al revés («fdp.exe»)
+const INVISIBLES = /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+
+// Nombre de archivo limpio al descargar un documento guardado en Storage. El nombre original lo
+// eligió quien lo subió, y los guardados antes de que el backend lo limpiase pueden llevar otra
+// extensión («factura.pdf» que se baja como «x.html»): la extensión es siempre la del tipo real
 export function documentDownloadName(doc: ApartmentDocument): string {
-  if (doc.original_filename?.trim()) return doc.original_filename.trim();
   const ext = doc.mime_type ? (MIME_EXTENSIONS[doc.mime_type] ?? '') : '';
-  const base = doc.name.trim() || 'documento';
+  const limpio = (texto: string) =>
+    texto.replace(INVISIBLES, ' ').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const original = limpio(doc.original_filename ?? '')
+    .replace(/\.[^.\s]{1,10}$/, '')
+    .replace(/^[.\s]+/, '');
+  const base = original || limpio(doc.name).replace(/^[.\s]+/, '') || 'documento';
   return ext && !base.toLowerCase().endsWith(ext) ? `${base}${ext}` : base;
+}
+
+// El enlace de un documento solo se abre si es https: lo da el backend (Storage firmado o Google),
+// pero si alguna vez llegase otro esquema (javascript:, data:, un esquema de otra app) se cortaría
+// aquí en vez de abrirse en una pestaña con la sesión de JOMIS al lado
+export function safeDocumentUrl(url: string): string {
+  try {
+    if (new URL(url).protocol === 'https:') return url;
+  } catch {
+    // Lo mismo que un esquema no permitido
+  }
+  throw new Error('No se ha podido abrir el archivo');
 }
 
 // Añade ?download=<nombre> al enlace firmado de Supabase Storage para forzar Content-Disposition: attachment
