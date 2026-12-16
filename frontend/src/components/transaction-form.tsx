@@ -109,6 +109,10 @@ export function TransactionForm({
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // El fallo de un campo («Elige al menos una persona…») va aparte del error del servidor: se
+  // borra en cuanto se cambia algo del formulario, en vez de quedarse hasta volver a guardar
+  const [fieldError, setFieldError] = useState('');
+  const clearFieldError = () => setFieldError('');
 
   useEffect(() => {
     void (async () => {
@@ -140,6 +144,7 @@ export function TransactionForm({
 
   const toggleAll = () => {
     if (!allowMultipleDebtors) return;
+    clearFieldError();
     setSelectedDebtorIds(
       selectedDebtorIds.length === roommates.length ? [] : roommates.map((member) => member.id),
     );
@@ -151,27 +156,30 @@ export function TransactionForm({
       Number(normalizedAmount) <= 0 ||
       Number(normalizedAmount) > MAX_TRANSACTION_AMOUNT
     ) {
-      setError('Introduce un importe positivo de hasta 10.000,00 €.');
+      setFieldError('Introduce un importe positivo de hasta 10.000,00 €.');
       return;
     }
     if (!concept.trim()) {
-      setError('Escribe en qué se ha gastado.');
+      setFieldError('Escribe en qué se ha gastado.');
       return;
     }
     if (selectedDebtorIds.length === 0) {
-      setError('Elige al menos una persona con quien compartir el gasto.');
+      setFieldError('Elige al menos una persona con quien compartir el gasto.');
       return;
     }
     if (!isRealDay(date)) {
-      setError('Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.');
+      setFieldError(
+        'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.',
+      );
       return;
     }
     if (date > today()) {
-      setError('La fecha no puede ser posterior a hoy.');
+      setFieldError('La fecha no puede ser posterior a hoy.');
       return;
     }
 
     setSaving(true);
+    setFieldError('');
     setError('');
     try {
       await onSubmit({
@@ -201,7 +209,10 @@ export function TransactionForm({
         <Text style={styles.currency}>€</Text>
         <TextInput
           value={amount}
-          onChangeText={(value) => setAmount(limitTransactionAmountInput(value))}
+          onChangeText={(value) => {
+            setAmount(limitTransactionAmountInput(value));
+            clearFieldError();
+          }}
           keyboardType="decimal-pad"
           accessibilityLabel="Importe en euros"
           style={styles.amountInput}
@@ -213,7 +224,10 @@ export function TransactionForm({
       <FieldLabel>Concepto</FieldLabel>
       <FieldInput
         value={concept}
-        onChangeText={setConcept}
+        onChangeText={(value) => {
+          setConcept(value);
+          clearFieldError();
+        }}
         maxLength={100}
         accessibilityLabel="Concepto"
         placeholder="Compra del súper"
@@ -222,7 +236,10 @@ export function TransactionForm({
       <FieldLabel>Fecha</FieldLabel>
       <FieldInput
         value={date}
-        onChangeText={setDate}
+        onChangeText={(value) => {
+          setDate(value);
+          clearFieldError();
+        }}
         accessibilityLabel="Fecha, con el formato año, mes y día"
         placeholder="AAAA-MM-DD"
       />
@@ -294,21 +311,22 @@ export function TransactionForm({
                 }
                 selected={selected}
                 disabled={!allowDebtorChange}
-                onPress={() =>
+                onPress={() => {
+                  clearFieldError();
                   setSelectedDebtorIds((current) =>
                     allowMultipleDebtors
                       ? selected
                         ? current.filter((id) => id !== member.id)
                         : [...current, member.id]
                       : [member.id],
-                  )
-                }
+                  );
+                }}
               />
             );
           })}
       </ChipGroup>
 
-      <FormError>{error}</FormError>
+      <FormError>{fieldError || error}</FormError>
       <PrimaryButton label={submitLabel} onPress={() => void save()} loading={saving} />
     </ScrollView>
   );

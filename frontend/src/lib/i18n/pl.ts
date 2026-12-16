@@ -133,6 +133,8 @@ export const PL: TranslationTable = {
   'Mostrar contraseña': 'Pokaż hasło',
   'Ocultar contraseña': 'Ukryj hasło',
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Twoja sesja wygasła. Zaloguj się ponownie',
+  'Tu cuenta se ha eliminado. Tus datos ya no están en JOMIS.':
+    'Twoje konto zostało usunięte. Twoich danych nie ma już w JOMIS.',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Hasło zostało zresetowane. Zaloguj się nowym hasłem.',
   'Email verificado correctamente. Ya puedes entrar en tu JOM.':
@@ -574,7 +576,6 @@ export const PL: TranslationTable = {
   'Comprueba las transacciones detalladas': 'Sprawdź szczegółowe transakcje',
   'Gestionar pagos': 'Zarządzaj płatnościami',
   ESCÁNER: 'SKANER',
-  ESCANER: 'SKANER',
   '¡Añade gastos con un solo Click!': 'Dodaj wydatki jednym kliknięciem!',
   'Escanear ticket': 'Skanuj paragon',
   'Todavía no hay movimientos.': 'Nie ma jeszcze żadnych transakcji.',

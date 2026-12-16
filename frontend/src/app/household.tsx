@@ -281,7 +281,7 @@ export default function Household() {
         onDeleted={() => {
           setDeleteAccount(null);
           // La sesión ya no existe en el servidor: se limpia el dispositivo y vuelve al login
-          logout();
+          logout({ accountDeleted: true });
         }}
       />
 

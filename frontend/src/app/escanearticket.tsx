@@ -236,7 +236,7 @@ export default function ScanReceiptScreen() {
     );
   }
 
-  // --- ESCANER VIEW (Bellas Artes mockup 1) ---
+  // --- ESCÁNER VIEW (Bellas Artes mockup 1) ---
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -252,7 +252,7 @@ export default function ScanReceiptScreen() {
         <BackButton onPress={goToExpenses} />
 
         <View style={styles.header}>
-          <Text style={styles.title}>ESCANER</Text>
+          <Text style={styles.title}>ESCÁNER</Text>
           <Text style={styles.subtitle}>Digitaliza y divide tickets</Text>
         </View>
 

@@ -81,6 +81,9 @@ export default function Auth() {
     expired?: string;
     reset?: string;
     verified?: string;
+    // La cuenta se acaba de eliminar (profile.tsx y household.tsx): sin esto se volvía al login
+    // sin ningún mensaje y no quedaba claro si se había borrado
+    deleted?: string;
     // Enlace de invitación abierto sin sesión (_layout.tsx lo trae aquí con su código)
     inviteCode?: string;
   }>();
@@ -299,7 +302,11 @@ export default function Auth() {
           </>
         )}
 
-        {verificationPending || params.expired || params.reset || params.verified ? (
+        {verificationPending ||
+        params.expired ||
+        params.reset ||
+        params.verified ||
+        params.deleted ? (
           <View style={styles.notices}>
             {verificationPending ? (
               <Notice tone="success" icon="email-check-outline">
@@ -317,6 +324,11 @@ export default function Auth() {
             {params.reset ? (
               <Notice tone="success" icon="shield-check-outline">
                 Contraseña restablecida. Inicia sesión con tu nueva contraseña.
+              </Notice>
+            ) : null}
+            {params.deleted ? (
+              <Notice tone="success" icon="account-remove-outline">
+                Tu cuenta se ha eliminado. Tus datos ya no están en JOMIS.
               </Notice>
             ) : null}
             {params.verified ? (

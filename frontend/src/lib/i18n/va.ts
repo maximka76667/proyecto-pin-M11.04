@@ -134,6 +134,8 @@ export const VA: TranslationTable = {
   'Ocultar contraseña': 'Ocultar contrasenya',
   'Tu sesión ha caducado. Vuelve a iniciar sesión':
     'La teua sessió ha caducat. Torna a iniciar sessió',
+  'Tu cuenta se ha eliminado. Tus datos ya no están en JOMIS.':
+    "El teu compte s'ha eliminat. Les teues dades ja no estan a JOMIS.",
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Contrasenya restablida. Inicia sessió amb la contrasenya nova.',
   'Email verificado correctamente. Ya puedes entrar en tu JOM.':
@@ -581,7 +583,6 @@ export const VA: TranslationTable = {
   'Comprueba las transacciones detalladas': 'Comprova les transaccions detallades',
   'Gestionar pagos': 'Gestionar pagaments',
   ESCÁNER: 'ESCÀNER',
-  ESCANER: 'ESCÀNER',
   '¡Añade gastos con un solo Click!': 'Afig despeses amb un sol clic!',
   'Escanear ticket': 'Escanejar tiquet',
   'Todavía no hay movimientos.': 'Encara no hi ha moviments.',

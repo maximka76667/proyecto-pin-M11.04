@@ -14,7 +14,8 @@ import { resetTutorial } from '@/lib/tutorial';
 //    caducada o sin conexión el cierre funciona igual y no muestra nada.
 // 2. Borra el token del dispositivo (SecureStore en el móvil) y los ids de la sesión.
 // 3. Vacía la pila de pantallas para que "atrás" no vuelva a ninguna pantalla de la sesión.
-export function logout() {
+// accountDeleted: el login muestra «Tu cuenta se ha eliminado» (tras borrar la cuenta)
+export function logout({ accountDeleted = false }: { accountDeleted?: boolean } = {}) {
   try {
     // Las dos peticiones salen con el token de la sesión que se cierra, aunque ya se haya borrado
     const sessionToken = getAuthToken();
@@ -30,6 +31,8 @@ export function logout() {
     // Nada debe impedir salir
   } finally {
     if (router.canDismiss()) router.dismissAll();
-    router.replace('/auth' as Href);
+    router.replace(
+      (accountDeleted ? { pathname: '/auth', params: { deleted: '1' } } : '/auth') as Href,
+    );
   }
 }

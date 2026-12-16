@@ -134,6 +134,8 @@ export const EN: TranslationTable = {
   'Ocultar contraseña': 'Hide password',
   'Tu sesión ha caducado. Vuelve a iniciar sesión':
     'Your session has expired. Please sign in again',
+  'Tu cuenta se ha eliminado. Tus datos ya no están en JOMIS.':
+    'Your account has been deleted. Your data is no longer in JOMIS.',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Password reset. Sign in with your new password.',
   'Email verificado correctamente. Ya puedes entrar en tu JOM.':
@@ -577,7 +579,6 @@ export const EN: TranslationTable = {
   'Comprueba las transacciones detalladas': 'Inspect detailed transactions',
   'Gestionar pagos': 'Manage payments',
   ESCÁNER: 'SCANNER',
-  ESCANER: 'SCANNER',
   '¡Añade gastos con un solo Click!': 'Add expenses in one click!',
   'Escanear ticket': 'Scan receipt',
   'Todavía no hay movimientos.': 'No transactions yet.',

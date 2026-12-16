@@ -1,6 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import {
   Animated,
   Easing,
@@ -413,6 +421,8 @@ function Home({
   const [savingNote, setSavingNote] = useState(false);
   // Compañeros para etiquetar con @ en la nota: se piden al abrir la ventana de nota nueva
   const [mentionMembers, setMentionMembers] = useState<MentionCandidate[]>([]);
+  // Al tocar un compañero el foco se va al botón: se devuelve al texto para seguir escribiendo
+  const noteInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const mentionText = mentionQuery(noteContent);
   const mentionOptions = useMemo(
     () => (mentionText === null ? [] : mentionSuggestions(mentionMembers, mentionText, userId)),
@@ -986,6 +996,7 @@ function Home({
             </ScrollView>
 
             <TextInput
+              ref={noteInputRef}
               autoFocus
               multiline
               maxLength={MAX_NOTE_LENGTH}
@@ -1009,7 +1020,10 @@ function Home({
                     key={member.id}
                     accessibilityRole="button"
                     accessibilityLabel={`Etiquetar a ${member.full_name}`}
-                    onPress={() => setNoteContent((text) => insertMention(text, member))}
+                    onPress={() => {
+                      setNoteContent((text) => insertMention(text, member));
+                      noteInputRef.current?.focus();
+                    }}
                     style={({ pressed }) => [
                       styles.mentionChip,
                       pressed && styles.mentionChipPressed,

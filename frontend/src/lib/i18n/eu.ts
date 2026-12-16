@@ -133,6 +133,8 @@ export const EU: TranslationTable = {
   'Mostrar contraseña': 'Erakutsi pasahitza',
   'Ocultar contraseña': 'Ezkutatu pasahitza',
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Saioa amaitu da. Hasi saioa berriro',
+  'Tu cuenta se ha eliminado. Tus datos ya no están en JOMIS.':
+    'Zure kontua ezabatu da. Zure datuak ez daude jada JOMISen.',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Pasahitza berrezarri da. Hasi saioa pasahitz berriarekin.',
   'Email verificado correctamente. Ya puedes entrar en tu JOM.':
@@ -579,7 +581,6 @@ export const EU: TranslationTable = {
   'Comprueba las transacciones detalladas': 'Ikusi transakzio xehatuak',
   'Gestionar pagos': 'Kudeatu ordainketak',
   ESCÁNER: 'ESKANERRA',
-  ESCANER: 'ESKANERRA',
   '¡Añade gastos con un solo Click!': 'Gehitu gastuak klik bakar batean!',
   'Escanear ticket': 'Eskaneatu tiketa',
   'Todavía no hay movimientos.': 'Oraindik ez dago mugimendurik.',

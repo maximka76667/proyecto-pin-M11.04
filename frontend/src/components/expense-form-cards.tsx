@@ -128,7 +128,8 @@ function EditExpenseCardContent({
 
   const initialValues: Partial<TransactionFormValues> | undefined = expense
     ? {
-        amount: String(expense.total_amount),
+        // Con dos decimales y coma, como se escribe al crearlo: «60,50», no «60.5»
+        amount: Number(expense.total_amount).toFixed(2).replace('.', ','),
         concept: expense.concept ?? '',
         category: expense.category as TransactionCategory,
         date: expense.date.slice(0, 10),
