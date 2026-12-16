@@ -233,7 +233,7 @@ export function translatePattern(
     const name = m[1] === 'Esta persona' ? null : m[1];
     if (!name) {
       return {
-        en: "This person will no longer have this shift. The chore is kept.",
+        en: 'This person will no longer have this shift. The chore is kept.',
         va: 'Esta persona deixarà de tindre este torn. La tasca es conserva.',
         eu: 'Pertsona honek ez du txanda hau izango. Zeregina mantentzen da.',
         pl: 'Ta osoba nie będzie już mieć tego dyżuru. Zadanie zostaje.',
@@ -399,8 +399,20 @@ export function translatePattern(
       ru: { one: 'балл', few: 'балла', many: 'баллов' },
     });
     const when = thisMonth
-      ? { en: 'this month', va: 'este mes', eu: 'hilabete honetan', pl: 'w tym miesiącu', ru: 'в этом месяце' }[lang]
-      : { en: 'that month', va: 'eixe mes', eu: 'hilabete horretan', pl: 'w tamtym miesiącu', ru: 'в том месяце' }[lang];
+      ? {
+          en: 'this month',
+          va: 'este mes',
+          eu: 'hilabete honetan',
+          pl: 'w tym miesiącu',
+          ru: 'в этом месяце',
+        }[lang]
+      : {
+          en: 'that month',
+          va: 'eixe mes',
+          eu: 'hilabete horretan',
+          pl: 'w tamtym miesiącu',
+          ru: 'в том месяце',
+        }[lang];
     return `${n} ${unit} ${when}`;
   }
   if ((m = text.match(/^(\d+) movimientos?(?:, página (\d+) de (\d+))?$/))) {
@@ -578,24 +590,132 @@ export function translatePattern(
   if ((m = text.match(/^El campo «(.+)» (.+)$/))) {
     const [, field, rule] = m;
     const RULES: Record<string, Record<NonSpanishLanguage, string>> = {
-      'es obligatorio': { en: 'is required', va: 'és obligatori', eu: 'derrigorrezkoa da', pl: 'jest wymagane', ru: 'обязательно' },
-      'no puede estar vacío': { en: "can't be empty", va: 'no pot estar buit', eu: 'ezin da hutsik egon', pl: 'nie może być puste', ru: 'не может быть пустым' },
-      'tiene que ser un texto': { en: 'must be text', va: 'ha de ser un text', eu: 'testua izan behar du', pl: 'musi być tekstem', ru: 'должно быть текстом' },
-      'tiene que ser sí o no': { en: 'must be yes or no', va: 'ha de ser sí o no', eu: 'bai edo ez izan behar du', pl: 'musi mieć wartość tak lub nie', ru: 'должно быть «да» или «нет»' },
-      'tiene que ser un número entero': { en: 'must be a whole number', va: 'ha de ser un número enter', eu: 'zenbaki osoa izan behar du', pl: 'musi być liczbą całkowitą', ru: 'должно быть целым числом' },
-      'tiene que ser un número': { en: 'must be a number', va: 'ha de ser un número', eu: 'zenbakia izan behar du', pl: 'musi być liczbą', ru: 'должно быть числом' },
-      'tiene que ser una lista': { en: 'must be a list', va: 'ha de ser una llista', eu: 'zerrenda izan behar du', pl: 'musi być listą', ru: 'должно быть списком' },
-      'no es un identificador válido': { en: "isn't a valid identifier", va: 'no és un identificador vàlid', eu: 'ez da identifikatzaile baliozkoa', pl: 'nie jest prawidłowym identyfikatorem', ru: 'не является допустимым идентификатором' },
-      'no tiene un valor permitido': { en: "doesn't have an allowed value", va: 'no té un valor permés', eu: 'ez du balio baimendurik', pl: 'ma niedozwoloną wartość', ru: 'имеет недопустимое значение' },
-      'no es una fecha válida': { en: "isn't a valid date", va: 'no és una data vàlida', eu: 'ez da data baliozkoa', pl: 'nie jest prawidłową datą', ru: 'не является допустимой датой' },
-      'no tiene el formato correcto': { en: "doesn't have the right format", va: 'no té el format correcte', eu: 'ez du formatu egokia', pl: 'ma nieprawidłowy format', ru: 'имеет неверный формат' },
-      'es demasiado largo': { en: 'is too long', va: 'és massa llarg', eu: 'luzeegia da', pl: 'jest za długie', ru: 'слишком длинное' },
-      'es demasiado corto': { en: 'is too short', va: 'és massa curt', eu: 'laburregia da', pl: 'jest za krótkie', ru: 'слишком короткое' },
-      'supera el máximo permitido': { en: 'is above the allowed maximum', va: 'supera el màxim permés', eu: 'baimendutako gehienekoa gainditzen du', pl: 'przekracza dozwolone maksimum', ru: 'превышает допустимый максимум' },
-      'está por debajo del mínimo permitido': { en: 'is below the allowed minimum', va: 'està per davall del mínim permés', eu: 'baimendutako gutxienekoaren azpitik dago', pl: 'jest poniżej dozwolonego minimum', ru: 'ниже допустимого минимума' },
-      'tiene demasiados elementos': { en: 'has too many items', va: 'té massa elements', eu: 'elementu gehiegi ditu', pl: 'ma za dużo elementów', ru: 'содержит слишком много элементов' },
-      'tiene muy pocos elementos': { en: 'has too few items', va: 'té massa pocs elements', eu: 'elementu gutxiegi ditu', pl: 'ma za mało elementów', ru: 'содержит слишком мало элементов' },
-      'no es válido': { en: "isn't valid", va: 'no és vàlid', eu: 'ez da baliozkoa', pl: 'jest nieprawidłowe', ru: 'недопустимо' },
+      'es obligatorio': {
+        en: 'is required',
+        va: 'és obligatori',
+        eu: 'derrigorrezkoa da',
+        pl: 'jest wymagane',
+        ru: 'обязательно',
+      },
+      'no puede estar vacío': {
+        en: "can't be empty",
+        va: 'no pot estar buit',
+        eu: 'ezin da hutsik egon',
+        pl: 'nie może być puste',
+        ru: 'не может быть пустым',
+      },
+      'tiene que ser un texto': {
+        en: 'must be text',
+        va: 'ha de ser un text',
+        eu: 'testua izan behar du',
+        pl: 'musi być tekstem',
+        ru: 'должно быть текстом',
+      },
+      'tiene que ser sí o no': {
+        en: 'must be yes or no',
+        va: 'ha de ser sí o no',
+        eu: 'bai edo ez izan behar du',
+        pl: 'musi mieć wartość tak lub nie',
+        ru: 'должно быть «да» или «нет»',
+      },
+      'tiene que ser un número entero': {
+        en: 'must be a whole number',
+        va: 'ha de ser un número enter',
+        eu: 'zenbaki osoa izan behar du',
+        pl: 'musi być liczbą całkowitą',
+        ru: 'должно быть целым числом',
+      },
+      'tiene que ser un número': {
+        en: 'must be a number',
+        va: 'ha de ser un número',
+        eu: 'zenbakia izan behar du',
+        pl: 'musi być liczbą',
+        ru: 'должно быть числом',
+      },
+      'tiene que ser una lista': {
+        en: 'must be a list',
+        va: 'ha de ser una llista',
+        eu: 'zerrenda izan behar du',
+        pl: 'musi być listą',
+        ru: 'должно быть списком',
+      },
+      'no es un identificador válido': {
+        en: "isn't a valid identifier",
+        va: 'no és un identificador vàlid',
+        eu: 'ez da identifikatzaile baliozkoa',
+        pl: 'nie jest prawidłowym identyfikatorem',
+        ru: 'не является допустимым идентификатором',
+      },
+      'no tiene un valor permitido': {
+        en: "doesn't have an allowed value",
+        va: 'no té un valor permés',
+        eu: 'ez du balio baimendurik',
+        pl: 'ma niedozwoloną wartość',
+        ru: 'имеет недопустимое значение',
+      },
+      'no es una fecha válida': {
+        en: "isn't a valid date",
+        va: 'no és una data vàlida',
+        eu: 'ez da data baliozkoa',
+        pl: 'nie jest prawidłową datą',
+        ru: 'не является допустимой датой',
+      },
+      'no tiene el formato correcto': {
+        en: "doesn't have the right format",
+        va: 'no té el format correcte',
+        eu: 'ez du formatu egokia',
+        pl: 'ma nieprawidłowy format',
+        ru: 'имеет неверный формат',
+      },
+      'es demasiado largo': {
+        en: 'is too long',
+        va: 'és massa llarg',
+        eu: 'luzeegia da',
+        pl: 'jest za długie',
+        ru: 'слишком длинное',
+      },
+      'es demasiado corto': {
+        en: 'is too short',
+        va: 'és massa curt',
+        eu: 'laburregia da',
+        pl: 'jest za krótkie',
+        ru: 'слишком короткое',
+      },
+      'supera el máximo permitido': {
+        en: 'is above the allowed maximum',
+        va: 'supera el màxim permés',
+        eu: 'baimendutako gehienekoa gainditzen du',
+        pl: 'przekracza dozwolone maksimum',
+        ru: 'превышает допустимый максимум',
+      },
+      'está por debajo del mínimo permitido': {
+        en: 'is below the allowed minimum',
+        va: 'està per davall del mínim permés',
+        eu: 'baimendutako gutxienekoaren azpitik dago',
+        pl: 'jest poniżej dozwolonego minimum',
+        ru: 'ниже допустимого минимума',
+      },
+      'tiene demasiados elementos': {
+        en: 'has too many items',
+        va: 'té massa elements',
+        eu: 'elementu gehiegi ditu',
+        pl: 'ma za dużo elementów',
+        ru: 'содержит слишком много элементов',
+      },
+      'tiene muy pocos elementos': {
+        en: 'has too few items',
+        va: 'té massa pocs elements',
+        eu: 'elementu gutxiegi ditu',
+        pl: 'ma za mało elementów',
+        ru: 'содержит слишком мало элементов',
+      },
+      'no es válido': {
+        en: "isn't valid",
+        va: 'no és vàlid',
+        eu: 'ez da baliozkoa',
+        pl: 'jest nieprawidłowe',
+        ru: 'недопустимо',
+      },
     };
     const translated = RULES[rule]?.[lang];
     if (translated) {
@@ -678,41 +798,55 @@ export function translatePattern(
       ru: 'Нельзя запросить обмен.',
     }[lang];
     let r: RegExpMatchArray | null;
-    if ((r = rest.match(/^A esa hora ya tienes otra tarea asignada que se solapa con la de (.+)$/))) {
-      return `${prefix} ${{
-        en: `At that time you already have another chore that overlaps with ${r[1]}'s`,
-        va: `A eixa hora ja tens una altra tasca assignada que se solapa amb la de ${r[1]}`,
-        eu: `Ordu horretan beste zeregin bat duzu ${r[1]}(r)enarekin gainjartzen dena`,
-        pl: `O tej godzinie masz już inne zadanie, które nakłada się na zadanie ${r[1]}`,
-        ru: `В это время у вас уже есть другая задача, которая пересекается с задачей ${r[1]}`,
-      }[lang]}`;
+    if (
+      (r = rest.match(/^A esa hora ya tienes otra tarea asignada que se solapa con la de (.+)$/))
+    ) {
+      return `${prefix} ${
+        {
+          en: `At that time you already have another chore that overlaps with ${r[1]}'s`,
+          va: `A eixa hora ja tens una altra tasca assignada que se solapa amb la de ${r[1]}`,
+          eu: `Ordu horretan beste zeregin bat duzu ${r[1]}(r)enarekin gainjartzen dena`,
+          pl: `O tej godzinie masz już inne zadanie, które nakłada się na zadanie ${r[1]}`,
+          ru: `В это время у вас уже есть другая задача, которая пересекается с задачей ${r[1]}`,
+        }[lang]
+      }`;
     }
-    if ((r = rest.match(/^No tienes disponibilidad en tu calendario para realizar la tarea de (.+)$/))) {
-      return `${prefix} ${{
-        en: `You're not available in your calendar to do ${r[1]}'s chore`,
-        va: `No tens disponibilitat en el teu calendari per a fer la tasca de ${r[1]}`,
-        eu: `Ez duzu erabilgarritasunik zure egutegian ${r[1]}(r)en zeregina egiteko`,
-        pl: `Nie masz w kalendarzu wolnego czasu na zadanie ${r[1]}`,
-        ru: `В вашем календаре нет свободного времени для задачи ${r[1]}`,
-      }[lang]}`;
+    if (
+      (r = rest.match(/^No tienes disponibilidad en tu calendario para realizar la tarea de (.+)$/))
+    ) {
+      return `${prefix} ${
+        {
+          en: `You're not available in your calendar to do ${r[1]}'s chore`,
+          va: `No tens disponibilitat en el teu calendari per a fer la tasca de ${r[1]}`,
+          eu: `Ez duzu erabilgarritasunik zure egutegian ${r[1]}(r)en zeregina egiteko`,
+          pl: `Nie masz w kalendarzu wolnego czasu na zadanie ${r[1]}`,
+          ru: `В вашем календаре нет свободного времени для задачи ${r[1]}`,
+        }[lang]
+      }`;
     }
     if ((r = rest.match(/^(.+) ya tiene otra tarea asignada a la hora de la tuya$/))) {
-      return `${prefix} ${{
-        en: `${r[1]} already has another chore at the time of yours`,
-        va: `${r[1]} ja té una altra tasca assignada a l'hora de la teua`,
-        eu: `${r[1]}(e)k beste zeregin bat du zurearen orduan`,
-        pl: `${r[1]} ma już inne zadanie w czasie twojego`,
-        ru: `У ${r[1]} уже есть другая задача во время вашей`,
-      }[lang]}`;
+      return `${prefix} ${
+        {
+          en: `${r[1]} already has another chore at the time of yours`,
+          va: `${r[1]} ja té una altra tasca assignada a l'hora de la teua`,
+          eu: `${r[1]}(e)k beste zeregin bat du zurearen orduan`,
+          pl: `${r[1]} ma już inne zadanie w czasie twojego`,
+          ru: `У ${r[1]} уже есть другая задача во время вашей`,
+        }[lang]
+      }`;
     }
-    if ((r = rest.match(/^(.+) no tiene disponibilidad en su calendario para realizar tu tarea$/))) {
-      return `${prefix} ${{
-        en: `${r[1]} isn't available in their calendar to do your chore`,
-        va: `${r[1]} no té disponibilitat en el seu calendari per a fer la teua tasca`,
-        eu: `${r[1]}(e)k ez du erabilgarritasunik bere egutegian zure zeregina egiteko`,
-        pl: `${r[1]} nie ma w kalendarzu wolnego czasu na twoje zadanie`,
-        ru: `В календаре ${r[1]} нет свободного времени для вашей задачи`,
-      }[lang]}`;
+    if (
+      (r = rest.match(/^(.+) no tiene disponibilidad en su calendario para realizar tu tarea$/))
+    ) {
+      return `${prefix} ${
+        {
+          en: `${r[1]} isn't available in their calendar to do your chore`,
+          va: `${r[1]} no té disponibilitat en el seu calendari per a fer la teua tasca`,
+          eu: `${r[1]}(e)k ez du erabilgarritasunik bere egutegian zure zeregina egiteko`,
+          pl: `${r[1]} nie ma w kalendarzu wolnego czasu na twoje zadanie`,
+          ru: `В календаре ${r[1]} нет свободного времени для вашей задачи`,
+        }[lang]
+      }`;
     }
   }
   if ((m = text.match(/^(.+) ya tiene una tarea asignada en ese horario$/))) {
@@ -836,9 +970,7 @@ export function translatePattern(
 
   // 2.3 swap_requested
   if (
-    (m = text.match(
-      /^(.+) te propone cambiar su «(.+)» \(([^)]+)\) por tu «(.+)» \(([^)]+)\)\.$/,
-    ))
+    (m = text.match(/^(.+) te propone cambiar su «(.+)» \(([^)]+)\) por tu «(.+)» \(([^)]+)\)\.$/))
   ) {
     const [, name, offered, offeredSlot, requested, requestedSlot] = m;
     const s1 = translateSlot(offeredSlot, lang);
@@ -887,9 +1019,7 @@ export function translatePattern(
 
   // 2.6 verification_requested (normal)
   if (
-    (m = text.match(
-      /^(.+) ha marcado «(.+)» como hecha\. Te toca confirmarla o rechazarla\.$/,
-    ))
+    (m = text.match(/^(.+) ha marcado «(.+)» como hecha\. Te toca confirmarla o rechazarla\.$/))
   ) {
     const [, rawName, task] = m;
     const name = translateActor(rawName, lang);
@@ -1009,9 +1139,7 @@ export function translatePattern(
   }
 
   // 2.13 expense_deleted
-  if (
-    (m = text.match(/^(.+) ha eliminado (.+) \(([^)]+)\)\. Ya no le debes ese importe\.$/))
-  ) {
+  if ((m = text.match(/^(.+) ha eliminado (.+) \(([^)]+)\)\. Ya no le debes ese importe\.$/))) {
     const [, rawName, rawRef, amount] = m;
     const name = translateActor(rawName, lang);
     const ref = translateExpenseRef(rawRef, lang);
@@ -1300,21 +1428,17 @@ export function translatePattern(
     });
     return `${n} ${unit}`;
   }
-  if ((m = text.match(/^Falta el precio de (\d+) productos?(\. Toca para completarlo(?:s)?\.)?$/))) {
+  if (
+    (m = text.match(/^Falta el precio de (\d+) productos?(\. Toca para completarlo(?:s)?\.)?$/))
+  ) {
     const n = Number(m[1]);
     const tap = Boolean(m[2]);
     const base = {
       en: n === 1 ? '1 item is missing a price' : `${n} items are missing prices`,
       va: n === 1 ? "Falta el preu d'1 producte" : `Falta el preu de ${n} productes`,
       eu: n === 1 ? 'Produktu baten prezioa falta da' : `${n} produkturen prezioa falta da`,
-      pl:
-        n === 1
-          ? 'Brakuje ceny dla 1 produktu'
-          : `Brakuje cen dla ${n} produktów`,
-      ru:
-        n === 1
-          ? 'Не указана цена для 1 товара'
-          : `Не указаны цены для ${n} товаров`,
+      pl: n === 1 ? 'Brakuje ceny dla 1 produktu' : `Brakuje cen dla ${n} produktów`,
+      ru: n === 1 ? 'Не указана цена для 1 товара' : `Не указаны цены для ${n} товаров`,
     }[lang];
     if (!tap) return base;
     const suffix = {
@@ -1396,11 +1520,7 @@ export function translatePattern(
       ru: `Готово! Вы получили ${pts} ${unit}.`,
     }[lang];
   }
-  if (
-    (m = text.match(
-      /^Enviada a verificar a (.+)\. Ganarás los puntos cuando la confirme\.$/,
-    ))
-  ) {
+  if ((m = text.match(/^Enviada a verificar a (.+)\. Ganarás los puntos cuando la confirme\.$/))) {
     const who = translateActor(m[1], lang);
     return {
       en: `Sent to ${who} for verification. You'll earn the points once confirmed.`,
@@ -1420,11 +1540,7 @@ export function translatePattern(
       ru: `Запрос на обмен отправлен (${who}).`,
     }[lang];
   }
-  if (
-    (m = text.match(
-      /^(.+) te ofrece (.+) \(([^)]+)\) a cambio de tu (.+) \(([^)]+)\)\.$/,
-    ))
-  ) {
+  if ((m = text.match(/^(.+) te ofrece (.+) \(([^)]+)\) a cambio de tu (.+) \(([^)]+)\)\.$/))) {
     const [, who, t1, s1, t2, s2] = m;
     const f1 = translateSlot(s1, lang);
     const f2 = translateSlot(s2, lang);
@@ -1436,11 +1552,7 @@ export function translatePattern(
       ru: `${who} предлагает ${t1} (${f1}) взамен на вашу задачу ${t2} (${f2}).`,
     }[lang];
   }
-  if (
-    (m = text.match(
-      /^Ofreces (.+) \(([^)]+)\) a cambio de (.+) de (.+) \(([^)]+)\)\.$/,
-    ))
-  ) {
+  if ((m = text.match(/^Ofreces (.+) \(([^)]+)\) a cambio de (.+) de (.+) \(([^)]+)\)\.$/))) {
     const [, t1, s1, t2, who, s2] = m;
     const f1 = translateSlot(s1, lang);
     const f2 = translateSlot(s2, lang);
@@ -1923,9 +2035,7 @@ export function translatePattern(
       ru: `Код приглашения: ${m[1]}`,
     }[lang];
   }
-  if (
-    (m = text.match(/^¡Únete a (.+) en JOMIS! Usa el código de invitación: (.+)$/))
-  ) {
+  if ((m = text.match(/^¡Únete a (.+) en JOMIS! Usa el código de invitación: (.+)$/))) {
     return {
       en: `Join ${m[1]} on JOMIS! Use invite code: ${m[2]}`,
       va: `Unix-te a ${m[1]} en JOMIS! Usa el codi d'invitació: ${m[2]}`,
@@ -2074,9 +2184,7 @@ export function translatePattern(
     }[lang];
   }
   if (
-    (m = text.match(
-      /^Elige la tarea de un compañero para cambiarla por «(.+)» \(([^)]+)\)\.$/,
-    ))
+    (m = text.match(/^Elige la tarea de un compañero para cambiarla por «(.+)» \(([^)]+)\)\.$/))
   ) {
     const [, task, rawSlot] = m;
     const slot = translateSlot(rawSlot, lang);

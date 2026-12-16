@@ -195,7 +195,7 @@ export const VA: TranslationTable = {
   // ── Llar i Tutorial ─────────────────────────────────────────────────────────────────────
   'Configuremos tu hogar': 'Configurem la teua llar',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
-    "Crea una llar nova o unix-te a una que ja haja creat el teu company de pis.",
+    'Crea una llar nova o unix-te a una que ja haja creat el teu company de pis.',
   'Crea tu JOM': 'Crea el teu JOM',
   'Crea una JOM': 'Crea un JOM',
   'Únete a tu JOM': 'Unix-te al teu JOM',
@@ -385,7 +385,7 @@ export const VA: TranslationTable = {
   'No se mira la disponibilidad ni Google Calendar. Las tareas ya asignadas siguen sin poder solaparse.':
     'No es mira la disponibilitat ni Google Calendar. Les tasques ja assignades no es poden solapar.',
   'No se mira si estáis ocupados, tampoco al aceptarlo. Las tareas ya asignadas siguen sin poder solaparse.':
-    "No es mira si esteu ocupats, tampoc en acceptar-lo. Les tasques ja assignades no es poden solapar.",
+    'No es mira si esteu ocupats, tampoc en acceptar-lo. Les tasques ja assignades no es poden solapar.',
   'Puedes elegir aunque alguien tenga esa franja ocupada. Las tareas ya asignadas siguen sin poder solaparse.':
     'Pots triar encara que algú tinga eixa franja ocupada. Les tasques ja assignades no es poden solapar.',
   'Quien tenga esa franja ocupada no se puede elegir.':
@@ -459,13 +459,21 @@ export const VA: TranslationTable = {
     "Els punts no es poden canviar mentre una assignació d'esta tasca espera verificació.",
   'Los puntos deben ser un número entero entre 1 y 1000.':
     'Els punts han de ser un número enter entre 1 i 1000.',
-  'La duración debe estar entre 1 y 1440 minutos.':
-    "La duració ha d'estar entre 1 i 1440 minuts.",
+  'La duración debe estar entre 1 y 1440 minutos.': "La duració ha d'estar entre 1 i 1440 minuts.",
   'Añade un nombre para la tarea.': 'Afig un nom per a la tasca.',
   'Tarea creada correctamente.': 'Tasca creada correctament.',
   'Tarea actualizada correctamente.': 'Tasca actualitzada correctament.',
   'Tarea eliminada correctamente.': 'Tasca eliminada correctament.',
   'Esta tarea todavía no tiene asignaciones.': 'Esta tasca encara no té assignacions.',
+  'Borrar asignaciones de tareas (demo)': 'Esborrar assignacions de tasques (demo)',
+  '¿Borrar todas las asignaciones?': 'Esborrar totes les assignacions?',
+  'Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer.':
+    "S'esborraran totes les assignacions del pis, incloses les completades i les que esperen verificació. També s'eliminaran els intercanvis i avisos associats. Es conservaran els punts ja guanyats. Esta acció no es pot desfer.",
+  'Borrar todo': 'Esborrar-ho tot',
+  'No había asignaciones que borrar.': 'No hi havia assignacions per a esborrar.',
+  'Asignaciones borradas. El piso ya se puede repartir de nuevo.':
+    'Assignacions esborrades. Ja es poden repartir les tasques de nou.',
+  'No se pudieron borrar las asignaciones.': "No s'han pogut esborrar les assignacions.",
   'Asignar tarea': 'Assignar tasca',
   'Editar asignación': 'Editar assignació',
   'Confirmar asignación': 'Confirmar assignació',
@@ -591,8 +599,7 @@ export const VA: TranslationTable = {
   'Eliminar movimiento': 'Eliminar moviment',
   'Eliminar ticket': 'Eliminar tiquet',
   '¿Quieres eliminar este gasto?': 'Vols eliminar esta despesa?',
-  'Se eliminará para todos los miembros del piso.':
-    "S'eliminarà per a tots els membres del pis.",
+  'Se eliminará para todos los miembros del piso.': "S'eliminarà per a tots els membres del pis.",
   'Este gasto no se puede editar.': 'Esta despesa no es pot editar.',
   'No se encontró el gasto.': "No s'ha trobat la despesa.",
   'Gasto guardado correctamente.': 'Despesa guardada correctament.',
@@ -709,8 +716,7 @@ export const VA: TranslationTable = {
     'Toca els productes marcats en roig per a completar el seu preu.',
   'Completa los precios que faltan antes de guardar el gasto.':
     'Completa els preus que falten abans de guardar la despesa.',
-  'Añade al menos un producto con un precio válido.':
-    'Afig almenys un producte amb un preu vàlid.',
+  'Añade al menos un producto con un precio válido.': 'Afig almenys un producte amb un preu vàlid.',
   'Añade al menos un producto para empezar a repartir.':
     'Afig almenys un producte per a començar a repartir.',
   'Marca al menos un producto para compartir.': 'Marca almenys un producte per a compartir.',
@@ -737,7 +743,7 @@ export const VA: TranslationTable = {
   'Cerrar sesión': 'Tancar sessió',
   '¿Cerrar sesión?': 'Tancar sessió?',
   'Tendrás que volver a iniciar sesión para entrar.':
-    "Hauràs de tornar a iniciar sessió per a entrar.",
+    'Hauràs de tornar a iniciar sessió per a entrar.',
   '¿Seguro que quieres abandonar esta casa?': 'Segur que vols abandonar esta casa?',
   'Antes de salir, da el rol de administrador a otro miembro':
     "Abans d'eixir, dona el rol d'administrador a un altre membre",
@@ -767,7 +773,7 @@ export const VA: TranslationTable = {
   Miembro: 'Membre',
   'Hacer admin': 'Fer admin',
   'Le das tu rol: dejarás de ser administrador de la casa.':
-    "Li dones el teu rol: deixaràs de ser administrador de la casa.",
+    'Li dones el teu rol: deixaràs de ser administrador de la casa.',
   'Eliminar miembro': 'Eliminar membre',
   'Perderá sus turnos pendientes; su historial de tareas, puntos y gastos se queda.':
     'Perdrà els seus torns pendents; el seu historial de tasques, punts i despeses es queda.',
@@ -868,7 +874,7 @@ export const VA: TranslationTable = {
   'Transaction not found': 'Transacció no trobada',
   'Apartment not found': 'Llar no trobada',
   'Apartment or user not found': 'Llar o usuari no trobat',
-  'At least one debtor must be specified': "Cal indicar almenys un deutor",
+  'At least one debtor must be specified': 'Cal indicar almenys un deutor',
   'Receipt total must be positive': 'El total del tiquet ha de ser positiu',
   'Receipt total must not exceed 10000.00': 'El total del tiquet no pot superar 10.000,00 €',
   'Ticket scanner is not available': "L'escàner de tiquets no està disponible",
@@ -883,17 +889,22 @@ export const VA: TranslationTable = {
 
   // ── Textos de la auditoría y de la rama de seguridad: pantallas ───────────────────────────
   'Esta página no existe': 'Esta pàgina no existeix',
-  'Puede que el enlace esté mal copiado o que la página ya no exista.': 'Pot ser que l\'enllaç estiga mal copiat o que la pàgina ja no existisca.',
-  'Ir al inicio': 'Anar a l\'inici',
-  'No se pudo conectar con Google. Vuelve a intentarlo.': 'No s\'ha pogut connectar amb Google. Torna-ho a intentar.',
-  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Si no trobes l\'enllaç o ha caducat, torna a registrar-te amb el mateix correu i t\'enviarem un altre.',
+  'Puede que el enlace esté mal copiado o que la página ya no exista.':
+    "Pot ser que l'enllaç estiga mal copiat o que la pàgina ja no existisca.",
+  'Ir al inicio': "Anar a l'inici",
+  'No se pudo conectar con Google. Vuelve a intentarlo.':
+    "No s'ha pogut connectar amb Google. Torna-ho a intentar.",
+  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.':
+    "Si no trobes l'enllaç o ha caducat, torna a registrar-te amb el mateix correu i t'enviarem un altre.",
   'p. ej. Piso Valencia': 'p. ex. Pis València',
   'Política de privacidad': 'Política de privacitat',
   'Al registrarte, confirmas que has leído la política de privacidad': 'En registrar-te, confirmes que has llegit la política de privacitat',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'No s\'ha pogut connectar Google Calendar. Torna-ho a intentar.',
   'Guardar sin horas': 'Guardar sense hores',
-  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Sense cap hora disponible no se t\'assignaran tasques en el repartiment. Vols guardar igualment?',
-  'Cambio cancelado. El enlace que te mandamos ya no sirve.': 'Canvi cancel·lat. L\'enllaç que et vam enviar ja no serveix.',
+  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
+    "Sense cap hora disponible no se t'assignaran tasques en el repartiment. Vols guardar igualment?",
+  'Cambio cancelado. El enlace que te mandamos ya no sirve.':
+    "Canvi cancel·lat. L'enllaç que et vam enviar ja no serveix.",
   'Cancelar cambio': 'Cancel·lar el canvi',
   'Esta semana, desde hoy': 'Esta setmana, des de hui',
   'Sin disponibilidad esta semana': 'Sense disponibilitat esta setmana',
@@ -903,59 +914,75 @@ export const VA: TranslationTable = {
   'Tarea asignada.': 'Tasca assignada.',
   '¿Quitar este turno?': 'Vols llevar este torn?',
   'Quitar turno': 'Llevar el torn',
-  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.': 'Tasca rebutjada. Com que ja no viu a la casa, la tasca queda lliure per a reassignar-la.',
+  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.':
+    'Tasca rebutjada. Com que ja no viu a la casa, la tasca queda lliure per a reassignar-la.',
   'Marcar como hecha': 'Marcar com a feta',
   'Pedir cambio': 'Demanar canvi',
-  'Atrasadas': 'Endarrerides',
+  Atrasadas: 'Endarrerides',
   'Entregarla ahora da la mitad de puntos': 'Entregar-la ara dona la meitat de punts',
   'Consulta y edita\nlas tareas de casa': 'Consulta i edita\nles tasques de casa',
-  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.': 'Tots els de la casa els veuen i els reanomenen; esborrar-los o canviar el fitxer, qui els va pujar o l\'admin. PDF, JPG, PNG o enllaços de Google.',
-  'Renombrar': 'Reanomenar',
+  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.':
+    "Tots els de la casa els veuen i els reanomenen; esborrar-los o canviar el fitxer, qui els va pujar o l'admin. PDF, JPG, PNG o enllaços de Google.",
+  Renombrar: 'Reanomenar',
   'Renombrar documento': 'Reanomenar el document',
-  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.': 'Només qui el va pujar o l\'admin de la casa pot canviar el fitxer o esborrar-lo.',
-  'Completa el nombre y la dirección de la casa.': 'Completa el nom i l\'adreça de la casa.',
-  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.': 'L\'administrador de la casa t\'ha llevat. Pots crear una casa nova o unir-te a una altra amb un codi.',
+  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.':
+    "Només qui el va pujar o l'admin de la casa pot canviar el fitxer o esborrar-lo.",
+  'Completa el nombre y la dirección de la casa.': "Completa el nom i l'adreça de la casa.",
+  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.':
+    "L'administrador de la casa t'ha llevat. Pots crear una casa nova o unir-te a una altra amb un codi.",
   'Configuremos tu casa': 'Configurem la teua casa',
-  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.': 'Crea una casa nova o uneix-te a la que ja haja creat algú amb qui vius.',
+  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.':
+    'Crea una casa nova o uneix-te a la que ja haja creat algú amb qui vius.',
   'Unirme a una casa': 'Unir-me a una casa',
   'Nombre de la casa': 'Nom de la casa',
   'Ver nota': 'Veure la nota',
-  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.': 'Ja vius en una casa. Per a unir-te a una altra, ix abans des de Perfil → Abandonar la casa. Si l\'enllaç era de la teua casa, ja hi estàs dins.',
-  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.': 'La veurà tothom a la teua casa. Per a etiquetar un company, escriu @ i el seu nom: li arribarà un avís.',
+  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.':
+    "Ja vius en una casa. Per a unir-te a una altra, ix abans des de Perfil → Abandonar la casa. Si l'enllaç era de la teua casa, ja hi estàs dins.",
+  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.':
+    'La veurà tothom a la teua casa. Per a etiquetar un company, escriu @ i el seu nom: li arribarà un avís.',
   'Texto de la nota': 'Text de la nota',
   'Compañeros para etiquetar': 'Companys per a etiquetar',
   'Aún no hay notas en tu casa.': 'Encara no hi ha notes a la teua casa.',
-  'Se eliminará para todas las personas de la casa.': 'S\'eliminarà per a totes les persones de la casa.',
+  'Se eliminará para todas las personas de la casa.':
+    "S'eliminarà per a totes les persones de la casa.",
   'Cambiar nombre': 'Canviar el nom',
   'Nombre de la casa cambiado': 'Nom de la casa canviat',
-  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.': 'Ací veuràs les tasques que t\'assignen, els intercanvis que et demanen, les tasques a punt de vèncer i les despeses i pagaments de la teua casa.',
-  'No se han podido marcar como leídas. Inténtalo de nuevo': 'No s\'han pogut marcar com a llegides. Torna-ho a intentar',
+  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.':
+    "Ací veuràs les tasques que t'assignen, els intercanvis que et demanen, les tasques a punt de vèncer i les despeses i pagaments de la teua casa.",
+  'No se han podido marcar como leídas. Inténtalo de nuevo':
+    "No s'han pogut marcar com a llegides. Torna-ho a intentar",
   'Marcar todas como leídas': 'Marcar-les totes com a llegides',
-  'No se ha podido guardar la preferencia. Inténtalo de nuevo': 'No s\'ha pogut guardar la preferència. Torna-ho a intentar',
-  'Código nuevo creado. El anterior ya no sirve': 'Codi nou creat. L\'anterior ja no serveix',
-  'No se ha podido crear el código': 'No s\'ha pogut crear el codi',
+  'No se ha podido guardar la preferencia. Inténtalo de nuevo':
+    "No s'ha pogut guardar la preferència. Torna-ho a intentar",
+  'Código nuevo creado. El anterior ya no sirve': "Codi nou creat. L'anterior ja no serveix",
+  'No se ha podido crear el código': "No s'ha pogut crear el codi",
   'Todavía no tienes casa': 'Encara no tens casa',
   'Generar código nuevo': 'Generar un codi nou',
   '¿Generar un código nuevo?': 'Vols generar un codi nou?',
-  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.': 'El codi d\'invitació anterior deixarà de funcionar. Qui ja és a la casa no es veu afectat.',
-  'Generar': 'Generar',
-  'No se ha encontrado ninguna casa asociada a tu cuenta.': 'No s\'ha trobat cap casa associada al teu compte.',
-  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.': 'Crea tasques per a la teua casa en la pantalla de Tasques per a poder triar les teues preferències.',
+  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.':
+    "El codi d'invitació anterior deixarà de funcionar. Qui ja és a la casa no es veu afectat.",
+  Generar: 'Generar',
+  'No se ha encontrado ninguna casa asociada a tu cuenta.':
+    "No s'ha trobat cap casa associada al teu compte.",
+  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.':
+    'Crea tasques per a la teua casa en la pantalla de Tasques per a poder triar les teues preferències.',
   '¡Añade gastos con un solo clic!': 'Afig despeses amb un sol clic!',
-  '¿Quieres eliminar el ticket entero, con todos sus productos?': 'Vols eliminar el tiquet sencer, amb tots els seus productes?',
+  '¿Quieres eliminar el ticket entero, con todos sus productos?':
+    'Vols eliminar el tiquet sencer, amb tots els seus productes?',
   'Filtrar por fechas': 'Filtrar per dates',
-  'Todo': 'Tot',
+  Todo: 'Tot',
   'Este mes': 'Este mes',
   'Mes pasado': 'Mes passat',
-  'Fechas': 'Dates',
+  Fechas: 'Dates',
   'No hay movimientos en estas fechas.': 'No hi ha moviments en estes dates.',
-  'Quítalo de la selección o cambia la hora.': 'Lleva\'l de la selecció o canvia l\'hora.',
+  'Quítalo de la selección o cambia la hora.': "Lleva'l de la selecció o canvia l'hora.",
   'Elegir fechas': 'Triar dates',
   'Toca el primer día': 'Toca el primer dia',
   'Ver movimientos': 'Veure moviments',
   'Escribe tu contraseña': 'Escriu la teua contrasenya',
   'Escribe ELIMINAR para confirmar': 'Escriu ELIMINAR per a confirmar',
-  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.': 'S\'esborren el teu correu, la teua foto, les teues sessions, els teus avisos, el teu calendari i les teues notes. En les despeses i torns antics de la casa eixiràs com «Usuari eliminat». No es pot desfer.',
+  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.':
+    "S'esborren el teu correu, la teua foto, les teues sessions, els teus avisos, el teu calendari i les teues notes. En les despeses i torns antics de la casa eixiràs com «Usuari eliminat». No es pot desfer.",
   'Escribe ELIMINAR': 'Escriu ELIMINAR',
   'Tu contraseña actual': 'La teua contrasenya actual',
   'Usuario eliminado': 'Usuari eliminat',
@@ -963,40 +990,48 @@ export const VA: TranslationTable = {
   'Página anterior': 'Pàgina anterior',
   'Nombre del producto': 'Nom del producte',
   'Precio por unidad en euros': 'Preu per unitat en euros',
-  'No hay más personas en esta casa para repartir el gasto.': 'No hi ha més persones en esta casa per a repartir la despesa.',
+  'No hay más personas en esta casa para repartir el gasto.':
+    'No hi ha més persones en esta casa per a repartir la despesa.',
   'Cambiar el nombre de la casa': 'Canviar el nom de la casa',
   'Ya tienes una casa con ese nombre': 'Ja tens una casa amb eixe nom',
   'Casa de María-José': 'Casa de María-José',
   'Guardar nombre': 'Guardar el nom',
-  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.': 'Per a fer menys pagaments, a vegades pagues a algú que no va apuntar la teua despesa.',
-  'Ocultar': 'Amagar',
+  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.':
+    'Per a fer menys pagaments, a vegades pagues a algú que no va apuntar la teua despesa.',
+  Ocultar: 'Amagar',
   '¿Por qué?': 'Per què?',
-  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.': 'Has escanejat molts tiquets seguits. Espera una estona o afig els productes a mà.',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.': 'Eixa data no existeix. Escriu-la amb el format AAAA-MM-DD, per exemple 2026-11-30.',
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.':
+    'Has escanejat molts tiquets seguits. Espera una estona o afig els productes a mà.',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.':
+    'Eixa data no existeix. Escriu-la amb el format AAAA-MM-DD, per exemple 2026-11-30.',
   'Importe en euros': 'Import en euros',
   'Fecha, con el formato año, mes y día': 'Data, amb el format any, mes i dia',
-  'Saldar': 'Saldar',
+  Saldar: 'Saldar',
   'Hoy a las 20:00': 'Hui a les 20:00',
-  'El servidor no ha respondido bien. Inténtalo de nuevo': 'El servidor no ha respost bé. Torna-ho a intentar',
-  'Este pago no te afecta': 'Este pagament no t\'afecta',
-  'El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , \' / ( ) & º -': 'El nom ha de tindre entre 3 i 50 caràcters, començar per una lletra o un número i usar només lletres, números, espais i . , \' / ( ) & º -',
+  'El servidor no ha respondido bien. Inténtalo de nuevo':
+    'El servidor no ha respost bé. Torna-ho a intentar',
+  'Este pago no te afecta': "Este pagament no t'afecta",
+  "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -":
+    "El nom ha de tindre entre 3 i 50 caràcters, començar per una lletra o un número i usar només lletres, números, espais i . , ' / ( ) & º -",
   'Recuperar la contraseña': 'Recuperar la contrasenya',
-  'Bienvenida': 'Benvinguda',
+  Bienvenida: 'Benvinguda',
   'Tu casa': 'La teua casa',
   'Tareas de la casa': 'Tasques de la casa',
   'Repartir la semana': 'Repartir la setmana',
-  'Intercambios': 'Intercanvis',
+  Intercambios: 'Intercanvis',
   'Preferencias de tareas': 'Preferències de tasques',
-  'Ranking': 'Rànquing',
+  Ranking: 'Rànquing',
   'Disponibilidad de la casa': 'Disponibilitat de la casa',
-  'Movimientos': 'Moviments',
-  'Perfil': 'Perfil',
-  'Miembros': 'Membres',
-  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.': 'La teua casa d\'un colp d\'ull: ací comences cada vegada que obris l\'app.',
-  'Tu perfil, tus avisos, los documentos y la gestión de la casa.': 'El teu perfil, els teus avisos, els documents i la gestió de la casa.',
+  Movimientos: 'Moviments',
+  Perfil: 'Perfil',
+  Miembros: 'Membres',
+  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.':
+    "La teua casa d'un colp d'ull: ací comences cada vegada que obris l'app.",
+  'Tu perfil, tus avisos, los documentos y la gestión de la casa.':
+    'El teu perfil, els teus avisos, els documents i la gestió de la casa.',
   'Nuevo miembro': 'Nou membre',
   'Un miembro ha salido': 'Un membre ha eixit',
-  'Te han etiquetado en una nota': 'T\'han etiquetat en una nota',
+  'Te han etiquetado en una nota': "T'han etiquetat en una nota",
   'Tarea atrasada': 'Tasca endarrerida',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
@@ -1080,115 +1115,171 @@ export const VA: TranslationTable = {
     'Esta política es pot actualitzar per a reflectir canvis en el servei o en la normativa aplicable. La data de l’última actualització figura al principi d’este document.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
-  'No puedes abandonar la casa con deudas pendientes': 'No pots abandonar la casa amb deutes pendents',
-  'Solo el administrador de la casa puede dar el rol de administrador': 'Només l\'administrador de la casa pot donar el rol d\'administrador',
-  'Solo el administrador de la casa puede eliminar miembros': 'Només l\'administrador de la casa pot eliminar membres',
+  'No puedes abandonar la casa con deudas pendientes':
+    'No pots abandonar la casa amb deutes pendents',
+  'Solo el administrador de la casa puede dar el rol de administrador':
+    "Només l'administrador de la casa pot donar el rol d'administrador",
+  'Solo el administrador de la casa puede eliminar miembros':
+    "Només l'administrador de la casa pot eliminar membres",
   'Para salir de la casa, usa Abandonar la casa': 'Per a eixir de la casa, usa Abandonar la casa',
-  'Esa persona no es miembro de esta casa': 'Eixa persona no és membre d\'esta casa',
-  'Solo el administrador de la casa puede hacerlo': 'Només l\'administrador de la casa ho pot fer',
+  'Esa persona no es miembro de esta casa': "Eixa persona no és membre d'esta casa",
+  'Solo el administrador de la casa puede hacerlo': "Només l'administrador de la casa ho pot fer",
   'Sal de tu piso antes de crear otro': 'Ix del teu pis abans de crear-ne un altre',
-  'Sal de tu piso antes de unirte a otro': 'Ix del teu pis abans d\'unir-te a un altre',
+  'Sal de tu piso antes de unirte a otro': "Ix del teu pis abans d'unir-te a un altre",
   'El código introducido no es válido o ha caducado': 'El codi introduït no és vàlid o ha caducat',
-  'No se ha encontrado la casa': 'No s\'ha trobat la casa',
-  'La casa tiene gastos o tareas y no se puede borrar': 'La casa té despeses o tasques i no es pot esborrar',
+  'No se ha encontrado la casa': "No s'ha trobat la casa",
+  'La casa tiene gastos o tareas y no se puede borrar':
+    'La casa té despeses o tasques i no es pot esborrar',
   'Nombre obligatorio': 'Nom obligatori',
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella': 'Només pots esborrar la casa quan eres l\'única persona que hi viu',
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella':
+    "Només pots esborrar la casa quan eres l'única persona que hi viu",
   'Correo o contraseña incorrectos': 'Correu o contrasenya incorrectes',
-  'Tienes que confirmar tu email antes de entrar': 'Has de confirmar el teu correu abans d\'entrar',
-  'Te hemos enviado un correo para confirmar tu cuenta': 'T\'hem enviat un correu per a confirmar el teu compte',
-  'El inicio de sesión ha caducado. Vuelve a intentarlo': 'L\'inici de sessió ha caducat. Torna-ho a intentar',
+  'Tienes que confirmar tu email antes de entrar': "Has de confirmar el teu correu abans d'entrar",
+  'Te hemos enviado un correo para confirmar tu cuenta':
+    "T'hem enviat un correu per a confirmar el teu compte",
+  'El inicio de sesión ha caducado. Vuelve a intentarlo':
+    "L'inici de sessió ha caducat. Torna-ho a intentar",
   'Dirección de vuelta no permitida': 'Adreça de tornada no permesa',
-  'Indica el nombre y la dirección de tu hogar': 'Indica el nom i l\'adreça de la teua llar',
-  'No se pudo conectar con Google': 'No s\'ha pogut connectar amb Google',
-  'Tu cuenta inicia sesión con Google: tu correo es el de Google': 'El teu compte inicia sessió amb Google: el teu correu és el de Google',
-  'Si el email está registrado, te hemos enviado un código': 'Si el correu està registrat, t\'hem enviat un codi',
-  'Contraseña restablecida. Ya puedes iniciar sesión': 'Contrasenya restablida. Ja pots iniciar sessió',
-  'El identificador no es válido': 'L\'identificador no és vàlid',
-  'El identificador de la casa no es válido': 'L\'identificador de la casa no és vàlid',
-  'El tramo se solapa con otra franja libre ya configurada': 'El tram se solapa amb una altra franja lliure ja configurada',
+  'Indica el nombre y la dirección de tu hogar': "Indica el nom i l'adreça de la teua llar",
+  'No se pudo conectar con Google': "No s'ha pogut connectar amb Google",
+  'Tu cuenta inicia sesión con Google: tu correo es el de Google':
+    'El teu compte inicia sessió amb Google: el teu correu és el de Google',
+  'Si el email está registrado, te hemos enviado un código':
+    "Si el correu està registrat, t'hem enviat un codi",
+  'Contraseña restablecida. Ya puedes iniciar sesión':
+    'Contrasenya restablida. Ja pots iniciar sessió',
+  'El identificador no es válido': "L'identificador no és vàlid",
+  'El identificador de la casa no es válido': "L'identificador de la casa no és vàlid",
+  'El tramo se solapa con otra franja libre ya configurada':
+    'El tram se solapa amb una altra franja lliure ja configurada',
   'Las fechas del calendario no son válidas': 'Les dates del calendari no són vàlides',
-  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario': 'No s\'ha pogut sincronitzar amb Google Calendar en este moment; revisa la connexió o el permís de calendari',
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario':
+    "No s'ha pogut sincronitzar amb Google Calendar en este moment; revisa la connexió o el permís de calendari",
   'Google Calendar no está disponible ahora mismo': 'Google Calendar no està disponible ara mateix',
-  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo': 'La connexió amb Google Calendar ha caducat. Torna-ho a intentar',
-  'Esta conexión con Google Calendar la empezó otra cuenta': 'Esta connexió amb Google Calendar la va començar un altre compte',
-  'Google no ha dado acceso al calendario. Vuelve a conectarlo': 'Google no ha donat accés al calendari. Torna a connectar-lo',
-  'La conexión con Google ha caducado. Vuelve a intentarlo': 'La connexió amb Google ha caducat. Torna-ho a intentar',
-  'La conexión con Google no es válida. Vuelve a intentarlo': 'La connexió amb Google no és vàlida. Torna-ho a intentar',
+  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo':
+    'La connexió amb Google Calendar ha caducat. Torna-ho a intentar',
+  'Esta conexión con Google Calendar la empezó otra cuenta':
+    'Esta connexió amb Google Calendar la va començar un altre compte',
+  'Google no ha dado acceso al calendario. Vuelve a conectarlo':
+    'Google no ha donat accés al calendari. Torna a connectar-lo',
+  'La conexión con Google ha caducado. Vuelve a intentarlo':
+    'La connexió amb Google ha caducat. Torna-ho a intentar',
+  'La conexión con Google no es válida. Vuelve a intentarlo':
+    'La connexió amb Google no és vàlida. Torna-ho a intentar',
   'Demasiadas peticiones. Inténtalo más tarde.': 'Massa peticions. Torna-ho a intentar més tard.',
-  'El identificador no tiene el formato correcto': 'L\'identificador no té el format correcte',
+  'El identificador no tiene el formato correcto': "L'identificador no té el format correcte",
   'El texto tiene caracteres no válidos': 'El text té caràcters no vàlids',
   'El correo no es válido': 'El correu no és vàlid',
   'El archivo debe ser un PDF, JPG, PNG o WebP': 'El fitxer ha de ser un PDF, JPG, PNG o WebP',
-  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo': 'Només qui el va pujar o l\'admin el pot esborrar o canviar el fitxer',
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo':
+    "Només qui el va pujar o l'admin el pot esborrar o canviar el fitxer",
   'La nota no puede estar vacía': 'La nota no pot estar buida',
   'La nota no puede superar los 280 caracteres': 'La nota no pot superar els 280 caràcters',
   'El color de la nota no es válido': 'El color de la nota no és vàlid',
   'El icono de la nota no es válido': 'La icona de la nota no és vàlida',
-  'El id del piso no es válido': 'L\'id del pis no és vàlid',
-  'El id de la nota no es válido': 'L\'id de la nota no és vàlid',
-  'El id de la notificación no es válido': 'L\'id de la notificació no és vàlid',
-  'Solo la persona asignada puede completar la tarea': 'Només la persona assignada pot completar la tasca',
-  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar': 'Esta tasca l\'ha de verificar un altre membre del pis: marca-la com a feta per a enviar-la a verificar',
-  'No puedes completar una tarea mientras tiene un intercambio pendiente': 'No pots completar una tasca mentre té un intercanvi pendent',
+  'El id del piso no es válido': "L'id del pis no és vàlid",
+  'El id de la nota no es válido': "L'id de la nota no és vàlid",
+  'El id de la notificación no es válido': "L'id de la notificació no és vàlid",
+  'Solo la persona asignada puede completar la tarea':
+    'Només la persona assignada pot completar la tasca',
+  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar':
+    "Esta tasca l'ha de verificar un altre membre del pis: marca-la com a feta per a enviar-la a verificar",
+  'No puedes completar una tarea mientras tiene un intercambio pendiente':
+    'No pots completar una tasca mentre té un intercanvi pendent',
   'El mes debe tener el formato AAAA-MM': 'El mes ha de tindre el format AAAA-MM',
-  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo': 'Ha canviat alguna cosa a la casa mentrestant: torna-ho a intentar',
-  'El aviso del móvil no es válido': 'L\'avís del mòbil no és vàlid',
+  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo':
+    'Ha canviat alguna cosa a la casa mentrestant: torna-ho a intentar',
+  'El aviso del móvil no es válido': "L'avís del mòbil no és vàlid",
   'Falta la foto del ticket': 'Falta la foto del tiquet',
   'La foto tiene que ser JPG, PNG, WebP o HEIC': 'La foto ha de ser JPG, PNG, WebP o HEIC',
   'La foto pesa más de 8 MB': 'La foto pesa més de 8 MB',
   'El lector de tickets elegido no existe': 'El lector de tiquets triat no existeix',
-  'El escáner de tickets no está disponible ahora mismo': 'L\'escàner de tiquets no està disponible ara mateix',
-  'Ticket no legible. Introduce el gasto manualmente.': 'Tiquet no llegible. Introduïx la despesa manualment.',
-  'El escáner de tickets no está disponible ahora. Inténtalo más tarde': 'L\'escàner de tiquets no està disponible ara. Torna-ho a intentar més tard',
-  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez': 'L\'escàner de tiquets ha tardat massa. Torna-ho a intentar',
-  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde': 'L\'escàner de tiquets ha arribat al seu límit per ara. Torna-ho a intentar més tard',
-  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano': 'No s\'ha pogut llegir el tiquet. Torna-ho a intentar o apunta\'l a mà',
+  'El escáner de tickets no está disponible ahora mismo':
+    "L'escàner de tiquets no està disponible ara mateix",
+  'Ticket no legible. Introduce el gasto manualmente.':
+    'Tiquet no llegible. Introduïx la despesa manualment.',
+  'El escáner de tickets no está disponible ahora. Inténtalo más tarde':
+    "L'escàner de tiquets no està disponible ara. Torna-ho a intentar més tard",
+  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez':
+    "L'escàner de tiquets ha tardat massa. Torna-ho a intentar",
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde':
+    "L'escàner de tiquets ha arribat al seu límit per ara. Torna-ho a intentar més tard",
+  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano':
+    "No s'ha pogut llegir el tiquet. Torna-ho a intentar o apunta'l a mà",
   'Elige al menos una preferencia': 'Tria almenys una preferència',
   'Hay una tarea repetida en las preferencias': 'Hi ha una tasca repetida en les preferències',
   'La fecha debe tener el formato AAAA-MM-DD': 'La data ha de tindre el format AAAA-MM-DD',
-  'La hora debe tener el formato HH:mm, por ejemplo 09:30': 'L\'hora ha de tindre el format HH:mm, per exemple 09:30',
-  'Este turno es de otro día: podrás marcarlo como hecho ese día': 'Este torn és d\'un altre dia: podràs marcar-lo com a fet eixe dia',
-  'La fecha debe ser un día real con el formato AAAA-MM-DD': 'La data ha de ser un dia real amb el format AAAA-MM-DD',
-  'La semana debe ser un día real con el formato AAAA-MM-DD': 'La setmana ha de ser un dia real amb el format AAAA-MM-DD',
-  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.': 'Hi ha hagut un problema en calcular el repartiment automàtic. Torna-ho a intentar més tard o assigna les tasques manualment.',
-  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.': 'No s\'ha pogut comprovar el repartiment. Torna-ho a intentar d\'ací a uns segons.',
-  'Esta tarea ya está repartida o no toca ese día': 'Esta tasca ja està repartida o no toca eixe dia',
-  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas': 'Esta setmana ja té repartiment: l\'ha aplicat una altra persona mentre el revisaves',
-  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo': 'El repartiment ha canviat mentre s\'aplicava. Torna a calcular-lo',
-  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano': 'No s\'ha pogut calcular un repartiment coherent. Torna-ho a intentar o assigna les tasques a mà',
-  'Esa semana ya ha pasado: elige esta semana o una siguiente': 'Eixa setmana ja ha passat: tria esta setmana o una de les següents',
-  'No se puede intercambiar una tarea que está completada o esperando verificación': 'No es pot intercanviar una tasca que està completada o esperant verificació',
-  'No se puede cambiar un turno de un día que ya ha pasado': 'No es pot canviar un torn d\'un dia que ja ha passat',
-  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo': 'Una de les tasques ha canviat mentrestant: torna a mirar-ho',
-  'La petición de intercambio ya no está pendiente': 'La petició d\'intercanvi ja no està pendent',
-  'No puedes intercambiar una tarea consigo misma': 'No pots intercanviar una tasca amb ella mateixa',
+  'La hora debe tener el formato HH:mm, por ejemplo 09:30':
+    "L'hora ha de tindre el format HH:mm, per exemple 09:30",
+  'Este turno es de otro día: podrás marcarlo como hecho ese día':
+    "Este torn és d'un altre dia: podràs marcar-lo com a fet eixe dia",
+  'La fecha debe ser un día real con el formato AAAA-MM-DD':
+    'La data ha de ser un dia real amb el format AAAA-MM-DD',
+  'La semana debe ser un día real con el formato AAAA-MM-DD':
+    'La setmana ha de ser un dia real amb el format AAAA-MM-DD',
+  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.':
+    'Hi ha hagut un problema en calcular el repartiment automàtic. Torna-ho a intentar més tard o assigna les tasques manualment.',
+  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.':
+    "No s'ha pogut comprovar el repartiment. Torna-ho a intentar d'ací a uns segons.",
+  'Esta tarea ya está repartida o no toca ese día':
+    'Esta tasca ja està repartida o no toca eixe dia',
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas':
+    "Esta setmana ja té repartiment: l'ha aplicat una altra persona mentre el revisaves",
+  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo':
+    "El repartiment ha canviat mentre s'aplicava. Torna a calcular-lo",
+  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano':
+    "No s'ha pogut calcular un repartiment coherent. Torna-ho a intentar o assigna les tasques a mà",
+  'Esa semana ya ha pasado: elige esta semana o una siguiente':
+    'Eixa setmana ja ha passat: tria esta setmana o una de les següents',
+  'No se puede intercambiar una tarea que está completada o esperando verificación':
+    'No es pot intercanviar una tasca que està completada o esperant verificació',
+  'No se puede cambiar un turno de un día que ya ha pasado':
+    "No es pot canviar un torn d'un dia que ja ha passat",
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo':
+    'Una de les tasques ha canviat mentrestant: torna a mirar-ho',
+  'La petición de intercambio ya no está pendiente': "La petició d'intercanvi ja no està pendent",
+  'No puedes intercambiar una tarea consigo misma':
+    'No pots intercanviar una tasca amb ella mateixa',
   'Solo puedes ofrecer una tarea que sea tuya': 'Només pots oferir una tasca que siga teua',
-  'Ya hay un intercambio pendiente para una de las tareas': 'Ja hi ha un intercanvi pendent per a una de les tasques',
-  'Solo el compañero que recibe la petición puede aceptarla': 'Només el company que rep la petició la pot acceptar',
-  'Esta petición de intercambio ya se resolvió': 'Esta petició d\'intercanvi ja s\'ha resolt',
-  'Una de las tareas ya ocupa ese horario para el nuevo responsable': 'Una de les tasques ja ocupa eixe horari per al nou responsable',
-  'Solo el compañero que recibe la petición puede rechazarla': 'Només el company que rep la petició la pot rebutjar',
+  'Ya hay un intercambio pendiente para una de las tareas':
+    'Ja hi ha un intercanvi pendent per a una de les tasques',
+  'Solo el compañero que recibe la petición puede aceptarla':
+    'Només el company que rep la petició la pot acceptar',
+  'Esta petición de intercambio ya se resolvió': "Esta petició d'intercanvi ja s'ha resolt",
+  'Una de las tareas ya ocupa ese horario para el nuevo responsable':
+    'Una de les tasques ja ocupa eixe horari per al nou responsable',
+  'Solo el compañero que recibe la petición puede rechazarla':
+    'Només el company que rep la petició la pot rebutjar',
   'Solo quien creó la petición puede cancelarla': 'Només qui va crear la petició la pot cancel·lar',
-  'El id de la asignación no es válido': 'L\'id de l\'assignació no és vàlid',
-  'El id de la petición no es válido': 'L\'id de la petició no és vàlid',
-  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente': 'No pots marcar com a feta una tasca mentre té un intercanvi pendent',
+  'El id de la asignación no es válido': "L'id de l'assignació no és vàlid",
+  'El id de la petición no es válido': "L'id de la petició no és vàlid",
+  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente':
+    'No pots marcar com a feta una tasca mentre té un intercanvi pendent',
   'La tarea no puede terminar después de medianoche': 'La tasca no pot acabar després de mitjanit',
-  'Una persona seleccionada ya tiene una tarea asignada en ese horario': 'Una persona seleccionada ja té una tasca assignada en eixe horari',
+  'Una persona seleccionada ya tiene una tarea asignada en ese horario':
+    'Una persona seleccionada ja té una tasca assignada en eixe horari',
   'No se puede quitar un turno que ya está hecho': 'No es pot llevar un torn que ja està fet',
-  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo': 'Este torn està esperant verificació: verifica\'l o rebutja\'l abans de llevar-lo',
-  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla': 'Esta tasca té un torn esperant verificació: verifica\'l o rebutja\'l abans d\'esborrar-la',
-  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación': 'No es poden canviar els punts d\'una tasca mentre està esperant verificació',
-  'No puedes modificar una tarea mientras tiene un intercambio pendiente': 'No pots modificar una tasca mentre té un intercanvi pendent',
-  'El id del hogar es obligatorio': 'L\'id de la llar és obligatori',
+  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo':
+    "Este torn està esperant verificació: verifica'l o rebutja'l abans de llevar-lo",
+  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla':
+    "Esta tasca té un torn esperant verificació: verifica'l o rebutja'l abans d'esborrar-la",
+  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación':
+    "No es poden canviar els punts d'una tasca mentre està esperant verificació",
+  'No puedes modificar una tarea mientras tiene un intercambio pendiente':
+    'No pots modificar una tasca mentre té un intercanvi pendent',
+  'El id del hogar es obligatorio': "L'id de la llar és obligatori",
   'La tarea no pertenece a tu hogar actual': 'La tasca no pertany a la teua llar actual',
   'La duración es obligatoria': 'La duració és obligatòria',
   'Los puntos son obligatorios': 'Els punts són obligatoris',
-  'El id de la tarea no es válido': 'L\'id de la tasca no és vàlid',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30': 'Eixa data no existeix. Escriu-la amb el format AAAA-MM-DD, per exemple 2026-11-30',
+  'El id de la tarea no es válido': "L'id de la tasca no és vàlid",
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30':
+    'Eixa data no existeix. Escriu-la amb el format AAAA-MM-DD, per exemple 2026-11-30',
   'El acreedor no es válido': 'El creditor no és vàlid',
   'Falta la versión del gasto': 'Falta la versió de la despesa',
-  'La fecha de inicio no puede ser posterior a la de fin': 'La data d\'inici no pot ser posterior a la de fi',
-  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar': 'Una altra persona ha canviat esta despesa mentre l\'editaves. Revisa les dades noves i torna a guardar',
+  'La fecha de inicio no puede ser posterior a la de fin':
+    "La data d'inici no pot ser posterior a la de fi",
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar':
+    "Una altra persona ha canviat esta despesa mentre l'editaves. Revisa les dades noves i torna a guardar",
   'El cursor de la página no es válido': 'El cursor de la pàgina no és vàlid',
   'No se encontró el gasto': 'No s\'ha trobat la despesa',
   'Elige al menos a otra persona, además de quien paga, para repartir el gasto': 'Tria almenys una altra persona, a més de qui paga, per a repartir la despesa',
@@ -1204,18 +1295,25 @@ export const VA: TranslationTable = {
   'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Tria almenys una altra persona: una despesa només teua no genera deutes',
   'Elige al menos a una persona que deba el gasto': 'Tria almenys una persona que deu la despesa',
   'El total del ticket tiene que ser mayor que 0': 'El total del tiquet ha de ser major que 0',
-  'Elige al menos a una persona para repartir el ticket': 'Tria almenys una persona per a repartir el tiquet',
-  'No se ha encontrado el movimiento': 'No s\'ha trobat el moviment',
-  'No se ha encontrado la casa o la persona': 'No s\'ha trobat la casa o la persona',
-  'Ya has avisado de este pago; falta que lo confirme': 'Ja has avisat d\'este pagament; falta que el confirme',
+  'Elige al menos a una persona para repartir el ticket':
+    'Tria almenys una persona per a repartir el tiquet',
+  'No se ha encontrado el movimiento': "No s'ha trobat el moviment",
+  'No se ha encontrado la casa o la persona': "No s'ha trobat la casa o la persona",
+  'Ya has avisado de este pago; falta que lo confirme':
+    "Ja has avisat d'este pagament; falta que el confirme",
   'No tienes ninguna deuda pendiente con este usuario': 'No tens cap deute pendent amb este usuari',
-  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo': 'El balanç ha canviat mentrestant: revisa l\'import i torna a confirmar-lo',
+  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo':
+    "El balanç ha canviat mentrestant: revisa l'import i torna a confirmar-lo",
   'Este pago ya no está pendiente de confirmar': 'Este pagament ja no està pendent de confirmar',
-  'Solo quien recibe el dinero puede confirmar el pago': 'Només qui rep els diners pot confirmar el pagament',
-  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa': 'Abans d\'eliminar el teu compte, dona el rol d\'administrador a un altre membre de la casa',
-  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta': 'Tens comptes pendents amb algú; salda\'ls abans d\'eliminar el teu compte',
+  'Solo quien recibe el dinero puede confirmar el pago':
+    'Només qui rep els diners pot confirmar el pagament',
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa':
+    "Abans d'eliminar el teu compte, dona el rol d'administrador a un altre membre de la casa",
+  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta':
+    "Tens comptes pendents amb algú; salda'ls abans d'eliminar el teu compte",
   'La contraseña no es correcta': 'La contrasenya no és correcta',
-  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos': 'Has fallat la contrasenya massa vegades. Torna-ho a intentar d\'ací a 15 minuts',
+  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos':
+    "Has fallat la contrasenya massa vegades. Torna-ho a intentar d'ací a 15 minuts",
   'La contraseña tiene que ser texto': 'La contrasenya ha de ser text',
   'La confirmación tiene que ser texto': 'La confirmació ha de ser text',
   'La confirmación es demasiado larga': 'La confirmació és massa llarga',
@@ -1223,8 +1321,9 @@ export const VA: TranslationTable = {
 
   // ── Revisión en la interfaz ───────────────────────────────────────────────────────────────
   'Eliminar mi cuenta': 'Eliminar el meu compte',
-  'CUENTA': 'COMPTE',
-  'DEUDAS': 'DEUTES',
-  'ASIGNACIONES': 'ASSIGNACIONS',
-  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.': 'Si deus 10 € a Ana i Ana deu 10 € a Luis, pagues tu a Luis i tots quedeu en pau.',
+  CUENTA: 'COMPTE',
+  DEUDAS: 'DEUTES',
+  ASIGNACIONES: 'ASSIGNACIONS',
+  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.':
+    'Si deus 10 € a Ana i Ana deu 10 € a Luis, pagues tu a Luis i tots quedeu en pau.',
 };

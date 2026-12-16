@@ -356,8 +356,7 @@ export const EU: TranslationTable = {
   'Prefiero evitar': 'Nahiago dut saihestu',
   'Guardar preferencias': 'Gorde hobespenak',
   'Preferencias guardadas correctamente': 'Hobespenak behar bezala gorde dira',
-  'Preferencias de tareas guardadas correctamente':
-    'Zereginen hobespenak behar bezala gorde dira',
+  'Preferencias de tareas guardadas correctamente': 'Zereginen hobespenak behar bezala gorde dira',
   'Cargando las tareas': 'Zereginak kargatzen',
   'Cargando la semana…': 'Astea kargatzen…',
   'Calculando el reparto': 'Banaketa kalkulatzen',
@@ -367,8 +366,7 @@ export const EU: TranslationTable = {
   'No se pudieron cargar las tareas': 'Ezin izan dira zereginak kargatu',
   'No se ha podido calcular el reparto': 'Ezin izan da banaketa kalkulatu',
   'Nada que repartir': 'Ez dago ezer banatzeko',
-  'No hay tareas pendientes de repartir esta semana.':
-    'Ez dago aste honetan banatzeko zereginik.',
+  'No hay tareas pendientes de repartir esta semana.': 'Ez dago aste honetan banatzeko zereginik.',
   'No hay suficientes horas libres en los calendarios para todas las tareas.':
     'Ez dago nahikoa ordu libre egutegietan zeregin guztietarako.',
   'Se reparte según los puntos de cada persona y su disponibilidad.':
@@ -417,7 +415,8 @@ export const EU: TranslationTable = {
   'Rechazar tarea': 'Baztertu zeregina',
   '¿Por qué la rechazas?': 'Zergatik baztertzen duzu?',
   'Motivo del rechazo': 'Baztertzeko arrazoia',
-  'Tarea rechazada. Le hemos enviado tu motivo.': 'Zeregina baztertu da. Zure arrazoia bidali diogu.',
+  'Tarea rechazada. Le hemos enviado tu motivo.':
+    'Zeregina baztertu da. Zure arrazoia bidali diogu.',
   'Suelta para marcarla': 'Askatu markatzeko',
   'Suelta para confirmar': 'Askatu berresteko',
   'Suelta para rechazar': 'Askatu baztertzeko',
@@ -465,6 +464,15 @@ export const EU: TranslationTable = {
   'Tarea actualizada correctamente.': 'Zeregina behar bezala eguneratu da.',
   'Tarea eliminada correctamente.': 'Zeregina behar bezala ezabatu da.',
   'Esta tarea todavía no tiene asignaciones.': 'Zeregin honek ez du oraindik esleipenik.',
+  'Borrar asignaciones de tareas (demo)': 'Ezabatu zereginen esleipenak (demo)',
+  '¿Borrar todas las asignaciones?': 'Esleipen guztiak ezabatu?',
+  'Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer.':
+    'Etxeko esleipen guztiak ezabatuko dira, baita amaitutakoak eta egiaztapenaren zain daudenak ere. Lotutako trukeak eta jakinarazpenak ere ezabatuko dira. Lortutako puntuak gordeko dira. Ekintza hau ezin da desegin.',
+  'Borrar todo': 'Ezabatu dena',
+  'No había asignaciones que borrar.': 'Ez zegoen ezabatzeko esleipenik.',
+  'Asignaciones borradas. El piso ya se puede repartir de nuevo.':
+    'Esleipenak ezabatu dira. Etxeko zereginak berriro banatu daitezke.',
+  'No se pudieron borrar las asignaciones.': 'Ezin izan dira esleipenak ezabatu.',
   'Asignar tarea': 'Esleitu zeregina',
   'Editar asignación': 'Editatu esleipena',
   'Confirmar asignación': 'Berretsi esleipena',
@@ -825,7 +833,8 @@ export const EU: TranslationTable = {
   'Las tareas no pertenecen al mismo piso': 'Zereginak ez dira pisu berekoak',
   'Solo quien tiene la tarea puede marcarla como hecha':
     'Zeregina duenak bakarrik markatu dezake eginda gisa',
-  'Solo el verificador asignado puede responder': 'Esleitutako egiaztatzaileak bakarrik erantzun dezake',
+  'Solo el verificador asignado puede responder':
+    'Esleitutako egiaztatzaileak bakarrik erantzun dezake',
   'Esta tarea está esperando que otro miembro la verifique':
     'Zeregin hau beste kide batek egiaztatzeko zain dago',
   'Esta tarea ya ha sido verificada': 'Zeregin hau jada egiaztatuta dago',
@@ -870,7 +879,8 @@ export const EU: TranslationTable = {
   'Receipt total must be positive': 'Tiketaren guztizkoak positiboa izan behar du',
   'Receipt total must not exceed 10000.00': 'Tiketaren guztizkoak ezin du 10.000,00 € gainditu',
   'Ticket scanner is not available': 'Tiket-eskanerra ez dago erabilgarri',
-  'Ticket scanner returned an invalid response': 'Tiket-eskanerrak baliozkoa ez den erantzuna itzuli du',
+  'Ticket scanner returned an invalid response':
+    'Tiket-eskanerrak baliozkoa ez den erantzuna itzuli du',
   'Ticket scanner timed out': 'Tiket-eskanerraren denbora agortu da',
   'Google Calendar OAuth is not configured on the server':
     'Google Calendar OAuth ez dago zerbitzarian konfiguratuta',
@@ -880,17 +890,22 @@ export const EU: TranslationTable = {
 
   // ── Textos de la auditoría y de la rama de seguridad: pantallas ───────────────────────────
   'Esta página no existe': 'Orri hau ez da existitzen',
-  'Puede que el enlace esté mal copiado o que la página ya no exista.': 'Baliteke esteka gaizki kopiatuta egotea edo orria jada ez egotea.',
+  'Puede que el enlace esté mal copiado o que la página ya no exista.':
+    'Baliteke esteka gaizki kopiatuta egotea edo orria jada ez egotea.',
   'Ir al inicio': 'Joan hasierara',
-  'No se pudo conectar con Google. Vuelve a intentarlo.': 'Ezin izan da Googlerekin konektatu. Saiatu berriro.',
-  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Esteka aurkitzen ez baduzu edo iraungi bada, erregistratu berriro posta berarekin eta beste bat bidaliko dizugu.',
+  'No se pudo conectar con Google. Vuelve a intentarlo.':
+    'Ezin izan da Googlerekin konektatu. Saiatu berriro.',
+  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.':
+    'Esteka aurkitzen ez baduzu edo iraungi bada, erregistratu berriro posta berarekin eta beste bat bidaliko dizugu.',
   'p. ej. Piso Valencia': 'adib. Valentziako pisua',
   'Política de privacidad': 'Pribatutasun-politika',
   'Al registrarte, confirmas que has leído la política de privacidad': 'Izena ematean, pribatutasun-politika irakurri duzula baieztatzen duzu',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Ezin izan da Google Calendar konektatu. Saiatu berriro.',
   'Guardar sin horas': 'Gorde ordurik gabe',
-  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Ordu librerik gabe ez zaizu zereginik esleituko banaketan. Gorde hala ere?',
-  'Cambio cancelado. El enlace que te mandamos ya no sirve.': 'Aldaketa bertan behera utzi da. Bidali genizun estekak ez du balio jada.',
+  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
+    'Ordu librerik gabe ez zaizu zereginik esleituko banaketan. Gorde hala ere?',
+  'Cambio cancelado. El enlace que te mandamos ya no sirve.':
+    'Aldaketa bertan behera utzi da. Bidali genizun estekak ez du balio jada.',
   'Cancelar cambio': 'Utzi aldaketa',
   'Esta semana, desde hoy': 'Aste hau, gaurtik aurrera',
   'Sin disponibilidad esta semana': 'Ez dago erabilgarritasunik aste honetan',
@@ -900,51 +915,66 @@ export const EU: TranslationTable = {
   'Tarea asignada.': 'Zeregina esleitu da.',
   '¿Quitar este turno?': 'Txanda hau kendu?',
   'Quitar turno': 'Kendu txanda',
-  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.': 'Zeregina baztertu da. Jada etxean bizi ez denez, zeregina libre geratzen da berriro esleitzeko.',
+  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.':
+    'Zeregina baztertu da. Jada etxean bizi ez denez, zeregina libre geratzen da berriro esleitzeko.',
   'Marcar como hecha': 'Markatu eginda',
   'Pedir cambio': 'Eskatu aldaketa',
-  'Atrasadas': 'Atzeratuak',
+  Atrasadas: 'Atzeratuak',
   'Entregarla ahora da la mitad de puntos': 'Orain eginda puntuen erdia lortzen da',
   'Consulta y edita\nlas tareas de casa': 'Ikusi eta editatu\netxeko zereginak',
-  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.': 'Etxeko guztiek ikusi eta berrizendatu ditzakete; igo zituenak edo administratzaileak bakarrik ezaba ditzake edo fitxategia alda dezake. PDF, JPG, PNG edo Google estekak.',
-  'Renombrar': 'Berrizendatu',
+  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.':
+    'Etxeko guztiek ikusi eta berrizendatu ditzakete; igo zituenak edo administratzaileak bakarrik ezaba ditzake edo fitxategia alda dezake. PDF, JPG, PNG edo Google estekak.',
+  Renombrar: 'Berrizendatu',
   'Renombrar documento': 'Berrizendatu dokumentua',
-  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.': 'Igo zuenak edo etxeko administratzaileak bakarrik alda dezake fitxategia edo ezaba dezake.',
+  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.':
+    'Igo zuenak edo etxeko administratzaileak bakarrik alda dezake fitxategia edo ezaba dezake.',
   'Completa el nombre y la dirección de la casa.': 'Bete etxearen izena eta helbidea.',
-  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.': 'Etxeko administratzaileak kendu zaitu. Etxe berri bat sor dezakezu edo beste batean sartu kode batekin.',
+  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.':
+    'Etxeko administratzaileak kendu zaitu. Etxe berri bat sor dezakezu edo beste batean sartu kode batekin.',
   'Configuremos tu casa': 'Konfigura dezagun zure etxea',
-  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.': 'Sortu etxe berri bat edo sartu zurekin bizi den norbaitek sortu duen etxean.',
+  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.':
+    'Sortu etxe berri bat edo sartu zurekin bizi den norbaitek sortu duen etxean.',
   'Unirme a una casa': 'Etxe batean sartu',
   'Nombre de la casa': 'Etxearen izena',
   'Ver nota': 'Ikusi oharra',
-  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.': 'Dagoeneko etxe batean bizi zara. Beste batean sartzeko, irten lehenik Profila → Etxea utzi atalean. Esteka zure etxekoa bazen, barruan zaude jada.',
-  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.': 'Etxeko guztiek ikusiko dute. Pisukide bat etiketatzeko, idatzi @ eta haren izena: abisu bat jasoko du.',
+  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.':
+    'Dagoeneko etxe batean bizi zara. Beste batean sartzeko, irten lehenik Profila → Etxea utzi atalean. Esteka zure etxekoa bazen, barruan zaude jada.',
+  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.':
+    'Etxeko guztiek ikusiko dute. Pisukide bat etiketatzeko, idatzi @ eta haren izena: abisu bat jasoko du.',
   'Texto de la nota': 'Oharraren testua',
   'Compañeros para etiquetar': 'Etiketatzeko pisukideak',
   'Aún no hay notas en tu casa.': 'Oraindik ez dago oharrik zure etxean.',
   'Se eliminará para todas las personas de la casa.': 'Etxeko guztientzat ezabatuko da.',
   'Cambiar nombre': 'Aldatu izena',
   'Nombre de la casa cambiado': 'Etxearen izena aldatu da',
-  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.': 'Hemen ikusiko dituzu esleitzen dizkizuten zereginak, eskatzen dizkizuten trukeak, epemuga gertu duten zereginak eta zure etxeko gastuak eta ordainketak.',
-  'No se han podido marcar como leídas. Inténtalo de nuevo': 'Ezin izan dira irakurritako gisa markatu. Saiatu berriro',
+  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.':
+    'Hemen ikusiko dituzu esleitzen dizkizuten zereginak, eskatzen dizkizuten trukeak, epemuga gertu duten zereginak eta zure etxeko gastuak eta ordainketak.',
+  'No se han podido marcar como leídas. Inténtalo de nuevo':
+    'Ezin izan dira irakurritako gisa markatu. Saiatu berriro',
   'Marcar todas como leídas': 'Markatu guztiak irakurritako gisa',
-  'No se ha podido guardar la preferencia. Inténtalo de nuevo': 'Ezin izan da hobespena gorde. Saiatu berriro',
-  'Código nuevo creado. El anterior ya no sirve': 'Kode berria sortu da. Aurrekoak ez du balio jada',
+  'No se ha podido guardar la preferencia. Inténtalo de nuevo':
+    'Ezin izan da hobespena gorde. Saiatu berriro',
+  'Código nuevo creado. El anterior ya no sirve':
+    'Kode berria sortu da. Aurrekoak ez du balio jada',
   'No se ha podido crear el código': 'Ezin izan da kodea sortu',
   'Todavía no tienes casa': 'Oraindik ez duzu etxerik',
   'Generar código nuevo': 'Sortu kode berria',
   '¿Generar un código nuevo?': 'Kode berria sortu?',
-  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.': 'Aurreko gonbidapen-kodeak funtzionatzeari utziko dio. Dagoeneko etxean daudenei ez die eragiten.',
-  'Generar': 'Sortu',
-  'No se ha encontrado ninguna casa asociada a tu cuenta.': 'Ez da zure kontuari lotutako etxerik aurkitu.',
-  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.': 'Sortu zure etxerako zereginak Zereginak pantailan, zure hobespenak aukeratu ahal izateko.',
+  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.':
+    'Aurreko gonbidapen-kodeak funtzionatzeari utziko dio. Dagoeneko etxean daudenei ez die eragiten.',
+  Generar: 'Sortu',
+  'No se ha encontrado ninguna casa asociada a tu cuenta.':
+    'Ez da zure kontuari lotutako etxerik aurkitu.',
+  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.':
+    'Sortu zure etxerako zereginak Zereginak pantailan, zure hobespenak aukeratu ahal izateko.',
   '¡Añade gastos con un solo clic!': 'Gehitu gastuak klik bakarrarekin!',
-  '¿Quieres eliminar el ticket entero, con todos sus productos?': 'Tiket osoa ezabatu nahi duzu, produktu guztiekin?',
+  '¿Quieres eliminar el ticket entero, con todos sus productos?':
+    'Tiket osoa ezabatu nahi duzu, produktu guztiekin?',
   'Filtrar por fechas': 'Iragazi dataren arabera',
-  'Todo': 'Guztiak',
+  Todo: 'Guztiak',
   'Este mes': 'Hilabete hau',
   'Mes pasado': 'Aurreko hilabetea',
-  'Fechas': 'Datak',
+  Fechas: 'Datak',
   'No hay movimientos en estas fechas.': 'Ez dago mugimendurik data hauetan.',
   'Quítalo de la selección o cambia la hora.': 'Kendu hautapenetik edo aldatu ordua.',
   'Elegir fechas': 'Aukeratu datak',
@@ -952,7 +982,8 @@ export const EU: TranslationTable = {
   'Ver movimientos': 'Ikusi mugimenduak',
   'Escribe tu contraseña': 'Idatzi zure pasahitza',
   'Escribe ELIMINAR para confirmar': 'Idatzi ELIMINAR berresteko',
-  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.': 'Zure posta, argazkia, saioak, abisuak, egutegia eta oharrak ezabatzen dira. Etxeko gastu eta txanda zaharretan «Ezabatutako erabiltzailea» gisa agertuko zara. Ezin da desegin.',
+  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.':
+    'Zure posta, argazkia, saioak, abisuak, egutegia eta oharrak ezabatzen dira. Etxeko gastu eta txanda zaharretan «Ezabatutako erabiltzailea» gisa agertuko zara. Ezin da desegin.',
   'Escribe ELIMINAR': 'Idatzi ELIMINAR',
   'Tu contraseña actual': 'Zure egungo pasahitza',
   'Usuario eliminado': 'Ezabatutako erabiltzailea',
@@ -960,37 +991,45 @@ export const EU: TranslationTable = {
   'Página anterior': 'Aurreko orria',
   'Nombre del producto': 'Produktuaren izena',
   'Precio por unidad en euros': 'Unitateko prezioa eurotan',
-  'No hay más personas en esta casa para repartir el gasto.': 'Ez dago beste inor etxe honetan gastua banatzeko.',
+  'No hay más personas en esta casa para repartir el gasto.':
+    'Ez dago beste inor etxe honetan gastua banatzeko.',
   'Cambiar el nombre de la casa': 'Aldatu etxearen izena',
   'Ya tienes una casa con ese nombre': 'Dagoeneko baduzu izen hori duen etxe bat',
   'Casa de María-José': 'María-Joséren etxea',
   'Guardar nombre': 'Gorde izena',
-  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.': 'Ordainketa gutxiago egiteko, batzuetan zure gastua idatzi ez zuen norbaiti ordaintzen diozu.',
-  'Ocultar': 'Ezkutatu',
+  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.':
+    'Ordainketa gutxiago egiteko, batzuetan zure gastua idatzi ez zuen norbaiti ordaintzen diozu.',
+  Ocultar: 'Ezkutatu',
   '¿Por qué?': 'Zergatik?',
-  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.': 'Tiket asko eskaneatu dituzu jarraian. Itxaron pixka bat edo gehitu produktuak eskuz.',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.': 'Data hori ez da existitzen. Idatzi UUUU-HH-EE formatuan, adibidez 2026-11-30.',
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.':
+    'Tiket asko eskaneatu dituzu jarraian. Itxaron pixka bat edo gehitu produktuak eskuz.',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.':
+    'Data hori ez da existitzen. Idatzi UUUU-HH-EE formatuan, adibidez 2026-11-30.',
   'Importe en euros': 'Zenbatekoa eurotan',
   'Fecha, con el formato año, mes y día': 'Data, urtea, hilabetea eta eguna formatuan',
-  'Saldar': 'Kitatu',
+  Saldar: 'Kitatu',
   'Hoy a las 20:00': 'Gaur 20:00etan',
-  'El servidor no ha respondido bien. Inténtalo de nuevo': 'Zerbitzariak ez du ondo erantzun. Saiatu berriro',
+  'El servidor no ha respondido bien. Inténtalo de nuevo':
+    'Zerbitzariak ez du ondo erantzun. Saiatu berriro',
   'Este pago no te afecta': 'Ordainketa honek ez dizu eragiten',
-  'El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , \' / ( ) & º -': 'Izenak 3 eta 50 karaktere artean izan behar ditu, letra edo zenbaki batekin hasi eta letrak, zenbakiak, zuriuneak eta . , \' / ( ) & º - soilik erabili',
+  "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -":
+    "Izenak 3 eta 50 karaktere artean izan behar ditu, letra edo zenbaki batekin hasi eta letrak, zenbakiak, zuriuneak eta . , ' / ( ) & º - soilik erabili",
   'Recuperar la contraseña': 'Berreskuratu pasahitza',
-  'Bienvenida': 'Ongi etorri',
+  Bienvenida: 'Ongi etorri',
   'Tu casa': 'Zure etxea',
   'Tareas de la casa': 'Etxeko zereginak',
   'Repartir la semana': 'Banatu astea',
-  'Intercambios': 'Trukeak',
+  Intercambios: 'Trukeak',
   'Preferencias de tareas': 'Zereginen hobespenak',
-  'Ranking': 'Sailkapena',
+  Ranking: 'Sailkapena',
   'Disponibilidad de la casa': 'Etxearen erabilgarritasuna',
-  'Movimientos': 'Mugimenduak',
-  'Perfil': 'Profila',
-  'Miembros': 'Kideak',
-  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.': 'Zure etxea begirada batean: hemen hasten zara aplikazioa irekitzen duzun bakoitzean.',
-  'Tu perfil, tus avisos, los documentos y la gestión de la casa.': 'Zure profila, abisuak, dokumentuak eta etxearen kudeaketa.',
+  Movimientos: 'Mugimenduak',
+  Perfil: 'Profila',
+  Miembros: 'Kideak',
+  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.':
+    'Zure etxea begirada batean: hemen hasten zara aplikazioa irekitzen duzun bakoitzean.',
+  'Tu perfil, tus avisos, los documentos y la gestión de la casa.':
+    'Zure profila, abisuak, dokumentuak eta etxearen kudeaketa.',
   'Nuevo miembro': 'Kide berria',
   'Un miembro ha salido': 'Kide bat irten da',
   'Te han etiquetado en una nota': 'Ohar batean etiketatu zaituzte',
@@ -1077,46 +1116,66 @@ export const EU: TranslationTable = {
     'Politika hau egunera daiteke zerbitzuan edo aplikatu beharreko araudian izandako aldaketak islatzeko. Azken eguneraketaren data dokumentu honen hasieran agertzen da.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
-  'No puedes abandonar la casa con deudas pendientes': 'Ezin duzu etxea utzi zorrak ordaindu gabe dituzula',
-  'Solo el administrador de la casa puede dar el rol de administrador': 'Etxeko administratzaileak bakarrik eman dezake administratzaile-rola',
-  'Solo el administrador de la casa puede eliminar miembros': 'Etxeko administratzaileak bakarrik ken ditzake kideak',
+  'No puedes abandonar la casa con deudas pendientes':
+    'Ezin duzu etxea utzi zorrak ordaindu gabe dituzula',
+  'Solo el administrador de la casa puede dar el rol de administrador':
+    'Etxeko administratzaileak bakarrik eman dezake administratzaile-rola',
+  'Solo el administrador de la casa puede eliminar miembros':
+    'Etxeko administratzaileak bakarrik ken ditzake kideak',
   'Para salir de la casa, usa Abandonar la casa': 'Etxetik irteteko, erabili Etxea utzi',
   'Esa persona no es miembro de esta casa': 'Pertsona hori ez da etxe honetako kidea',
-  'Solo el administrador de la casa puede hacerlo': 'Etxeko administratzaileak bakarrik egin dezake',
+  'Solo el administrador de la casa puede hacerlo':
+    'Etxeko administratzaileak bakarrik egin dezake',
   'Sal de tu piso antes de crear otro': 'Irten zure etxetik beste bat sortu aurretik',
   'Sal de tu piso antes de unirte a otro': 'Irten zure etxetik beste batean sartu aurretik',
-  'El código introducido no es válido o ha caducado': 'Sartutako kodea ez da baliozkoa edo iraungi da',
+  'El código introducido no es válido o ha caducado':
+    'Sartutako kodea ez da baliozkoa edo iraungi da',
   'No se ha encontrado la casa': 'Ez da etxea aurkitu',
-  'La casa tiene gastos o tareas y no se puede borrar': 'Etxeak gastuak edo zereginak ditu eta ezin da ezabatu',
+  'La casa tiene gastos o tareas y no se puede borrar':
+    'Etxeak gastuak edo zereginak ditu eta ezin da ezabatu',
   'Nombre obligatorio': 'Izena derrigorrezkoa da',
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella': 'Etxea ezabatu dezakezu bertan bizi den pertsona bakarra zarenean soilik',
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella':
+    'Etxea ezabatu dezakezu bertan bizi den pertsona bakarra zarenean soilik',
   'Correo o contraseña incorrectos': 'Posta edo pasahitz okerra',
   'Tienes que confirmar tu email antes de entrar': 'Zure posta berretsi behar duzu sartu aurretik',
-  'Te hemos enviado un correo para confirmar tu cuenta': 'Mezu bat bidali dizugu zure kontua berresteko',
+  'Te hemos enviado un correo para confirmar tu cuenta':
+    'Mezu bat bidali dizugu zure kontua berresteko',
   'El inicio de sesión ha caducado. Vuelve a intentarlo': 'Saio-hasiera iraungi da. Saiatu berriro',
   'Dirección de vuelta no permitida': 'Itzulera-helbidea ez dago baimenduta',
   'Indica el nombre y la dirección de tu hogar': 'Adierazi zure etxearen izena eta helbidea',
   'No se pudo conectar con Google': 'Ezin izan da Googlerekin konektatu',
-  'Tu cuenta inicia sesión con Google: tu correo es el de Google': 'Zure kontua Googlerekin hasten da: zure posta Googlekoa da',
-  'Si el email está registrado, te hemos enviado un código': 'Posta erregistratuta badago, kode bat bidali dizugu',
-  'Contraseña restablecida. Ya puedes iniciar sesión': 'Pasahitza berrezarri da. Orain saioa has dezakezu',
+  'Tu cuenta inicia sesión con Google: tu correo es el de Google':
+    'Zure kontua Googlerekin hasten da: zure posta Googlekoa da',
+  'Si el email está registrado, te hemos enviado un código':
+    'Posta erregistratuta badago, kode bat bidali dizugu',
+  'Contraseña restablecida. Ya puedes iniciar sesión':
+    'Pasahitza berrezarri da. Orain saioa has dezakezu',
   'El identificador no es válido': 'Identifikatzailea ez da baliozkoa',
   'El identificador de la casa no es válido': 'Etxearen identifikatzailea ez da baliozkoa',
-  'El tramo se solapa con otra franja libre ya configurada': 'Tarte hau lehendik konfiguratutako beste tarte libre batekin gainjartzen da',
+  'El tramo se solapa con otra franja libre ya configurada':
+    'Tarte hau lehendik konfiguratutako beste tarte libre batekin gainjartzen da',
   'Las fechas del calendario no son válidas': 'Egutegiko datak ez dira baliozkoak',
-  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario': 'Ezin izan da Google Calendarrekin sinkronizatu une honetan; begiratu zure konexioa edo egutegiaren baimena',
-  'Google Calendar no está disponible ahora mismo': 'Google Calendar ez dago erabilgarri une honetan',
-  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo': 'Google Calendarrekiko konexioa iraungi da. Saiatu berriro',
-  'Esta conexión con Google Calendar la empezó otra cuenta': 'Google Calendarrekiko konexio hau beste kontu batek hasi zuen',
-  'Google no ha dado acceso al calendario. Vuelve a conectarlo': 'Googlek ez du egutegirako sarbiderik eman. Konektatu berriro',
-  'La conexión con Google ha caducado. Vuelve a intentarlo': 'Googlerekiko konexioa iraungi da. Saiatu berriro',
-  'La conexión con Google no es válida. Vuelve a intentarlo': 'Googlerekiko konexioa ez da baliozkoa. Saiatu berriro',
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario':
+    'Ezin izan da Google Calendarrekin sinkronizatu une honetan; begiratu zure konexioa edo egutegiaren baimena',
+  'Google Calendar no está disponible ahora mismo':
+    'Google Calendar ez dago erabilgarri une honetan',
+  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo':
+    'Google Calendarrekiko konexioa iraungi da. Saiatu berriro',
+  'Esta conexión con Google Calendar la empezó otra cuenta':
+    'Google Calendarrekiko konexio hau beste kontu batek hasi zuen',
+  'Google no ha dado acceso al calendario. Vuelve a conectarlo':
+    'Googlek ez du egutegirako sarbiderik eman. Konektatu berriro',
+  'La conexión con Google ha caducado. Vuelve a intentarlo':
+    'Googlerekiko konexioa iraungi da. Saiatu berriro',
+  'La conexión con Google no es válida. Vuelve a intentarlo':
+    'Googlerekiko konexioa ez da baliozkoa. Saiatu berriro',
   'Demasiadas peticiones. Inténtalo más tarde.': 'Eskaera gehiegi. Saiatu geroago.',
   'El identificador no tiene el formato correcto': 'Identifikatzaileak ez du formatu egokia',
   'El texto tiene caracteres no válidos': 'Testuak karaktere baliogabeak ditu',
   'El correo no es válido': 'Posta ez da baliozkoa',
   'El archivo debe ser un PDF, JPG, PNG o WebP': 'Fitxategiak PDF, JPG, PNG edo WebP izan behar du',
-  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo': 'Igo zuenak edo administratzaileak bakarrik ezaba dezake edo fitxategia alda dezake',
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo':
+    'Igo zuenak edo administratzaileak bakarrik ezaba dezake edo fitxategia alda dezake',
   'La nota no puede estar vacía': 'Oharra ezin da hutsik egon',
   'La nota no puede superar los 280 caracteres': 'Oharrak ezin ditu 280 karaktere gainditu',
   'El color de la nota no es válido': 'Oharraren kolorea ez da baliozkoa',
@@ -1124,74 +1183,114 @@ export const EU: TranslationTable = {
   'El id del piso no es válido': 'Etxearen IDa ez da baliozkoa',
   'El id de la nota no es válido': 'Oharraren IDa ez da baliozkoa',
   'El id de la notificación no es válido': 'Jakinarazpenaren IDa ez da baliozkoa',
-  'Solo la persona asignada puede completar la tarea': 'Esleitutako pertsonak bakarrik osa dezake zeregina',
-  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar': 'Etxeko beste kide batek egiaztatu behar du zeregin hau: markatu eginda egiaztatzera bidaltzeko',
-  'No puedes completar una tarea mientras tiene un intercambio pendiente': 'Ezin duzu zeregin bat osatu truke bat zain duen bitartean',
+  'Solo la persona asignada puede completar la tarea':
+    'Esleitutako pertsonak bakarrik osa dezake zeregina',
+  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar':
+    'Etxeko beste kide batek egiaztatu behar du zeregin hau: markatu eginda egiaztatzera bidaltzeko',
+  'No puedes completar una tarea mientras tiene un intercambio pendiente':
+    'Ezin duzu zeregin bat osatu truke bat zain duen bitartean',
   'El mes debe tener el formato AAAA-MM': 'Hilabeteak UUUU-HH formatua izan behar du',
-  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo': 'Bitartean zerbait aldatu da etxean: saiatu berriro',
+  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo':
+    'Bitartean zerbait aldatu da etxean: saiatu berriro',
   'El aviso del móvil no es válido': 'Mugikorreko abisua ez da baliozkoa',
   'Falta la foto del ticket': 'Tiketaren argazkia falta da',
   'La foto tiene que ser JPG, PNG, WebP o HEIC': 'Argazkiak JPG, PNG, WebP edo HEIC izan behar du',
   'La foto pesa más de 8 MB': 'Argazkiak 8 MB baino gehiago ditu',
   'El lector de tickets elegido no existe': 'Aukeratutako tiket-irakurgailua ez da existitzen',
-  'El escáner de tickets no está disponible ahora mismo': 'Tiket-eskanerra ez dago erabilgarri une honetan',
-  'Ticket no legible. Introduce el gasto manualmente.': 'Tiketa ezin da irakurri. Sartu gastua eskuz.',
-  'El escáner de tickets no está disponible ahora. Inténtalo más tarde': 'Tiket-eskanerra ez dago erabilgarri orain. Saiatu geroago',
-  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez': 'Tiket-eskanerrak gehiegi tardatu du. Saiatu berriro',
-  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde': 'Tiket-eskanerrak bere muga gainditu du oraingoz. Saiatu geroago',
-  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano': 'Ezin izan da tiketa irakurri. Saiatu berriro edo idatzi eskuz',
+  'El escáner de tickets no está disponible ahora mismo':
+    'Tiket-eskanerra ez dago erabilgarri une honetan',
+  'Ticket no legible. Introduce el gasto manualmente.':
+    'Tiketa ezin da irakurri. Sartu gastua eskuz.',
+  'El escáner de tickets no está disponible ahora. Inténtalo más tarde':
+    'Tiket-eskanerra ez dago erabilgarri orain. Saiatu geroago',
+  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez':
+    'Tiket-eskanerrak gehiegi tardatu du. Saiatu berriro',
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde':
+    'Tiket-eskanerrak bere muga gainditu du oraingoz. Saiatu geroago',
+  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano':
+    'Ezin izan da tiketa irakurri. Saiatu berriro edo idatzi eskuz',
   'Elige al menos una preferencia': 'Aukeratu gutxienez hobespen bat',
   'Hay una tarea repetida en las preferencias': 'Hobespenetan zeregin bat errepikatuta dago',
   'La fecha debe tener el formato AAAA-MM-DD': 'Datak UUUU-HH-EE formatua izan behar du',
-  'La hora debe tener el formato HH:mm, por ejemplo 09:30': 'Orduak HH:mm formatua izan behar du, adibidez 09:30',
-  'Este turno es de otro día: podrás marcarlo como hecho ese día': 'Txanda hau beste egun batekoa da: egun horretan markatu ahal izango duzu eginda',
-  'La fecha debe ser un día real con el formato AAAA-MM-DD': 'Datak benetako egun bat izan behar du UUUU-HH-EE formatuan',
-  'La semana debe ser un día real con el formato AAAA-MM-DD': 'Asteak benetako egun bat izan behar du UUUU-HH-EE formatuan',
-  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.': 'Arazo bat egon da banaketa automatikoa kalkulatzean. Saiatu berriro geroago edo esleitu zereginak eskuz.',
-  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.': 'Ezin izan da banaketa egiaztatu. Saiatu berriro segundo batzuk barru.',
-  'Esta tarea ya está repartida o no toca ese día': 'Zeregin hau dagoeneko banatuta dago edo ez dagokio egun horri',
-  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas': 'Aste honek badu banaketa: beste norbaitek aplikatu du zu berrikusten ari zinen bitartean',
-  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo': 'Banaketa aldatu egin da aplikatzen ari zen bitartean. Kalkulatu berriro',
-  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano': 'Ezin izan da banaketa koherente bat kalkulatu. Saiatu berriro edo esleitu zereginak eskuz',
-  'Esa semana ya ha pasado: elige esta semana o una siguiente': 'Aste hori pasatu da jada: aukeratu aste hau edo hurrengo bat',
-  'No se puede intercambiar una tarea que está completada o esperando verificación': 'Ezin da osatuta edo egiaztapenaren zain dagoen zeregin bat trukatu',
-  'No se puede cambiar un turno de un día que ya ha pasado': 'Ezin da pasatu den egun bateko txanda aldatu',
-  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo': 'Zereginetako bat aldatu da bitartean: begiratu berriro',
+  'La hora debe tener el formato HH:mm, por ejemplo 09:30':
+    'Orduak HH:mm formatua izan behar du, adibidez 09:30',
+  'Este turno es de otro día: podrás marcarlo como hecho ese día':
+    'Txanda hau beste egun batekoa da: egun horretan markatu ahal izango duzu eginda',
+  'La fecha debe ser un día real con el formato AAAA-MM-DD':
+    'Datak benetako egun bat izan behar du UUUU-HH-EE formatuan',
+  'La semana debe ser un día real con el formato AAAA-MM-DD':
+    'Asteak benetako egun bat izan behar du UUUU-HH-EE formatuan',
+  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.':
+    'Arazo bat egon da banaketa automatikoa kalkulatzean. Saiatu berriro geroago edo esleitu zereginak eskuz.',
+  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.':
+    'Ezin izan da banaketa egiaztatu. Saiatu berriro segundo batzuk barru.',
+  'Esta tarea ya está repartida o no toca ese día':
+    'Zeregin hau dagoeneko banatuta dago edo ez dagokio egun horri',
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas':
+    'Aste honek badu banaketa: beste norbaitek aplikatu du zu berrikusten ari zinen bitartean',
+  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo':
+    'Banaketa aldatu egin da aplikatzen ari zen bitartean. Kalkulatu berriro',
+  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano':
+    'Ezin izan da banaketa koherente bat kalkulatu. Saiatu berriro edo esleitu zereginak eskuz',
+  'Esa semana ya ha pasado: elige esta semana o una siguiente':
+    'Aste hori pasatu da jada: aukeratu aste hau edo hurrengo bat',
+  'No se puede intercambiar una tarea que está completada o esperando verificación':
+    'Ezin da osatuta edo egiaztapenaren zain dagoen zeregin bat trukatu',
+  'No se puede cambiar un turno de un día que ya ha pasado':
+    'Ezin da pasatu den egun bateko txanda aldatu',
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo':
+    'Zereginetako bat aldatu da bitartean: begiratu berriro',
   'La petición de intercambio ya no está pendiente': 'Truke-eskaera ez dago zain jada',
   'No puedes intercambiar una tarea consigo misma': 'Ezin duzu zeregin bat bere buruarekin trukatu',
   'Solo puedes ofrecer una tarea que sea tuya': 'Zurea den zeregin bat bakarrik eskain dezakezu',
-  'Ya hay un intercambio pendiente para una de las tareas': 'Dagoeneko badago zain dagoen truke bat zereginetako baterako',
-  'Solo el compañero que recibe la petición puede aceptarla': 'Eskaera jasotzen duen pisukideak bakarrik onar dezake',
+  'Ya hay un intercambio pendiente para una de las tareas':
+    'Dagoeneko badago zain dagoen truke bat zereginetako baterako',
+  'Solo el compañero que recibe la petición puede aceptarla':
+    'Eskaera jasotzen duen pisukideak bakarrik onar dezake',
   'Esta petición de intercambio ya se resolvió': 'Truke-eskaera hau ebatzi da jada',
-  'Una de las tareas ya ocupa ese horario para el nuevo responsable': 'Zereginetako batek dagoeneko ordutegi hori hartzen du arduradun berriarentzat',
-  'Solo el compañero que recibe la petición puede rechazarla': 'Eskaera jasotzen duen pisukideak bakarrik baztertu dezake',
+  'Una de las tareas ya ocupa ese horario para el nuevo responsable':
+    'Zereginetako batek dagoeneko ordutegi hori hartzen du arduradun berriarentzat',
+  'Solo el compañero que recibe la petición puede rechazarla':
+    'Eskaera jasotzen duen pisukideak bakarrik baztertu dezake',
   'Solo quien creó la petición puede cancelarla': 'Eskaera sortu zuenak bakarrik ezeztatu dezake',
   'El id de la asignación no es válido': 'Esleipenaren IDa ez da baliozkoa',
   'El id de la petición no es válido': 'Eskaeraren IDa ez da baliozkoa',
-  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente': 'Ezin duzu zeregin bat eginda markatu truke bat zain duen bitartean',
+  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente':
+    'Ezin duzu zeregin bat eginda markatu truke bat zain duen bitartean',
   'La tarea no puede terminar después de medianoche': 'Zereginak ezin du gauerdia ondoren amaitu',
-  'Una persona seleccionada ya tiene una tarea asignada en ese horario': 'Hautatutako pertsona batek dagoeneko badu zeregin bat esleituta ordutegi horretan',
+  'Una persona seleccionada ya tiene una tarea asignada en ese horario':
+    'Hautatutako pertsona batek dagoeneko badu zeregin bat esleituta ordutegi horretan',
   'No se puede quitar un turno que ya está hecho': 'Ezin da eginda dagoen txanda bat kendu',
-  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo': 'Txanda hau egiaztapenaren zain dago: egiaztatu edo baztertu kendu aurretik',
-  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla': 'Zeregin honek egiaztapenaren zain dagoen txanda bat du: egiaztatu edo baztertu ezabatu aurretik',
-  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación': 'Ezin dira zeregin baten puntuak aldatu egiaztapenaren zain dagoen bitartean',
-  'No puedes modificar una tarea mientras tiene un intercambio pendiente': 'Ezin duzu zeregin bat aldatu truke bat zain duen bitartean',
+  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo':
+    'Txanda hau egiaztapenaren zain dago: egiaztatu edo baztertu kendu aurretik',
+  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla':
+    'Zeregin honek egiaztapenaren zain dagoen txanda bat du: egiaztatu edo baztertu ezabatu aurretik',
+  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación':
+    'Ezin dira zeregin baten puntuak aldatu egiaztapenaren zain dagoen bitartean',
+  'No puedes modificar una tarea mientras tiene un intercambio pendiente':
+    'Ezin duzu zeregin bat aldatu truke bat zain duen bitartean',
   'El id del hogar es obligatorio': 'Etxearen IDa derrigorrezkoa da',
   'La tarea no pertenece a tu hogar actual': 'Zeregina ez da zure egungo etxekoa',
   'La duración es obligatoria': 'Iraupena derrigorrezkoa da',
   'Los puntos son obligatorios': 'Puntuak derrigorrezkoak dira',
   'El id de la tarea no es válido': 'Zereginaren IDa ez da baliozkoa',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30': 'Data hori ez da existitzen. Idatzi UUUU-HH-EE formatuan, adibidez 2026-11-30',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30':
+    'Data hori ez da existitzen. Idatzi UUUU-HH-EE formatuan, adibidez 2026-11-30',
   'El acreedor no es válido': 'Hartzekoduna ez da baliozkoa',
   'Falta la versión del gasto': 'Gastuaren bertsioa falta da',
-  'La fecha de inicio no puede ser posterior a la de fin': 'Hasiera-data ezin da amaiera-data baino beranduagokoa izan',
-  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar': 'Beste norbaitek aldatu du gastu hau zu editatzen ari zinen bitartean. Berrikusi datu berriak eta gorde berriro',
+  'La fecha de inicio no puede ser posterior a la de fin':
+    'Hasiera-data ezin da amaiera-data baino beranduagokoa izan',
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar':
+    'Beste norbaitek aldatu du gastu hau zu editatzen ari zinen bitartean. Berrikusi datu berriak eta gorde berriro',
   'El cursor de la página no es válido': 'Orriaren kurtsorea ez da baliozkoa',
   'No se encontró el gasto': 'Ez da gastua aurkitu',
-  'Elige al menos a otra persona, además de quien paga, para repartir el gasto': 'Aukeratu gutxienez beste pertsona bat, ordaintzen duenaz gain, gastua banatzeko',
+  'Elige al menos a otra persona, además de quien paga, para repartir el gasto':
+    'Aukeratu gutxienez beste pertsona bat, ordaintzen duenaz gain, gastua banatzeko',
   'No se ha encontrado el ticket': 'Ez da tiketa aurkitu',
-  'Solo quien creó el gasto puede editarlo o eliminarlo': 'Gastua sortu zuenak bakarrik edita edo ezaba dezake',
-  'El total del ticket no puede pasar de 10.000,00 €': 'Tiketaren guztizkoak ezin ditu 10.000,00 € gainditu',
+  'Solo quien creó el gasto puede editarlo o eliminarlo':
+    'Gastua sortu zuenak bakarrik edita edo ezaba dezake',
+  'El total del ticket no puede pasar de 10.000,00 €':
+    'Tiketaren guztizkoak ezin ditu 10.000,00 € gainditu',
   'No se ha encontrado el gasto': 'Ez da gastua aurkitu',
   'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Zor-ordainketak ezin dira hemendik editatu edo ezabatu',
   'Todas las personas del gasto tienen que vivir en la casa': 'Gastuko pertsona guztiek etxean bizi behar dute',
@@ -1204,15 +1303,21 @@ export const EU: TranslationTable = {
   'Elige al menos a una persona para repartir el ticket': 'Aukeratu gutxienez pertsona bat tiketa banatzeko',
   'No se ha encontrado el movimiento': 'Ez da mugimendua aurkitu',
   'No se ha encontrado la casa o la persona': 'Ez da etxea edo pertsona aurkitu',
-  'Ya has avisado de este pago; falta que lo confirme': 'Dagoeneko abisatu duzu ordainketa honen berri; berrestea falta da',
+  'Ya has avisado de este pago; falta que lo confirme':
+    'Dagoeneko abisatu duzu ordainketa honen berri; berrestea falta da',
   'No tienes ninguna deuda pendiente con este usuario': 'Ez duzu zorrik erabiltzaile honekin',
-  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo': 'Balantzea aldatu da bitartean: berrikusi zenbatekoa eta berretsi berriro',
+  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo':
+    'Balantzea aldatu da bitartean: berrikusi zenbatekoa eta berretsi berriro',
   'Este pago ya no está pendiente de confirmar': 'Ordainketa hau ez dago berrestearen zain jada',
-  'Solo quien recibe el dinero puede confirmar el pago': 'Dirua jasotzen duenak bakarrik berrets dezake ordainketa',
-  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa': 'Zure kontua ezabatu aurretik, eman administratzaile-rola etxeko beste kide bati',
-  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta': 'Kontuak dituzu norbaitekin kitatu gabe; kitatu itzazu zure kontua ezabatu aurretik',
+  'Solo quien recibe el dinero puede confirmar el pago':
+    'Dirua jasotzen duenak bakarrik berrets dezake ordainketa',
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa':
+    'Zure kontua ezabatu aurretik, eman administratzaile-rola etxeko beste kide bati',
+  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta':
+    'Kontuak dituzu norbaitekin kitatu gabe; kitatu itzazu zure kontua ezabatu aurretik',
   'La contraseña no es correcta': 'Pasahitza ez da zuzena',
-  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos': 'Pasahitzean huts egin duzu gehiegitan. Saiatu 15 minutu barru',
+  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos':
+    'Pasahitzean huts egin duzu gehiegitan. Saiatu 15 minutu barru',
   'La contraseña tiene que ser texto': 'Pasahitzak testua izan behar du',
   'La confirmación tiene que ser texto': 'Berrespenak testua izan behar du',
   'La confirmación es demasiado larga': 'Berrespena luzeegia da',
@@ -1220,8 +1325,9 @@ export const EU: TranslationTable = {
 
   // ── Revisión en la interfaz ───────────────────────────────────────────────────────────────
   'Eliminar mi cuenta': 'Ezabatu nire kontua',
-  'CUENTA': 'KONTUA',
-  'DEUDAS': 'ZORRAK',
-  'ASIGNACIONES': 'ESLEIPENAK',
-  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.': 'Anari 10 € zor badizkiozu eta Anak Luisi 10 €, zuk Luisi ordaintzen diozu eta denok kitatuta geratzen zarete.',
+  CUENTA: 'KONTUA',
+  DEUDAS: 'ZORRAK',
+  ASIGNACIONES: 'ESLEIPENAK',
+  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.':
+    'Anari 10 € zor badizkiozu eta Anak Luisi 10 €, zuk Luisi ordaintzen diozu eta denok kitatuta geratzen zarete.',
 };

@@ -132,7 +132,8 @@ export const EN: TranslationTable = {
   'Mínimo 8 caracteres': 'Minimum 8 characters',
   'Mostrar contraseña': 'Show password',
   'Ocultar contraseña': 'Hide password',
-  'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Your session has expired. Please sign in again',
+  'Tu sesión ha caducado. Vuelve a iniciar sesión':
+    'Your session has expired. Please sign in again',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Password reset. Sign in with your new password.',
   'Email verificado correctamente. Ya puedes entrar en tu JOM.':
@@ -213,8 +214,7 @@ export const EN: TranslationTable = {
   'Enlace o código de invitación': 'Invite link or code',
   'Pega aquí el código': 'Paste the code here',
   'Pega aquí el enlace o código': 'Paste the link or code here',
-  'Pega el enlace o introduce el código de invitación.':
-    'Paste the link or enter the invite code.',
+  'Pega el enlace o introduce el código de invitación.': 'Paste the link or enter the invite code.',
   'Completa el nombre y la dirección del hogar.': 'Fill in the home name and address.',
   'El enlace o código de invitación no es válido.': 'The invite link or code is invalid.',
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
@@ -456,13 +456,21 @@ export const EN: TranslationTable = {
     'Points cannot be changed while an assignment is awaiting verification.',
   'Los puntos deben ser un número entero entre 1 y 1000.':
     'Points must be a whole number between 1 and 1000.',
-  'La duración debe estar entre 1 y 1440 minutos.':
-    'Duration must be between 1 and 1440 minutes.',
+  'La duración debe estar entre 1 y 1440 minutos.': 'Duration must be between 1 and 1440 minutes.',
   'Añade un nombre para la tarea.': 'Add a name for the chore.',
   'Tarea creada correctamente.': 'Chore created successfully.',
   'Tarea actualizada correctamente.': 'Chore updated successfully.',
   'Tarea eliminada correctamente.': 'Chore deleted successfully.',
   'Esta tarea todavía no tiene asignaciones.': 'This chore has no assignments yet.',
+  'Borrar asignaciones de tareas (demo)': 'Clear chore assignments (demo)',
+  '¿Borrar todas las asignaciones?': 'Delete all assignments?',
+  'Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer.':
+    'All assignments in this home will be deleted, including completed assignments and those awaiting verification. Related swaps and notifications will also be deleted. Points already earned will be kept. This cannot be undone.',
+  'Borrar todo': 'Delete all',
+  'No había asignaciones que borrar.': 'There were no assignments to delete.',
+  'Asignaciones borradas. El piso ya se puede repartir de nuevo.':
+    'Assignments cleared. The chores can now be assigned again.',
+  'No se pudieron borrar las asignaciones.': 'The assignments could not be deleted.',
   'Asignar tarea': 'Assign chore',
   'Editar asignación': 'Edit assignment',
   'Confirmar asignación': 'Confirm assignment',
@@ -587,8 +595,7 @@ export const EN: TranslationTable = {
   'Eliminar movimiento': 'Delete transaction',
   'Eliminar ticket': 'Delete receipt',
   '¿Quieres eliminar este gasto?': 'Do you want to delete this expense?',
-  'Se eliminará para todos los miembros del piso.':
-    'It will be deleted for all household members.',
+  'Se eliminará para todos los miembros del piso.': 'It will be deleted for all household members.',
   'Este gasto no se puede editar.': 'This expense cannot be edited.',
   'No se encontró el gasto.': 'Expense not found.',
   'Gasto guardado correctamente.': 'Expense saved successfully.',
@@ -705,8 +712,7 @@ export const EN: TranslationTable = {
     'Tap the items highlighted in red to fill in their price.',
   'Completa los precios que faltan antes de guardar el gasto.':
     'Fill in the missing prices before saving the expense.',
-  'Añade al menos un producto con un precio válido.':
-    'Add at least one item with a valid price.',
+  'Añade al menos un producto con un precio válido.': 'Add at least one item with a valid price.',
   'Añade al menos un producto para empezar a repartir.':
     'Add at least one item to start splitting.',
   'Marca al menos un producto para compartir.': 'Select at least one item to share.',
@@ -835,8 +841,7 @@ export const EN: TranslationTable = {
   'Documento no encontrado': 'Document not found',
   'Este documento no tiene archivo': 'This document has no file',
   'Elige un archivo o pega un enlace de Google': 'Choose a file or paste a Google link',
-  'Sube un archivo o pega un enlace, no las dos cosas':
-    'Upload a file or paste a link, not both',
+  'Sube un archivo o pega un enlace, no las dos cosas': 'Upload a file or paste a link, not both',
   'Falta el archivo': 'File is missing',
   'No se ha podido abrir el archivo': 'Could not open the file',
   'No se ha podido conectar con Storage': 'Could not connect to Storage',
@@ -876,18 +881,22 @@ export const EN: TranslationTable = {
   'Invalid calendar date range': 'Invalid calendar date range',
 
   // ── Textos de la auditoría y de la rama de seguridad: pantallas ───────────────────────────
-  'Esta página no existe': 'This page doesn\'t exist',
-  'Puede que el enlace esté mal copiado o que la página ya no exista.': 'The link may have been copied wrong, or the page no longer exists.',
+  'Esta página no existe': "This page doesn't exist",
+  'Puede que el enlace esté mal copiado o que la página ya no exista.':
+    'The link may have been copied wrong, or the page no longer exists.',
   'Ir al inicio': 'Go to Home',
-  'No se pudo conectar con Google. Vuelve a intentarlo.': 'Couldn\'t connect to Google. Try again.',
-  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'If you can\'t find the link or it has expired, sign up again with the same email and we\'ll send you another one.',
+  'No se pudo conectar con Google. Vuelve a intentarlo.': "Couldn't connect to Google. Try again.",
+  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.':
+    "If you can't find the link or it has expired, sign up again with the same email and we'll send you another one.",
   'p. ej. Piso Valencia': 'e.g. Valencia flat',
   'Política de privacidad': 'Privacy policy',
   'Al registrarte, confirmas que has leído la política de privacidad': 'By signing up, you confirm that you have read the privacy policy',
   'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Couldn\'t connect Google Calendar. Try again.',
   'Guardar sin horas': 'Save without hours',
-  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'With no available hours you won\'t be given chores in the split. Save anyway?',
-  'Cambio cancelado. El enlace que te mandamos ya no sirve.': 'Change cancelled. The link we sent you no longer works.',
+  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
+    "With no available hours you won't be given chores in the split. Save anyway?",
+  'Cambio cancelado. El enlace que te mandamos ya no sirve.':
+    'Change cancelled. The link we sent you no longer works.',
   'Cancelar cambio': 'Cancel change',
   'Esta semana, desde hoy': 'This week, from today',
   'Sin disponibilidad esta semana': 'No availability this week',
@@ -897,51 +906,66 @@ export const EN: TranslationTable = {
   'Tarea asignada.': 'Chore assigned.',
   '¿Quitar este turno?': 'Remove this shift?',
   'Quitar turno': 'Remove shift',
-  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.': 'Chore rejected. Since they no longer live in the house, the chore is free to be reassigned.',
+  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.':
+    'Chore rejected. Since they no longer live in the house, the chore is free to be reassigned.',
   'Marcar como hecha': 'Mark as done',
   'Pedir cambio': 'Request swap',
-  'Atrasadas': 'Overdue',
+  Atrasadas: 'Overdue',
   'Entregarla ahora da la mitad de puntos': 'Doing it now gives half the points',
   'Consulta y edita\nlas tareas de casa': 'View and edit\nthe house chores',
-  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.': 'Everyone in the house can see and rename them; only the uploader or the admin can delete them or replace the file. PDF, JPG, PNG or Google links.',
-  'Renombrar': 'Rename',
+  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.':
+    'Everyone in the house can see and rename them; only the uploader or the admin can delete them or replace the file. PDF, JPG, PNG or Google links.',
+  Renombrar: 'Rename',
   'Renombrar documento': 'Rename document',
-  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.': 'Only the uploader or the house admin can replace the file or delete it.',
-  'Completa el nombre y la dirección de la casa.': 'Fill in the house\'s name and address.',
-  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.': 'The house admin removed you. You can create a new house or join another one with a code.',
-  'Configuremos tu casa': 'Let\'s set up your house',
-  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.': 'Create a new house or join the one someone you live with has already created.',
+  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.':
+    'Only the uploader or the house admin can replace the file or delete it.',
+  'Completa el nombre y la dirección de la casa.': "Fill in the house's name and address.",
+  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.':
+    'The house admin removed you. You can create a new house or join another one with a code.',
+  'Configuremos tu casa': "Let's set up your house",
+  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.':
+    'Create a new house or join the one someone you live with has already created.',
   'Unirme a una casa': 'Join a house',
   'Nombre de la casa': 'House name',
   'Ver nota': 'View note',
-  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.': 'You already live in a house. To join another one, first leave it from Profile → Leave house. If the link was for your house, you\'re already in.',
-  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.': 'Everyone in your house will see it. To tag a housemate, type @ and their name: they\'ll get a notification.',
+  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.':
+    "You already live in a house. To join another one, first leave it from Profile → Leave house. If the link was for your house, you're already in.",
+  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.':
+    "Everyone in your house will see it. To tag a housemate, type @ and their name: they'll get a notification.",
   'Texto de la nota': 'Note text',
   'Compañeros para etiquetar': 'Housemates to tag',
   'Aún no hay notas en tu casa.': 'There are no notes in your house yet.',
-  'Se eliminará para todas las personas de la casa.': 'It will be deleted for everyone in the house.',
+  'Se eliminará para todas las personas de la casa.':
+    'It will be deleted for everyone in the house.',
   'Cambiar nombre': 'Rename',
   'Nombre de la casa cambiado': 'House name changed',
-  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.': 'Here you\'ll see the chores assigned to you, swap requests, chores about to be due, and your house\'s expenses and payments.',
-  'No se han podido marcar como leídas. Inténtalo de nuevo': 'Couldn\'t mark them as read. Try again',
+  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.':
+    "Here you'll see the chores assigned to you, swap requests, chores about to be due, and your house's expenses and payments.",
+  'No se han podido marcar como leídas. Inténtalo de nuevo':
+    "Couldn't mark them as read. Try again",
   'Marcar todas como leídas': 'Mark all as read',
-  'No se ha podido guardar la preferencia. Inténtalo de nuevo': 'Couldn\'t save the preference. Try again',
+  'No se ha podido guardar la preferencia. Inténtalo de nuevo':
+    "Couldn't save the preference. Try again",
   'Código nuevo creado. El anterior ya no sirve': 'New code created. The old one no longer works',
-  'No se ha podido crear el código': 'Couldn\'t create the code',
-  'Todavía no tienes casa': 'You don\'t have a house yet',
+  'No se ha podido crear el código': "Couldn't create the code",
+  'Todavía no tienes casa': "You don't have a house yet",
   'Generar código nuevo': 'Generate new code',
   '¿Generar un código nuevo?': 'Generate a new code?',
-  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.': 'The previous invite code will stop working. People already in the house aren\'t affected.',
-  'Generar': 'Generate',
-  'No se ha encontrado ninguna casa asociada a tu cuenta.': 'No house linked to your account was found.',
-  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.': 'Create chores for your house on the Chores screen to be able to choose your preferences.',
+  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.':
+    "The previous invite code will stop working. People already in the house aren't affected.",
+  Generar: 'Generate',
+  'No se ha encontrado ninguna casa asociada a tu cuenta.':
+    'No house linked to your account was found.',
+  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.':
+    'Create chores for your house on the Chores screen to be able to choose your preferences.',
   '¡Añade gastos con un solo clic!': 'Add expenses with a single tap!',
-  '¿Quieres eliminar el ticket entero, con todos sus productos?': 'Do you want to delete the whole receipt, with all its items?',
+  '¿Quieres eliminar el ticket entero, con todos sus productos?':
+    'Do you want to delete the whole receipt, with all its items?',
   'Filtrar por fechas': 'Filter by date',
-  'Todo': 'All',
+  Todo: 'All',
   'Este mes': 'This month',
   'Mes pasado': 'Last month',
-  'Fechas': 'Dates',
+  Fechas: 'Dates',
   'No hay movimientos en estas fechas.': 'No transactions in this date range.',
   'Quítalo de la selección o cambia la hora.': 'Remove them from the selection or change the time.',
   'Elegir fechas': 'Choose dates',
@@ -949,7 +973,8 @@ export const EN: TranslationTable = {
   'Ver movimientos': 'View transactions',
   'Escribe tu contraseña': 'Enter your password',
   'Escribe ELIMINAR para confirmar': 'Type ELIMINAR to confirm',
-  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.': 'Your email, photo, sessions, notifications, calendar and notes are deleted. In the house\'s past expenses and shifts you\'ll appear as "Deleted user". This can\'t be undone.',
+  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.':
+    "Your email, photo, sessions, notifications, calendar and notes are deleted. In the house's past expenses and shifts you'll appear as \"Deleted user\". This can't be undone.",
   'Escribe ELIMINAR': 'Type ELIMINAR',
   'Tu contraseña actual': 'Your current password',
   'Usuario eliminado': 'Deleted user',
@@ -957,37 +982,45 @@ export const EN: TranslationTable = {
   'Página anterior': 'Previous page',
   'Nombre del producto': 'Item name',
   'Precio por unidad en euros': 'Unit price in euros',
-  'No hay más personas en esta casa para repartir el gasto.': 'There\'s no one else in this house to split the expense with.',
+  'No hay más personas en esta casa para repartir el gasto.':
+    "There's no one else in this house to split the expense with.",
   'Cambiar el nombre de la casa': 'Rename the house',
   'Ya tienes una casa con ese nombre': 'You already have a house with that name',
-  'Casa de María-José': 'María-José\'s house',
+  'Casa de María-José': "María-José's house",
   'Guardar nombre': 'Save name',
-  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.': 'To make fewer payments, sometimes you pay someone who didn\'t log your expense.',
-  'Ocultar': 'Hide',
+  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.':
+    "To make fewer payments, sometimes you pay someone who didn't log your expense.",
+  Ocultar: 'Hide',
   '¿Por qué?': 'Why?',
-  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.': 'You\'ve scanned a lot of receipts in a row. Wait a while or add the items by hand.',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.': 'That date doesn\'t exist. Write it as YYYY-MM-DD, for example 2026-11-30.',
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.':
+    "You've scanned a lot of receipts in a row. Wait a while or add the items by hand.",
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.':
+    "That date doesn't exist. Write it as YYYY-MM-DD, for example 2026-11-30.",
   'Importe en euros': 'Amount in euros',
   'Fecha, con el formato año, mes y día': 'Date, as year, month and day',
-  'Saldar': 'Settle',
+  Saldar: 'Settle',
   'Hoy a las 20:00': 'Today at 20:00',
-  'El servidor no ha respondido bien. Inténtalo de nuevo': 'The server didn\'t respond properly. Try again',
-  'Este pago no te afecta': 'This payment doesn\'t affect you',
-  'El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , \' / ( ) & º -': 'The name must be 3 to 50 characters long, start with a letter or a number and use only letters, numbers, spaces and . , \' / ( ) & º -',
+  'El servidor no ha respondido bien. Inténtalo de nuevo':
+    "The server didn't respond properly. Try again",
+  'Este pago no te afecta': "This payment doesn't affect you",
+  "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -":
+    "The name must be 3 to 50 characters long, start with a letter or a number and use only letters, numbers, spaces and . , ' / ( ) & º -",
   'Recuperar la contraseña': 'Recover password',
-  'Bienvenida': 'Welcome',
+  Bienvenida: 'Welcome',
   'Tu casa': 'Your house',
   'Tareas de la casa': 'House chores',
   'Repartir la semana': 'Plan the week',
-  'Intercambios': 'Swaps',
+  Intercambios: 'Swaps',
   'Preferencias de tareas': 'Chore preferences',
-  'Ranking': 'Ranking',
+  Ranking: 'Ranking',
   'Disponibilidad de la casa': 'House availability',
-  'Movimientos': 'Transactions',
-  'Perfil': 'Profile',
-  'Miembros': 'Members',
-  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.': 'Your house at a glance: you start here every time you open the app.',
-  'Tu perfil, tus avisos, los documentos y la gestión de la casa.': 'Your profile, notifications, documents and house management.',
+  Movimientos: 'Transactions',
+  Perfil: 'Profile',
+  Miembros: 'Members',
+  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.':
+    'Your house at a glance: you start here every time you open the app.',
+  'Tu perfil, tus avisos, los documentos y la gestión de la casa.':
+    'Your profile, notifications, documents and house management.',
   'Nuevo miembro': 'New member',
   'Un miembro ha salido': 'A member has left',
   'Te han etiquetado en una nota': 'You were tagged in a note',
@@ -1074,142 +1107,211 @@ export const EN: TranslationTable = {
     'This policy may be updated to reflect changes in the service or in the applicable law. The date of the last update appears at the beginning of this document.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
-  'No puedes abandonar la casa con deudas pendientes': 'You can\'t leave the house with pending debts',
-  'Solo el administrador de la casa puede dar el rol de administrador': 'Only the house admin can hand over the admin role',
-  'Solo el administrador de la casa puede eliminar miembros': 'Only the house admin can remove members',
+  'No puedes abandonar la casa con deudas pendientes':
+    "You can't leave the house with pending debts",
+  'Solo el administrador de la casa puede dar el rol de administrador':
+    'Only the house admin can hand over the admin role',
+  'Solo el administrador de la casa puede eliminar miembros':
+    'Only the house admin can remove members',
   'Para salir de la casa, usa Abandonar la casa': 'To leave the house, use Leave house',
-  'Esa persona no es miembro de esta casa': 'That person isn\'t a member of this house',
+  'Esa persona no es miembro de esta casa': "That person isn't a member of this house",
   'Solo el administrador de la casa puede hacerlo': 'Only the house admin can do that',
   'Sal de tu piso antes de crear otro': 'Leave your house before creating another one',
   'Sal de tu piso antes de unirte a otro': 'Leave your house before joining another one',
-  'El código introducido no es válido o ha caducado': 'The code you entered isn\'t valid or has expired',
+  'El código introducido no es válido o ha caducado':
+    "The code you entered isn't valid or has expired",
   'No se ha encontrado la casa': 'House not found',
-  'La casa tiene gastos o tareas y no se puede borrar': 'The house has expenses or chores and can\'t be deleted',
+  'La casa tiene gastos o tareas y no se puede borrar':
+    "The house has expenses or chores and can't be deleted",
   'Nombre obligatorio': 'Name required',
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella': 'You can only delete the house when you\'re the only person living in it',
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella':
+    "You can only delete the house when you're the only person living in it",
   'Correo o contraseña incorrectos': 'Wrong email or password',
-  'Tienes que confirmar tu email antes de entrar': 'You have to confirm your email before signing in',
-  'Te hemos enviado un correo para confirmar tu cuenta': 'We\'ve sent you an email to confirm your account',
+  'Tienes que confirmar tu email antes de entrar':
+    'You have to confirm your email before signing in',
+  'Te hemos enviado un correo para confirmar tu cuenta':
+    "We've sent you an email to confirm your account",
   'El inicio de sesión ha caducado. Vuelve a intentarlo': 'The sign-in has expired. Try again',
   'Dirección de vuelta no permitida': 'Return address not allowed',
-  'Indica el nombre y la dirección de tu hogar': 'Enter your home\'s name and address',
-  'No se pudo conectar con Google': 'Couldn\'t connect to Google',
-  'Tu cuenta inicia sesión con Google: tu correo es el de Google': 'Your account signs in with Google: your email is your Google one',
-  'Si el email está registrado, te hemos enviado un código': 'If the email is registered, we\'ve sent you a code',
+  'Indica el nombre y la dirección de tu hogar': "Enter your home's name and address",
+  'No se pudo conectar con Google': "Couldn't connect to Google",
+  'Tu cuenta inicia sesión con Google: tu correo es el de Google':
+    'Your account signs in with Google: your email is your Google one',
+  'Si el email está registrado, te hemos enviado un código':
+    "If the email is registered, we've sent you a code",
   'Contraseña restablecida. Ya puedes iniciar sesión': 'Password reset. You can sign in now',
-  'El identificador no es válido': 'The identifier isn\'t valid',
-  'El identificador de la casa no es válido': 'The house identifier isn\'t valid',
-  'El tramo se solapa con otra franja libre ya configurada': 'This slot overlaps another free slot you\'ve already set',
-  'Las fechas del calendario no son válidas': 'The calendar dates aren\'t valid',
-  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario': 'Couldn\'t sync with Google Calendar right now; check your connection or the calendar permission',
-  'Google Calendar no está disponible ahora mismo': 'Google Calendar isn\'t available right now',
-  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo': 'The Google Calendar connection has expired. Try again',
-  'Esta conexión con Google Calendar la empezó otra cuenta': 'This Google Calendar connection was started by another account',
-  'Google no ha dado acceso al calendario. Vuelve a conectarlo': 'Google didn\'t grant access to the calendar. Connect it again',
-  'La conexión con Google ha caducado. Vuelve a intentarlo': 'The Google connection has expired. Try again',
-  'La conexión con Google no es válida. Vuelve a intentarlo': 'The Google connection isn\'t valid. Try again',
+  'El identificador no es válido': "The identifier isn't valid",
+  'El identificador de la casa no es válido': "The house identifier isn't valid",
+  'El tramo se solapa con otra franja libre ya configurada':
+    "This slot overlaps another free slot you've already set",
+  'Las fechas del calendario no son válidas': "The calendar dates aren't valid",
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario':
+    "Couldn't sync with Google Calendar right now; check your connection or the calendar permission",
+  'Google Calendar no está disponible ahora mismo': "Google Calendar isn't available right now",
+  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo':
+    'The Google Calendar connection has expired. Try again',
+  'Esta conexión con Google Calendar la empezó otra cuenta':
+    'This Google Calendar connection was started by another account',
+  'Google no ha dado acceso al calendario. Vuelve a conectarlo':
+    "Google didn't grant access to the calendar. Connect it again",
+  'La conexión con Google ha caducado. Vuelve a intentarlo':
+    'The Google connection has expired. Try again',
+  'La conexión con Google no es válida. Vuelve a intentarlo':
+    "The Google connection isn't valid. Try again",
   'Demasiadas peticiones. Inténtalo más tarde.': 'Too many requests. Try again later.',
-  'El identificador no tiene el formato correcto': 'The identifier doesn\'t have the right format',
+  'El identificador no tiene el formato correcto': "The identifier doesn't have the right format",
   'El texto tiene caracteres no válidos': 'The text has invalid characters',
-  'El correo no es válido': 'The email isn\'t valid',
+  'El correo no es válido': "The email isn't valid",
   'El archivo debe ser un PDF, JPG, PNG o WebP': 'The file must be a PDF, JPG, PNG or WebP',
-  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo': 'Only the uploader or the admin can delete it or replace the file',
-  'La nota no puede estar vacía': 'The note can\'t be empty',
-  'La nota no puede superar los 280 caracteres': 'The note can\'t be longer than 280 characters',
-  'El color de la nota no es válido': 'The note colour isn\'t valid',
-  'El icono de la nota no es válido': 'The note icon isn\'t valid',
-  'El id del piso no es válido': 'The house id isn\'t valid',
-  'El id de la nota no es válido': 'The note id isn\'t valid',
-  'El id de la notificación no es válido': 'The notification id isn\'t valid',
-  'Solo la persona asignada puede completar la tarea': 'Only the assigned person can complete the chore',
-  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar': 'Another member of the house has to verify this chore: mark it as done to send it for verification',
-  'No puedes completar una tarea mientras tiene un intercambio pendiente': 'You can\'t complete a chore while it has a pending swap',
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo':
+    'Only the uploader or the admin can delete it or replace the file',
+  'La nota no puede estar vacía': "The note can't be empty",
+  'La nota no puede superar los 280 caracteres': "The note can't be longer than 280 characters",
+  'El color de la nota no es válido': "The note colour isn't valid",
+  'El icono de la nota no es válido': "The note icon isn't valid",
+  'El id del piso no es válido': "The house id isn't valid",
+  'El id de la nota no es válido': "The note id isn't valid",
+  'El id de la notificación no es válido': "The notification id isn't valid",
+  'Solo la persona asignada puede completar la tarea':
+    'Only the assigned person can complete the chore',
+  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar':
+    'Another member of the house has to verify this chore: mark it as done to send it for verification',
+  'No puedes completar una tarea mientras tiene un intercambio pendiente':
+    "You can't complete a chore while it has a pending swap",
   'El mes debe tener el formato AAAA-MM': 'The month must be in YYYY-MM format',
-  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo': 'Something changed in the house in the meantime: try again',
-  'El aviso del móvil no es válido': 'The phone notification token isn\'t valid',
+  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo':
+    'Something changed in the house in the meantime: try again',
+  'El aviso del móvil no es válido': "The phone notification token isn't valid",
   'Falta la foto del ticket': 'The receipt photo is missing',
   'La foto tiene que ser JPG, PNG, WebP o HEIC': 'The photo must be JPG, PNG, WebP or HEIC',
   'La foto pesa más de 8 MB': 'The photo is larger than 8 MB',
-  'El lector de tickets elegido no existe': 'The chosen receipt reader doesn\'t exist',
-  'El escáner de tickets no está disponible ahora mismo': 'The receipt scanner isn\'t available right now',
-  'Ticket no legible. Introduce el gasto manualmente.': 'Receipt not readable. Enter the expense manually.',
-  'El escáner de tickets no está disponible ahora. Inténtalo más tarde': 'The receipt scanner isn\'t available now. Try again later',
-  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez': 'The receipt scanner took too long. Try again',
-  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde': 'The receipt scanner has reached its limit for now. Try again later',
-  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano': 'Couldn\'t read the receipt. Try again or enter it by hand',
+  'El lector de tickets elegido no existe': "The chosen receipt reader doesn't exist",
+  'El escáner de tickets no está disponible ahora mismo':
+    "The receipt scanner isn't available right now",
+  'Ticket no legible. Introduce el gasto manualmente.':
+    'Receipt not readable. Enter the expense manually.',
+  'El escáner de tickets no está disponible ahora. Inténtalo más tarde':
+    "The receipt scanner isn't available now. Try again later",
+  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez':
+    'The receipt scanner took too long. Try again',
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde':
+    'The receipt scanner has reached its limit for now. Try again later',
+  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano':
+    "Couldn't read the receipt. Try again or enter it by hand",
   'Elige al menos una preferencia': 'Choose at least one preference',
-  'Hay una tarea repetida en las preferencias': 'There\'s a repeated chore in the preferences',
+  'Hay una tarea repetida en las preferencias': "There's a repeated chore in the preferences",
   'La fecha debe tener el formato AAAA-MM-DD': 'The date must be in YYYY-MM-DD format',
-  'La hora debe tener el formato HH:mm, por ejemplo 09:30': 'The time must be in HH:mm format, for example 09:30',
-  'Este turno es de otro día: podrás marcarlo como hecho ese día': 'This shift is for another day: you\'ll be able to mark it as done that day',
-  'La fecha debe ser un día real con el formato AAAA-MM-DD': 'The date must be a real day in YYYY-MM-DD format',
-  'La semana debe ser un día real con el formato AAAA-MM-DD': 'The week must be a real day in YYYY-MM-DD format',
-  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.': 'There was a problem working out the automatic split. Try again later or assign the chores manually.',
-  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.': 'Couldn\'t check the split. Try again in a few seconds.',
-  'Esta tarea ya está repartida o no toca ese día': 'This chore is already assigned or isn\'t due that day',
-  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas': 'This week already has a split: someone else applied it while you were reviewing it',
-  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo': 'The split changed while it was being applied. Work it out again',
-  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano': 'Couldn\'t work out a consistent split. Try again or assign the chores by hand',
-  'Esa semana ya ha pasado: elige esta semana o una siguiente': 'That week has already passed: choose this week or a later one',
-  'No se puede intercambiar una tarea que está completada o esperando verificación': 'You can\'t swap a chore that\'s completed or waiting for verification',
-  'No se puede cambiar un turno de un día que ya ha pasado': 'You can\'t swap a shift on a day that has already passed',
-  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo': 'One of the chores changed in the meantime: take another look',
+  'La hora debe tener el formato HH:mm, por ejemplo 09:30':
+    'The time must be in HH:mm format, for example 09:30',
+  'Este turno es de otro día: podrás marcarlo como hecho ese día':
+    "This shift is for another day: you'll be able to mark it as done that day",
+  'La fecha debe ser un día real con el formato AAAA-MM-DD':
+    'The date must be a real day in YYYY-MM-DD format',
+  'La semana debe ser un día real con el formato AAAA-MM-DD':
+    'The week must be a real day in YYYY-MM-DD format',
+  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.':
+    'There was a problem working out the automatic split. Try again later or assign the chores manually.',
+  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.':
+    "Couldn't check the split. Try again in a few seconds.",
+  'Esta tarea ya está repartida o no toca ese día':
+    "This chore is already assigned or isn't due that day",
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas':
+    'This week already has a split: someone else applied it while you were reviewing it',
+  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo':
+    'The split changed while it was being applied. Work it out again',
+  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano':
+    "Couldn't work out a consistent split. Try again or assign the chores by hand",
+  'Esa semana ya ha pasado: elige esta semana o una siguiente':
+    'That week has already passed: choose this week or a later one',
+  'No se puede intercambiar una tarea que está completada o esperando verificación':
+    "You can't swap a chore that's completed or waiting for verification",
+  'No se puede cambiar un turno de un día que ya ha pasado':
+    "You can't swap a shift on a day that has already passed",
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo':
+    'One of the chores changed in the meantime: take another look',
   'La petición de intercambio ya no está pendiente': 'The swap request is no longer pending',
-  'No puedes intercambiar una tarea consigo misma': 'You can\'t swap a chore with itself',
-  'Solo puedes ofrecer una tarea que sea tuya': 'You can only offer a chore that\'s yours',
-  'Ya hay un intercambio pendiente para una de las tareas': 'There\'s already a pending swap for one of the chores',
-  'Solo el compañero que recibe la petición puede aceptarla': 'Only the housemate who receives the request can accept it',
+  'No puedes intercambiar una tarea consigo misma': "You can't swap a chore with itself",
+  'Solo puedes ofrecer una tarea que sea tuya': "You can only offer a chore that's yours",
+  'Ya hay un intercambio pendiente para una de las tareas':
+    "There's already a pending swap for one of the chores",
+  'Solo el compañero que recibe la petición puede aceptarla':
+    'Only the housemate who receives the request can accept it',
   'Esta petición de intercambio ya se resolvió': 'This swap request has already been resolved',
-  'Una de las tareas ya ocupa ese horario para el nuevo responsable': 'One of the chores already takes up that time for the new person in charge',
-  'Solo el compañero que recibe la petición puede rechazarla': 'Only the housemate who receives the request can reject it',
-  'Solo quien creó la petición puede cancelarla': 'Only the person who created the request can cancel it',
-  'El id de la asignación no es válido': 'The assignment id isn\'t valid',
-  'El id de la petición no es válido': 'The request id isn\'t valid',
-  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente': 'You can\'t mark a chore as done while it has a pending swap',
-  'La tarea no puede terminar después de medianoche': 'The chore can\'t end after midnight',
-  'Una persona seleccionada ya tiene una tarea asignada en ese horario': 'One of the selected people already has a chore at that time',
-  'No se puede quitar un turno que ya está hecho': 'You can\'t remove a shift that\'s already done',
-  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo': 'This shift is waiting for verification: verify or reject it before removing it',
-  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla': 'This chore has a shift waiting for verification: verify or reject it before deleting the chore',
-  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación': 'You can\'t change a chore\'s points while it\'s waiting for verification',
-  'No puedes modificar una tarea mientras tiene un intercambio pendiente': 'You can\'t edit a chore while it has a pending swap',
+  'Una de las tareas ya ocupa ese horario para el nuevo responsable':
+    'One of the chores already takes up that time for the new person in charge',
+  'Solo el compañero que recibe la petición puede rechazarla':
+    'Only the housemate who receives the request can reject it',
+  'Solo quien creó la petición puede cancelarla':
+    'Only the person who created the request can cancel it',
+  'El id de la asignación no es válido': "The assignment id isn't valid",
+  'El id de la petición no es válido': "The request id isn't valid",
+  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente':
+    "You can't mark a chore as done while it has a pending swap",
+  'La tarea no puede terminar después de medianoche': "The chore can't end after midnight",
+  'Una persona seleccionada ya tiene una tarea asignada en ese horario':
+    'One of the selected people already has a chore at that time',
+  'No se puede quitar un turno que ya está hecho': "You can't remove a shift that's already done",
+  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo':
+    'This shift is waiting for verification: verify or reject it before removing it',
+  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla':
+    'This chore has a shift waiting for verification: verify or reject it before deleting the chore',
+  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación':
+    "You can't change a chore's points while it's waiting for verification",
+  'No puedes modificar una tarea mientras tiene un intercambio pendiente':
+    "You can't edit a chore while it has a pending swap",
   'El id del hogar es obligatorio': 'The house id is required',
-  'La tarea no pertenece a tu hogar actual': 'The chore doesn\'t belong to your current house',
+  'La tarea no pertenece a tu hogar actual': "The chore doesn't belong to your current house",
   'La duración es obligatoria': 'The duration is required',
   'Los puntos son obligatorios': 'The points are required',
-  'El id de la tarea no es válido': 'The chore id isn\'t valid',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30': 'That date doesn\'t exist. Write it as YYYY-MM-DD, for example 2026-11-30',
-  'El acreedor no es válido': 'The creditor isn\'t valid',
+  'El id de la tarea no es válido': "The chore id isn't valid",
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30':
+    "That date doesn't exist. Write it as YYYY-MM-DD, for example 2026-11-30",
+  'El acreedor no es válido': "The creditor isn't valid",
   'Falta la versión del gasto': 'The expense version is missing',
-  'La fecha de inicio no puede ser posterior a la de fin': 'The start date can\'t be later than the end date',
-  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar': 'Someone else changed this expense while you were editing it. Check the new details and save again',
-  'El cursor de la página no es válido': 'The page cursor isn\'t valid',
+  'La fecha de inicio no puede ser posterior a la de fin':
+    "The start date can't be later than the end date",
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar':
+    'Someone else changed this expense while you were editing it. Check the new details and save again',
+  'El cursor de la página no es válido': "The page cursor isn't valid",
   'No se encontró el gasto': 'Expense not found',
-  'Elige al menos a otra persona, además de quien paga, para repartir el gasto': 'Choose at least one other person besides the payer to split the expense',
+  'Elige al menos a otra persona, además de quien paga, para repartir el gasto':
+    'Choose at least one other person besides the payer to split the expense',
   'No se ha encontrado el ticket': 'Receipt not found',
-  'Solo quien creó el gasto puede editarlo o eliminarlo': 'Only the person who created the expense can edit or delete it',
-  'El total del ticket no puede pasar de 10.000,00 €': 'The receipt total can\'t exceed €10,000.00',
+  'Solo quien creó el gasto puede editarlo o eliminarlo':
+    'Only the person who created the expense can edit or delete it',
+  'El total del ticket no puede pasar de 10.000,00 €': "The receipt total can't exceed €10,000.00",
   'No se ha encontrado el gasto': 'Expense not found',
   'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Debt payments can\'t be edited or deleted from here',
   'Todas las personas del gasto tienen que vivir en la casa': 'Everyone in the expense has to live in the house',
   'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
     "Someone in this expense no longer lives in the house: it can't be deleted and its amount or people can't be changed",
   'Solo puedes apuntar gastos que hayas pagado tú': 'You can only log expenses you paid yourself',
-  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Choose at least one other person: an expense that\'s only yours doesn\'t create debts',
-  'Elige al menos a una persona que deba el gasto': 'Choose at least one person who owes the expense',
+  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas':
+    "Choose at least one other person: an expense that's only yours doesn't create debts",
+  'Elige al menos a una persona que deba el gasto':
+    'Choose at least one person who owes the expense',
   'El total del ticket tiene que ser mayor que 0': 'The receipt total has to be greater than 0',
-  'Elige al menos a una persona para repartir el ticket': 'Choose at least one person to split the receipt with',
+  'Elige al menos a una persona para repartir el ticket':
+    'Choose at least one person to split the receipt with',
   'No se ha encontrado el movimiento': 'Transaction not found',
   'No se ha encontrado la casa o la persona': 'House or person not found',
-  'Ya has avisado de este pago; falta que lo confirme': 'You\'ve already reported this payment; it still has to be confirmed',
-  'No tienes ninguna deuda pendiente con este usuario': 'You don\'t have any pending debt with this user',
-  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo': 'The balance changed in the meantime: check the amount and confirm it again',
-  'Este pago ya no está pendiente de confirmar': 'This payment is no longer waiting for confirmation',
-  'Solo quien recibe el dinero puede confirmar el pago': 'Only the person receiving the money can confirm the payment',
-  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa': 'Before deleting your account, give the admin role to another member of the house',
-  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta': 'You have unsettled debts with someone; settle them before deleting your account',
-  'La contraseña no es correcta': 'The password isn\'t correct',
-  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos': 'You\'ve entered the wrong password too many times. Try again in 15 minutes',
+  'Ya has avisado de este pago; falta que lo confirme':
+    "You've already reported this payment; it still has to be confirmed",
+  'No tienes ninguna deuda pendiente con este usuario':
+    "You don't have any pending debt with this user",
+  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo':
+    'The balance changed in the meantime: check the amount and confirm it again',
+  'Este pago ya no está pendiente de confirmar':
+    'This payment is no longer waiting for confirmation',
+  'Solo quien recibe el dinero puede confirmar el pago':
+    'Only the person receiving the money can confirm the payment',
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa':
+    'Before deleting your account, give the admin role to another member of the house',
+  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta':
+    'You have unsettled debts with someone; settle them before deleting your account',
+  'La contraseña no es correcta': "The password isn't correct",
+  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos':
+    "You've entered the wrong password too many times. Try again in 15 minutes",
   'La contraseña tiene que ser texto': 'The password must be text',
   'La confirmación tiene que ser texto': 'The confirmation must be text',
   'La confirmación es demasiado larga': 'The confirmation is too long',
@@ -1217,8 +1319,9 @@ export const EN: TranslationTable = {
 
   // ── Revisión en la interfaz ───────────────────────────────────────────────────────────────
   'Eliminar mi cuenta': 'Delete my account',
-  'CUENTA': 'ACCOUNT',
-  'DEUDAS': 'DEBTS',
-  'ASIGNACIONES': 'ASSIGNMENTS',
-  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.': 'If you owe Ana €10 and Ana owes Luis €10, you pay Luis and you\'re all square.',
+  CUENTA: 'ACCOUNT',
+  DEUDAS: 'DEBTS',
+  ASIGNACIONES: 'ASSIGNMENTS',
+  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.':
+    "If you owe Ana €10 and Ana owes Luis €10, you pay Luis and you're all square.",
 };

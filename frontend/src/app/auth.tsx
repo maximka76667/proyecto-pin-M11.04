@@ -221,7 +221,8 @@ export default function Auth() {
       // Sin el enlace (caducado a las 24 h o perdido) no había forma de pedir otro (H50):
       // volver a registrarse con el mismo correo manda uno nuevo. Se mira el mensaje del
       // servidor, en español, antes de traducirlo
-      const sinConfirmar = e instanceof Error && e.message.startsWith('Tienes que confirmar tu email');
+      const sinConfirmar =
+        e instanceof Error && e.message.startsWith('Tienes que confirmar tu email');
       setError(
         sinConfirmar
           ? `${message}. ${translateText('Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.')}`
@@ -303,7 +304,8 @@ export default function Auth() {
             {verificationPending ? (
               <Notice tone="success" icon="email-check-outline">
                 Confirma tu email. Te hemos enviado un enlace a {email}. Al verificarlo,{' '}
-                {houseMode === 'create' ? 'se creará tu JOM' : 'te unirás a la JOM con ese código'}.
+                {houseMode === 'create' ? 'se creará tu JOM' : 'te unirás a la JOM con ese código'}
+                .
               </Notice>
             ) : null}
             {/* PA-1015.02: llega aquí cuando el backend rechaza el token (p. ej. contraseña cambiada en otro dispositivo) */}

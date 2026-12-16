@@ -98,7 +98,9 @@ function isRedirectAlias(file: string) {
 // Recorrido desde lo que se abre al arrancar: el layout (barra, recorrido del tutorial, toques de
 // push), Inicio, el login y el enlace público de balance compartido (?inviteCode=...)
 function reachableRoutes() {
-  const reached = new Set<string>(['/', '/auth', '/shared-balance']);
+  // /welcome es la entrada pública para quien no tiene sesión; el layout la elige desde
+  // routeWithoutSession(), así que no hay un router.replace('/welcome') literal que descubrir.
+  const reached = new Set<string>(['/', '/auth', '/welcome', '/shared-balance']);
   const pending = [
     path.join(APP, '_layout.tsx'),
     routeFiles.get('/')!,
@@ -121,7 +123,15 @@ function reachableRoutes() {
 
 describe('PA-1698.01 Rutas: enlaces rotos y rutas huérfanas', () => {
   it('encuentra las pantallas principales en src/app', () => {
-    for (const route of ['/', '/auth', '/availability', '/transactions', '/profile', '/chores']) {
+    for (const route of [
+      '/',
+      '/auth',
+      '/welcome',
+      '/availability',
+      '/transactions',
+      '/profile',
+      '/chores',
+    ]) {
       expect(routes).toContain(route);
     }
   });

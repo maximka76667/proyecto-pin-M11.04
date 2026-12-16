@@ -61,8 +61,7 @@ export function notchedPath(
   if (lower < MIN_LOWER_WIDTH) {
     // Solo el rectángulo de arriba. Su esquina de abajo a la izquierda se redondea en los
     // últimos píxeles del recorrido, para no dar un salto
-    const corner =
-      notchRadius * clamp01((MIN_LOWER_WIDTH - lower) / (MIN_LOWER_WIDTH + NOTCH_GAP));
+    const corner = notchRadius * clamp01((MIN_LOWER_WIDTH - lower) / (MIN_LOWER_WIDTH + NOTCH_GAP));
     return [
       ...head,
       corner > 0.01
