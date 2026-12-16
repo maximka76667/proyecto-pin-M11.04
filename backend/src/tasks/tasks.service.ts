@@ -35,7 +35,11 @@ import { defaultTaskPoints } from './task-points';
 import { todayKey } from './planner/calendar-time';
 
 // Integrante con la franja ocupada; solo la hora, nunca el título del evento
-type BusyMember = { id: string; full_name: string; busy: { start: string; end: string } };
+type BusyMember = {
+  id: string;
+  full_name: string;
+  busy: { start: string; end: string };
+};
 
 // El choque es con otra tarea ya asignada, no con el calendario: los intercambios lo explican
 // de otra forma (H8)
@@ -51,7 +55,7 @@ export class TasksService {
     @Optional() private readonly googleCalendar?: GoogleCalendarService,
     // Opcional por lo mismo: sin él no se emiten eventos y, por tanto, no hay avisos (UT1019)
     @Optional() private readonly events?: EventEmitter2,
-  ) { }
+  ) {}
 
   // UT1017 (PA-1017.01): las tareas de una casa solo las ve alguien de esa casa. Antes era
   // anónimo y, sin apartment_id, devolvía las tareas de todas las casas
@@ -74,7 +78,11 @@ export class TasksService {
 
   async create(createTaskDto: CreateTaskDto, currentUserId: string) {
     // UT1017 (PA-1017.01): solo alguien de la casa crea tareas en ella. Antes era anónimo
-    await asegurarMiembro(this.prisma, createTaskDto.apartment_id, currentUserId);
+    await asegurarMiembro(
+      this.prisma,
+      createTaskDto.apartment_id,
+      currentUserId,
+    );
 
     const title = createTaskDto.title.trim();
     if (!title) {
@@ -184,7 +192,12 @@ export class TasksService {
     // Nadie con esa franja ocupada en su calendario (PA-1524.02 y .03), salvo que se pida
     // ignorar el calendario
     if (!assignmentDto.ignore_calendar) {
-      const busyMembers = await this.findBusyMembers(userIds, dueDate, startMinute, endMinute);
+      const busyMembers = await this.findBusyMembers(
+        userIds,
+        dueDate,
+        startMinute,
+        endMinute,
+      );
       if (busyMembers.length > 0) {
         throw new ConflictException(this.busyMessage(busyMembers));
       }
@@ -207,9 +220,13 @@ export class TasksService {
         if (!actual) {
           throw new NotFoundException('Tarea no encontrada');
         }
-        const finAhora = startMinute + (actual.duration_minutes ?? task.duration_minutes ?? 30);
+        const finAhora =
+          startMinute +
+          (actual.duration_minutes ?? task.duration_minutes ?? 30);
         if (finAhora > 24 * 60) {
-          throw new BadRequestException('La tarea no puede terminar después de medianoche');
+          throw new BadRequestException(
+            'La tarea no puede terminar después de medianoche',
+          );
         }
         await this.asegurarHuecoLibre(
           tx,
@@ -239,9 +256,7 @@ export class TasksService {
           where: { id: taskId },
           data: {
             status:
-              estado === TaskStatus.pending
-                ? TaskStatus.assigned
-                : estado,
+              estado === TaskStatus.pending ? TaskStatus.assigned : estado,
           },
         });
         return creadas;
@@ -299,15 +314,16 @@ export class TasksService {
       );
     }
 
-    const existingAssignments = typeof client.taskAssignment.findMany === 'function'
-      ? await client.taskAssignment.findMany({
-        where: { user_id: { in: userIds }, due_date: dueDate },
-        include: {
-          user: { select: { full_name: true } },
-          task: { select: { title: true, duration_minutes: true } },
-        },
-      })
-      : [];
+    const existingAssignments =
+      typeof client.taskAssignment.findMany === 'function'
+        ? await client.taskAssignment.findMany({
+            where: { user_id: { in: userIds }, due_date: dueDate },
+            include: {
+              user: { select: { full_name: true } },
+              task: { select: { title: true, duration_minutes: true } },
+            },
+          })
+        : [];
     const conflictingAssignment = existingAssignments.find((assignment) => {
       const otherStart = this.assignmentStartMinute(
         assignment.due_time,
@@ -394,7 +410,11 @@ export class TasksService {
           tx,
         );
         if (updateTaskDto.points !== undefined) {
-          await this.assertPointsNotLockedByVerification(id, updateTaskDto.points, tx);
+          await this.assertPointsNotLockedByVerification(
+            id,
+            updateTaskDto.points,
+            tx,
+          );
         }
         const guardada = await tx.task.update({
           where: { id },
@@ -410,7 +430,11 @@ export class TasksService {
           typeof updateTaskDto.duration_minutes === 'number' &&
           updateTaskDto.duration_minutes !== task.duration_minutes
         ) {
-          await this.assertNewDurationFits(id, updateTaskDto.duration_minutes, tx);
+          await this.assertNewDurationFits(
+            id,
+            updateTaskDto.duration_minutes,
+            tx,
+          );
         }
         return guardada;
       });
@@ -454,7 +478,9 @@ export class TasksService {
     // Un turno ya hecho es historial: quitarlo borraría de la lista el trabajo de otro. Sus
     // puntos ya no dependen de él (TaskPoints.assignment_id es ON DELETE SET NULL)
     if (assignment.status === AssignmentStatus.completed) {
-      throw new ConflictException('No se puede quitar un turno que ya está hecho');
+      throw new ConflictException(
+        'No se puede quitar un turno que ya está hecho',
+      );
     }
     // Un turno entregado es trabajo hecho que espera el visto bueno: quitarlo lo perdía sin motivo
     // ni aviso a quien lo hizo. Se verifica o se rechaza, igual que al borrar la tarea entera
@@ -480,7 +506,9 @@ export class TasksService {
           throw new NotFoundException('Asignación no encontrada');
         }
         if (actual.status === AssignmentStatus.completed) {
-          throw new ConflictException('No se puede quitar un turno que ya está hecho');
+          throw new ConflictException(
+            'No se puede quitar un turno que ya está hecho',
+          );
         }
         if (actual.status === AssignmentStatus.waiting_verification) {
           throw new ConflictException(
@@ -499,6 +527,16 @@ export class TasksService {
       }
       this.handlePrismaError(error);
     }
+  }
+
+  // Herramienta de la demo: quitar todos los turnos del piso, sin filtrar por estado.
+  // Los puntos ya ganados se conservan; TaskPoints.assignment_id queda a null por la FK.
+  async removeApartmentAssignments(apartmentId: string, userId: string) {
+    await asegurarMiembro(this.prisma, apartmentId, userId);
+    const result = await this.prisma.taskAssignment.deleteMany({
+      where: { task: { is: { apartment_id: apartmentId } } },
+    });
+    return { deletedCount: result.count };
   }
 
   // La FK de TaskAssignment es ON DELETE RESTRICT: las asignaciones se borran antes
@@ -611,7 +649,9 @@ export class TasksService {
       where: {
         user_id: userId,
         due_date: dueDate,
-        ...(excludeAssignmentIds.length ? { id: { notIn: excludeAssignmentIds } } : {}),
+        ...(excludeAssignmentIds.length
+          ? { id: { notIn: excludeAssignmentIds } }
+          : {}),
       },
       include: {
         user: { select: { full_name: true } },
@@ -682,14 +722,25 @@ export class TasksService {
     const turnos = await client.taskAssignment.findMany({
       where: {
         task_id: taskId,
-        status: { notIn: [AssignmentStatus.completed, AssignmentStatus.rejected] },
+        status: {
+          notIn: [AssignmentStatus.completed, AssignmentStatus.rejected],
+        },
         due_date: { gte: new Date(`${todayKey()}T00:00:00.000Z`) },
       },
-      select: { id: true, user_id: true, due_date: true, due_time: true, start_minute: true },
+      select: {
+        id: true,
+        user_id: true,
+        due_date: true,
+        due_time: true,
+        start_minute: true,
+      },
     });
 
     for (const turno of turnos) {
-      const inicio = this.assignmentStartMinute(turno.due_time, turno.start_minute);
+      const inicio = this.assignmentStartMinute(
+        turno.due_time,
+        turno.start_minute,
+      );
       if (inicio + durationMinutes > 24 * 60) {
         throw new BadRequestException(
           `Con esa duración, el turno del ${turno.due_date.toISOString().slice(0, 10)} terminaría después de medianoche`,
@@ -884,11 +935,17 @@ export class TasksService {
     throw new NotFoundException('Tarea no encontrada');
   }
 
-
   // Un campo que no se envía no se toca. @IsOptional deja pasar null, pero el nombre,
   // la frecuencia y la categoría son obligatorios: null no puede vaciarlos
   private datosEditados(updateTaskDto: UpdateTaskDto) {
-    const { title, description, frequency, category, duration_minutes, points } = updateTaskDto;
+    const {
+      title,
+      description,
+      frequency,
+      category,
+      duration_minutes,
+      points,
+    } = updateTaskDto;
     if (title === null) {
       throw new BadRequestException('El nombre de la tarea es obligatorio');
     }
@@ -914,7 +971,8 @@ export class TasksService {
     }
     if (frequency !== undefined) data.frequency = frequency;
     if (category !== undefined) data.category = category;
-    if (duration_minutes !== undefined) data.duration_minutes = duration_minutes;
+    if (duration_minutes !== undefined)
+      data.duration_minutes = duration_minutes;
     // Los puntos solo cambian si se envían: editar la duración no los recalcula
     if (points !== undefined) data.points = points;
     return data;
@@ -928,7 +986,10 @@ export class TasksService {
     startMinute: number,
     endMinute: number,
   ): Promise<BusyMember[]> {
-    if (userIds.length === 0 || typeof this.prisma.user?.findMany !== 'function') {
+    if (
+      userIds.length === 0 ||
+      typeof this.prisma.user?.findMany !== 'function'
+    ) {
       return [];
     }
     await this.syncGoogleCalendars(userIds, dueDate);
@@ -954,14 +1015,19 @@ export class TasksService {
       const slots = busyIntervals(
         user.availability_free_slots
           .filter((block) => block.day_of_week === dayOfWeek)
-          .map((block) => ({ start: block.start_minute, end: block.end_minute })),
+          .map((block) => ({
+            start: block.start_minute,
+            end: block.end_minute,
+          })),
         user.google_busy_blocks.map((block) => ({
           start: this.localDateTimeMinutes(block.start_at, dueDate),
           end: this.localDateTimeMinutes(block.end_at, dueDate),
         })),
       );
 
-      const slot = slots.find((s) => this.touches(startMinute, endMinute, s.start, s.end));
+      const slot = slots.find((s) =>
+        this.touches(startMinute, endMinute, s.start, s.end),
+      );
       if (slot) {
         busy.push({
           id: user.id,
@@ -991,8 +1057,11 @@ export class TasksService {
         try {
           await googleCalendar.sync(userId, from, to);
         } catch (error) {
-          const reason = error instanceof Error ? error.message : 'error desconocido';
-          this.logger.warn(`No se ha podido sincronizar Google Calendar del usuario ${userId}: ${reason}`);
+          const reason =
+            error instanceof Error ? error.message : 'error desconocido';
+          this.logger.warn(
+            `No se ha podido sincronizar Google Calendar del usuario ${userId}: ${reason}`,
+          );
         }
       }),
     );
@@ -1009,7 +1078,12 @@ export class TasksService {
 
   // Con el calendario, la franja ocupada incluye su inicio y su fin (PA-1524.03):
   // una tarea que empieza justo cuando acaba la clase también choca
-  private touches(start: number, end: number, busyStart: number, busyEnd: number) {
+  private touches(
+    start: number,
+    end: number,
+    busyStart: number,
+    busyEnd: number,
+  ) {
     return start <= busyEnd && busyStart <= end;
   }
 
@@ -1022,14 +1096,25 @@ export class TasksService {
     return dueTime ? this.toMinutes(dueTime) : startMinute;
   }
 
-  private overlaps(start: number, end: number, otherStart: number, otherEnd: number) {
+  private overlaps(
+    start: number,
+    end: number,
+    otherStart: number,
+    otherEnd: number,
+  ) {
     return start < otherEnd && otherStart < end;
   }
 
   private dayOfWeek(date: Date) {
-    return ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][
-      date.getUTCDay()
-    ];
+    return [
+      'sunday',
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+    ][date.getUTCDay()];
   }
 
   private localDateTimeMinutes(value: Date, date: Date) {
@@ -1050,8 +1135,10 @@ export class TasksService {
       minute: '2-digit',
       hourCycle: 'h23',
     }).formatToParts(value);
-    return Number(parts.find((part) => part.type === 'hour')?.value) * 60
-      + Number(parts.find((part) => part.type === 'minute')?.value);
+    return (
+      Number(parts.find((part) => part.type === 'hour')?.value) * 60 +
+      Number(parts.find((part) => part.type === 'minute')?.value)
+    );
   }
 
   // Mismas reglas que al crear una tarea: sin espacios sobrantes y no vacío

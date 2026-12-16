@@ -104,8 +104,8 @@ export const PL: TranslationTable = {
   'Tu hogar, en buenas manos': 'Twój dom w dobrych rękach',
   'HOLA DE NUEVO': 'WITAJ PONOWNIE',
   REGISTRO: 'REJESTRACJA',
-  'Te damos la bienvenida a tu JOM': 'Witaj w swoim JOM',
-  'Inicia sesión para volver a tu JOM': 'Zaloguj się, aby wrócić do swojego JOM',
+  'Te damos la bienvenida a JOMIS': 'Witaj w JOMIS',
+  'Inicia sesión para volver a JOMIS': 'Zaloguj się, aby wrócić do JOMIS',
   'Inicia sesión': 'Zaloguj się',
   'Iniciar sesión': 'Zaloguj się',
   Entrar: 'Zaloguj się',
@@ -135,8 +135,8 @@ export const PL: TranslationTable = {
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Twoja sesja wygasła. Zaloguj się ponownie',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Hasło zostało zresetowane. Zaloguj się nowym hasłem.',
-  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
-    'Adres e-mail zweryfikowany. Możesz już wejść do swojego JOM.',
+  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
+    'Adres e-mail zweryfikowany. Możesz już wejść do JOMIS.',
   'La conexión con Google se ha cancelado.': 'Logowanie przez Google zostało anulowane.',
   'No se pudo conectar con Google.': 'Nie udało się połączyć z Google.',
   'Google no devolvió una sesión válida.': 'Google nie zwróciło poprawnej sesji.',
@@ -156,8 +156,7 @@ export const PL: TranslationTable = {
   'Usa al menos 8 caracteres, una letra y un número.':
     'Użyj co najmniej 8 znaków, jednej litery i jednej cyfry.',
   'La contraseña es demasiado larga': 'Hasło jest za długie',
-  'La nueva contraseña debe ser distinta de la actual':
-    'Nowe hasło musi różnić się od obecnego',
+  'La nueva contraseña debe ser distinta de la actual': 'Nowe hasło musi różnić się od obecnego',
   'Las contraseñas nuevas no coinciden': 'Nowe hasła nie są takie same',
   'No se ha podido cambiar la contraseña. Inténtalo más tarde.':
     'Nie udało się zmienić hasła. Spróbuj później.',
@@ -195,14 +194,12 @@ export const PL: TranslationTable = {
   'Configuremos tu hogar': 'Skonfigurujmy Twój dom',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Utwórz nowy dom lub dołącz do tego, który założył Twój współlokator.',
-  'Crea tu JOM': 'Utwórz swój JOM',
-  'Crea una JOM': 'Utwórz JOM',
-  'Únete a tu JOM': 'Dołącz do swojego JOM',
-  'Únete a una JOM': 'Dołącz do JOM',
+  'Crea JOMIS': 'Utwórz JOMIS',
+  'Únete a JOMIS': 'Dołącz do JOMIS',
   'Crear nuevo': 'Utwórz nowy',
   'Unirme a un hogar': 'Dołącz do domu',
   'Unirme a este hogar': 'Dołącz do tego domu',
-  'Nombre de tu JOM': 'Nazwa Twojego JOM',
+  'Nombre de tu JOMIS': 'Nazwa Twojego JOMIS',
   'Nombre del hogar': 'Nazwa domu',
   Dirección: 'Adres',
   'p. ej. Piso Centro': 'np. Mieszkanie Centrum',
@@ -213,15 +210,14 @@ export const PL: TranslationTable = {
   'Enlace o código de invitación': 'Link lub kod zaproszenia',
   'Pega aquí el código': 'Wklej tutaj kod',
   'Pega aquí el enlace o código': 'Wklej tutaj link lub kod',
-  'Pega el enlace o introduce el código de invitación.':
-    'Wklej link lub wpisz kod zaproszenia.',
+  'Pega el enlace o introduce el código de invitación.': 'Wklej link lub wpisz kod zaproszenia.',
   'Completa el nombre y la dirección del hogar.': 'Uzupełnij nazwę i adres domu.',
   'El enlace o código de invitación no es válido.': 'Link lub kod zaproszenia jest nieprawidłowy.',
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'Nie znaleźliśmy domu o takim linku lub kodzie. Sprawdź dane i spróbuj ponownie.',
   'Usa entre 3 y 50 letras o números.': 'Użyj od 3 do 50 liter lub cyfr.',
-  'se creará tu JOM': 'zostanie utworzony Twój JOM',
-  'te unirás a la JOM con ese código': 'dołączysz do JOM za pomocą tego kodu',
+  'se creará tu JOMIS': 'zostanie utworzony JOMIS',
+  'te unirás a JOMIS con ese código': 'dołączysz do JOMIS za pomocą tego kodu',
   'Organiza tu casa.': 'Zorganizuj swój dom.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Kontroluj wydatki, zadania, zakupy i kalendarze w jednym miejscu.',
@@ -231,7 +227,7 @@ export const PL: TranslationTable = {
   'Tareas sin discusiones.': 'Zadania bez kłótni.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Dziel domowe obowiązki zgodnie z dostępnością każdego z Was.',
-  'Empieza a compartir tu JOM': 'Zacznij dzielić swój JOM',
+  'Empieza a compartir JOMIS': 'Zacznij korzystać z JOMIS',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Twój dom w pigułce: tutaj zaczynasz za każdym razem, gdy otwierasz aplikację.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -251,8 +247,7 @@ export const PL: TranslationTable = {
   'Nueva nota': 'Nowa notatka',
   'Añadir nota': 'Dodaj notatkę',
   'Añadir nueva nota': 'Dodaj nową notatkę',
-  'Deja una nota para compartirla con tus compañeros.':
-    'Zostaw notatkę dla swoich współlokatorów.',
+  'Deja una nota para compartirla con tus compañeros.': 'Zostaw notatkę dla swoich współlokatorów.',
   'Escribe algo para tus compañeros...': 'Napisz coś do współlokatorów...',
   'La verá todo el mundo en tu piso.': 'Zobaczą ją wszyscy w mieszkaniu.',
   'Compartir nota': 'Udostępnij notatkę',
@@ -332,7 +327,7 @@ export const PL: TranslationTable = {
   TAREAS: 'ZADANIA',
   'Revisa las labores pendientes': 'Sprawdź oczekujące obowiązki',
   'Personaliza las tareas necesarias en el hogar': 'Dostosuj domowe obowiązki',
-  'ESTADO JOM': 'STATUS JOM',
+  'ESTADO JOMIS': 'STATUS JOMIS',
   CONFIGURACIÓN: 'USTAWIENIA',
   'Te toca a ti': 'Twoja kolej',
   'Solicitudes recibidas': 'Otrzymane prośby',
@@ -457,13 +452,21 @@ export const PL: TranslationTable = {
     'Nie można zmienić punktów, gdy zadanie czeka na weryfikację.',
   'Los puntos deben ser un número entero entre 1 y 1000.':
     'Punkty muszą być liczbą całkowitą od 1 do 1000.',
-  'La duración debe estar entre 1 y 1440 minutos.':
-    'Czas trwania musi wynosić od 1 do 1440 minut.',
+  'La duración debe estar entre 1 y 1440 minutos.': 'Czas trwania musi wynosić od 1 do 1440 minut.',
   'Añade un nombre para la tarea.': 'Dodaj nazwę zadania.',
   'Tarea creada correctamente.': 'Zadanie zostało utworzone.',
   'Tarea actualizada correctamente.': 'Zadanie zostało zaktualizowane.',
   'Tarea eliminada correctamente.': 'Zadanie zostało usunięte.',
   'Esta tarea todavía no tiene asignaciones.': 'To zadanie nie ma jeszcze przydziałów.',
+  'Borrar asignaciones de tareas (demo)': 'Usuń przydziały zadań (demo)',
+  '¿Borrar todas las asignaciones?': 'Usunąć wszystkie przydziały?',
+  'Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer.':
+    'Wszystkie przydziały w mieszkaniu zostaną usunięte, także zakończone i oczekujące na weryfikację. Powiązane wymiany i powiadomienia również zostaną usunięte. Zdobyte punkty zostaną zachowane. Tej czynności nie można cofnąć.',
+  'Borrar todo': 'Usuń wszystko',
+  'No había asignaciones que borrar.': 'Nie było przydziałów do usunięcia.',
+  'Asignaciones borradas. El piso ya se puede repartir de nuevo.':
+    'Przydziały usunięto. Zadania można teraz rozdzielić ponownie.',
+  'No se pudieron borrar las asignaciones.': 'Nie udało się usunąć przydziałów.',
   'Asignar tarea': 'Przydziel zadanie',
   'Editar asignación': 'Edytuj przydział',
   'Confirmar asignación': 'Potwierdź przydział',
@@ -547,8 +550,7 @@ export const PL: TranslationTable = {
   Desconectar: 'Odłącz',
   'Las horas con eventos de tu calendario cuentan como ocupadas.':
     'Godziny z wydarzeniami w kalendarzu liczą się jako zajęte.',
-  'Falta configurar OAuth de Google en el servidor.':
-    'Brak konfiguracji Google OAuth na serwerze.',
+  'Falta configurar OAuth de Google en el servidor.': 'Brak konfiguracji Google OAuth na serwerze.',
   'No se pudo conectar Google Calendar': 'Nie udało się połączyć z Kalendarzem Google',
   'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.':
     'Nie udało się połączyć z Kalendarzem Google. Sprawdź uprawnienia i spróbuj ponownie.',
@@ -564,7 +566,7 @@ export const PL: TranslationTable = {
   TICKET: 'PARAGON',
   'PARA TI': 'DLA CIEBIE',
   BALANCE: 'SALDO',
-  'BALANCE JOM': 'SALDO JOM',
+  'BALANCE JOMIS': 'SALDO JOMIS',
   'Consulta los movimientos': 'Sprawdź historię transakcji',
   MOVIMIENTOS: 'TRANSAKCJE',
   'Comprueba las transacciones detalladas': 'Sprawdź szczegółowe transakcje',
@@ -588,8 +590,7 @@ export const PL: TranslationTable = {
   'Eliminar movimiento': 'Usuń transakcję',
   'Eliminar ticket': 'Usuń paragon',
   '¿Quieres eliminar este gasto?': 'Czy chcesz usunąć ten wydatek?',
-  'Se eliminará para todos los miembros del piso.':
-    'Zostanie usunięty dla wszystkich mieszkańców.',
+  'Se eliminará para todos los miembros del piso.': 'Zostanie usunięty dla wszystkich mieszkańców.',
   'Este gasto no se puede editar.': 'Tego wydatku nie można edytować.',
   'No se encontró el gasto.': 'Nie znaleziono wydatku.',
   'Gasto guardado correctamente.': 'Wydatek został zapisany.',
@@ -612,15 +613,15 @@ export const PL: TranslationTable = {
   'pagado por ti': 'zapłacone przez Ciebie',
   'Nadie debe nada por este gasto.': 'Nikt nic nie jest winien za ten wydatek.',
   'Sin deudas contigo': 'Brak długów wobec Ciebie',
-  'Solo ves los productos en los que participas.': 'Widzisz tylko produkty, w których uczestniczysz.',
+  'Solo ves los productos en los que participas.':
+    'Widzisz tylko produkty, w których uczestniczysz.',
   'No hay más miembros en este piso para repartir el gasto.':
     'Brak innych współlokatorów, aby podzielić ten wydatek.',
   'Elige al menos una persona con quien compartir el gasto.':
     'Wybierz co najmniej jedną osobę do podziału wydatku.',
   'La persona no se puede cambiar al editar un gasto. Para cambiarla, elimina el gasto y crea uno nuevo.':
     'Nie można zmienić osoby podczas edycji. Usuń wydatek i utwórz nowy.',
-  'Introduce un importe positivo de hasta 10.000,00 €.':
-    'Wpisz dodatnią kwotę do 10 000,00 €.',
+  'Introduce un importe positivo de hasta 10.000,00 €.': 'Wpisz dodatnią kwotę do 10 000,00 €.',
   'El gasto no puede superar los 10.000,00 €.': 'Wydatek nie może przekroczyć 10 000,00 €.',
   'El importe o la cantidad introducida superan el límite máximo permitido.':
     'Wprowadzona kwota lub ilość przekracza maksymalny limit.',
@@ -653,7 +654,7 @@ export const PL: TranslationTable = {
   RECIBES: 'OTRZYMUJESZ',
   RECIBISTE: 'OTRZYMAŁEŚ/AŚ',
   'Digitaliza y divide tickets': 'Skanuj i dziel paragony',
-  'Divide los gastos entre tus JOMIS y tú': 'Podziel wydatki między siebie i współlokatorów',
+  'Divide los gastos entre tus JOMIS y tú': 'Podziel wydatki między siebie i JOMIS',
   'Encuadra el ticket completo': 'Wykadruj cały paragon',
   'Colócalo plano y con buena luz para leer todos los precios con precisión.':
     'Połóż go płasko w dobrym świetle, aby dokładnie odczytać wszystkie ceny.',
@@ -757,7 +758,7 @@ export const PL: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'Nie znaleziono domu powiązanego z Twoim kontem.',
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIES',
+  JOMIES: 'JOMIS',
   'Anota con quién compartes casa': 'Zobacz, z kim dzielisz mieszkanie',
   '¿Con quién vives?': 'Z kim mieszkasz?',
   'Cargando JOMIS': 'Ładowanie JOMIS',
@@ -824,8 +825,7 @@ export const PL: TranslationTable = {
   'Las tareas no pertenecen al mismo piso': 'Zadania nie należą do tego samego mieszkania',
   'Solo quien tiene la tarea puede marcarla como hecha':
     'Tylko osoba przypisana może oznaczyć zadanie jako wykonane',
-  'Solo el verificador asignado puede responder':
-    'Tylko wyznaczony weryfikator może odpowiedzieć',
+  'Solo el verificador asignado puede responder': 'Tylko wyznaczony weryfikator może odpowiedzieć',
   'Esta tarea está esperando que otro miembro la verifique':
     'To zadanie czeka na weryfikację innego domownika',
   'Esta tarea ya ha sido verificada': 'To zadanie zostało już zweryfikowane',
@@ -881,17 +881,24 @@ export const PL: TranslationTable = {
 
   // ── Textos de la auditoría y de la rama de seguridad: pantallas ───────────────────────────
   'Esta página no existe': 'Ta strona nie istnieje',
-  'Puede que el enlace esté mal copiado o que la página ya no exista.': 'Link mógł zostać źle skopiowany albo strona już nie istnieje.',
+  'Puede que el enlace esté mal copiado o que la página ya no exista.':
+    'Link mógł zostać źle skopiowany albo strona już nie istnieje.',
   'Ir al inicio': 'Przejdź do strony głównej',
-  'No se pudo conectar con Google. Vuelve a intentarlo.': 'Nie udało się połączyć z Google. Spróbuj ponownie.',
-  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Jeśli nie możesz znaleźć linku albo wygasł, zarejestruj się ponownie tym samym adresem, a wyślemy nowy.',
+  'No se pudo conectar con Google. Vuelve a intentarlo.':
+    'Nie udało się połączyć z Google. Spróbuj ponownie.',
+  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.':
+    'Jeśli nie możesz znaleźć linku albo wygasł, zarejestruj się ponownie tym samym adresem, a wyślemy nowy.',
   'p. ej. Piso Valencia': 'np. Mieszkanie Walencja',
   'Política de privacidad': 'Polityka prywatności',
-  'Al registrarte aceptas la política de privacidad': 'Rejestrując się, akceptujesz politykę prywatności',
-  'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Nie udało się połączyć Kalendarza Google. Spróbuj ponownie.',
+  'Al registrarte aceptas la política de privacidad':
+    'Rejestrując się, akceptujesz politykę prywatności',
+  'No se pudo conectar Google Calendar. Vuelve a intentarlo.':
+    'Nie udało się połączyć Kalendarza Google. Spróbuj ponownie.',
   'Guardar sin horas': 'Zapisz bez godzin',
-  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Bez wolnych godzin nie dostaniesz zadań w podziale. Zapisać mimo to?',
-  'Cambio cancelado. El enlace que te mandamos ya no sirve.': 'Zmiana anulowana. Link, który wysłaliśmy, już nie działa.',
+  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
+    'Bez wolnych godzin nie dostaniesz zadań w podziale. Zapisać mimo to?',
+  'Cambio cancelado. El enlace que te mandamos ya no sirve.':
+    'Zmiana anulowana. Link, który wysłaliśmy, już nie działa.',
   'Cancelar cambio': 'Anuluj zmianę',
   'Esta semana, desde hoy': 'Ten tydzień, od dzisiaj',
   'Sin disponibilidad esta semana': 'Brak dostępności w tym tygodniu',
@@ -901,51 +908,65 @@ export const PL: TranslationTable = {
   'Tarea asignada.': 'Zadanie przypisane.',
   '¿Quitar este turno?': 'Usunąć ten dyżur?',
   'Quitar turno': 'Usuń dyżur',
-  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.': 'Zadanie odrzucone. Ta osoba już tu nie mieszka, więc zadanie można przypisać komuś innemu.',
+  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.':
+    'Zadanie odrzucone. Ta osoba już tu nie mieszka, więc zadanie można przypisać komuś innemu.',
   'Marcar como hecha': 'Oznacz jako zrobione',
   'Pedir cambio': 'Poproś o zamianę',
-  'Atrasadas': 'Zaległe',
+  Atrasadas: 'Zaległe',
   'Entregarla ahora da la mitad de puntos': 'Zrobienie jej teraz daje połowę punktów',
   'Consulta y edita\nlas tareas de casa': 'Przeglądaj i edytuj\nzadania domowe',
-  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.': 'Wszyscy w domu je widzą i mogą zmieniać ich nazwy; usunąć je lub podmienić plik może tylko osoba, która je dodała, albo admin. PDF, JPG, PNG lub linki Google.',
-  'Renombrar': 'Zmień nazwę',
+  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.':
+    'Wszyscy w domu je widzą i mogą zmieniać ich nazwy; usunąć je lub podmienić plik może tylko osoba, która je dodała, albo admin. PDF, JPG, PNG lub linki Google.',
+  Renombrar: 'Zmień nazwę',
   'Renombrar documento': 'Zmień nazwę dokumentu',
-  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.': 'Tylko osoba, która go dodała, albo admin domu może podmienić plik lub go usunąć.',
+  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.':
+    'Tylko osoba, która go dodała, albo admin domu może podmienić plik lub go usunąć.',
   'Completa el nombre y la dirección de la casa.': 'Uzupełnij nazwę i adres domu.',
-  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.': 'Administrator domu cię usunął. Możesz utworzyć nowy dom albo dołączyć do innego za pomocą kodu.',
+  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.':
+    'Administrator domu cię usunął. Możesz utworzyć nowy dom albo dołączyć do innego za pomocą kodu.',
   'Configuremos tu casa': 'Skonfigurujmy twój dom',
-  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.': 'Utwórz nowy dom albo dołącz do tego, który utworzył już ktoś, z kim mieszkasz.',
+  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.':
+    'Utwórz nowy dom albo dołącz do tego, który utworzył już ktoś, z kim mieszkasz.',
   'Unirme a una casa': 'Dołącz do domu',
   'Nombre de la casa': 'Nazwa domu',
   'Ver nota': 'Zobacz notatkę',
-  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.': 'Mieszkasz już w domu. Aby dołączyć do innego, najpierw wyjdź w Profil → Opuść dom. Jeśli link był do twojego domu, już w nim jesteś.',
-  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.': 'Zobaczą ją wszyscy w twoim domu. Aby oznaczyć współlokatora, wpisz @ i jego imię: dostanie powiadomienie.',
+  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.':
+    'Mieszkasz już w domu. Aby dołączyć do innego, najpierw wyjdź w Profil → Opuść dom. Jeśli link był do twojego domu, już w nim jesteś.',
+  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.':
+    'Zobaczą ją wszyscy w twoim domu. Aby oznaczyć współlokatora, wpisz @ i jego imię: dostanie powiadomienie.',
   'Texto de la nota': 'Treść notatki',
   'Compañeros para etiquetar': 'Współlokatorzy do oznaczenia',
   'Aún no hay notas en tu casa.': 'W twoim domu nie ma jeszcze notatek.',
   'Se eliminará para todas las personas de la casa.': 'Zostanie usunięta dla wszystkich w domu.',
   'Cambiar nombre': 'Zmień nazwę',
   'Nombre de la casa cambiado': 'Nazwa domu zmieniona',
-  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.': 'Tutaj zobaczysz przypisane ci zadania, prośby o zamianę, zadania z bliskim terminem oraz wydatki i płatności w twoim domu.',
-  'No se han podido marcar como leídas. Inténtalo de nuevo': 'Nie udało się oznaczyć jako przeczytane. Spróbuj ponownie',
+  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.':
+    'Tutaj zobaczysz przypisane ci zadania, prośby o zamianę, zadania z bliskim terminem oraz wydatki i płatności w twoim domu.',
+  'No se han podido marcar como leídas. Inténtalo de nuevo':
+    'Nie udało się oznaczyć jako przeczytane. Spróbuj ponownie',
   'Marcar todas como leídas': 'Oznacz wszystkie jako przeczytane',
-  'No se ha podido guardar la preferencia. Inténtalo de nuevo': 'Nie udało się zapisać ustawienia. Spróbuj ponownie',
+  'No se ha podido guardar la preferencia. Inténtalo de nuevo':
+    'Nie udało się zapisać ustawienia. Spróbuj ponownie',
   'Código nuevo creado. El anterior ya no sirve': 'Utworzono nowy kod. Poprzedni już nie działa',
   'No se ha podido crear el código': 'Nie udało się utworzyć kodu',
   'Todavía no tienes casa': 'Nie masz jeszcze domu',
   'Generar código nuevo': 'Wygeneruj nowy kod',
   '¿Generar un código nuevo?': 'Wygenerować nowy kod?',
-  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.': 'Poprzedni kod zaproszenia przestanie działać. Nie dotyczy to osób, które już są w domu.',
-  'Generar': 'Wygeneruj',
-  'No se ha encontrado ninguna casa asociada a tu cuenta.': 'Nie znaleziono domu powiązanego z twoim kontem.',
-  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.': 'Utwórz zadania dla domu na ekranie Zadania, aby móc wybrać swoje preferencje.',
+  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.':
+    'Poprzedni kod zaproszenia przestanie działać. Nie dotyczy to osób, które już są w domu.',
+  Generar: 'Wygeneruj',
+  'No se ha encontrado ninguna casa asociada a tu cuenta.':
+    'Nie znaleziono domu powiązanego z twoim kontem.',
+  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.':
+    'Utwórz zadania dla domu na ekranie Zadania, aby móc wybrać swoje preferencje.',
   '¡Añade gastos con un solo clic!': 'Dodawaj wydatki jednym kliknięciem!',
-  '¿Quieres eliminar el ticket entero, con todos sus productos?': 'Czy chcesz usunąć cały paragon ze wszystkimi produktami?',
+  '¿Quieres eliminar el ticket entero, con todos sus productos?':
+    'Czy chcesz usunąć cały paragon ze wszystkimi produktami?',
   'Filtrar por fechas': 'Filtruj według dat',
-  'Todo': 'Wszystko',
+  Todo: 'Wszystko',
   'Este mes': 'Ten miesiąc',
   'Mes pasado': 'Poprzedni miesiąc',
-  'Fechas': 'Daty',
+  Fechas: 'Daty',
   'No hay movimientos en estas fechas.': 'Brak operacji w tych datach.',
   'Quítalo de la selección o cambia la hora.': 'Usuń tę osobę z wyboru albo zmień godzinę.',
   'Elegir fechas': 'Wybierz daty',
@@ -953,7 +974,8 @@ export const PL: TranslationTable = {
   'Ver movimientos': 'Zobacz operacje',
   'Escribe tu contraseña': 'Wpisz hasło',
   'Escribe ELIMINAR para confirmar': 'Wpisz ELIMINAR, aby potwierdzić',
-  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.': 'Usuwamy twój e-mail, zdjęcie, sesje, powiadomienia, kalendarz i notatki. W dawnych wydatkach i dyżurach domu będziesz widoczny jako „Usunięty użytkownik”. Tego nie można cofnąć.',
+  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.':
+    'Usuwamy twój e-mail, zdjęcie, sesje, powiadomienia, kalendarz i notatki. W dawnych wydatkach i dyżurach domu będziesz widoczny jako „Usunięty użytkownik”. Tego nie można cofnąć.',
   'Escribe ELIMINAR': 'Wpisz ELIMINAR',
   'Tu contraseña actual': 'Twoje obecne hasło',
   'Usuario eliminado': 'Usunięty użytkownik',
@@ -961,37 +983,45 @@ export const PL: TranslationTable = {
   'Página anterior': 'Poprzednia strona',
   'Nombre del producto': 'Nazwa produktu',
   'Precio por unidad en euros': 'Cena jednostkowa w euro',
-  'No hay más personas en esta casa para repartir el gasto.': 'W tym domu nie ma nikogo innego, z kim można podzielić wydatek.',
+  'No hay más personas en esta casa para repartir el gasto.':
+    'W tym domu nie ma nikogo innego, z kim można podzielić wydatek.',
   'Cambiar el nombre de la casa': 'Zmień nazwę domu',
   'Ya tienes una casa con ese nombre': 'Masz już dom o tej nazwie',
   'Casa de María-José': 'Dom María-José',
   'Guardar nombre': 'Zapisz nazwę',
-  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.': 'Aby było mniej przelewów, czasem płacisz komuś, kto nie dodał twojego wydatku.',
-  'Ocultar': 'Ukryj',
+  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.':
+    'Aby było mniej przelewów, czasem płacisz komuś, kto nie dodał twojego wydatku.',
+  Ocultar: 'Ukryj',
   '¿Por qué?': 'Dlaczego?',
-  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.': 'Zeskanowano wiele paragonów z rzędu. Poczekaj chwilę albo dodaj produkty ręcznie.',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.': 'Taka data nie istnieje. Wpisz ją w formacie RRRR-MM-DD, np. 2026-11-30.',
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.':
+    'Zeskanowano wiele paragonów z rzędu. Poczekaj chwilę albo dodaj produkty ręcznie.',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.':
+    'Taka data nie istnieje. Wpisz ją w formacie RRRR-MM-DD, np. 2026-11-30.',
   'Importe en euros': 'Kwota w euro',
   'Fecha, con el formato año, mes y día': 'Data w formacie rok, miesiąc, dzień',
-  'Saldar': 'Rozlicz',
+  Saldar: 'Rozlicz',
   'Hoy a las 20:00': 'Dziś o 20:00',
-  'El servidor no ha respondido bien. Inténtalo de nuevo': 'Serwer nie odpowiedział poprawnie. Spróbuj ponownie',
+  'El servidor no ha respondido bien. Inténtalo de nuevo':
+    'Serwer nie odpowiedział poprawnie. Spróbuj ponownie',
   'Este pago no te afecta': 'Ta płatność cię nie dotyczy',
-  'El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , \' / ( ) & º -': 'Nazwa musi mieć od 3 do 50 znaków, zaczynać się literą lub cyfrą i zawierać tylko litery, cyfry, spacje oraz . , \' / ( ) & º -',
+  "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -":
+    "Nazwa musi mieć od 3 do 50 znaków, zaczynać się literą lub cyfrą i zawierać tylko litery, cyfry, spacje oraz . , ' / ( ) & º -",
   'Recuperar la contraseña': 'Odzyskaj hasło',
-  'Bienvenida': 'Powitanie',
+  Bienvenida: 'Powitanie',
   'Tu casa': 'Twój dom',
   'Tareas de la casa': 'Zadania domowe',
   'Repartir la semana': 'Podziel tydzień',
-  'Intercambios': 'Zamiany',
+  Intercambios: 'Zamiany',
   'Preferencias de tareas': 'Preferencje zadań',
-  'Ranking': 'Ranking',
+  Ranking: 'Ranking',
   'Disponibilidad de la casa': 'Dostępność domowników',
-  'Movimientos': 'Operacje',
-  'Perfil': 'Profil',
-  'Miembros': 'Członkowie',
-  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.': 'Twój dom w skrócie: tu zaczynasz za każdym razem, gdy otwierasz aplikację.',
-  'Tu perfil, tus avisos, los documentos y la gestión de la casa.': 'Twój profil, powiadomienia, dokumenty i zarządzanie domem.',
+  Movimientos: 'Operacje',
+  Perfil: 'Profil',
+  Miembros: 'Członkowie',
+  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.':
+    'Twój dom w skrócie: tu zaczynasz za każdym razem, gdy otwierasz aplikację.',
+  'Tu perfil, tus avisos, los documentos y la gestión de la casa.':
+    'Twój profil, powiadomienia, dokumenty i zarządzanie domem.',
   'Nuevo miembro': 'Nowy członek',
   'Un miembro ha salido': 'Ktoś opuścił dom',
   'Te han etiquetado en una nota': 'Oznaczono cię w notatce',
@@ -1000,27 +1030,42 @@ export const PL: TranslationTable = {
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
   'Última actualización: diciembre de 2026': 'Ostatnia aktualizacja: grudzień 2026',
   'Qué datos guardamos': 'Jakie dane przechowujemy',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.': 'Twoje konto: imię, e-mail, zaszyfrowane hasło (nigdy jawnym tekstem) i, jeśli je dodasz, twoje zdjęcie.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.': 'Twój dom: jego nazwa, adres i kto w nim mieszka.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.': 'To, co robisz w aplikacji: zadania, dyżury i punkty, wydatki i płatności, dodawane dokumenty i notatki, twoja dostępność i preferencje zadań.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.': 'Jeśli połączysz Kalendarz Google, godziny, w których jesteś zajęty(-a), aby nie dawać ci wtedy zadań.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.': 'Powiadomienia, które ci wysyłamy, oraz na telefonie identyfikator do wysyłania powiadomień.',
+  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.':
+    'Twoje konto: imię, e-mail, zaszyfrowane hasło (nigdy jawnym tekstem) i, jeśli je dodasz, twoje zdjęcie.',
+  'Tu casa: su nombre, su dirección y quién vive en ella.':
+    'Twój dom: jego nazwa, adres i kto w nim mieszka.',
+  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.':
+    'To, co robisz w aplikacji: zadania, dyżury i punkty, wydatki i płatności, dodawane dokumenty i notatki, twoja dostępność i preferencje zadań.',
+  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.':
+    'Jeśli połączysz Kalendarz Google, godziny, w których jesteś zajęty(-a), aby nie dawać ci wtedy zadań.',
+  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.':
+    'Powiadomienia, które ci wysyłamy, oraz na telefonie identyfikator do wysyłania powiadomień.',
   'Para qué los usamos': 'Do czego ich używamy',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.': 'Tylko po to, żeby aplikacja działała: dzielić zadania, liczyć, kto komu jest winien, przechowywać dokumenty domu i informować cię, co do ciebie należy.',
-  'No los usamos para publicidad ni los vendemos.': 'Nie używamy ich do reklam i ich nie sprzedajemy.',
+  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.':
+    'Tylko po to, żeby aplikacja działała: dzielić zadania, liczyć, kto komu jest winien, przechowywać dokumenty domu i informować cię, co do ciebie należy.',
+  'No los usamos para publicidad ni los vendemos.':
+    'Nie używamy ich do reklam i ich nie sprzedajemy.',
   'Quién puede verlos': 'Kto może je zobaczyć',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.': 'Osoby z twojego domu widzą to, co w nim udostępniasz: imię i zdjęcie, twoje zadania, wydatki, w których uczestniczysz, dokumenty i notatki.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).': 'Do działania używamy tych usług: Supabase (baza danych i pliki), Vercel (wersja webowa), Expo (powiadomienia na telefonie), Google (logowanie przez Google i kalendarz, jeśli zechcesz) i Gmail (e-maile aplikacji).',
+  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.':
+    'Osoby z twojego domu widzą to, co w nim udostępniasz: imię i zdjęcie, twoje zadania, wydatki, w których uczestniczysz, dokumenty i notatki.',
+  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).':
+    'Do działania używamy tych usług: Supabase (baza danych i pliki), Vercel (wersja webowa), Expo (powiadomienia na telefonie), Google (logowanie przez Google i kalendarz, jeśli zechcesz) i Gmail (e-maile aplikacji).',
   'Cuánto tiempo': 'Jak długo',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.': 'Tak długo, jak masz konto. Jeśli opuścisz dom, twoje dawne wydatki i dyżury w nim zostają, bo są częścią rozliczeń innych osób.',
+  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.':
+    'Tak długo, jak masz konto. Jeśli opuścisz dom, twoje dawne wydatki i dyżury w nim zostają, bo są częścią rozliczeń innych osób.',
   'Tus derechos': 'Twoje prawa',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.': 'Możesz przeglądać i poprawiać swoje dane w Profilu oraz zmienić e-mail i hasło.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».': 'Możesz usunąć konto w Profil → „Usuń moje konto” (najpierw musisz opuścić dom). Usuwamy twój e-mail, zdjęcie, sesje, powiadomienia, kalendarz i notatki; w dawnych wydatkach i dyżurach domu będziesz widoczny jako „Usunięty użytkownik”.',
+  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.':
+    'Możesz przeglądać i poprawiać swoje dane w Profilu oraz zmienić e-mail i hasło.',
+  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».':
+    'Możesz usunąć konto w Profil → „Usuń moje konto” (najpierw musisz opuścić dom). Usuwamy twój e-mail, zdjęcie, sesje, powiadomienia, kalendarz i notatki; w dawnych wydatkach i dyżurach domu będziesz widoczny jako „Usunięty użytkownik”.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
-  'No puedes abandonar la casa con deudas pendientes': 'Nie możesz opuścić domu z nierozliczonymi długami',
-  'Solo el administrador de la casa puede dar el rol de administrador': 'Tylko administrator domu może przekazać rolę administratora',
-  'Solo el administrador de la casa puede eliminar miembros': 'Tylko administrator domu może usuwać członków',
+  'No puedes abandonar la casa con deudas pendientes':
+    'Nie możesz opuścić domu z nierozliczonymi długami',
+  'Solo el administrador de la casa puede dar el rol de administrador':
+    'Tylko administrator domu może przekazać rolę administratora',
+  'Solo el administrador de la casa puede eliminar miembros':
+    'Tylko administrator domu może usuwać członków',
   'Para salir de la casa, usa Abandonar la casa': 'Aby wyjść z domu, użyj opcji Opuść dom',
   'Esa persona no es miembro de esta casa': 'Ta osoba nie jest członkiem tego domu',
   'Solo el administrador de la casa puede hacerlo': 'Tylko administrator domu może to zrobić',
@@ -1028,36 +1073,50 @@ export const PL: TranslationTable = {
   'Sal de tu piso antes de unirte a otro': 'Opuść swój dom, zanim dołączysz do innego',
   'El código introducido no es válido o ha caducado': 'Wpisany kod jest nieprawidłowy lub wygasł',
   'No se ha encontrado la casa': 'Nie znaleziono domu',
-  'La casa tiene gastos o tareas y no se puede borrar': 'Dom ma wydatki lub zadania i nie można go usunąć',
+  'La casa tiene gastos o tareas y no se puede borrar':
+    'Dom ma wydatki lub zadania i nie można go usunąć',
   'Nombre obligatorio': 'Nazwa jest wymagana',
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella': 'Możesz usunąć dom tylko wtedy, gdy mieszkasz w nim sam(a)',
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella':
+    'Możesz usunąć dom tylko wtedy, gdy mieszkasz w nim sam(a)',
   'Correo o contraseña incorrectos': 'Nieprawidłowy e-mail lub hasło',
   'Tienes que confirmar tu email antes de entrar': 'Musisz potwierdzić e-mail przed zalogowaniem',
-  'Te hemos enviado un correo para confirmar tu cuenta': 'Wysłaliśmy ci e-mail, aby potwierdzić konto',
+  'Te hemos enviado un correo para confirmar tu cuenta':
+    'Wysłaliśmy ci e-mail, aby potwierdzić konto',
   'El inicio de sesión ha caducado. Vuelve a intentarlo': 'Logowanie wygasło. Spróbuj ponownie',
   'Dirección de vuelta no permitida': 'Niedozwolony adres powrotu',
   'Indica el nombre y la dirección de tu hogar': 'Podaj nazwę i adres swojego domu',
   'No se pudo conectar con Google': 'Nie udało się połączyć z Google',
-  'Tu cuenta inicia sesión con Google: tu correo es el de Google': 'Twoje konto loguje się przez Google: twój e-mail to adres Google',
-  'Si el email está registrado, te hemos enviado un código': 'Jeśli ten e-mail jest zarejestrowany, wysłaliśmy ci kod',
-  'Contraseña restablecida. Ya puedes iniciar sesión': 'Hasło zresetowane. Możesz się już zalogować',
+  'Tu cuenta inicia sesión con Google: tu correo es el de Google':
+    'Twoje konto loguje się przez Google: twój e-mail to adres Google',
+  'Si el email está registrado, te hemos enviado un código':
+    'Jeśli ten e-mail jest zarejestrowany, wysłaliśmy ci kod',
+  'Contraseña restablecida. Ya puedes iniciar sesión':
+    'Hasło zresetowane. Możesz się już zalogować',
   'El identificador no es válido': 'Identyfikator jest nieprawidłowy',
   'El identificador de la casa no es válido': 'Identyfikator domu jest nieprawidłowy',
-  'El tramo se solapa con otra franja libre ya configurada': 'Ten przedział nakłada się na inny ustawiony wolny przedział',
+  'El tramo se solapa con otra franja libre ya configurada':
+    'Ten przedział nakłada się na inny ustawiony wolny przedział',
   'Las fechas del calendario no son válidas': 'Daty kalendarza są nieprawidłowe',
-  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario': 'Nie udało się teraz zsynchronizować z Kalendarzem Google; sprawdź połączenie lub uprawnienie do kalendarza',
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario':
+    'Nie udało się teraz zsynchronizować z Kalendarzem Google; sprawdź połączenie lub uprawnienie do kalendarza',
   'Google Calendar no está disponible ahora mismo': 'Kalendarz Google jest teraz niedostępny',
-  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo': 'Połączenie z Kalendarzem Google wygasło. Spróbuj ponownie',
-  'Esta conexión con Google Calendar la empezó otra cuenta': 'To połączenie z Kalendarzem Google rozpoczęło inne konto',
-  'Google no ha dado acceso al calendario. Vuelve a conectarlo': 'Google nie udzielił dostępu do kalendarza. Połącz go ponownie',
-  'La conexión con Google ha caducado. Vuelve a intentarlo': 'Połączenie z Google wygasło. Spróbuj ponownie',
-  'La conexión con Google no es válida. Vuelve a intentarlo': 'Połączenie z Google jest nieprawidłowe. Spróbuj ponownie',
+  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo':
+    'Połączenie z Kalendarzem Google wygasło. Spróbuj ponownie',
+  'Esta conexión con Google Calendar la empezó otra cuenta':
+    'To połączenie z Kalendarzem Google rozpoczęło inne konto',
+  'Google no ha dado acceso al calendario. Vuelve a conectarlo':
+    'Google nie udzielił dostępu do kalendarza. Połącz go ponownie',
+  'La conexión con Google ha caducado. Vuelve a intentarlo':
+    'Połączenie z Google wygasło. Spróbuj ponownie',
+  'La conexión con Google no es válida. Vuelve a intentarlo':
+    'Połączenie z Google jest nieprawidłowe. Spróbuj ponownie',
   'Demasiadas peticiones. Inténtalo más tarde.': 'Zbyt wiele żądań. Spróbuj później.',
   'El identificador no tiene el formato correcto': 'Identyfikator ma nieprawidłowy format',
   'El texto tiene caracteres no válidos': 'Tekst zawiera niedozwolone znaki',
   'El correo no es válido': 'Adres e-mail jest nieprawidłowy',
   'El archivo debe ser un PDF, JPG, PNG o WebP': 'Plik musi być w formacie PDF, JPG, PNG lub WebP',
-  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo': 'Usunąć go lub podmienić plik może tylko osoba, która go dodała, albo admin',
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo':
+    'Usunąć go lub podmienić plik może tylko osoba, która go dodała, albo admin',
   'La nota no puede estar vacía': 'Notatka nie może być pusta',
   'La nota no puede superar los 280 caracteres': 'Notatka nie może przekraczać 280 znaków',
   'El color de la nota no es válido': 'Kolor notatki jest nieprawidłowy',
@@ -1065,93 +1124,148 @@ export const PL: TranslationTable = {
   'El id del piso no es válido': 'Identyfikator domu jest nieprawidłowy',
   'El id de la nota no es válido': 'Identyfikator notatki jest nieprawidłowy',
   'El id de la notificación no es válido': 'Identyfikator powiadomienia jest nieprawidłowy',
-  'Solo la persona asignada puede completar la tarea': 'Tylko przypisana osoba może wykonać zadanie',
-  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar': 'To zadanie musi zweryfikować inny domownik: oznacz je jako zrobione, aby wysłać do weryfikacji',
-  'No puedes completar una tarea mientras tiene un intercambio pendiente': 'Nie możesz wykonać zadania, dopóki ma oczekującą zamianę',
+  'Solo la persona asignada puede completar la tarea':
+    'Tylko przypisana osoba może wykonać zadanie',
+  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar':
+    'To zadanie musi zweryfikować inny domownik: oznacz je jako zrobione, aby wysłać do weryfikacji',
+  'No puedes completar una tarea mientras tiene un intercambio pendiente':
+    'Nie możesz wykonać zadania, dopóki ma oczekującą zamianę',
   'El mes debe tener el formato AAAA-MM': 'Miesiąc musi mieć format RRRR-MM',
-  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo': 'W międzyczasie coś się zmieniło w domu: spróbuj ponownie',
+  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo':
+    'W międzyczasie coś się zmieniło w domu: spróbuj ponownie',
   'El aviso del móvil no es válido': 'Token powiadomień telefonu jest nieprawidłowy',
   'Falta la foto del ticket': 'Brakuje zdjęcia paragonu',
-  'La foto tiene que ser JPG, PNG, WebP o HEIC': 'Zdjęcie musi być w formacie JPG, PNG, WebP lub HEIC',
+  'La foto tiene que ser JPG, PNG, WebP o HEIC':
+    'Zdjęcie musi być w formacie JPG, PNG, WebP lub HEIC',
   'La foto pesa más de 8 MB': 'Zdjęcie ma więcej niż 8 MB',
   'El lector de tickets elegido no existe': 'Wybrany czytnik paragonów nie istnieje',
   'El escáner de tickets no está disponible ahora mismo': 'Skaner paragonów jest teraz niedostępny',
-  'Ticket no legible. Introduce el gasto manualmente.': 'Paragon jest nieczytelny. Wprowadź wydatek ręcznie.',
-  'El escáner de tickets no está disponible ahora. Inténtalo más tarde': 'Skaner paragonów jest teraz niedostępny. Spróbuj później',
-  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez': 'Skaner paragonów działał zbyt długo. Spróbuj ponownie',
-  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde': 'Skaner paragonów osiągnął na razie swój limit. Spróbuj później',
-  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano': 'Nie udało się odczytać paragonu. Spróbuj ponownie albo wpisz go ręcznie',
+  'Ticket no legible. Introduce el gasto manualmente.':
+    'Paragon jest nieczytelny. Wprowadź wydatek ręcznie.',
+  'El escáner de tickets no está disponible ahora. Inténtalo más tarde':
+    'Skaner paragonów jest teraz niedostępny. Spróbuj później',
+  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez':
+    'Skaner paragonów działał zbyt długo. Spróbuj ponownie',
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde':
+    'Skaner paragonów osiągnął na razie swój limit. Spróbuj później',
+  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano':
+    'Nie udało się odczytać paragonu. Spróbuj ponownie albo wpisz go ręcznie',
   'Elige al menos una preferencia': 'Wybierz co najmniej jedną preferencję',
   'Hay una tarea repetida en las preferencias': 'W preferencjach jest powtórzone zadanie',
   'La fecha debe tener el formato AAAA-MM-DD': 'Data musi mieć format RRRR-MM-DD',
-  'La hora debe tener el formato HH:mm, por ejemplo 09:30': 'Godzina musi mieć format HH:mm, np. 09:30',
-  'Este turno es de otro día: podrás marcarlo como hecho ese día': 'Ten dyżur jest na inny dzień: oznaczysz go jako zrobiony tego dnia',
-  'La fecha debe ser un día real con el formato AAAA-MM-DD': 'Data musi być prawdziwym dniem w formacie RRRR-MM-DD',
-  'La semana debe ser un día real con el formato AAAA-MM-DD': 'Tydzień musi być prawdziwym dniem w formacie RRRR-MM-DD',
-  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.': 'Wystąpił problem przy obliczaniu automatycznego podziału. Spróbuj później albo przypisz zadania ręcznie.',
-  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.': 'Nie udało się sprawdzić podziału. Spróbuj ponownie za kilka sekund.',
-  'Esta tarea ya está repartida o no toca ese día': 'To zadanie jest już przydzielone albo nie przypada na ten dzień',
-  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas': 'Ten tydzień ma już podział: ktoś inny go zastosował, gdy go przeglądałeś(-aś)',
-  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo': 'Podział zmienił się w trakcie stosowania. Oblicz go ponownie',
-  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano': 'Nie udało się obliczyć spójnego podziału. Spróbuj ponownie albo przypisz zadania ręcznie',
-  'Esa semana ya ha pasado: elige esta semana o una siguiente': 'Ten tydzień już minął: wybierz bieżący albo któryś z kolejnych',
-  'No se puede intercambiar una tarea que está completada o esperando verificación': 'Nie można zamienić zadania, które jest wykonane lub czeka na weryfikację',
-  'No se puede cambiar un turno de un día que ya ha pasado': 'Nie można zamienić dyżuru z dnia, który już minął',
-  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo': 'Jedno z zadań w międzyczasie się zmieniło: sprawdź jeszcze raz',
+  'La hora debe tener el formato HH:mm, por ejemplo 09:30':
+    'Godzina musi mieć format HH:mm, np. 09:30',
+  'Este turno es de otro día: podrás marcarlo como hecho ese día':
+    'Ten dyżur jest na inny dzień: oznaczysz go jako zrobiony tego dnia',
+  'La fecha debe ser un día real con el formato AAAA-MM-DD':
+    'Data musi być prawdziwym dniem w formacie RRRR-MM-DD',
+  'La semana debe ser un día real con el formato AAAA-MM-DD':
+    'Tydzień musi być prawdziwym dniem w formacie RRRR-MM-DD',
+  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.':
+    'Wystąpił problem przy obliczaniu automatycznego podziału. Spróbuj później albo przypisz zadania ręcznie.',
+  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.':
+    'Nie udało się sprawdzić podziału. Spróbuj ponownie za kilka sekund.',
+  'Esta tarea ya está repartida o no toca ese día':
+    'To zadanie jest już przydzielone albo nie przypada na ten dzień',
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas':
+    'Ten tydzień ma już podział: ktoś inny go zastosował, gdy go przeglądałeś(-aś)',
+  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo':
+    'Podział zmienił się w trakcie stosowania. Oblicz go ponownie',
+  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano':
+    'Nie udało się obliczyć spójnego podziału. Spróbuj ponownie albo przypisz zadania ręcznie',
+  'Esa semana ya ha pasado: elige esta semana o una siguiente':
+    'Ten tydzień już minął: wybierz bieżący albo któryś z kolejnych',
+  'No se puede intercambiar una tarea que está completada o esperando verificación':
+    'Nie można zamienić zadania, które jest wykonane lub czeka na weryfikację',
+  'No se puede cambiar un turno de un día que ya ha pasado':
+    'Nie można zamienić dyżuru z dnia, który już minął',
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo':
+    'Jedno z zadań w międzyczasie się zmieniło: sprawdź jeszcze raz',
   'La petición de intercambio ya no está pendiente': 'Prośba o zamianę nie jest już oczekująca',
   'No puedes intercambiar una tarea consigo misma': 'Nie możesz zamienić zadania samego ze sobą',
   'Solo puedes ofrecer una tarea que sea tuya': 'Możesz zaproponować tylko swoje zadanie',
-  'Ya hay un intercambio pendiente para una de las tareas': 'Dla jednego z zadań jest już oczekująca zamiana',
-  'Solo el compañero que recibe la petición puede aceptarla': 'Tylko współlokator, który otrzymał prośbę, może ją przyjąć',
+  'Ya hay un intercambio pendiente para una de las tareas':
+    'Dla jednego z zadań jest już oczekująca zamiana',
+  'Solo el compañero que recibe la petición puede aceptarla':
+    'Tylko współlokator, który otrzymał prośbę, może ją przyjąć',
   'Esta petición de intercambio ya se resolvió': 'Ta prośba o zamianę została już rozpatrzona',
-  'Una de las tareas ya ocupa ese horario para el nuevo responsable': 'Jedno z zadań zajmuje już ten czas nowej osobie odpowiedzialnej',
-  'Solo el compañero que recibe la petición puede rechazarla': 'Tylko współlokator, który otrzymał prośbę, może ją odrzucić',
-  'Solo quien creó la petición puede cancelarla': 'Tylko osoba, która utworzyła prośbę, może ją anulować',
+  'Una de las tareas ya ocupa ese horario para el nuevo responsable':
+    'Jedno z zadań zajmuje już ten czas nowej osobie odpowiedzialnej',
+  'Solo el compañero que recibe la petición puede rechazarla':
+    'Tylko współlokator, który otrzymał prośbę, może ją odrzucić',
+  'Solo quien creó la petición puede cancelarla':
+    'Tylko osoba, która utworzyła prośbę, może ją anulować',
   'El id de la asignación no es válido': 'Identyfikator przypisania jest nieprawidłowy',
   'El id de la petición no es válido': 'Identyfikator prośby jest nieprawidłowy',
-  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente': 'Nie możesz oznaczyć zadania jako zrobionego, dopóki ma oczekującą zamianę',
+  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente':
+    'Nie możesz oznaczyć zadania jako zrobionego, dopóki ma oczekującą zamianę',
   'La tarea no puede terminar después de medianoche': 'Zadanie nie może kończyć się po północy',
-  'Una persona seleccionada ya tiene una tarea asignada en ese horario': 'Jedna z wybranych osób ma już zadanie w tym czasie',
-  'No se puede quitar un turno que ya está hecho': 'Nie można usunąć dyżuru, który jest już zrobiony',
-  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo': 'Ten dyżur czeka na weryfikację: zweryfikuj go lub odrzuć przed usunięciem',
-  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla': 'To zadanie ma dyżur czekający na weryfikację: zweryfikuj go lub odrzuć przed usunięciem zadania',
-  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación': 'Nie można zmienić punktów zadania, gdy czeka ono na weryfikację',
-  'No puedes modificar una tarea mientras tiene un intercambio pendiente': 'Nie możesz edytować zadania, dopóki ma oczekującą zamianę',
+  'Una persona seleccionada ya tiene una tarea asignada en ese horario':
+    'Jedna z wybranych osób ma już zadanie w tym czasie',
+  'No se puede quitar un turno que ya está hecho':
+    'Nie można usunąć dyżuru, który jest już zrobiony',
+  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo':
+    'Ten dyżur czeka na weryfikację: zweryfikuj go lub odrzuć przed usunięciem',
+  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla':
+    'To zadanie ma dyżur czekający na weryfikację: zweryfikuj go lub odrzuć przed usunięciem zadania',
+  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación':
+    'Nie można zmienić punktów zadania, gdy czeka ono na weryfikację',
+  'No puedes modificar una tarea mientras tiene un intercambio pendiente':
+    'Nie możesz edytować zadania, dopóki ma oczekującą zamianę',
   'El id del hogar es obligatorio': 'Identyfikator domu jest wymagany',
   'La tarea no pertenece a tu hogar actual': 'To zadanie nie należy do twojego obecnego domu',
   'La duración es obligatoria': 'Czas trwania jest wymagany',
   'Los puntos son obligatorios': 'Punkty są wymagane',
   'El id de la tarea no es válido': 'Identyfikator zadania jest nieprawidłowy',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30': 'Taka data nie istnieje. Wpisz ją w formacie RRRR-MM-DD, np. 2026-11-30',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30':
+    'Taka data nie istnieje. Wpisz ją w formacie RRRR-MM-DD, np. 2026-11-30',
   'El acreedor no es válido': 'Wierzyciel jest nieprawidłowy',
   'Falta la versión del gasto': 'Brakuje wersji wydatku',
-  'La fecha de inicio no puede ser posterior a la de fin': 'Data początkowa nie może być późniejsza niż końcowa',
-  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar': 'Ktoś inny zmienił ten wydatek, gdy go edytowałeś(-aś). Sprawdź nowe dane i zapisz ponownie',
+  'La fecha de inicio no puede ser posterior a la de fin':
+    'Data początkowa nie może być późniejsza niż końcowa',
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar':
+    'Ktoś inny zmienił ten wydatek, gdy go edytowałeś(-aś). Sprawdź nowe dane i zapisz ponownie',
   'El cursor de la página no es válido': 'Kursor strony jest nieprawidłowy',
   'No se encontró el gasto': 'Nie znaleziono wydatku',
-  'Elige al menos a otra persona, además de quien paga, para repartir el gasto': 'Wybierz co najmniej jedną osobę oprócz płacącego, aby podzielić wydatek',
+  'Elige al menos a otra persona, además de quien paga, para repartir el gasto':
+    'Wybierz co najmniej jedną osobę oprócz płacącego, aby podzielić wydatek',
   'No se ha encontrado el ticket': 'Nie znaleziono paragonu',
-  'Solo quien creó el gasto puede editarlo o eliminarlo': 'Tylko osoba, która dodała wydatek, może go edytować lub usunąć',
-  'El total del ticket no puede pasar de 10.000,00 €': 'Suma paragonu nie może przekroczyć 10 000,00 €',
+  'Solo quien creó el gasto puede editarlo o eliminarlo':
+    'Tylko osoba, która dodała wydatek, może go edytować lub usunąć',
+  'El total del ticket no puede pasar de 10.000,00 €':
+    'Suma paragonu nie może przekroczyć 10 000,00 €',
   'No se ha encontrado el gasto': 'Nie znaleziono wydatku',
-  'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Spłat długów nie można tu edytować ani usuwać',
-  'Todas las personas del gasto tienen que vivir en la casa': 'Wszystkie osoby z wydatku muszą mieszkać w domu',
-  'Solo puedes apuntar gastos que hayas pagado tú': 'Możesz dodawać tylko wydatki, które sam(a) zapłaciłeś(-aś)',
-  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Wybierz co najmniej jedną inną osobę: wydatek tylko twój nie tworzy długów',
-  'Elige al menos a una persona que deba el gasto': 'Wybierz co najmniej jedną osobę, która jest winna za wydatek',
+  'Los pagos de deudas no se pueden editar ni borrar desde aquí':
+    'Spłat długów nie można tu edytować ani usuwać',
+  'Todas las personas del gasto tienen que vivir en la casa':
+    'Wszystkie osoby z wydatku muszą mieszkać w domu',
+  'Solo puedes apuntar gastos que hayas pagado tú':
+    'Możesz dodawać tylko wydatki, które sam(a) zapłaciłeś(-aś)',
+  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas':
+    'Wybierz co najmniej jedną inną osobę: wydatek tylko twój nie tworzy długów',
+  'Elige al menos a una persona que deba el gasto':
+    'Wybierz co najmniej jedną osobę, która jest winna za wydatek',
   'El total del ticket tiene que ser mayor que 0': 'Suma paragonu musi być większa od 0',
-  'Elige al menos a una persona para repartir el ticket': 'Wybierz co najmniej jedną osobę do podziału paragonu',
+  'Elige al menos a una persona para repartir el ticket':
+    'Wybierz co najmniej jedną osobę do podziału paragonu',
   'No se ha encontrado el movimiento': 'Nie znaleziono operacji',
   'No se ha encontrado la casa o la persona': 'Nie znaleziono domu lub osoby',
-  'Ya has avisado de este pago; falta que lo confirme': 'Już zgłosiłeś(-aś) tę płatność; czeka na potwierdzenie',
-  'No tienes ninguna deuda pendiente con este usuario': 'Nie masz żadnego długu wobec tego użytkownika',
-  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo': 'W międzyczasie bilans się zmienił: sprawdź kwotę i potwierdź ponownie',
+  'Ya has avisado de este pago; falta que lo confirme':
+    'Już zgłosiłeś(-aś) tę płatność; czeka na potwierdzenie',
+  'No tienes ninguna deuda pendiente con este usuario':
+    'Nie masz żadnego długu wobec tego użytkownika',
+  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo':
+    'W międzyczasie bilans się zmienił: sprawdź kwotę i potwierdź ponownie',
   'Este pago ya no está pendiente de confirmar': 'Ta płatność nie czeka już na potwierdzenie',
-  'Solo quien recibe el dinero puede confirmar el pago': 'Tylko osoba, która otrzymuje pieniądze, może potwierdzić płatność',
-  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa': 'Przed usunięciem konta przekaż rolę administratora innemu domownikowi',
-  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta': 'Masz z kimś nierozliczone długi; rozlicz je przed usunięciem konta',
+  'Solo quien recibe el dinero puede confirmar el pago':
+    'Tylko osoba, która otrzymuje pieniądze, może potwierdzić płatność',
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa':
+    'Przed usunięciem konta przekaż rolę administratora innemu domownikowi',
+  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta':
+    'Masz z kimś nierozliczone długi; rozlicz je przed usunięciem konta',
   'La contraseña no es correcta': 'Hasło jest nieprawidłowe',
-  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos': 'Zbyt wiele razy wpisano złe hasło. Spróbuj za 15 minut',
+  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos':
+    'Zbyt wiele razy wpisano złe hasło. Spróbuj za 15 minut',
   'La contraseña tiene que ser texto': 'Hasło musi być tekstem',
   'La confirmación tiene que ser texto': 'Potwierdzenie musi być tekstem',
   'La confirmación es demasiado larga': 'Potwierdzenie jest za długie',
@@ -1159,8 +1273,9 @@ export const PL: TranslationTable = {
 
   // ── Revisión en la interfaz ───────────────────────────────────────────────────────────────
   'Eliminar mi cuenta': 'Usuń moje konto',
-  'CUENTA': 'KONTO',
-  'DEUDAS': 'DŁUGI',
-  'ASIGNACIONES': 'PRZYDZIAŁY',
-  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.': 'Jeśli jesteś winien Anie 10 €, a Ana jest winna Luisowi 10 €, płacisz Luisowi i wszyscy jesteście kwita.',
+  CUENTA: 'KONTO',
+  DEUDAS: 'DŁUGI',
+  ASIGNACIONES: 'PRZYDZIAŁY',
+  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.':
+    'Jeśli jesteś winien Anie 10 €, a Ana jest winna Luisowi 10 €, płacisz Luisowi i wszyscy jesteście kwita.',
 };

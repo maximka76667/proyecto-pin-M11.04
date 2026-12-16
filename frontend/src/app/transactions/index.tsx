@@ -49,13 +49,13 @@ import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const C = ExpensePalette;
 const FONT = 'Aspekta';
-// La tarjeta del balance es la misma que «ESTADO JOM» de Tareas (NotchedCard), con el botón
+// La tarjeta del balance es la misma que «ESTADO JOMIS» de Tareas (NotchedCard), con el botón
 // deslizable en la muesca
 const BALANCE_BUTTON_WIDTH = 175;
 const BALANCE_BUTTON_HEIGHT = 35;
 // Lo que pueden cubrir de la tarjeta el botón y su estela al deslizarlo, como en Tareas
 const BALANCE_BUTTON_COVER = 0.7;
-// Medidas de la tarjeta «ESTADO JOM» de Tareas, para que las dos se vean igual
+// Medidas de la tarjeta «ESTADO JOMIS» de Tareas, para que las dos se vean igual
 const BALANCE_INSET = 20;
 const BALANCE_CORNER = 20;
 const BALANCE_TOP = 14;
@@ -330,7 +330,7 @@ export default function Transactions() {
             )}>
             {({ width }) => (
               <>
-                <Text style={styles.balanceLabel}>BALANCE JOM</Text>
+                <Text style={styles.balanceLabel}>BALANCE JOMIS</Text>
                 {/* El mensaje, justo debajo del título, en la mitad izquierda (a la derecha va la
                     cantidad) */}
                 <Text

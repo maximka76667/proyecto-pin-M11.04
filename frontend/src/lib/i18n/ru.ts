@@ -104,8 +104,8 @@ export const RU: TranslationTable = {
   'Tu hogar, en buenas manos': 'Ваш дом в надёжных руках',
   'HOLA DE NUEVO': 'С ВОЗВРАЩЕНИЕМ',
   REGISTRO: 'РЕГИСТРАЦИЯ',
-  'Te damos la bienvenida a tu JOM': 'Добро пожаловать в ваш JOM',
-  'Inicia sesión para volver a tu JOM': 'Войдите, чтобы вернуться в свой JOM',
+  'Te damos la bienvenida a JOMIS': 'Добро пожаловать в JOMIS',
+  'Inicia sesión para volver a JOMIS': 'Войдите, чтобы вернуться в JOMIS',
   'Inicia sesión': 'Войти',
   'Iniciar sesión': 'Войти',
   Entrar: 'Войти',
@@ -135,8 +135,8 @@ export const RU: TranslationTable = {
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Сессия истекла. Войдите снова',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Пароль сброшен. Войдите с новым паролем.',
-  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
-    'Почта подтверждена. Теперь вы можете войти в свой JOM.',
+  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
+    'Почта подтверждена. Теперь вы можете войти в JOMIS.',
   'La conexión con Google se ha cancelado.': 'Вход через Google отменён.',
   'No se pudo conectar con Google.': 'Не удалось подключиться к Google.',
   'Google no devolvió una sesión válida.': 'Google не вернул корректную сессию.',
@@ -145,8 +145,7 @@ export const RU: TranslationTable = {
   'Inicias sesión con Google': 'Вход через Google',
   'Cambiar contraseña': 'Сменить пароль',
   'Guardar contraseña': 'Сохранить пароль',
-  'Cuida tu cuenta con una contraseña nueva y segura.':
-    'Защитите аккаунт новым надёжным паролем.',
+  'Cuida tu cuenta con una contraseña nueva y segura.': 'Защитите аккаунт новым надёжным паролем.',
   'Elige una contraseña que no uses en otras cuentas.':
     'Выберите пароль, который вы не используете на других сайтах.',
   'Contraseña actualizada correctamente': 'Пароль успешно обновлён',
@@ -195,14 +194,12 @@ export const RU: TranslationTable = {
   'Configuremos tu hogar': 'Настроим ваш дом',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Создайте новый дом или присоединитесь к уже созданному соседом.',
-  'Crea tu JOM': 'Создайте свой JOM',
-  'Crea una JOM': 'Создать JOM',
-  'Únete a tu JOM': 'Войти в свой JOM',
-  'Únete a una JOM': 'Присоединиться к JOM',
+  'Crea JOMIS': 'Создайте JOMIS',
+  'Únete a JOMIS': 'Присоединиться к JOMIS',
   'Crear nuevo': 'Создать новый',
   'Unirme a un hogar': 'Присоединиться к дому',
   'Unirme a este hogar': 'Присоединиться к этому дому',
-  'Nombre de tu JOM': 'Название вашего JOM',
+  'Nombre de tu JOMIS': 'Название вашего JOMIS',
   'Nombre del hogar': 'Название дома',
   Dirección: 'Адрес',
   'p. ej. Piso Centro': 'напр. Квартира в центре',
@@ -220,8 +217,8 @@ export const RU: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'Дом по этой ссылке или коду не найден. Проверьте данные и попробуйте снова.',
   'Usa entre 3 y 50 letras o números.': 'Используйте от 3 до 50 букв или цифр.',
-  'se creará tu JOM': 'будет создан ваш JOM',
-  'te unirás a la JOM con ese código': 'вы присоединитесь к JOM по этому коду',
+  'se creará tu JOMIS': 'будет создан JOMIS',
+  'te unirás a JOMIS con ese código': 'вы присоединитесь к JOMIS по этому коду',
   'Organiza tu casa.': 'Организуйте свой дом.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Управляйте расходами, задачами, покупками и календарём в одном месте.',
@@ -231,7 +228,7 @@ export const RU: TranslationTable = {
   'Tareas sin discusiones.': 'Задачи без споров.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Распределяйте домашние дела с учётом свободного времени каждого.',
-  'Empieza a compartir tu JOM': 'Начните делиться своим JOM',
+  'Empieza a compartir JOMIS': 'Начните пользоваться JOMIS',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Ваш дом как на ладони: отсюда всё начинается при открытии приложения.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -251,8 +248,7 @@ export const RU: TranslationTable = {
   'Nueva nota': 'Новая заметка',
   'Añadir nota': 'Добавить заметку',
   'Añadir nueva nota': 'Добавить новую заметку',
-  'Deja una nota para compartirla con tus compañeros.':
-    'Оставьте заметку для своих соседей.',
+  'Deja una nota para compartirla con tus compañeros.': 'Оставьте заметку для своих соседей.',
   'Escribe algo para tus compañeros...': 'Напишите что-нибудь соседям...',
   'La verá todo el mundo en tu piso.': 'Её увидят все жильцы квартиры.',
   'Compartir nota': 'Поделиться заметкой',
@@ -280,8 +276,7 @@ export const RU: TranslationTable = {
   'Sin dibujo': 'Без иконки',
   'Cerrar vista previa': 'Закрыть просмотр',
   'Descartar notificación': 'Скрыть уведомление',
-  'Estás al día, no tienes notificaciones pendientes.':
-    'Всё просмотрено, новых уведомлений нет.',
+  'Estás al día, no tienes notificaciones pendientes.': 'Всё просмотрено, новых уведомлений нет.',
 
   // ── Уведомления ─────────────────────────────────────────────────────────────────────────
   NOTIFICACIONES: 'УВЕДОМЛЕНИЯ',
@@ -332,7 +327,7 @@ export const RU: TranslationTable = {
   TAREAS: 'ЗАДАЧИ',
   'Revisa las labores pendientes': 'Проверьте текущие дела',
   'Personaliza las tareas necesarias en el hogar': 'Настройте домашние обязанности',
-  'ESTADO JOM': 'СТАТУС JOM',
+  'ESTADO JOMIS': 'СТАТУС JOMIS',
   CONFIGURACIÓN: 'НАСТРОЙКИ',
   'Te toca a ti': 'Ваша очередь',
   'Solicitudes recibidas': 'Входящие запросы',
@@ -457,13 +452,21 @@ export const RU: TranslationTable = {
     'Нельзя менять баллы, пока задача ожидает проверки.',
   'Los puntos deben ser un número entero entre 1 y 1000.':
     'Баллы должны быть целым числом от 1 до 1000.',
-  'La duración debe estar entre 1 y 1440 minutos.':
-    'Длительность должна быть от 1 до 1440 минут.',
+  'La duración debe estar entre 1 y 1440 minutos.': 'Длительность должна быть от 1 до 1440 минут.',
   'Añade un nombre para la tarea.': 'Добавьте название задачи.',
   'Tarea creada correctamente.': 'Задача успешно создана.',
   'Tarea actualizada correctamente.': 'Задача успешно обновлена.',
   'Tarea eliminada correctamente.': 'Задача успешно удалена.',
   'Esta tarea todavía no tiene asignaciones.': 'У этой задачи пока нет назначений.',
+  'Borrar asignaciones de tareas (demo)': 'Удалить назначения задач (демо)',
+  '¿Borrar todas las asignaciones?': 'Удалить все назначения?',
+  'Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer.':
+    'Все назначения в доме будут удалены, включая завершённые и ожидающие проверки. Связанные обмены и уведомления также будут удалены. Уже заработанные баллы сохранятся. Это действие нельзя отменить.',
+  'Borrar todo': 'Удалить всё',
+  'No había asignaciones que borrar.': 'Не было назначений для удаления.',
+  'Asignaciones borradas. El piso ya se puede repartir de nuevo.':
+    'Назначения удалены. Теперь задачи можно распределить заново.',
+  'No se pudieron borrar las asignaciones.': 'Не удалось удалить назначения.',
   'Asignar tarea': 'Назначить задачу',
   'Editar asignación': 'Изменить назначение',
   'Confirmar asignación': 'Подтвердить назначение',
@@ -548,8 +551,7 @@ export const RU: TranslationTable = {
   Desconectar: 'Отключить',
   'Las horas con eventos de tu calendario cuentan como ocupadas.':
     'Часы с событиями в вашем календаре считаются занятыми.',
-  'Falta configurar OAuth de Google en el servidor.':
-    'Google OAuth не настроен на сервере.',
+  'Falta configurar OAuth de Google en el servidor.': 'Google OAuth не настроен на сервере.',
   'No se pudo conectar Google Calendar': 'Не удалось подключить Google Календарь',
   'No se pudo conectar Google Calendar. Revisa el consentimiento e inténtalo de nuevo.':
     'Не удалось подключить Google Календарь. Проверьте доступ и попробуйте снова.',
@@ -565,7 +567,7 @@ export const RU: TranslationTable = {
   TICKET: 'ЧЕК',
   'PARA TI': 'ДЛЯ ВАС',
   BALANCE: 'БАЛАНС',
-  'BALANCE JOM': 'БАЛАНС JOM',
+  'BALANCE JOMIS': 'БАЛАНС JOMIS',
   'Consulta los movimientos': 'Просмотр операций',
   MOVIMIENTOS: 'ОПЕРАЦИИ',
   'Comprueba las transacciones detalladas': 'Подробная история операций',
@@ -653,7 +655,7 @@ export const RU: TranslationTable = {
   RECIBES: 'ПОЛУЧАЕТЕ',
   RECIBISTE: 'ПОЛУЧИЛИ',
   'Digitaliza y divide tickets': 'Сканируйте и делите чеки',
-  'Divide los gastos entre tus JOMIS y tú': 'Делите расходы между вами и соседями',
+  'Divide los gastos entre tus JOMIS y tú': 'Делите расходы между вами и JOMIS',
   'Encuadra el ticket completo': 'Поместите чек целиком в кадр',
   'Colócalo plano y con buena luz para leer todos los precios con precisión.':
     'Положите ровно при хорошем освещении, чтобы точно распознать цены.',
@@ -742,8 +744,7 @@ export const RU: TranslationTable = {
     'Вы единственный жилец: дом будет удалён вместе со всеми задачами, расходами и историей. Уверены?',
   'Cambiar foto': 'Сменить фото',
   'Añadir una foto': 'Добавить фото',
-  'Necesitamos acceso a tu galería para cambiar la foto':
-    'Нужен доступ к галерее для смены фото',
+  'Necesitamos acceso a tu galería para cambiar la foto': 'Нужен доступ к галерее для смены фото',
   'No se ha podido acceder a la galería': 'Не удалось открыть галерею',
   'La imagen no puede superar los 5 MB': 'Размер изображения не должен превышать 5 МБ',
   'El nombre no puede estar vacío': 'Имя не может быть пустым',
@@ -756,7 +757,7 @@ export const RU: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'Дом, связанный с вашим аккаунтом, не найден.',
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIES',
+  JOMIES: 'JOMIS',
   'Anota con quién compartes casa': 'Ваши соседи по дому',
   '¿Con quién vives?': 'С кем вы живёте?',
   'Cargando JOMIS': 'Загрузка JOMIS',
@@ -823,8 +824,7 @@ export const RU: TranslationTable = {
   'Las tareas no pertenecen al mismo piso': 'Задачи относятся к разным квартирам',
   'Solo quien tiene la tarea puede marcarla como hecha':
     'Отметить выполнение может только исполнитель задачи',
-  'Solo el verificador asignado puede responder':
-    'Ответить может только назначенный проверяющий',
+  'Solo el verificador asignado puede responder': 'Ответить может только назначенный проверяющий',
   'Esta tarea está esperando que otro miembro la verifique':
     'Эта задача ожидает проверки другим участником',
   'Esta tarea ya ha sido verificada': 'Эта задача уже проверена',
@@ -850,8 +850,7 @@ export const RU: TranslationTable = {
   'Nota no encontrada': 'Заметка не найдена',
   'Solo quien creó la nota puede borrarla': 'Удалить заметку может только её автор',
   'Notificación no encontrada': 'Уведомление не найдено',
-  'No puedes modificar una notificación que no es tuya':
-    'Нельзя изменять чужое уведомление',
+  'No puedes modificar una notificación que no es tuya': 'Нельзя изменять чужое уведомление',
   'La categoría es obligatoria': 'Категория обязательна',
   'La frecuencia es obligatoria': 'Периодичность обязательна',
   'La fecha no es válida': 'Некорректная дата',
@@ -880,17 +879,24 @@ export const RU: TranslationTable = {
 
   // ── Textos de la auditoría y de la rama de seguridad: pantallas ───────────────────────────
   'Esta página no existe': 'Эта страница не существует',
-  'Puede que el enlace esté mal copiado o que la página ya no exista.': 'Возможно, ссылка скопирована с ошибкой или страница больше не существует.',
+  'Puede que el enlace esté mal copiado o que la página ya no exista.':
+    'Возможно, ссылка скопирована с ошибкой или страница больше не существует.',
   'Ir al inicio': 'На главную',
-  'No se pudo conectar con Google. Vuelve a intentarlo.': 'Не удалось подключиться к Google. Попробуйте ещё раз.',
-  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.': 'Если не можете найти ссылку или срок её действия истёк, зарегистрируйтесь снова с той же почтой, и мы пришлём новую.',
+  'No se pudo conectar con Google. Vuelve a intentarlo.':
+    'Не удалось подключиться к Google. Попробуйте ещё раз.',
+  'Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.':
+    'Если не можете найти ссылку или срок её действия истёк, зарегистрируйтесь снова с той же почтой, и мы пришлём новую.',
   'p. ej. Piso Valencia': 'напр. Квартира в Валенсии',
   'Política de privacidad': 'Политика конфиденциальности',
-  'Al registrarte aceptas la política de privacidad': 'Регистрируясь, вы принимаете политику конфиденциальности',
-  'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Не удалось подключить Google Календарь. Попробуйте ещё раз.',
+  'Al registrarte aceptas la política de privacidad':
+    'Регистрируясь, вы принимаете политику конфиденциальности',
+  'No se pudo conectar Google Calendar. Vuelve a intentarlo.':
+    'Не удалось подключить Google Календарь. Попробуйте ещё раз.',
   'Guardar sin horas': 'Сохранить без часов',
-  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?': 'Без свободных часов вам не назначат задачи при распределении. Всё равно сохранить?',
-  'Cambio cancelado. El enlace que te mandamos ya no sirve.': 'Изменение отменено. Ссылка, которую мы отправили, больше не работает.',
+  'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
+    'Без свободных часов вам не назначат задачи при распределении. Всё равно сохранить?',
+  'Cambio cancelado. El enlace que te mandamos ya no sirve.':
+    'Изменение отменено. Ссылка, которую мы отправили, больше не работает.',
   'Cancelar cambio': 'Отменить изменение',
   'Esta semana, desde hoy': 'Эта неделя, начиная с сегодня',
   'Sin disponibilidad esta semana': 'Нет доступности на этой неделе',
@@ -900,59 +906,75 @@ export const RU: TranslationTable = {
   'Tarea asignada.': 'Задача назначена.',
   '¿Quitar este turno?': 'Убрать эту смену?',
   'Quitar turno': 'Убрать смену',
-  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.': 'Задача отклонена. Этот человек больше не живёт в доме, поэтому задачу можно переназначить.',
+  'Tarea rechazada. Como ya no vive en la casa, la tarea queda libre para reasignarla.':
+    'Задача отклонена. Этот человек больше не живёт в доме, поэтому задачу можно переназначить.',
   'Marcar como hecha': 'Отметить как выполненную',
   'Pedir cambio': 'Попросить обмен',
-  'Atrasadas': 'Просроченные',
+  Atrasadas: 'Просроченные',
   'Entregarla ahora da la mitad de puntos': 'Если выполнить сейчас, будет половина баллов',
   'Consulta y edita\nlas tareas de casa': 'Смотрите и редактируйте\nдомашние задачи',
-  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.': 'Все в доме видят их и могут переименовывать; удалить или заменить файл может только тот, кто загрузил, или админ. PDF, JPG, PNG или ссылки Google.',
-  'Renombrar': 'Переименовать',
+  'Los ven y los renombran todos los de la casa; borrarlos o cambiar el archivo, quien los subió o el admin. PDF, JPG, PNG o enlaces de Google.':
+    'Все в доме видят их и могут переименовывать; удалить или заменить файл может только тот, кто загрузил, или админ. PDF, JPG, PNG или ссылки Google.',
+  Renombrar: 'Переименовать',
   'Renombrar documento': 'Переименовать документ',
-  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.': 'Заменить файл или удалить его может только тот, кто загрузил, или админ дома.',
+  'Solo quien lo subió o el admin de la casa puede cambiar el archivo o borrarlo.':
+    'Заменить файл или удалить его может только тот, кто загрузил, или админ дома.',
   'Completa el nombre y la dirección de la casa.': 'Заполните название и адрес дома.',
-  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.': 'Администратор дома удалил вас. Вы можете создать новый дом или присоединиться к другому по коду.',
+  'El administrador de la casa te ha quitado. Puedes crear una casa nueva o unirte a otra con un código.':
+    'Администратор дома удалил вас. Вы можете создать новый дом или присоединиться к другому по коду.',
   'Configuremos tu casa': 'Давайте настроим ваш дом',
-  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.': 'Создайте новый дом или присоединитесь к тому, что уже создал кто-то из ваших соседей.',
+  'Crea una casa nueva o únete a la que ya haya creado alguien con quien vives.':
+    'Создайте новый дом или присоединитесь к тому, что уже создал кто-то из ваших соседей.',
   'Unirme a una casa': 'Присоединиться к дому',
   'Nombre de la casa': 'Название дома',
   'Ver nota': 'Открыть заметку',
-  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.': 'Вы уже живёте в доме. Чтобы присоединиться к другому, сначала выйдите: Профиль → Покинуть дом. Если ссылка была от вашего дома, вы уже в нём.',
-  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.': 'Её увидят все в вашем доме. Чтобы отметить соседа, напишите @ и его имя: ему придёт уведомление.',
+  'Ya vives en una casa. Para unirte a otra, sal antes desde Perfil → Abandonar la casa. Si el enlace era de tu casa, ya estás dentro.':
+    'Вы уже живёте в доме. Чтобы присоединиться к другому, сначала выйдите: Профиль → Покинуть дом. Если ссылка была от вашего дома, вы уже в нём.',
+  'La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre: le llegará un aviso.':
+    'Её увидят все в вашем доме. Чтобы отметить соседа, напишите @ и его имя: ему придёт уведомление.',
   'Texto de la nota': 'Текст заметки',
   'Compañeros para etiquetar': 'Соседи, которых можно отметить',
   'Aún no hay notas en tu casa.': 'В вашем доме пока нет заметок.',
   'Se eliminará para todas las personas de la casa.': 'Она будет удалена для всех в доме.',
   'Cambiar nombre': 'Изменить название',
   'Nombre de la casa cambiado': 'Название дома изменено',
-  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.': 'Здесь будут назначенные вам задачи, запросы на обмен, задачи с близким сроком, а также расходы и платежи вашего дома.',
-  'No se han podido marcar como leídas. Inténtalo de nuevo': 'Не удалось отметить как прочитанные. Попробуйте ещё раз',
+  'Aquí verás las tareas que te asignen, los intercambios que te pidan, las tareas a punto de vencer y los gastos y pagos de tu casa.':
+    'Здесь будут назначенные вам задачи, запросы на обмен, задачи с близким сроком, а также расходы и платежи вашего дома.',
+  'No se han podido marcar como leídas. Inténtalo de nuevo':
+    'Не удалось отметить как прочитанные. Попробуйте ещё раз',
   'Marcar todas como leídas': 'Отметить все как прочитанные',
-  'No se ha podido guardar la preferencia. Inténtalo de nuevo': 'Не удалось сохранить настройку. Попробуйте ещё раз',
+  'No se ha podido guardar la preferencia. Inténtalo de nuevo':
+    'Не удалось сохранить настройку. Попробуйте ещё раз',
   'Código nuevo creado. El anterior ya no sirve': 'Создан новый код. Старый больше не работает',
   'No se ha podido crear el código': 'Не удалось создать код',
   'Todavía no tienes casa': 'У вас пока нет дома',
   'Generar código nuevo': 'Создать новый код',
   '¿Generar un código nuevo?': 'Создать новый код?',
-  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.': 'Старый код приглашения перестанет работать. Тех, кто уже в доме, это не затронет.',
-  'Generar': 'Создать',
-  'No se ha encontrado ninguna casa asociada a tu cuenta.': 'Дом, связанный с вашим аккаунтом, не найден.',
-  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.': 'Создайте задачи для дома на экране «Задачи», чтобы выбрать свои предпочтения.',
+  'El código de invitación anterior dejará de funcionar. Quien ya está en la casa no se ve afectado.':
+    'Старый код приглашения перестанет работать. Тех, кто уже в доме, это не затронет.',
+  Generar: 'Создать',
+  'No se ha encontrado ninguna casa asociada a tu cuenta.':
+    'Дом, связанный с вашим аккаунтом, не найден.',
+  'Crea tareas para tu casa en la pantalla de Tareas para poder elegir tus preferencias.':
+    'Создайте задачи для дома на экране «Задачи», чтобы выбрать свои предпочтения.',
   '¡Añade gastos con un solo clic!': 'Добавляйте расходы в одно касание!',
-  '¿Quieres eliminar el ticket entero, con todos sus productos?': 'Удалить весь чек со всеми товарами?',
+  '¿Quieres eliminar el ticket entero, con todos sus productos?':
+    'Удалить весь чек со всеми товарами?',
   'Filtrar por fechas': 'Фильтр по датам',
-  'Todo': 'Все',
+  Todo: 'Все',
   'Este mes': 'Этот месяц',
   'Mes pasado': 'Прошлый месяц',
-  'Fechas': 'Даты',
+  Fechas: 'Даты',
   'No hay movimientos en estas fechas.': 'За эти даты операций нет.',
-  'Quítalo de la selección o cambia la hora.': 'Уберите этого человека из выбора или измените время.',
+  'Quítalo de la selección o cambia la hora.':
+    'Уберите этого человека из выбора или измените время.',
   'Elegir fechas': 'Выбрать даты',
   'Toca el primer día': 'Нажмите на первый день',
   'Ver movimientos': 'Показать операции',
   'Escribe tu contraseña': 'Введите пароль',
   'Escribe ELIMINAR para confirmar': 'Введите ELIMINAR для подтверждения',
-  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.': 'Удаляются ваша почта, фото, сеансы, уведомления, календарь и заметки. В прошлых расходах и сменах дома вы будете отображаться как «Удалённый пользователь». Это нельзя отменить.',
+  'Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas. En los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado». No se puede deshacer.':
+    'Удаляются ваша почта, фото, сеансы, уведомления, календарь и заметки. В прошлых расходах и сменах дома вы будете отображаться как «Удалённый пользователь». Это нельзя отменить.',
   'Escribe ELIMINAR': 'Введите ELIMINAR',
   'Tu contraseña actual': 'Ваш текущий пароль',
   'Usuario eliminado': 'Удалённый пользователь',
@@ -960,37 +982,45 @@ export const RU: TranslationTable = {
   'Página anterior': 'Предыдущая страница',
   'Nombre del producto': 'Название товара',
   'Precio por unidad en euros': 'Цена за единицу в евро',
-  'No hay más personas en esta casa para repartir el gasto.': 'В этом доме больше никого нет, чтобы разделить расход.',
+  'No hay más personas en esta casa para repartir el gasto.':
+    'В этом доме больше никого нет, чтобы разделить расход.',
   'Cambiar el nombre de la casa': 'Изменить название дома',
   'Ya tienes una casa con ese nombre': 'У вас уже есть дом с таким названием',
   'Casa de María-José': 'Дом Марии-Хосе',
   'Guardar nombre': 'Сохранить название',
-  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.': 'Чтобы платежей было меньше, иногда вы платите тому, кто не записывал ваш расход.',
-  'Ocultar': 'Скрыть',
+  'Para hacer menos pagos, a veces pagas a alguien que no apuntó tu gasto.':
+    'Чтобы платежей было меньше, иногда вы платите тому, кто не записывал ваш расход.',
+  Ocultar: 'Скрыть',
   '¿Por qué?': 'Почему?',
-  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.': 'Вы отсканировали много чеков подряд. Подождите немного или добавьте товары вручную.',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.': 'Такой даты нет. Введите её в формате ГГГГ-ММ-ДД, например 2026-11-30.',
+  'Has escaneado muchos tickets seguidos. Espera un rato o añade los productos a mano.':
+    'Вы отсканировали много чеков подряд. Подождите немного или добавьте товары вручную.',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30.':
+    'Такой даты нет. Введите её в формате ГГГГ-ММ-ДД, например 2026-11-30.',
   'Importe en euros': 'Сумма в евро',
   'Fecha, con el formato año, mes y día': 'Дата в формате год, месяц, день',
-  'Saldar': 'Рассчитаться',
+  Saldar: 'Рассчитаться',
   'Hoy a las 20:00': 'Сегодня в 20:00',
-  'El servidor no ha respondido bien. Inténtalo de nuevo': 'Сервер ответил с ошибкой. Попробуйте ещё раз',
+  'El servidor no ha respondido bien. Inténtalo de nuevo':
+    'Сервер ответил с ошибкой. Попробуйте ещё раз',
   'Este pago no te afecta': 'Этот платёж вас не касается',
-  'El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , \' / ( ) & º -': 'Название должно содержать от 3 до 50 символов, начинаться с буквы или цифры и состоять только из букв, цифр, пробелов и . , \' / ( ) & º -',
+  "El nombre debe tener entre 3 y 50 caracteres, empezar por una letra o un número y usar solo letras, números, espacios y . , ' / ( ) & º -":
+    "Название должно содержать от 3 до 50 символов, начинаться с буквы или цифры и состоять только из букв, цифр, пробелов и . , ' / ( ) & º -",
   'Recuperar la contraseña': 'Восстановление пароля',
-  'Bienvenida': 'Добро пожаловать',
+  Bienvenida: 'Добро пожаловать',
   'Tu casa': 'Ваш дом',
   'Tareas de la casa': 'Домашние задачи',
   'Repartir la semana': 'Распределить неделю',
-  'Intercambios': 'Обмены',
+  Intercambios: 'Обмены',
   'Preferencias de tareas': 'Предпочтения задач',
-  'Ranking': 'Рейтинг',
+  Ranking: 'Рейтинг',
   'Disponibilidad de la casa': 'Доступность дома',
-  'Movimientos': 'Операции',
-  'Perfil': 'Профиль',
-  'Miembros': 'Участники',
-  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.': 'Ваш дом с первого взгляда: здесь вы начинаете каждый раз, открывая приложение.',
-  'Tu perfil, tus avisos, los documentos y la gestión de la casa.': 'Ваш профиль, уведомления, документы и управление домом.',
+  Movimientos: 'Операции',
+  Perfil: 'Профиль',
+  Miembros: 'Участники',
+  'Tu casa de un vistazo: aquí empiezas cada vez que abres la app.':
+    'Ваш дом с первого взгляда: здесь вы начинаете каждый раз, открывая приложение.',
+  'Tu perfil, tus avisos, los documentos y la gestión de la casa.':
+    'Ваш профиль, уведомления, документы и управление домом.',
   'Nuevo miembro': 'Новый участник',
   'Un miembro ha salido': 'Участник покинул дом',
   'Te han etiquetado en una nota': 'Вас отметили в заметке',
@@ -999,64 +1029,93 @@ export const RU: TranslationTable = {
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
   'Última actualización: diciembre de 2026': 'Последнее обновление: декабрь 2026 г.',
   'Qué datos guardamos': 'Какие данные мы храним',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.': 'Ваш аккаунт: имя, почта, зашифрованный пароль (никогда в открытом виде) и, если добавите, ваше фото.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.': 'Ваш дом: его название, адрес и кто в нём живёт.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.': 'Что вы делаете в приложении: задачи, смены и баллы, расходы и платежи, загружаемые документы и заметки, ваша доступность и предпочтения задач.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.': 'Если вы подключите Google Календарь, часы, когда вы заняты, чтобы не давать вам задачи в это время.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.': 'Уведомления, которые мы вам отправляем, и на телефоне — идентификатор для отправки уведомлений.',
+  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.':
+    'Ваш аккаунт: имя, почта, зашифрованный пароль (никогда в открытом виде) и, если добавите, ваше фото.',
+  'Tu casa: su nombre, su dirección y quién vive en ella.':
+    'Ваш дом: его название, адрес и кто в нём живёт.',
+  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.':
+    'Что вы делаете в приложении: задачи, смены и баллы, расходы и платежи, загружаемые документы и заметки, ваша доступность и предпочтения задач.',
+  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.':
+    'Если вы подключите Google Календарь, часы, когда вы заняты, чтобы не давать вам задачи в это время.',
+  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.':
+    'Уведомления, которые мы вам отправляем, и на телефоне — идентификатор для отправки уведомлений.',
   'Para qué los usamos': 'Для чего мы их используем',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.': 'Только для работы приложения: распределять задачи, считать, кто кому должен, хранить документы дома и сообщать, что ваша очередь.',
+  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.':
+    'Только для работы приложения: распределять задачи, считать, кто кому должен, хранить документы дома и сообщать, что ваша очередь.',
   'No los usamos para publicidad ni los vendemos.': 'Мы не используем их для рекламы и не продаём.',
   'Quién puede verlos': 'Кто может их видеть',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.': 'Люди из вашего дома видят то, чем вы в нём делитесь: ваше имя и фото, ваши задачи, расходы, в которых вы участвуете, документы и заметки.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).': 'Для работы мы используем такие сервисы: Supabase (база данных и файлы), Vercel (веб-версия), Expo (уведомления на телефоне), Google (вход через Google и календарь, если вы этого захотите) и Gmail (письма приложения).',
+  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.':
+    'Люди из вашего дома видят то, чем вы в нём делитесь: ваше имя и фото, ваши задачи, расходы, в которых вы участвуете, документы и заметки.',
+  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).':
+    'Для работы мы используем такие сервисы: Supabase (база данных и файлы), Vercel (веб-версия), Expo (уведомления на телефоне), Google (вход через Google и календарь, если вы этого захотите) и Gmail (письма приложения).',
   'Cuánto tiempo': 'Как долго',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.': 'Пока у вас есть аккаунт. Если вы уйдёте из дома, ваши прошлые расходы и смены останутся в нём, потому что они входят в расчёты остальных.',
+  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.':
+    'Пока у вас есть аккаунт. Если вы уйдёте из дома, ваши прошлые расходы и смены останутся в нём, потому что они входят в расчёты остальных.',
   'Tus derechos': 'Ваши права',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.': 'Вы можете смотреть и исправлять свои данные в профиле, а также менять почту и пароль.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».': 'Удалить аккаунт можно в разделе Профиль → «Удалить мой аккаунт» (сначала нужно выйти из дома). Удаляются ваша почта, фото, сеансы, уведомления, календарь и заметки; в прошлых расходах и сменах дома вы будете отображаться как «Удалённый пользователь».',
+  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.':
+    'Вы можете смотреть и исправлять свои данные в профиле, а также менять почту и пароль.',
+  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».':
+    'Удалить аккаунт можно в разделе Профиль → «Удалить мой аккаунт» (сначала нужно выйти из дома). Удаляются ваша почта, фото, сеансы, уведомления, календарь и заметки; в прошлых расходах и сменах дома вы будете отображаться как «Удалённый пользователь».',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
-  'No puedes abandonar la casa con deudas pendientes': 'Нельзя покинуть дом с непогашенными долгами',
-  'Solo el administrador de la casa puede dar el rol de administrador': 'Передать роль администратора может только администратор дома',
-  'Solo el administrador de la casa puede eliminar miembros': 'Удалять участников может только администратор дома',
+  'No puedes abandonar la casa con deudas pendientes':
+    'Нельзя покинуть дом с непогашенными долгами',
+  'Solo el administrador de la casa puede dar el rol de administrador':
+    'Передать роль администратора может только администратор дома',
+  'Solo el administrador de la casa puede eliminar miembros':
+    'Удалять участников может только администратор дома',
   'Para salir de la casa, usa Abandonar la casa': 'Чтобы выйти из дома, используйте «Покинуть дом»',
   'Esa persona no es miembro de esta casa': 'Этот человек не является участником этого дома',
   'Solo el administrador de la casa puede hacerlo': 'Это может сделать только администратор дома',
   'Sal de tu piso antes de crear otro': 'Выйдите из своего дома, прежде чем создавать новый',
-  'Sal de tu piso antes de unirte a otro': 'Выйдите из своего дома, прежде чем присоединяться к другому',
+  'Sal de tu piso antes de unirte a otro':
+    'Выйдите из своего дома, прежде чем присоединяться к другому',
   'El código introducido no es válido o ha caducado': 'Введённый код недействителен или устарел',
   'No se ha encontrado la casa': 'Дом не найден',
-  'La casa tiene gastos o tareas y no se puede borrar': 'В доме есть расходы или задачи, его нельзя удалить',
+  'La casa tiene gastos o tareas y no se puede borrar':
+    'В доме есть расходы или задачи, его нельзя удалить',
   'Nombre obligatorio': 'Название обязательно',
-  'Solo puedes borrar la casa cuando eres la única persona que vive en ella': 'Удалить дом можно, только если вы в нём единственный жилец',
+  'Solo puedes borrar la casa cuando eres la única persona que vive en ella':
+    'Удалить дом можно, только если вы в нём единственный жилец',
   'Correo o contraseña incorrectos': 'Неверная почта или пароль',
   'Tienes que confirmar tu email antes de entrar': 'Подтвердите почту, прежде чем войти',
-  'Te hemos enviado un correo para confirmar tu cuenta': 'Мы отправили вам письмо для подтверждения аккаунта',
+  'Te hemos enviado un correo para confirmar tu cuenta':
+    'Мы отправили вам письмо для подтверждения аккаунта',
   'El inicio de sesión ha caducado. Vuelve a intentarlo': 'Время входа истекло. Попробуйте ещё раз',
   'Dirección de vuelta no permitida': 'Недопустимый адрес возврата',
   'Indica el nombre y la dirección de tu hogar': 'Укажите название и адрес вашего дома',
   'No se pudo conectar con Google': 'Не удалось подключиться к Google',
-  'Tu cuenta inicia sesión con Google: tu correo es el de Google': 'Ваш аккаунт входит через Google: ваша почта — это почта Google',
-  'Si el email está registrado, te hemos enviado un código': 'Если эта почта зарегистрирована, мы отправили вам код',
+  'Tu cuenta inicia sesión con Google: tu correo es el de Google':
+    'Ваш аккаунт входит через Google: ваша почта — это почта Google',
+  'Si el email está registrado, te hemos enviado un código':
+    'Если эта почта зарегистрирована, мы отправили вам код',
   'Contraseña restablecida. Ya puedes iniciar sesión': 'Пароль сброшен. Теперь вы можете войти',
   'El identificador no es válido': 'Недействительный идентификатор',
   'El identificador de la casa no es válido': 'Недействительный идентификатор дома',
-  'El tramo se solapa con otra franja libre ya configurada': 'Этот интервал пересекается с другим уже заданным свободным интервалом',
+  'El tramo se solapa con otra franja libre ya configurada':
+    'Этот интервал пересекается с другим уже заданным свободным интервалом',
   'Las fechas del calendario no son válidas': 'Недопустимые даты календаря',
-  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario': 'Сейчас не удалось синхронизироваться с Google Календарём; проверьте подключение или разрешение на календарь',
+  'No se ha podido sincronizar con Google Calendar en este momento; revisa tu conexión o el permiso de calendario':
+    'Сейчас не удалось синхронизироваться с Google Календарём; проверьте подключение или разрешение на календарь',
   'Google Calendar no está disponible ahora mismo': 'Google Календарь сейчас недоступен',
-  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo': 'Подключение к Google Календарю устарело. Попробуйте ещё раз',
-  'Esta conexión con Google Calendar la empezó otra cuenta': 'Это подключение к Google Календарю начал другой аккаунт',
-  'Google no ha dado acceso al calendario. Vuelve a conectarlo': 'Google не дал доступ к календарю. Подключите его снова',
-  'La conexión con Google ha caducado. Vuelve a intentarlo': 'Подключение к Google устарело. Попробуйте ещё раз',
-  'La conexión con Google no es válida. Vuelve a intentarlo': 'Недействительное подключение к Google. Попробуйте ещё раз',
+  'La conexión con Google Calendar ha caducado. Vuelve a intentarlo':
+    'Подключение к Google Календарю устарело. Попробуйте ещё раз',
+  'Esta conexión con Google Calendar la empezó otra cuenta':
+    'Это подключение к Google Календарю начал другой аккаунт',
+  'Google no ha dado acceso al calendario. Vuelve a conectarlo':
+    'Google не дал доступ к календарю. Подключите его снова',
+  'La conexión con Google ha caducado. Vuelve a intentarlo':
+    'Подключение к Google устарело. Попробуйте ещё раз',
+  'La conexión con Google no es válida. Vuelve a intentarlo':
+    'Недействительное подключение к Google. Попробуйте ещё раз',
   'Demasiadas peticiones. Inténtalo más tarde.': 'Слишком много запросов. Попробуйте позже.',
   'El identificador no tiene el formato correcto': 'Идентификатор имеет неверный формат',
   'El texto tiene caracteres no válidos': 'Текст содержит недопустимые символы',
   'El correo no es válido': 'Недействительная почта',
-  'El archivo debe ser un PDF, JPG, PNG o WebP': 'Файл должен быть в формате PDF, JPG, PNG или WebP',
-  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo': 'Удалить его или заменить файл может только тот, кто загрузил, или админ',
+  'El archivo debe ser un PDF, JPG, PNG o WebP':
+    'Файл должен быть в формате PDF, JPG, PNG или WebP',
+  'Solo quien lo subió o el admin puede borrarlo o cambiar el archivo':
+    'Удалить его или заменить файл может только тот, кто загрузил, или админ',
   'La nota no puede estar vacía': 'Заметка не может быть пустой',
   'La nota no puede superar los 280 caracteres': 'Заметка не может быть длиннее 280 символов',
   'El color de la nota no es válido': 'Недопустимый цвет заметки',
@@ -1064,93 +1123,145 @@ export const RU: TranslationTable = {
   'El id del piso no es válido': 'Недействительный id дома',
   'El id de la nota no es válido': 'Недействительный id заметки',
   'El id de la notificación no es válido': 'Недействительный id уведомления',
-  'Solo la persona asignada puede completar la tarea': 'Выполнить задачу может только назначенный человек',
-  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar': 'Эту задачу должен проверить другой участник дома: отметьте её как выполненную, чтобы отправить на проверку',
-  'No puedes completar una tarea mientras tiene un intercambio pendiente': 'Нельзя выполнить задачу, пока по ней есть ожидающий обмен',
+  'Solo la persona asignada puede completar la tarea':
+    'Выполнить задачу может только назначенный человек',
+  'Esta tarea la tiene que verificar otro miembro del piso: márcala como hecha para enviarla a verificar':
+    'Эту задачу должен проверить другой участник дома: отметьте её как выполненную, чтобы отправить на проверку',
+  'No puedes completar una tarea mientras tiene un intercambio pendiente':
+    'Нельзя выполнить задачу, пока по ней есть ожидающий обмен',
   'El mes debe tener el formato AAAA-MM': 'Месяц должен быть в формате ГГГГ-ММ',
-  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo': 'Тем временем в доме что-то изменилось: попробуйте ещё раз',
+  'Ha cambiado algo en la casa mientras tanto: vuelve a intentarlo':
+    'Тем временем в доме что-то изменилось: попробуйте ещё раз',
   'El aviso del móvil no es válido': 'Недействительный токен уведомлений телефона',
   'Falta la foto del ticket': 'Нет фото чека',
-  'La foto tiene que ser JPG, PNG, WebP o HEIC': 'Фото должно быть в формате JPG, PNG, WebP или HEIC',
+  'La foto tiene que ser JPG, PNG, WebP o HEIC':
+    'Фото должно быть в формате JPG, PNG, WebP или HEIC',
   'La foto pesa más de 8 MB': 'Фото больше 8 МБ',
   'El lector de tickets elegido no existe': 'Выбранный сканер чеков не существует',
   'El escáner de tickets no está disponible ahora mismo': 'Сканер чеков сейчас недоступен',
   'Ticket no legible. Introduce el gasto manualmente.': 'Чек не читается. Введите расход вручную.',
-  'El escáner de tickets no está disponible ahora. Inténtalo más tarde': 'Сканер чеков сейчас недоступен. Попробуйте позже',
-  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez': 'Сканер чеков работал слишком долго. Попробуйте ещё раз',
-  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde': 'Сканер чеков пока исчерпал лимит. Попробуйте позже',
-  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano': 'Не удалось прочитать чек. Попробуйте ещё раз или введите вручную',
+  'El escáner de tickets no está disponible ahora. Inténtalo más tarde':
+    'Сканер чеков сейчас недоступен. Попробуйте позже',
+  'El escáner de tickets ha tardado demasiado. Inténtalo otra vez':
+    'Сканер чеков работал слишком долго. Попробуйте ещё раз',
+  'El escáner de tickets ha llegado a su límite por ahora. Inténtalo más tarde':
+    'Сканер чеков пока исчерпал лимит. Попробуйте позже',
+  'No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano':
+    'Не удалось прочитать чек. Попробуйте ещё раз или введите вручную',
   'Elige al menos una preferencia': 'Выберите хотя бы одно предпочтение',
   'Hay una tarea repetida en las preferencias': 'В предпочтениях есть повторяющаяся задача',
   'La fecha debe tener el formato AAAA-MM-DD': 'Дата должна быть в формате ГГГГ-ММ-ДД',
-  'La hora debe tener el formato HH:mm, por ejemplo 09:30': 'Время должно быть в формате ЧЧ:мм, например 09:30',
-  'Este turno es de otro día: podrás marcarlo como hecho ese día': 'Эта смена на другой день: отметить её выполненной можно будет в тот день',
-  'La fecha debe ser un día real con el formato AAAA-MM-DD': 'Дата должна быть реальным днём в формате ГГГГ-ММ-ДД',
-  'La semana debe ser un día real con el formato AAAA-MM-DD': 'Неделя должна быть реальным днём в формате ГГГГ-ММ-ДД',
-  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.': 'Не удалось рассчитать автоматическое распределение. Попробуйте позже или назначьте задачи вручную.',
-  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.': 'Не удалось проверить распределение. Попробуйте через несколько секунд.',
-  'Esta tarea ya está repartida o no toca ese día': 'Эта задача уже распределена или не выпадает на этот день',
-  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas': 'На эту неделю уже есть распределение: его применил кто-то другой, пока вы его просматривали',
-  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo': 'Распределение изменилось во время применения. Рассчитайте его заново',
-  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano': 'Не удалось рассчитать согласованное распределение. Попробуйте ещё раз или назначьте задачи вручную',
-  'Esa semana ya ha pasado: elige esta semana o una siguiente': 'Эта неделя уже прошла: выберите текущую или одну из следующих',
-  'No se puede intercambiar una tarea que está completada o esperando verificación': 'Нельзя обменять задачу, которая выполнена или ждёт проверки',
-  'No se puede cambiar un turno de un día que ya ha pasado': 'Нельзя обменять смену за уже прошедший день',
-  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo': 'Одна из задач тем временем изменилась: посмотрите ещё раз',
+  'La hora debe tener el formato HH:mm, por ejemplo 09:30':
+    'Время должно быть в формате ЧЧ:мм, например 09:30',
+  'Este turno es de otro día: podrás marcarlo como hecho ese día':
+    'Эта смена на другой день: отметить её выполненной можно будет в тот день',
+  'La fecha debe ser un día real con el formato AAAA-MM-DD':
+    'Дата должна быть реальным днём в формате ГГГГ-ММ-ДД',
+  'La semana debe ser un día real con el formato AAAA-MM-DD':
+    'Неделя должна быть реальным днём в формате ГГГГ-ММ-ДД',
+  'Hubo un problema al calcular el reparto automático. Inténtalo de nuevo más tarde o asigna las tareas manualmente.':
+    'Не удалось рассчитать автоматическое распределение. Попробуйте позже или назначьте задачи вручную.',
+  'No se ha podido comprobar el reparto. Inténtalo de nuevo en unos segundos.':
+    'Не удалось проверить распределение. Попробуйте через несколько секунд.',
+  'Esta tarea ya está repartida o no toca ese día':
+    'Эта задача уже распределена или не выпадает на этот день',
+  'Esta semana ya tiene reparto: lo ha aplicado otra persona mientras lo revisabas':
+    'На эту неделю уже есть распределение: его применил кто-то другой, пока вы его просматривали',
+  'El reparto ha cambiado mientras se aplicaba. Vuelve a calcularlo':
+    'Распределение изменилось во время применения. Рассчитайте его заново',
+  'No se ha podido calcular un reparto coherente. Inténtalo de nuevo o asigna las tareas a mano':
+    'Не удалось рассчитать согласованное распределение. Попробуйте ещё раз или назначьте задачи вручную',
+  'Esa semana ya ha pasado: elige esta semana o una siguiente':
+    'Эта неделя уже прошла: выберите текущую или одну из следующих',
+  'No se puede intercambiar una tarea que está completada o esperando verificación':
+    'Нельзя обменять задачу, которая выполнена или ждёт проверки',
+  'No se puede cambiar un turno de un día que ya ha pasado':
+    'Нельзя обменять смену за уже прошедший день',
+  'Una de las tareas ha cambiado mientras tanto: vuelve a mirarlo':
+    'Одна из задач тем временем изменилась: посмотрите ещё раз',
   'La petición de intercambio ya no está pendiente': 'Запрос на обмен больше не ожидает ответа',
   'No puedes intercambiar una tarea consigo misma': 'Нельзя обменять задачу саму на себя',
   'Solo puedes ofrecer una tarea que sea tuya': 'Предложить можно только свою задачу',
-  'Ya hay un intercambio pendiente para una de las tareas': 'Для одной из задач уже есть ожидающий обмен',
-  'Solo el compañero que recibe la petición puede aceptarla': 'Принять запрос может только сосед, который его получил',
+  'Ya hay un intercambio pendiente para una de las tareas':
+    'Для одной из задач уже есть ожидающий обмен',
+  'Solo el compañero que recibe la petición puede aceptarla':
+    'Принять запрос может только сосед, который его получил',
   'Esta petición de intercambio ya se resolvió': 'Этот запрос на обмен уже рассмотрен',
-  'Una de las tareas ya ocupa ese horario para el nuevo responsable': 'Одна из задач уже занимает это время у нового ответственного',
-  'Solo el compañero que recibe la petición puede rechazarla': 'Отклонить запрос может только сосед, который его получил',
-  'Solo quien creó la petición puede cancelarla': 'Отменить запрос может только тот, кто его создал',
+  'Una de las tareas ya ocupa ese horario para el nuevo responsable':
+    'Одна из задач уже занимает это время у нового ответственного',
+  'Solo el compañero que recibe la petición puede rechazarla':
+    'Отклонить запрос может только сосед, который его получил',
+  'Solo quien creó la petición puede cancelarla':
+    'Отменить запрос может только тот, кто его создал',
   'El id de la asignación no es válido': 'Недействительный id назначения',
   'El id de la petición no es válido': 'Недействительный id запроса',
-  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente': 'Нельзя отметить задачу выполненной, пока по ней есть ожидающий обмен',
-  'La tarea no puede terminar después de medianoche': 'Задача не может заканчиваться после полуночи',
-  'Una persona seleccionada ya tiene una tarea asignada en ese horario': 'У одного из выбранных людей уже есть задача в это время',
+  'No puedes marcar como hecha una tarea mientras tiene un intercambio pendiente':
+    'Нельзя отметить задачу выполненной, пока по ней есть ожидающий обмен',
+  'La tarea no puede terminar después de medianoche':
+    'Задача не может заканчиваться после полуночи',
+  'Una persona seleccionada ya tiene una tarea asignada en ese horario':
+    'У одного из выбранных людей уже есть задача в это время',
   'No se puede quitar un turno que ya está hecho': 'Нельзя убрать уже выполненную смену',
-  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo': 'Эта смена ждёт проверки: подтвердите или отклоните её, прежде чем убрать',
-  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla': 'У этой задачи есть смена, ожидающая проверки: подтвердите или отклоните её, прежде чем удалять задачу',
-  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación': 'Нельзя менять баллы задачи, пока она ждёт проверки',
-  'No puedes modificar una tarea mientras tiene un intercambio pendiente': 'Нельзя изменить задачу, пока по ней есть ожидающий обмен',
+  'Este turno está esperando verificación: verifícalo o recházalo antes de quitarlo':
+    'Эта смена ждёт проверки: подтвердите или отклоните её, прежде чем убрать',
+  'Esta tarea tiene un turno esperando verificación: verifícalo o recházalo antes de borrarla':
+    'У этой задачи есть смена, ожидающая проверки: подтвердите или отклоните её, прежде чем удалять задачу',
+  'No se pueden cambiar los puntos de una tarea mientras está esperando verificación':
+    'Нельзя менять баллы задачи, пока она ждёт проверки',
+  'No puedes modificar una tarea mientras tiene un intercambio pendiente':
+    'Нельзя изменить задачу, пока по ней есть ожидающий обмен',
   'El id del hogar es obligatorio': 'Нужен id дома',
   'La tarea no pertenece a tu hogar actual': 'Задача не относится к вашему текущему дому',
   'La duración es obligatoria': 'Нужна продолжительность',
   'Los puntos son obligatorios': 'Нужны баллы',
   'El id de la tarea no es válido': 'Недействительный id задачи',
-  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30': 'Такой даты нет. Введите её в формате ГГГГ-ММ-ДД, например 2026-11-30',
+  'Esa fecha no existe. Escríbela con el formato AAAA-MM-DD, por ejemplo 2026-11-30':
+    'Такой даты нет. Введите её в формате ГГГГ-ММ-ДД, например 2026-11-30',
   'El acreedor no es válido': 'Недействительный кредитор',
   'Falta la versión del gasto': 'Не указана версия расхода',
-  'La fecha de inicio no puede ser posterior a la de fin': 'Дата начала не может быть позже даты окончания',
-  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar': 'Кто-то другой изменил этот расход, пока вы его редактировали. Проверьте новые данные и сохраните снова',
+  'La fecha de inicio no puede ser posterior a la de fin':
+    'Дата начала не может быть позже даты окончания',
+  'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar':
+    'Кто-то другой изменил этот расход, пока вы его редактировали. Проверьте новые данные и сохраните снова',
   'El cursor de la página no es válido': 'Недействительный курсор страницы',
   'No se encontró el gasto': 'Расход не найден',
-  'Elige al menos a otra persona, además de quien paga, para repartir el gasto': 'Выберите хотя бы ещё одного человека, кроме плательщика, чтобы разделить расход',
+  'Elige al menos a otra persona, además de quien paga, para repartir el gasto':
+    'Выберите хотя бы ещё одного человека, кроме плательщика, чтобы разделить расход',
   'No se ha encontrado el ticket': 'Чек не найден',
-  'Solo quien creó el gasto puede editarlo o eliminarlo': 'Изменить или удалить расход может только тот, кто его создал',
+  'Solo quien creó el gasto puede editarlo o eliminarlo':
+    'Изменить или удалить расход может только тот, кто его создал',
   'El total del ticket no puede pasar de 10.000,00 €': 'Сумма чека не может превышать 10 000,00 €',
   'No se ha encontrado el gasto': 'Расход не найден',
-  'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Платежи по долгам нельзя изменять или удалять отсюда',
-  'Todas las personas del gasto tienen que vivir en la casa': 'Все участники расхода должны жить в доме',
-  'Solo puedes apuntar gastos que hayas pagado tú': 'Можно записывать только расходы, которые оплатили вы',
-  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Выберите хотя бы ещё одного человека: расход только на вас не создаёт долгов',
-  'Elige al menos a una persona que deba el gasto': 'Выберите хотя бы одного человека, который должен за расход',
+  'Los pagos de deudas no se pueden editar ni borrar desde aquí':
+    'Платежи по долгам нельзя изменять или удалять отсюда',
+  'Todas las personas del gasto tienen que vivir en la casa':
+    'Все участники расхода должны жить в доме',
+  'Solo puedes apuntar gastos que hayas pagado tú':
+    'Можно записывать только расходы, которые оплатили вы',
+  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas':
+    'Выберите хотя бы ещё одного человека: расход только на вас не создаёт долгов',
+  'Elige al menos a una persona que deba el gasto':
+    'Выберите хотя бы одного человека, который должен за расход',
   'El total del ticket tiene que ser mayor que 0': 'Сумма чека должна быть больше 0',
-  'Elige al menos a una persona para repartir el ticket': 'Выберите хотя бы одного человека, чтобы разделить чек',
+  'Elige al menos a una persona para repartir el ticket':
+    'Выберите хотя бы одного человека, чтобы разделить чек',
   'No se ha encontrado el movimiento': 'Операция не найдена',
   'No se ha encontrado la casa o la persona': 'Дом или человек не найдены',
-  'Ya has avisado de este pago; falta que lo confirme': 'Вы уже сообщили об этом платеже; осталось, чтобы его подтвердили',
+  'Ya has avisado de este pago; falta que lo confirme':
+    'Вы уже сообщили об этом платеже; осталось, чтобы его подтвердили',
   'No tienes ninguna deuda pendiente con este usuario': 'У вас нет долгов перед этим пользователем',
-  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo': 'Тем временем баланс изменился: проверьте сумму и подтвердите снова',
+  'El balance ha cambiado mientras tanto: revisa el importe y vuelve a confirmarlo':
+    'Тем временем баланс изменился: проверьте сумму и подтвердите снова',
   'Este pago ya no está pendiente de confirmar': 'Этот платёж больше не ожидает подтверждения',
-  'Solo quien recibe el dinero puede confirmar el pago': 'Подтвердить платёж может только получатель денег',
-  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa': 'Прежде чем удалить аккаунт, передайте роль администратора другому участнику дома',
-  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta': 'У вас есть непогашенные долги; погасите их, прежде чем удалять аккаунт',
+  'Solo quien recibe el dinero puede confirmar el pago':
+    'Подтвердить платёж может только получатель денег',
+  'Antes de eliminar tu cuenta, da el rol de administrador a otro miembro de la casa':
+    'Прежде чем удалить аккаунт, передайте роль администратора другому участнику дома',
+  'Tienes cuentas pendientes con alguien; sáldalas antes de eliminar tu cuenta':
+    'У вас есть непогашенные долги; погасите их, прежде чем удалять аккаунт',
   'La contraseña no es correcta': 'Неверный пароль',
-  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos': 'Вы слишком много раз ввели неверный пароль. Попробуйте через 15 минут',
+  'Has fallado la contraseña demasiadas veces. Inténtalo dentro de 15 minutos':
+    'Вы слишком много раз ввели неверный пароль. Попробуйте через 15 минут',
   'La contraseña tiene que ser texto': 'Пароль должен быть текстом',
   'La confirmación tiene que ser texto': 'Подтверждение должно быть текстом',
   'La confirmación es demasiado larga': 'Подтверждение слишком длинное',
@@ -1158,8 +1269,9 @@ export const RU: TranslationTable = {
 
   // ── Revisión en la interfaz ───────────────────────────────────────────────────────────────
   'Eliminar mi cuenta': 'Удалить мой аккаунт',
-  'CUENTA': 'АККАУНТ',
-  'DEUDAS': 'ДОЛГИ',
-  'ASIGNACIONES': 'НАЗНАЧЕНИЯ',
-  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.': 'Если вы должны Ане 10 €, а Ана должна Луису 10 €, вы платите Луису, и все в расчёте.',
+  CUENTA: 'АККАУНТ',
+  DEUDAS: 'ДОЛГИ',
+  ASIGNACIONES: 'НАЗНАЧЕНИЯ',
+  'Si debes 10 € a Ana y Ana debe 10 € a Luis, pagas tú a Luis y todos quedáis en paz.':
+    'Если вы должны Ане 10 €, а Ана должна Луису 10 €, вы платите Луису, и все в расчёте.',
 };

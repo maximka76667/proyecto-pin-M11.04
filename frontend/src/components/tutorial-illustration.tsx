@@ -186,11 +186,11 @@ export function HomeIllustration({ width }: IllustrationProps) {
           'M475 372 C480 432 530 466 605 461',
         ]}
       />
-      <Text style={styles.brand}>JOMIES</Text>
+      <Text style={styles.brand}>JOMIS</Text>
       <IconBadge icon="account-multiple-outline" left={312} top={13} />
 
       <Card box={{ left: 0, top: 100, width: 265, height: 160 }} stacked>
-        <Label style={styles.size24}>BALANCE JOM</Label>
+        <Label style={styles.size24}>BALANCE JOMIS</Label>
         <Label style={styles.balanceAmount}>+254,7</Label>
         <Label style={styles.caption}>a cargo de Marta</Label>
       </Card>

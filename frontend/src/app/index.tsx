@@ -262,13 +262,14 @@ const notificationsKey = (apartmentId: string) => `notifications:${apartmentId}`
 const notesKey = (apartmentId: string) => `notes:${apartmentId}`;
 
 export default function Welcome() {
-  const { inviteCode, verified, householdSetupFailed, inviteNotice, noteId } = useLocalSearchParams<{
-    noteId?: string;
-    inviteCode?: string;
-    verified?: string;
-    householdSetupFailed?: string;
-    inviteNotice?: string;
-  }>();
+  const { inviteCode, verified, householdSetupFailed, inviteNotice, noteId } =
+    useLocalSearchParams<{
+      noteId?: string;
+      inviteCode?: string;
+      verified?: string;
+      householdSetupFailed?: string;
+      inviteNotice?: string;
+    }>();
   // Si ya se sabe quién es (lib/query-cache.ts), Inicio se pinta al momento y se comprueba por
   // detrás; si no, se espera a /auth/me como siempre
   const [user, setUser] = useState<CurrentUser | null>(knownHomeUser);
@@ -784,15 +785,12 @@ function Home({
           <Text style={styles.homeTitle} accessibilityRole="header">
             HOLA {firstName}
           </Text>
-          <Text style={styles.homeSubtitle}>Te damos la bienvenida a tu JOM</Text>
+          <Text style={styles.homeSubtitle}>Te damos la bienvenida a JOMIS</Text>
         </View>
 
         {/* Sección 1: NOTIFICACIONES (Pila vertical estilo Apple Wallet + swipe + acciones) */}
         <View style={styles.section}>
-          <SectionHeading
-            title="NOTIFICACIONES"
-            onMore={() => router.push('/notifications')}
-          />
+          <SectionHeading title="NOTIFICACIONES" onMore={() => router.push('/notifications')} />
 
           {notificationsLoading ? (
             <NotificationsLoadingSkeleton />
@@ -918,8 +916,8 @@ function Home({
               </Pressable>
             </View>
             <Text style={styles.modalHint}>
-              La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su nombre:
-              le llegará un aviso.
+              La verá todo el mundo en tu casa. Para etiquetar a un compañero, escribe @ y su
+              nombre: le llegará un aviso.
             </Text>
 
             <Text style={styles.modalFieldLabel}>Color</Text>
@@ -1003,14 +1001,19 @@ function Home({
               textAlignVertical="top"
             />
             {mentionOptions.length > 0 ? (
-              <View style={styles.mentionRow} accessibilityLabel={translateText('Compañeros para etiquetar')}>
+              <View
+                style={styles.mentionRow}
+                accessibilityLabel={translateText('Compañeros para etiquetar')}>
                 {mentionOptions.map((member) => (
                   <Pressable
                     key={member.id}
                     accessibilityRole="button"
                     accessibilityLabel={`Etiquetar a ${member.full_name}`}
                     onPress={() => setNoteContent((text) => insertMention(text, member))}
-                    style={({ pressed }) => [styles.mentionChip, pressed && styles.mentionChipPressed]}>
+                    style={({ pressed }) => [
+                      styles.mentionChip,
+                      pressed && styles.mentionChipPressed,
+                    ]}>
                     <MaterialCommunityIcons name="at" size={14} color={C.accent} />
                     <Text style={styles.mentionChipText} numberOfLines={1}>
                       {member.full_name}

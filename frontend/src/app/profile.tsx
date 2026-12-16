@@ -52,7 +52,7 @@ import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
 
-// Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
+// Tarjeta «TU JOMIS»: botón «Ver JOMIS» en la muesca de abajo a la derecha
 const JOM_BUTTON_WIDTH = 175;
 const JOM_BUTTON_HEIGHT = 35;
 const JOM_CORNER = 20;
@@ -155,6 +155,8 @@ export default function ProfileScreen() {
   const [languageSheetOpen, setLanguageSheetOpen] = useState(false);
   const [savingLanguage, setSavingLanguage] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmClearAssignments, setConfirmClearAssignments] = useState(false);
+  const [clearingAssignments, setClearingAssignments] = useState(false);
   const [lastNotice, setLastNotice] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
   const [noticeTone, setNoticeTone] = useState<ToastTone>('success');
@@ -195,6 +197,32 @@ export default function ProfileScreen() {
   // Gastos: el círculo gira hasta que llegan
   const refreshing = profileQuery.refreshing;
   const onRefresh = () => void profileQuery.refresh();
+
+  // Herramienta solo disponible dentro de la demo para preparar el piso para otra persona.
+  const clearApartmentAssignments = async () => {
+    if (!household) return;
+    setClearingAssignments(true);
+    try {
+      const { deletedCount } = (await api(
+        'DELETE',
+        `/tasks/assignments?apartment_id=${encodeURIComponent(household.id)}`,
+      )) as { deletedCount: number };
+      setConfirmClearAssignments(false);
+      showNotice(
+        deletedCount === 0
+          ? 'No había asignaciones que borrar.'
+          : 'Asignaciones borradas. El piso ya se puede repartir de nuevo.',
+      );
+    } catch (e) {
+      setConfirmClearAssignments(false);
+      showNotice(
+        e instanceof ApiError ? e.message : 'No se pudieron borrar las asignaciones.',
+        'error',
+      );
+    } finally {
+      setClearingAssignments(false);
+    }
+  };
 
   // Abandonar la casa (UT1017)
   const householdActions = useHouseholdActions({ onNotice: showNotice });
@@ -646,6 +674,14 @@ export default function ProfileScreen() {
                   {...({ activeThumbColor: C.onPrimary } as object)}
                 />
               </View>
+              {household ? (
+                <PillRow
+                  icon="delete-sweep-outline"
+                  label="Borrar asignaciones de tareas (demo)"
+                  danger
+                  onPress={() => setConfirmClearAssignments(true)}
+                />
+              ) : null}
               <PillRow
                 leading={<LanguageFlag code={language} size={24} />}
                 label="Idioma"
@@ -807,9 +843,7 @@ export default function ProfileScreen() {
         onClose={() => setLanguageSheetOpen(false)}
         label="Seleccionar idioma"
         style={styles.languageSheet}
-        header={
-          <SheetTitle title="Idioma" subtitle="Elige el idioma de la aplicación" />
-        }>
+        header={<SheetTitle title="Idioma" subtitle="Elige el idioma de la aplicación" />}>
         <View style={styles.languageList}>
           {LANGUAGES.map((item) => {
             const active = item.code === language;
@@ -829,9 +863,7 @@ export default function ProfileScreen() {
                 ]}>
                 <LanguageFlag code={item.code} size={27} />
                 <Text style={styles.languageLabel}>{item.nativeLabel}</Text>
-                {active ? (
-                  <MaterialCommunityIcons name="check" size={20} color={C.accent} />
-                ) : null}
+                {active ? <MaterialCommunityIcons name="check" size={20} color={C.accent} /> : null}
               </HoverPressable>
             );
           })}
@@ -850,6 +882,19 @@ export default function ProfileScreen() {
           logout();
         }}
       />
+
+      {household ? (
+        <ConfirmDialog
+          visible={confirmClearAssignments}
+          icon="delete-sweep-outline"
+          title="¿Borrar todas las asignaciones?"
+          message="Se borrarán todas las asignaciones del piso, incluidas las completadas y las que esperan verificación. También se eliminarán los intercambios y avisos asociados. Los puntos ya ganados se conservarán. Esta acción no se puede deshacer."
+          confirmLabel="Borrar todo"
+          loading={clearingAssignments}
+          onCancel={() => setConfirmClearAssignments(false)}
+          onConfirm={() => void clearApartmentAssignments()}
+        />
+      ) : null}
 
       {household ? (
         <ConfirmDialog

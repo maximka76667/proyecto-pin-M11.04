@@ -143,11 +143,11 @@ describe('UT1030 · Internacionalización (6 idiomas)', () => {
     );
     expect(
       translateText(
-        'Confirma tu email. Te hemos enviado un enlace a ana@test.com. Al verificarlo, se creará tu JOM.',
+        'Confirma tu email. Te hemos enviado un enlace a ana@test.com. Al verificarlo, se creará tu JOMIS.',
         'en',
       ),
     ).toBe(
-      'Confirm your email. We sent a link to ana@test.com. Once verified, your JOM will be created.',
+      'Confirm your email. We sent a link to ana@test.com. Once verified, JOMIS will be created.',
     );
   });
 });

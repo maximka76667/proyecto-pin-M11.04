@@ -476,7 +476,7 @@ export function SettleUpCard({
 
   return (
     <View style={styles.card}>
-      {/* Mismo título que «MOVIMIENTOS» y «BALANCE JOM» de la pantalla de Gastos */}
+      {/* Mismo título que «MOVIMIENTOS» y «BALANCE JOMIS» de la pantalla de Gastos */}
       <Text style={styles.title} accessibilityRole="header">
         DEUDAS
       </Text>

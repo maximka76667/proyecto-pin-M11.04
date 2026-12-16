@@ -221,7 +221,8 @@ export default function Auth() {
       // Sin el enlace (caducado a las 24 h o perdido) no había forma de pedir otro (H50):
       // volver a registrarse con el mismo correo manda uno nuevo. Se mira el mensaje del
       // servidor, en español, antes de traducirlo
-      const sinConfirmar = e instanceof Error && e.message.startsWith('Tienes que confirmar tu email');
+      const sinConfirmar =
+        e instanceof Error && e.message.startsWith('Tienes que confirmar tu email');
       setError(
         sinConfirmar
           ? `${message}. ${translateText('Si no encuentras el enlace o ha caducado, vuelve a registrarte con el mismo correo y te mandaremos otro.')}`
@@ -287,14 +288,14 @@ export default function Auth() {
             <Text style={styles.title} accessibilityRole="header">
               HOLA DE NUEVO
             </Text>
-            <Text style={styles.subtitle}>Inicia sesión para volver a tu JOM</Text>
+            <Text style={styles.subtitle}>Inicia sesión para volver a JOMIS</Text>
           </>
         ) : (
           <>
             <Text style={[styles.title, styles.registerTitle]} accessibilityRole="header">
               REGISTRO
             </Text>
-            <Text style={styles.subtitle}>Empieza a compartir tu JOM</Text>
+            <Text style={styles.subtitle}>Empieza a compartir JOMIS</Text>
           </>
         )}
 
@@ -303,7 +304,8 @@ export default function Auth() {
             {verificationPending ? (
               <Notice tone="success" icon="email-check-outline">
                 Confirma tu email. Te hemos enviado un enlace a {email}. Al verificarlo,{' '}
-                {houseMode === 'create' ? 'se creará tu JOM' : 'te unirás a la JOM con ese código'}.
+                {houseMode === 'create' ? 'se creará tu JOMIS' : 'te unirás a JOMIS con ese código'}
+                .
               </Notice>
             ) : null}
             {/* PA-1015.02: llega aquí cuando el backend rechaza el token (p. ej. contraseña cambiada en otro dispositivo) */}
@@ -319,7 +321,7 @@ export default function Auth() {
             ) : null}
             {params.verified ? (
               <Notice tone="success" icon="email-check-outline">
-                Email verificado correctamente. Ya puedes entrar en tu JOM.
+                Email verificado correctamente. Ya puedes entrar en JOMIS.
               </Notice>
             ) : null}
           </View>
@@ -339,8 +341,8 @@ export default function Auth() {
             ) : (
               <Toggle
                 options={[
-                  { value: 'create', label: 'Crea una JOM' },
-                  { value: 'join', label: 'Únete a una JOM' },
+                  { value: 'create', label: 'Crea JOMIS' },
+                  { value: 'join', label: 'Únete a JOMIS' },
                 ]}
                 value={houseMode}
                 onChange={(value) => {
@@ -405,7 +407,7 @@ export default function Auth() {
               {!isLogin && houseMode === 'create' ? (
                 <>
                   <AuthInput
-                    label="Nombre de tu JOM"
+                    label="Nombre de tu JOMIS"
                     placeholder="p. ej. Piso Valencia"
                     value={householdName}
                     onChangeText={edit('householdName', setHouseholdName)}
@@ -443,9 +445,7 @@ export default function Auth() {
 
             <View style={styles.actions}>
               <PillButton
-                title={
-                  isLogin ? 'Entrar' : houseMode === 'create' ? 'Crea tu JOM' : 'Únete a tu JOM'
-                }
+                title={isLogin ? 'Entrar' : houseMode === 'create' ? 'Crea JOMIS' : 'Únete a JOMIS'}
                 onPress={submit}
                 loading={loading}
               />

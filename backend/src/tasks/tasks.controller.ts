@@ -48,7 +48,9 @@ export class TasksController {
     return this.taskSwapsService.listSwappableTasks(
       exigirApartmentId(apartmentId),
       userId,
-      fromAssignmentId && esUuid(fromAssignmentId) ? fromAssignmentId : undefined,
+      fromAssignmentId && esUuid(fromAssignmentId)
+        ? fromAssignmentId
+        : undefined,
     );
   }
 
@@ -57,14 +59,14 @@ export class TasksController {
     @Query('apartment_id') apartmentId: string,
     @CurrentUser() userId: string,
   ) {
-    return this.taskSwapsService.listMySwaps(exigirApartmentId(apartmentId), userId);
+    return this.taskSwapsService.listMySwaps(
+      exigirApartmentId(apartmentId),
+      userId,
+    );
   }
 
   @Post('swap-requests')
-  createSwap(
-    @Body() dto: CreateSwapRequestDto,
-    @CurrentUser() userId: string,
-  ) {
+  createSwap(@Body() dto: CreateSwapRequestDto, @CurrentUser() userId: string) {
     return this.taskSwapsService.createSwapRequest(
       dto.from_assignment_id,
       dto.to_assignment_id,
@@ -134,12 +136,24 @@ export class TasksController {
   createAssignment(
     @Param('id') taskId: string,
     @Body() assignmentDto: CreateTaskAssignmentDto,
-    @CurrentUser() currentUserId: string
+    @CurrentUser() currentUserId: string,
   ) {
     return this.tasksService.createAssignment(
       taskId,
       assignmentDto,
-      currentUserId
+      currentUserId,
+    );
+  }
+
+  // Herramienta de la demo: elimina todos los turnos del piso, incluso los ya completados.
+  @Delete('assignments')
+  removeApartmentAssignments(
+    @Query('apartment_id') apartmentId: string,
+    @CurrentUser() userId: string,
+  ) {
+    return this.tasksService.removeApartmentAssignments(
+      exigirApartmentId(apartmentId),
+      userId,
     );
   }
 

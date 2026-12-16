@@ -7,7 +7,7 @@ import { getAppLanguage, translateText, type AppLanguage } from '@/lib/i18n';
 // probarlas sin montar el router. Las usan _layout.tsx y components/bottom-nav.tsx.
 
 // Sin sesión solo se puede estar en el login o recuperando la contraseña
-export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password'];
+export const SIGNED_OUT_PATHS = ['/auth', '/forgot-password', '/welcome'];
 
 // Páginas que valen para cualquiera, con sesión o sin ella, con casa o sin ella: la política de
 // privacidad se lee antes de registrarse (M11)
@@ -30,12 +30,13 @@ export const TUTORIAL_PATHS = ['/tutorial', '/household'];
 
 // Sin sesión: a dónde llevar al usuario, o null si puede quedarse
 export function routeWithoutSession(pathname: string): string | null {
-  return SIGNED_OUT_PATHS.includes(pathname) || PUBLIC_PATHS.includes(pathname) ? null : '/auth';
+  return SIGNED_OUT_PATHS.includes(pathname) || PUBLIC_PATHS.includes(pathname) ? null : '/welcome';
 }
 
 // Título de la pestaña del navegador en cada pantalla (H34): antes todas tenían el <title> vacío
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Inicio',
+  '/welcome': 'Bienvenido a JOMIS',
   '/auth': 'Entrar',
   '/forgot-password': 'Recuperar la contraseña',
   '/tutorial': 'Bienvenida',
@@ -64,6 +65,7 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 export function pageTitle(pathname: string, language: AppLanguage = getAppLanguage()): string {
+  if (pathname === '/welcome') return 'Bienvenido a JOMIS | JOMIS';
   const title = PAGE_TITLES[pathname];
   return title ? `${translateText(title, language)} | JOMIS` : 'JOMIS';
 }
@@ -80,7 +82,8 @@ export type RouteUserState = {
 export function routeForUser(pathname: string, user: RouteUserState): string | null {
   // Las rutas de autenticación solo están disponibles sin sesión. Si se abren
   // mediante un enlace o navegación directa con sesión activa, volver a Inicio.
-  if (pathname === '/auth' || pathname === '/forgot-password') return '/';
+  if (pathname === '/auth' || pathname === '/forgot-password' || pathname === '/welcome')
+    return '/';
   if (PUBLIC_PATHS.includes(pathname)) return null;
   // Primera vez que entra (UT1148): antes de nada, las pantallas de bienvenida
   if (user.showWelcome && !TUTORIAL_PATHS.includes(pathname)) return '/tutorial';
