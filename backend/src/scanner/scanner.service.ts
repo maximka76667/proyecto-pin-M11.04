@@ -419,17 +419,23 @@ function normalizarRespuesta(
   ticket: TicketEscaneado;
   lineasLeidas: number;
 } {
-  let datos: Record<string, unknown>;
+  let datos: unknown;
   try {
-    datos = JSON.parse(texto ?? '') as Record<string, unknown>;
+    datos = JSON.parse(texto ?? '');
   } catch {
+    datos = undefined;
+  }
+  // Un JSON válido que no es un objeto («null», un número, una lista) tampoco es un ticket: con
+  // null, leer datos.items daba 500 en vez de 502 (auditoría del 16-12)
+  if (typeof datos !== 'object' || datos === null || Array.isArray(datos)) {
     throw new BadGatewayException('No se ha podido leer el ticket. Inténtalo otra vez o apúntalo a mano');
   }
+  const ticket = datos as Record<string, unknown>;
 
-  const productos = Array.isArray(datos.items) ? datos.items : [];
+  const productos = Array.isArray(ticket.items) ? ticket.items : [];
   return {
     ticket: {
-      comercio: normalizarTexto(datos.comercio),
+      comercio: normalizarTexto(ticket.comercio),
       provider: lector,
       items: productos
         .filter((producto): producto is Record<string, unknown> =>

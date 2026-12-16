@@ -800,6 +800,7 @@ export const PL: TranslationTable = {
   'Cambiar archivo (opcional)': 'Zmień plik (opcjonalnie)',
   'Máximo 10 MB.': 'Maksymalnie 10 MB.',
   'El archivo no puede superar los 10 MB': 'Plik nie może przekraczać 10 MB',
+  'El formulario tiene datos de más': 'Formularz zawiera nadmiarowe dane',
   'Solo se admiten PDF, JPG, PNG o WebP': 'Dozwolone są tylko pliki PDF, JPG, PNG lub WebP',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     'Link musi pochodzić z Google Docs, Sheets, Slides lub Drive (https://docs.google.com/…)',
@@ -892,10 +893,8 @@ export const PL: TranslationTable = {
     'Jeśli nie możesz znaleźć linku albo wygasł, zarejestruj się ponownie tym samym adresem, a wyślemy nowy.',
   'p. ej. Piso Valencia': 'np. Mieszkanie Walencja',
   'Política de privacidad': 'Polityka prywatności',
-  'Al registrarte aceptas la política de privacidad':
-    'Rejestrując się, akceptujesz politykę prywatności',
-  'No se pudo conectar Google Calendar. Vuelve a intentarlo.':
-    'Nie udało się połączyć Kalendarza Google. Spróbuj ponownie.',
+  'Al registrarte, confirmas que has leído la política de privacidad': 'Rejestrując się, potwierdzasz, że zapoznałeś się z polityką prywatności',
+  'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Nie udało się połączyć Kalendarza Google. Spróbuj ponownie.',
   'Guardar sin horas': 'Zapisz bez godzin',
   'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
     'Bez wolnych godzin nie dostaniesz zadań w podziale. Zapisać mimo to?',
@@ -1030,36 +1029,84 @@ export const PL: TranslationTable = {
   'Tarea atrasada': 'Zaległe zadanie',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
-  'Última actualización: diciembre de 2026': 'Ostatnia aktualizacja: grudzień 2026',
-  'Qué datos guardamos': 'Jakie dane przechowujemy',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.':
-    'Twoje konto: imię, e-mail, zaszyfrowane hasło (nigdy jawnym tekstem) i, jeśli je dodasz, twoje zdjęcie.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.':
-    'Twój dom: jego nazwa, adres i kto w nim mieszka.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.':
-    'To, co robisz w aplikacji: zadania, dyżury i punkty, wydatki i płatności, dodawane dokumenty i notatki, twoja dostępność i preferencje zadań.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.':
-    'Jeśli połączysz Kalendarz Google, godziny, w których jesteś zajęty(-a), aby nie dawać ci wtedy zadań.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.':
-    'Powiadomienia, które ci wysyłamy, oraz na telefonie identyfikator do wysyłania powiadomień.',
-  'Para qué los usamos': 'Do czego ich używamy',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.':
-    'Tylko po to, żeby aplikacja działała: dzielić zadania, liczyć, kto komu jest winien, przechowywać dokumenty domu i informować cię, co do ciebie należy.',
-  'No los usamos para publicidad ni los vendemos.':
-    'Nie używamy ich do reklam i ich nie sprzedajemy.',
-  'Quién puede verlos': 'Kto może je zobaczyć',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.':
-    'Osoby z twojego domu widzą to, co w nim udostępniasz: imię i zdjęcie, twoje zadania, wydatki, w których uczestniczysz, dokumenty i notatki.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).':
-    'Do działania używamy tych usług: Supabase (baza danych i pliki), Vercel (wersja webowa), Expo (powiadomienia na telefonie), Google (logowanie przez Google i kalendarz, jeśli zechcesz) i Gmail (e-maile aplikacji).',
-  'Cuánto tiempo': 'Jak długo',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.':
-    'Tak długo, jak masz konto. Jeśli opuścisz dom, twoje dawne wydatki i dyżury w nim zostają, bo są częścią rozliczeń innych osób.',
-  'Tus derechos': 'Twoje prawa',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.':
-    'Możesz przeglądać i poprawiać swoje dane w Profilu oraz zmienić e-mail i hasło.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».':
-    'Możesz usunąć konto w Profil → „Usuń moje konto” (najpierw musisz opuścić dom). Usuwamy twój e-mail, zdjęcie, sesje, powiadomienia, kalendarz i notatki; w dawnych wydatkach i dyżurach domu będziesz widoczny jako „Usunięty użytkownik”.',
+  'Última actualización: 16 de diciembre de 2026':
+    'Ostatnia aktualizacja: 16 grudnia 2026',
+  'Esta política informa sobre el tratamiento de los datos personales de quienes utilizan JOMIS, conforme al Reglamento (UE) 2016/679, General de Protección de Datos (RGPD), y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).':
+    'Niniejsza polityka informuje o przetwarzaniu danych osobowych osób korzystających z JOMIS zgodnie z Rozporządzeniem (UE) 2016/679, ogólnym rozporządzeniem o ochronie danych (RODO), oraz hiszpańską ustawą organiczną 3/2018 o ochronie danych osobowych i gwarancji praw cyfrowych (LOPDGDD).',
+  'Responsable del tratamiento':
+    'Administrator danych',
+  'El responsable del tratamiento de los datos personales es el equipo de desarrollo de JOMIS.':
+    'Administratorem danych osobowych jest zespół deweloperski JOMIS.',
+  'Para cualquier cuestión relacionada con la privacidad o con el ejercicio de sus derechos, el usuario puede escribir a jomis.hogar@gmail.com.':
+    'W każdej sprawie dotyczącej prywatności lub wykonywania swoich praw użytkownik może napisać na adres jomis.hogar@gmail.com.',
+  'Datos que se tratan':
+    'Przetwarzane dane',
+  'Datos de identificación y contacto: nombre, dirección de correo electrónico, credenciales de acceso, fotografía de perfil si el usuario la añade y, si inicia sesión con Google, el identificador de su cuenta de Google.':
+    'Dane identyfikacyjne i kontaktowe: imię i nazwisko, adres e-mail, dane logowania, zdjęcie profilowe, jeśli użytkownik je doda, a w przypadku logowania przez Google — identyfikator konta Google.',
+  'Datos del hogar: nombre y dirección del hogar y relación de sus miembros.':
+    'Dane gospodarstwa domowego: nazwa i adres gospodarstwa oraz lista jego członków.',
+  'Datos de uso del servicio: tareas, turnos y puntuaciones; gastos, deudas y pagos; documentos y notas incorporados al hogar; disponibilidad horaria y preferencias de tareas; y notificaciones enviadas.':
+    'Dane dotyczące korzystania z usługi: zadania, dyżury i punkty; wydatki, długi i płatności; dokumenty i notatki dodane do gospodarstwa; dostępność i preferencje dotyczące zadań; oraz wysłane powiadomienia.',
+  'Datos de Google Calendar, solo si el usuario conecta su calendario: fecha, hora y título de sus eventos. El título solo lo ve el propio usuario; para los demás miembros del hogar, esos intervalos únicamente figuran como no disponibles.':
+    'Dane z Kalendarza Google, wyłącznie jeśli użytkownik połączy swój kalendarz: data, godzina i tytuł wydarzeń. Tytuł widzi tylko sam użytkownik; dla pozostałych członków gospodarstwa te przedziały czasu są widoczne jedynie jako niedostępne.',
+  'Imágenes de tiques de compra, solo si el usuario utiliza el escáner: se procesan para extraer los productos y los importes y no se conservan.':
+    'Zdjęcia paragonów, wyłącznie jeśli użytkownik korzysta ze skanera: są przetwarzane w celu odczytania produktów i kwot i nie są przechowywane.',
+  'Identificador del dispositivo para el envío de notificaciones, solo si el usuario las autoriza.':
+    'Identyfikator urządzenia do wysyłania powiadomień, wyłącznie jeśli użytkownik na nie zezwoli.',
+  'Datos técnicos de conexión, como la dirección IP, que se utilizan de forma temporal para proteger el servicio frente a usos abusivos.':
+    'Techniczne dane połączenia, takie jak adres IP, wykorzystywane tymczasowo do ochrony usługi przed nadużyciami.',
+  'Finalidades y base jurídica':
+    'Cele i podstawa prawna',
+  'Prestar el servicio que el usuario solicita al registrarse: gestionar su cuenta y su hogar, organizar el reparto de tareas, calcular los gastos compartidos, conservar los documentos del hogar y enviar las comunicaciones propias del servicio, como la verificación del correo, la recuperación de la contraseña y los avisos de seguridad. La base jurídica es la ejecución del contrato de prestación del servicio (art. 6.1.b del RGPD).':
+    'Świadczenie usługi, o którą użytkownik prosi przy rejestracji: zarządzanie jego kontem i gospodarstwem domowym, organizowanie podziału zadań, obliczanie wspólnych wydatków, przechowywanie dokumentów gospodarstwa oraz wysyłanie komunikatów związanych z usługą, takich jak weryfikacja adresu e-mail, odzyskiwanie hasła i powiadomienia o bezpieczeństwie. Podstawą prawną jest wykonanie umowy o świadczenie usługi (art. 6 ust. 1 lit. b RODO).',
+  'Ofrecer las funciones opcionales: la conexión con Google Calendar, el escáner de tiques y las notificaciones en el dispositivo. La base jurídica es el consentimiento del usuario (art. 6.1.a del RGPD), que se presta al activar o utilizar cada función y puede retirarse en cualquier momento desconectando el calendario, dejando de utilizar el escáner o revocando el permiso de notificaciones, sin que ello afecte a la licitud del tratamiento previo.':
+    'Udostępnianie funkcji opcjonalnych: połączenia z Kalendarzem Google, skanera paragonów i powiadomień na urządzeniu. Podstawą prawną jest zgoda użytkownika (art. 6 ust. 1 lit. a RODO), wyrażana przy włączeniu lub użyciu każdej funkcji, którą można w każdej chwili wycofać, odłączając kalendarz, przestając korzystać ze skanera lub cofając zgodę na powiadomienia, bez wpływu na zgodność z prawem wcześniejszego przetwarzania.',
+  'Garantizar la seguridad del servicio y prevenir usos abusivos. La base jurídica es el interés legítimo del responsable (art. 6.1.f del RGPD).':
+    'Zapewnienie bezpieczeństwa usługi i zapobieganie nadużyciom. Podstawą prawną jest prawnie uzasadniony interes administratora (art. 6 ust. 1 lit. f RODO).',
+  'Los datos no se utilizan con fines publicitarios ni se ceden a terceros con fines comerciales.':
+    'Dane nie są wykorzystywane do celów reklamowych ani przekazywane osobom trzecim w celach handlowych.',
+  'Destinatarios y encargados del tratamiento':
+    'Odbiorcy i podmioty przetwarzające',
+  'Los demás miembros del hogar pueden consultar la información que se comparte en él: nombre y fotografía, tareas y turnos, gastos en los que el usuario participa, documentos y notas.':
+    'Pozostali członkowie gospodarstwa domowego mogą przeglądać udostępniane w nim informacje: imię i zdjęcie, zadania i dyżury, wydatki, w których użytkownik uczestniczy, dokumenty i notatki.',
+  'Para prestar el servicio, JOMIS recurre a proveedores que tratan los datos por cuenta del responsable, en calidad de encargados del tratamiento: Supabase (base de datos y almacenamiento de archivos), Vercel (alojamiento de la versión web), Expo (envío de notificaciones) y Google (inicio de sesión con Google, Google Calendar y envío de correos electrónicos mediante Gmail).':
+    'Do świadczenia usługi JOMIS korzysta z dostawców, którzy przetwarzają dane w imieniu administratora jako podmioty przetwarzające: Supabase (baza danych i przechowywanie plików), Vercel (hosting wersji internetowej), Expo (wysyłanie powiadomień) oraz Google (logowanie przez Google, Kalendarz Google i wysyłanie e-maili przez Gmail).',
+  'Cuando el usuario utiliza el escáner de tiques, la imagen se envía a Google Gemini para extraer su contenido y, si este servicio no está disponible, a OpenRouter, que la remite a un proveedor de modelos de inteligencia artificial.':
+    'Gdy użytkownik korzysta ze skanera paragonów, zdjęcie jest wysyłane do Google Gemini w celu odczytania jego treści, a jeśli ta usługa jest niedostępna — do OpenRouter, który przekazuje je dostawcy modeli sztucznej inteligencji.',
+  'Fuera de estos supuestos, los datos solo se comunicarán a terceros cuando exista una obligación legal.':
+    'Poza tymi przypadkami dane będą przekazywane osobom trzecim wyłącznie wtedy, gdy wymaga tego obowiązek prawny.',
+  'Transferencias internacionales':
+    'Przekazywanie danych za granicę',
+  'Algunos de estos proveedores tienen su sede en Estados Unidos o pueden tratar los datos fuera del Espacio Económico Europeo. Estas transferencias se realizan con las garantías previstas en el RGPD: la adhesión del proveedor al Marco de Privacidad de Datos UE-EE. UU. o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea.':
+    'Niektórzy z tych dostawców mają siedzibę w Stanach Zjednoczonych lub mogą przetwarzać dane poza Europejskim Obszarem Gospodarczym. Przekazywanie to odbywa się z zabezpieczeniami przewidzianymi w RODO: udziałem dostawcy w Ramach ochrony danych UE-USA lub, w razie ich braku, standardowymi klauzulami umownymi zatwierdzonymi przez Komisję Europejską.',
+  'Plazo de conservación':
+    'Okres przechowywania',
+  'Los datos se conservan mientras la cuenta del usuario permanezca activa.':
+    'Dane są przechowywane, dopóki konto użytkownika pozostaje aktywne.',
+  'Cuando el usuario abandona un hogar, los gastos, pagos y turnos en los que participó, así como los documentos que incorporó, se mantienen en él, ya que forman parte de la gestión común de los demás miembros.':
+    'Gdy użytkownik opuszcza gospodarstwo domowe, wydatki, płatności i dyżury, w których uczestniczył, a także dodane przez niego dokumenty pozostają w nim, ponieważ stanowią część wspólnego zarządzania pozostałych członków.',
+  'Cuando el usuario elimina su cuenta, se suprimen su correo electrónico, su fotografía, sus sesiones, la conexión con su calendario, su disponibilidad, sus preferencias, sus notificaciones y sus notas. Sus gastos, pagos y turnos anteriores se conservan sin su nombre ni su correo, con la mención «Usuario eliminado», para no alterar las cuentas de los demás miembros del hogar.':
+    'Gdy użytkownik usuwa konto, usuwane są jego adres e-mail, zdjęcie, sesje, połączenie z kalendarzem, dostępność, preferencje, powiadomienia i notatki. Jego wcześniejsze wydatki, płatności i dyżury są zachowywane bez imienia i adresu e-mail, z oznaczeniem „Usunięty użytkownik”, aby nie zmieniać rozliczeń pozostałych członków gospodarstwa.',
+  'Derechos del usuario':
+    'Prawa użytkownika',
+  'El usuario puede ejercer en cualquier momento los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad de sus datos, así como retirar el consentimiento prestado.':
+    'Użytkownik może w każdej chwili skorzystać z prawa dostępu, sprostowania, usunięcia, sprzeciwu, ograniczenia przetwarzania i przenoszenia swoich danych, a także wycofać udzieloną zgodę.',
+  'Desde el apartado Perfil de la aplicación puede consultar y rectificar sus datos y eliminar su cuenta. Para ejercer cualquier otro derecho, puede escribir a jomis.hogar@gmail.com indicando el derecho que desea ejercer.':
+    'W sekcji Profil aplikacji może przeglądać i poprawiać swoje dane oraz usunąć konto. Aby skorzystać z innego prawa, może napisać na adres jomis.hogar@gmail.com, wskazując prawo, z którego chce skorzystać.',
+  'Si considera que el tratamiento de sus datos no se ajusta a la normativa, puede presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).':
+    'Jeśli uważa, że przetwarzanie jego danych narusza przepisy, może złożyć skargę do hiszpańskiej Agencji Ochrony Danych (www.aepd.es).',
+  'Edad mínima':
+    'Minimalny wiek',
+  'Para registrarse en JOMIS es necesario tener al menos 14 años, conforme al artículo 7 de la LOPDGDD. Los menores de esa edad solo pueden utilizar el servicio con el consentimiento de quien ejerza su patria potestad o tutela.':
+    'Aby zarejestrować się w JOMIS, trzeba mieć co najmniej 14 lat, zgodnie z art. 7 LOPDGDD. Osoby poniżej tego wieku mogą korzystać z usługi wyłącznie za zgodą osoby sprawującej nad nimi władzę rodzicielską lub opiekę.',
+  'Seguridad':
+    'Bezpieczeństwo',
+  'JOMIS aplica las medidas técnicas y organizativas adecuadas para proteger los datos personales frente a su pérdida, uso indebido o acceso no autorizado.':
+    'JOMIS stosuje odpowiednie środki techniczne i organizacyjne, aby chronić dane osobowe przed utratą, niewłaściwym wykorzystaniem lub nieuprawnionym dostępem.',
+  'Cambios en esta política':
+    'Zmiany w niniejszej polityce',
+  'Esta política puede actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La fecha de la última actualización figura al principio de este documento.':
+    'Niniejsza polityka może być aktualizowana w związku ze zmianami w usłudze lub w obowiązujących przepisach. Data ostatniej aktualizacji znajduje się na początku tego dokumentu.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
   'No puedes abandonar la casa con deudas pendientes':
@@ -1237,16 +1284,13 @@ export const PL: TranslationTable = {
   'El total del ticket no puede pasar de 10.000,00 €':
     'Suma paragonu nie może przekroczyć 10 000,00 €',
   'No se ha encontrado el gasto': 'Nie znaleziono wydatku',
-  'Los pagos de deudas no se pueden editar ni borrar desde aquí':
-    'Spłat długów nie można tu edytować ani usuwać',
-  'Todas las personas del gasto tienen que vivir en la casa':
-    'Wszystkie osoby z wydatku muszą mieszkać w domu',
-  'Solo puedes apuntar gastos que hayas pagado tú':
-    'Możesz dodawać tylko wydatki, które sam(a) zapłaciłeś(-aś)',
-  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas':
-    'Wybierz co najmniej jedną inną osobę: wydatek tylko twój nie tworzy długów',
-  'Elige al menos a una persona que deba el gasto':
-    'Wybierz co najmniej jedną osobę, która jest winna za wydatek',
+  'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Spłat długów nie można tu edytować ani usuwać',
+  'Todas las personas del gasto tienen que vivir en la casa': 'Wszystkie osoby z wydatku muszą mieszkać w domu',
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
+    'W tym wydatku jest ktoś, kto już nie mieszka w domu: nie można go usunąć ani zmienić kwoty lub osób',
+  'Solo puedes apuntar gastos que hayas pagado tú': 'Możesz dodawać tylko wydatki, które sam(a) zapłaciłeś(-aś)',
+  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Wybierz co najmniej jedną inną osobę: wydatek tylko twój nie tworzy długów',
+  'Elige al menos a una persona que deba el gasto': 'Wybierz co najmniej jedną osobę, która jest winna za wydatek',
   'El total del ticket tiene que ser mayor que 0': 'Suma paragonu musi być większa od 0',
   'Elige al menos a una persona para repartir el ticket':
     'Wybierz co najmniej jedną osobę do podziału paragonu',

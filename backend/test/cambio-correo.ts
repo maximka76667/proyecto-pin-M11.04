@@ -18,6 +18,8 @@ import { AuthMiddleware } from '../src/auth/auth.middleware';
 import { AuthService } from '../src/auth/auth.service';
 import { EmailChangeController } from '../src/auth/email-change/email-change.controller';
 import { EmailChangeService } from '../src/auth/email-change/email-change.service';
+import { PasswordController } from '../src/auth/password/password.controller';
+import { PasswordService } from '../src/auth/password/password.service';
 import { PasswordThrottlerGuard } from '../src/auth/password/password-throttler.guard';
 import { MailService } from '../src/mail/mail.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -25,7 +27,8 @@ import { UsersController } from '../src/users/users.controller';
 import { UsersService } from '../src/users/users.service';
 import { crearPrismaEnMemoria, type Fila } from './prisma-en-memoria';
 
-// Lo común de los tests del cambio de correo (src/auth/email-change/*.spec.ts): una app de Nest
+// Lo común de los tests del cambio de correo (src/auth/email-change/*.spec.ts) y de los límites
+// de recuperar la contraseña (password.limite-por-ip.spec.ts): una app de Nest
 // con los controladores, los servicios y el AuthMiddleware de verdad, sesiones y bcrypt de verdad,
 // y el Prisma en memoria. Lo único falso es el envío de correos, que se apunta para revisarlo.
 
@@ -63,6 +66,10 @@ export const MENSAJES = {
     usado: 'Este enlace ya se ha usado',
     invalido: 'Este enlace no es válido o ha caducado',
     ocupado: 'Ese correo ya lo usa otra cuenta. Tu correo no ha cambiado',
+  },
+  confirmar: {
+    pregunta: 'Confirma tu correo nuevo',
+    boton: 'Confirmar el cambio',
   },
   deshacer: {
     pregunta: '¿No has sido tú quien ha cambiado el correo?',
@@ -125,10 +132,11 @@ const QUINCE_MINUTOS = 15 * 60 * 1000;
       errorMessage: 'Demasiados intentos. Inténtalo más tarde.',
     }),
   ],
-  controllers: [AuthController, EmailChangeController, UsersController],
+  controllers: [AuthController, EmailChangeController, PasswordController, UsersController],
   providers: [
     AuthService,
     EmailChangeService,
+    PasswordService,
     UsersService,
     PasswordThrottlerGuard,
     AuthMiddleware,
@@ -209,12 +217,20 @@ export const pedirCambio = (contexto: Contexto, token: string, cuerpo: object) =
     .set('Authorization', `Bearer ${token}`)
     .send(cuerpo);
 
-export const confirmar = (contexto: Contexto, tokenDelEnlace?: string) =>
+// El enlace del correo nuevo: abrirlo (GET, solo enseña el botón) y pulsar el botón (POST de un
+// formulario, como lo manda el navegador). Solo el POST cambia el correo
+export const paginaConfirmar = (contexto: Contexto, tokenDelEnlace?: string) =>
   request(contexto.app.getHttpServer()).get(
     tokenDelEnlace === undefined
       ? '/auth/confirm-email-change'
       : `/auth/confirm-email-change?token=${encodeURIComponent(tokenDelEnlace)}`,
   );
+
+export const confirmar = (contexto: Contexto, tokenDelEnlace: string) =>
+  request(contexto.app.getHttpServer())
+    .post('/auth/confirm-email-change')
+    .type('form')
+    .send({ token: tokenDelEnlace });
 
 // El enlace "No he sido yo": abrirlo (GET, solo enseña el botón) y pulsar el botón (POST de un
 // formulario, como lo manda el navegador)

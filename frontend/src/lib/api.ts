@@ -154,11 +154,17 @@ export const CURRENT_USER_KEY = 'auth/me';
 export async function getCurrentUser({
   fresh = false,
 }: { fresh?: boolean } = {}): Promise<CurrentUser> {
+  const tokenAtStart = authToken;
   const user = await fetchQuery(
     CURRENT_USER_KEY,
     () => api('GET', '/auth/me') as Promise<CurrentUser>,
     { maxAgeMs: fresh ? 0 : 30_000 },
   );
+  // Si mientras iba la petición se cerró sesión (o se entró con otra cuenta), la respuesta es de
+  // la sesión que ya no está: guardarla volvía a dejar su id, su correo y su nombre en el
+  // localStorage después de cerrar sesión. No se guarda ni se devuelve, como hace fetchQuery sin
+  // sesión: lo que siga montado no recibe datos de la cuenta anterior (auditoría del 16-12)
+  if (!authToken || authToken !== tokenAtStart) return new Promise<CurrentUser>(() => undefined);
   const previousUserId = USER_ID;
   setCurrentSessionIds(user.id, user.user_apartments[0]?.apartment_id);
   hydrateAppLanguage(user.preferred_language);

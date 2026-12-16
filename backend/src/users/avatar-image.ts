@@ -1,10 +1,12 @@
 import {
   ArgumentsHost,
+  BadRequestException,
   Catch,
   ExceptionFilter,
+  HttpException,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import { responderErrorDeSubida } from '../common/errores-de-subida';
 
 export const PESO_MAXIMO_AVATAR = 5 * 1024 * 1024; // 5 MB
 export const IMAGEN_MUY_GRANDE = 'La imagen no puede superar los 5 MB';
@@ -40,13 +42,10 @@ export function tipoDeImagen(buffer: Buffer | undefined): TipoDeImagen | null {
 
 // Cuando el archivo pasa del límite, multer responde 413. La PA-1016.06 pide un 400 con
 // el mensaje de «más de 5 MB», igual que cuando el tamaño se comprueba en el servicio
-@Catch(PayloadTooLargeException)
+// Los topes de campos de multer pasan a un mensaje en español; los demás 400 salen como siempre
+@Catch(PayloadTooLargeException, BadRequestException)
 export class ImagenDemasiadoGrandeFilter implements ExceptionFilter {
-  catch(_exception: PayloadTooLargeException, host: ArgumentsHost) {
-    host.switchToHttp().getResponse<Response>().status(400).json({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: IMAGEN_MUY_GRANDE,
-    });
+  catch(exception: HttpException, host: ArgumentsHost) {
+    responderErrorDeSubida(exception, host, IMAGEN_MUY_GRANDE);
   }
 }

@@ -26,7 +26,7 @@ import {
   TicketCreado,
   type MoneyNotice,
 } from './expense.events';
-import { buildExpenseRows, MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
+import { buildExpenseRows, IMPORTE_SIN_DEUDAS, MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
 import { centsToAmount, splitReceipt } from './expense-split';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { SettleDebtDto } from './dto/settle-debt.dto';
@@ -155,6 +155,10 @@ export class TransactionsService {
         : undefined,
       participantIds: debtorIds,
     });
+    // Antes se guardaba un gasto sin ninguna deuda (auditoría del 16-12)
+    if (transactions.length === 0) {
+      throw new BadRequestException(IMPORTE_SIN_DEUDAS);
+    }
 
     try {
       // Se vuelve a mirar dentro que todos siguen en la casa: si alguien sale a la vez, o sale él

@@ -208,7 +208,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, ip = 'unknown') {
-    this.loginAttempts.assertAllowed(dto.email, ip);
+    const attempt = this.loginAttempts.reserveAttempt(dto.email, ip);
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
@@ -219,11 +219,11 @@ export class AuthService {
       dto.password,
       user?.password_hash ?? NO_ACCOUNT_HASH,
     );
+    // El fallo ya quedó apuntado en reserveAttempt
     if (!user?.password_hash || !passwordMatches) {
-      this.loginAttempts.recordFailure(dto.email, ip);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-    this.loginAttempts.recordSuccess(dto.email, ip);
+    this.loginAttempts.recordSuccess(dto.email, ip, attempt);
     if (!user.email_verified_at && !user.google_subject) {
       throw new UnauthorizedException(EMAIL_NOT_VERIFIED);
     }
@@ -422,11 +422,13 @@ export class AuthService {
       throw new UnauthorizedException(EXCHANGE_INVALID);
     }
     await this.consumeExchange(payload);
-    const user = await this.prisma.user.findUnique({
+    const found = await this.prisma.user.findUnique({
       where: { id: payload.u },
-      select: { id: true, email: true, full_name: true },
+      select: { id: true, email: true, full_name: true, deleted_at: true },
     });
-    if (!user) throw new UnauthorizedException(EXCHANGE_INVALID);
+    // Un código de los últimos minutos no puede dar sesión a una cuenta que se ha eliminado
+    if (!found || found.deleted_at) throw new UnauthorizedException(EXCHANGE_INVALID);
+    const { deleted_at: _deleted, ...user } = found;
     const session = await this.withToken(user);
 
     let household:
@@ -502,12 +504,14 @@ export class AuthService {
 
     const session = await this.prisma.authSession.findUnique({
       where: { token_hash: this.tokenHash(token) },
-      select: { user_id: true, expires_at: true },
+      select: { user_id: true, expires_at: true, user: { select: { deleted_at: true } } },
     });
+    // Eliminar la cuenta borra sus sesiones; esto es por si alguna se crea a la vez
     if (
       !session ||
       session.user_id !== payload.sub ||
-      session.expires_at <= new Date()
+      session.expires_at <= new Date() ||
+      session.user?.deleted_at
     )
       return null;
     return session.user_id;
@@ -568,17 +572,23 @@ export class AuthService {
       redirect_uri: redirectUri,
       grant_type: 'authorization_code',
     });
+    // Con tiempo máximo, como en Google Calendar: sin él, si Google no respondía la vuelta del
+    // login se quedaba colgada. Al agotarse, el controlador vuelve a la app con google_error=1
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
+      signal: AbortSignal.timeout(15_000),
     });
     const token = (await tokenResponse.json()) as { access_token?: string };
     if (!tokenResponse.ok || !token.access_token)
       throw new UnauthorizedException('No se pudo conectar con Google');
     const profileResponse = await fetch(
       'https://openidconnect.googleapis.com/v1/userinfo',
-      { headers: { Authorization: `Bearer ${token.access_token}` } },
+      {
+        headers: { Authorization: `Bearer ${token.access_token}` },
+        signal: AbortSignal.timeout(15_000),
+      },
     );
     const profile = (await profileResponse.json()) as {
       sub?: string;

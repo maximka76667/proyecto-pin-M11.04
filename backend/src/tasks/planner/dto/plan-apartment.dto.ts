@@ -14,6 +14,12 @@ import {
 } from '../../dto/task-time';
 import { UUID_REGEX } from '../../../common/uuid';
 import { IsRealDate } from '../../../common/validators/real-date.validator';
+import { IsDueDateInRange } from '../../dto/due-date-range.validator';
+
+// La semana que se reparte, como el día de un turno: un día real a menos de un año de hoy. Antes
+// valía hasta 9999-12-31, que daba 500 al calcular el final de la semana
+export const SEMANA_NO_VALIDA =
+  'La semana debe ser un día real con el formato AAAA-MM-DD, a menos de un año de hoy';
 
 // Una asignación de la propuesta, ya editada por la persona
 export class PlanItemDto {
@@ -49,7 +55,7 @@ export class ValidatePlanDto {
   ignore_calendar?: boolean;
   // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
   @IsOptional()
-  @IsRealDate({ message: 'La semana debe ser un día real con el formato AAAA-MM-DD' })
+  @IsDueDateInRange({ message: SEMANA_NO_VALIDA })
   week_start?: string;
 }
 
@@ -71,6 +77,6 @@ export class ApplyPlanDto {
   ignore_calendar?: boolean;
   // Cualquier día de la semana que se reparte (AAAA-MM-DD); sin él, la semana siguiente
   @IsOptional()
-  @IsRealDate({ message: 'La semana debe ser un día real con el formato AAAA-MM-DD' })
+  @IsDueDateInRange({ message: SEMANA_NO_VALIDA })
   week_start?: string;
 }

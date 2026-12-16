@@ -21,14 +21,21 @@ import {
   TICKET_BORRADO,
   TicketBorrado,
 } from './expense.events';
-import { MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
-import { centsToAmount, splitExpense } from './expense-split';
+import { IMPORTE_SIN_DEUDAS, MAX_RECEIPT_TOTAL_CENTS } from './expense-rows';
+import { centsToAmount, ExpenseSplit, splitExpense } from './expense-split';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { casaPedidaOActual } from './casa-actual';
 import { fechaDeCursor } from './fecha-de-cursor';
 
 const CAMBIADO =
   'Otra persona ha cambiado este gasto mientras lo editabas. Revisa los datos nuevos y vuelve a guardar';
+
+// C1 (auditoría del 16-12, decidido por Unai): quien se fue de la casa salió con las cuentas a
+// cero. Si después el pagador borraba el gasto o cambiaba su reparto, esa persona pasaba a deber o
+// a cobrar sin poder saldarlo, y quien quedaba en la casa con ese saldo ya no podía irse ni borrar
+// su cuenta. Cambiar solo el concepto, la categoría o la fecha sí se deja
+export const GASTO_CON_EX_MIEMBRO =
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas';
 
 interface Persona {
   id: string;
@@ -150,6 +157,29 @@ function leerCursor(valor: string | undefined): Cursor | null {
     // cae abajo
   }
   throw new BadRequestException('El cursor de la página no es válido');
+}
+
+// Si dos listas tienen las mismas personas, sin mirar el orden ni los repetidos
+function mismasPersonas(a: string[], b: string[]): boolean {
+  const unicas = new Set(a);
+  const otras = new Set(b);
+  return unicas.size === otras.size && [...unicas].every((id) => otras.has(id));
+}
+
+// El reparto que ya tiene un gasto, sacado de sus deudas, para guardarlo tal cual
+function repartoActual(
+  expense: { payer_participates: boolean; transactions: { to_user_id: string; amount: Prisma.Decimal }[] },
+  totalCents: number,
+): ExpenseSplit {
+  const debts = new Map(
+    expense.transactions.map((deuda) => [deuda.to_user_id, Math.round(Number(deuda.amount) * 100)]),
+  );
+  const deben = [...debts.values()].reduce((suma, cents) => suma + cents, 0);
+  return {
+    debts,
+    payerCents: totalCents - deben,
+    payerParticipates: expense.payer_participates,
+  };
 }
 
 // Las filas de gasto en el orden de la lista, con los productos de cada ticket agrupados bajo él
@@ -397,29 +427,40 @@ export class ExpensesService {
         ? Math.round(Number(dto.amount) * 100)
         : Math.round(Number(expense.total_amount) * 100);
     const actuales = expense.transactions;
-    // Sin lista nueva se mantienen las personas de ahora: los deudores y, si repartía, el pagador
-    const participantIds =
-      dto.participant_ids ??
-      [
-        ...actuales.map((deuda) => deuda.to_user_id),
-        ...(expense.payer_participates ? [expense.payer_id] : []),
-      ];
-    const split = splitExpense(totalCents, expense.payer_id, participantIds);
+    // Las personas de ahora: los deudores y, si repartía, el pagador
+    const personasActuales = [
+      ...actuales.map((deuda) => deuda.to_user_id),
+      ...(expense.payer_participates ? [expense.payer_id] : []),
+    ];
+    // Sin lista nueva se mantienen las personas de ahora
+    const participantIds = dto.participant_ids ?? personasActuales;
+    // Con otro importe o con otras personas, todos los que deban tienen que vivir aún en la casa:
+    // si no, el pagador podía subir un gasto viejo y cargarle una deuda a quien ya se fue, que no
+    // puede verla ni saldarla. Cambiar solo el concepto, la categoría o la fecha sí se deja.
+    // La app manda siempre la lista de personas: se compara el conjunto, no si viene o no
+    const cambiaElReparto =
+      totalCents !== Math.round(Number(expense.total_amount) * 100) ||
+      !mismasPersonas(participantIds, personasActuales);
+    // Sin cambios en el reparto se quedan las deudas de ahora. Un producto de un ticket se repartió
+    // con splitReceipt, que mira el ticket entero: rehacerlo con splitExpense al cambiar solo el
+    // concepto movía céntimos de una persona a otra (auditoría del 16-12)
+    const split = cambiaElReparto
+      ? splitExpense(totalCents, expense.payer_id, participantIds)
+      : repartoActual(expense, totalCents);
 
     // Un gasto manual sin ningún deudor no tiene sentido; en un ticket un producto puede
     // quedarse a cuenta del que paga
     if (!expense.receipt_id && split.debts.size === 0) {
+      // Con otras personas en el reparto, lo que falla es el importe (0,01 € entre dos)
       throw new BadRequestException(
-        'Elige al menos a otra persona, además de quien paga, para repartir el gasto',
+        participantIds.some((id) => id !== expense.payer_id)
+          ? IMPORTE_SIN_DEUDAS
+          : 'Elige al menos a otra persona, además de quien paga, para repartir el gasto',
       );
     }
-    // Con otro importe o con otras personas, todos los que deban tienen que vivir aún en la casa:
-    // si no, el pagador podía subir un gasto viejo y cargarle una deuda a quien ya se fue, que no
-    // puede verla ni saldarla. Cambiar solo el concepto, la categoría o la fecha sí se deja
-    const cambiaElReparto =
-      dto.participant_ids !== undefined ||
-      totalCents !== Math.round(Number(expense.total_amount) * 100);
+    const deudoresActuales = actuales.map((deuda) => deuda.to_user_id);
     if (cambiaElReparto) {
+      await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudoresActuales);
       await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()]);
     }
 
@@ -430,6 +471,7 @@ export class ExpensesService {
     // deuda. Ver enSerializable
     const actualizado = await enSerializable(this.prisma, async (tx) => {
       if (cambiaElReparto) {
+        await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudoresActuales, tx);
         await this.asegurarMiembros(expense.apartment_id, [...split.debts.keys()], tx);
       }
       // Esta escritura va la primera: si la versión ya no coincide no se toca nada más
@@ -515,8 +557,13 @@ export class ExpensesService {
     if (expense.version !== version) {
       throw new ConflictException(CAMBIADO);
     }
+    const deudores = expense.transactions.map((deuda) => deuda.to_user_id);
+    await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudores);
 
-    await this.prisma.$transaction(async (tx) => {
+    // Serializable, como salir de la casa: si un deudor se va a la vez, una de las dos se repite y
+    // ve lo que hizo la otra
+    await enSerializable(this.prisma, async (tx) => {
+      await this.asegurarDeudoresEnLaCasa(expense.apartment_id, deudores, tx);
       // Las deudas se borran en cascada con el gasto
       const { count } = await tx.expense.deleteMany({ where: { id, version } });
       if (count === 0) {
@@ -580,8 +627,13 @@ export class ExpensesService {
     if (receipt.version !== version) {
       throw new ConflictException(CAMBIADO);
     }
+    const deudores = receipt.expenses.flatMap((producto) =>
+      producto.transactions.map((deuda) => deuda.to_user_id),
+    );
+    await this.asegurarDeudoresEnLaCasa(receipt.apartment_id, deudores);
 
-    await this.prisma.$transaction(async (tx) => {
+    await enSerializable(this.prisma, async (tx) => {
+      await this.asegurarDeudoresEnLaCasa(receipt.apartment_id, deudores, tx);
       const { count } = await tx.receipt.deleteMany({ where: { id, version } });
       if (count === 0) {
         throw new ConflictException(CAMBIADO);
@@ -684,6 +736,22 @@ export class ExpensesService {
       );
     }
     return expense;
+  }
+
+  // C1: 409 si alguno de los que deben en el gasto ya no vive en la casa. Ver GASTO_CON_EX_MIEMBRO
+  private async asegurarDeudoresEnLaCasa(
+    apartmentId: string,
+    deudorIds: string[],
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    const distintos = [...new Set(deudorIds)];
+    if (distintos.length === 0) return;
+    const enLaCasa = await client.userApartment.count({
+      where: { apartment_id: apartmentId, user_id: { in: distintos } },
+    });
+    if (enLaCasa !== distintos.length) {
+      throw new ConflictException(GASTO_CON_EX_MIEMBRO);
+    }
   }
 
   private async asegurarMiembros(

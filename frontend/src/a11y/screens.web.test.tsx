@@ -28,7 +28,7 @@ import Transactions from '@/app/transactions';
 import Movements from '@/app/transactions/movements';
 import Tutorial from '@/app/tutorial';
 import { APARTMENT_ID, USER_ID } from '@/constants/dev-session';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { setAppLanguage } from '@/lib/i18n';
 import { resetTutorial, setTabRect, startTour, TOUR_STEPS } from '@/lib/tutorial';
 import { addDays, dateKey } from '@/lib/week';
@@ -85,6 +85,10 @@ const AVISO_GOOGLE =
 //
 // Simulado: el servidor (api) y la navegación (expo-router). Las pantallas, sus componentes y
 // react-native-web son los de verdad.
+
+// El 409 del backend al borrar un gasto con alguien que ya no vive en la casa (C1, 16-12)
+const GASTO_CON_EX_MIEMBRO =
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas';
 
 // La ruta y los parámetros de la pantalla que se está probando (los lee el expo-router simulado)
 const mockNavegacion = { ruta: '/', params: {} as Record<string, string> };
@@ -596,6 +600,31 @@ const PANTALLAS: Pantalla[] = [
       await screen.findByText('¿Quieres eliminar este gasto?');
     },
   },
+  // Auditoría del 16-12: si el borrado fallaba, el motivo salía en un toast pintado debajo del
+  // diálogo y no se veía. Ahora sale dentro, y el diálogo sigue abierto para poder cancelar
+  {
+    nombre: 'Dinero · borrar un gasto que el servidor rechaza',
+    Componente: Transactions,
+    ruta: '/transactions',
+    respuestas: {
+      ...GASTOS_RESPUESTAS,
+      '/expenses/': (metodo: string) => {
+        if (metodo !== 'DELETE') return GASTOS_RESPUESTAS['/expenses/'];
+        throw new ApiError(GASTO_CON_EX_MIEMBRO, 409);
+      },
+      '/transactions/': MI_BALANCE,
+    },
+    esperar: 'Beto te debe 15,00 €',
+    pasos: async () => {
+      await pulsar('Cena del viernes');
+      await pulsar('Eliminar gasto');
+      await pulsar('Sí, eliminar');
+      const aviso = await screen.findByText(GASTO_CON_EX_MIEMBRO);
+      // Dentro del diálogo, no en un toast de la pantalla que queda debajo
+      expect(aviso.closest('[aria-label="Eliminar gasto"]')).not.toBeNull();
+      expect(screen.getByText('¿Quieres eliminar este gasto?')).toBeTruthy();
+    },
+  },
   {
     nombre: 'Dinero · avisar de un pago',
     Componente: Transactions,
@@ -968,7 +997,16 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Política de privacidad',
     Componente: PrivacyScreen,
     ruta: '/privacy',
-    esperar: 'Qué datos guardamos',
+    // E (auditoría del 16-12): política formal con responsable, contacto y derechos (RGPD art. 13)
+    esperar: 'Responsable del tratamiento',
+    pasos: async () => {
+      await screen.findByText(/escribir a jomis\.hogar@gmail\.com\./);
+      await screen.findByText(/Agencia Española de Protección de Datos \(www\.aepd\.es\)/);
+      // El botón «Volver» del final hace lo mismo que la flecha de arriba: sin pantalla anterior
+      // y con sesión, a Perfil
+      await pulsar('Volver');
+      expect(navegacion().replace).toHaveBeenCalledWith('/profile');
+    },
   },
   {
     nombre: 'Tareas · atrasadas (H32)',

@@ -13,6 +13,7 @@ import {
   fila,
   MENSAJES,
   mensajes,
+  paginaConfirmar,
   pedirCambio,
   sembrar,
   sesionDe,
@@ -20,8 +21,9 @@ import {
 } from '../../../test/cambio-correo';
 
 // Cambio de correo, segundo paso: GET /auth/confirm-email-change?token=… lo abre el enlace del
-// correo, en el navegador, y responde una página. Solo ahí cambia el correo. Por HTTP, con la app
-// de verdad y el Prisma en memoria; cada test pide antes el cambio por la ruta de verdad.
+// correo, en el navegador, y solo enseña un botón; el POST de ese botón es lo que cambia el correo
+// (los escáneres de correo abren los enlaces solos). Por HTTP, con la app de verdad y el Prisma en
+// memoria; cada test pide antes el cambio por la ruta de verdad.
 
 const NUEVO = 'nuevo@ejemplo.com';
 const CODIGO_DE_ALEX = 'c0d10000-0000-4000-8000-0000000000a1';
@@ -66,7 +68,73 @@ const avisos = () => correosDe('sendEmailChangedNotice');
 const login = (email: string) =>
   request(contexto.app.getHttpServer()).post('/auth/login').send({ email, password: CONTRASENA });
 
-describe('abrir el enlace', () => {
+describe('abrir el enlace no cambia nada (por los escáneres de correo)', () => {
+  it('enseña la pregunta y un formulario con el botón, que manda el token por POST', async () => {
+    const token = await pedir();
+
+    const pagina = await paginaConfirmar(contexto, token).expect(200);
+
+    expect(pagina.headers['content-type']).toMatch(/text\/html/);
+    expect(pagina.text).toContain(MENSAJES.confirmar.pregunta);
+    expect(pagina.text).toMatch(/<form method="post" action="confirm-email-change"/);
+    expect(pagina.text).toContain(`<input type="hidden" name="token" value="${token}">`);
+    expect(pagina.text).toContain(MENSAJES.confirmar.boton);
+  });
+
+  it('abrirlo varias veces no cambia el correo, no gasta el enlace y no avisa a nadie', async () => {
+    const token = await pedir();
+    const antes = { ...fila('User', ALEX)! };
+
+    for (let vez = 0; vez < 3; vez += 1) await paginaConfirmar(contexto, token).expect(200);
+
+    expect(fila('User', ALEX)).toEqual(antes);
+    expect(pendiente().consumed_at).toBeNull();
+    expect(avisos()).toHaveLength(0);
+  });
+
+  it('después de abrirlo, el botón sigue funcionando', async () => {
+    const token = await pedir();
+    await paginaConfirmar(contexto, token).expect(200);
+
+    await confirmar(contexto, token).expect(200);
+
+    expect(correoDe(ALEX)).toBe(NUEVO);
+  });
+
+  it('un enlace ya usado dice que ya se ha usado, sin botón', async () => {
+    const token = await pedir();
+    await confirmar(contexto, token).expect(200);
+
+    const pagina = await paginaConfirmar(contexto, token).expect(200);
+
+    expect(pagina.text).toContain(MENSAJES.pagina.usado);
+    expect(pagina.text).not.toContain('<form');
+  });
+
+  it('un token con HTML no se pinta en la página', async () => {
+    await pedir();
+
+    const pagina = await paginaConfirmar(contexto, '"><script>alert(1)</script>').expect(200);
+
+    expect(pagina.text).not.toContain('<script>');
+    expect(pagina.text).not.toContain('<form');
+    expect(pagina.text).toContain(MENSAJES.pagina.invalido);
+  });
+
+  it.each([
+    ['un token inventado', 'f'.repeat(64)],
+    ['un token vacío', ''],
+  ])('con %s: «no es válido» y sin botón', async (_caso, token) => {
+    await pedir();
+
+    const pagina = await paginaConfirmar(contexto, token).expect(200);
+
+    expect(pagina.text).toContain(MENSAJES.pagina.invalido);
+    expect(pagina.text).not.toContain('<form');
+  });
+});
+
+describe('pulsar el botón del enlace', () => {
   it('responde una página HTML que confirma el cambio', async () => {
     const token = await pedir();
 
@@ -159,7 +227,7 @@ describe('abrir el enlace', () => {
     expect(fila('User', BEA)).toEqual(bea);
   });
 
-  it('funciona sin sesión: el enlace se abre en el navegador, sin token de la app', async () => {
+  it('funciona sin sesión: el botón se pulsa en el navegador, sin token de la app', async () => {
     const token = await pedir();
 
     // confirmar() no manda cabecera Authorization
@@ -185,7 +253,6 @@ describe('enlaces que no valen: el correo no cambia y no se avisa a nadie', () =
 
   it.each([
     ['un token inventado', 'f'.repeat(64)],
-    ['un token vacío', ''],
     ['un token con forma rara', "'; DROP TABLE users; --"],
   ])('%s: «no es válido o ha caducado»', async (_caso, token) => {
     await pedir();
@@ -201,9 +268,10 @@ describe('enlaces que no valen: el correo no cambia y no se avisa a nadie', () =
   it('sin ?token en la dirección: «no es válido o ha caducado»', async () => {
     await pedir();
 
-    const respuesta = await confirmar(contexto).expect(200);
+    const respuesta = await paginaConfirmar(contexto).expect(200);
 
     expect(respuesta.text).toContain(MENSAJES.pagina.invalido);
+    expect(respuesta.text).not.toContain('<form');
     expect(correoDe(ALEX)).toBe(CORREO.alex);
   });
 

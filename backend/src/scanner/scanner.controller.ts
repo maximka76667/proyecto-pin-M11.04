@@ -4,6 +4,7 @@ import {
   Catch,
   Controller,
   ExceptionFilter,
+  HttpException,
   PayloadTooLargeException,
   Post,
   Query,
@@ -12,12 +13,12 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { PasswordThrottlerGuard } from '../auth/password/password-throttler.guard';
 import { AuthenticatedGuard } from '../common/authenticated.guard';
 import { CurrentUser } from '../common/current-user.decorator';
+import { responderErrorDeSubida } from '../common/errores-de-subida';
 import { tipoDeImagen } from '../users/avatar-image';
 import {
   FORMATO_NO_ADMITIDO,
@@ -41,15 +42,12 @@ function tipoDeTicket(buffer: Buffer | undefined) {
 }
 
 // Cuando la foto pasa del límite, multer responde 413 «File too large», en inglés. Se convierte
-// en un 400 en español, como hacen los documentos (DocumentoDemasiadoGrandeFilter) y el avatar
-@Catch(PayloadTooLargeException)
+// en un 400 en español, como hacen los documentos (DocumentoDemasiadoGrandeFilter) y el avatar.
+// Los topes de campos de multer («Too many fields») también; los demás 400 salen como siempre
+@Catch(PayloadTooLargeException, BadRequestException)
 class FotoDemasiadoGrandeFilter implements ExceptionFilter {
-  catch(_exception: PayloadTooLargeException, host: ArgumentsHost) {
-    host.switchToHttp().getResponse<Response>().status(400).json({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: FOTO_MUY_GRANDE,
-    });
+  catch(exception: HttpException, host: ArgumentsHost) {
+    responderErrorDeSubida(exception, host, FOTO_MUY_GRANDE);
   }
 }
 

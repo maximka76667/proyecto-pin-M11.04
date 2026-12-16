@@ -805,6 +805,7 @@ export const EU: TranslationTable = {
   'Cambiar archivo (opcional)': 'Aldatu fitxategia (aukerakoa)',
   'Máximo 10 MB.': 'Gehienez 10 MB.',
   'El archivo no puede superar los 10 MB': 'Fitxategiak ezin du 10 MB gainditu',
+  'El formulario tiene datos de más': 'Inprimakiak datu gehiegi ditu',
   'Solo se admiten PDF, JPG, PNG o WebP': 'PDF, JPG, PNG edo WebP soilik onartzen dira',
   'El enlace debe ser de Google Docs, Sheets, Slides o Drive (https://docs.google.com/…)':
     'Estekak Google Docs, Sheets, Slides edo Drive-koa izan behar du (https://docs.google.com/…)',
@@ -898,10 +899,8 @@ export const EU: TranslationTable = {
     'Esteka aurkitzen ez baduzu edo iraungi bada, erregistratu berriro posta berarekin eta beste bat bidaliko dizugu.',
   'p. ej. Piso Valencia': 'adib. Valentziako pisua',
   'Política de privacidad': 'Pribatutasun-politika',
-  'Al registrarte aceptas la política de privacidad':
-    'Erregistratzean pribatutasun-politika onartzen duzu',
-  'No se pudo conectar Google Calendar. Vuelve a intentarlo.':
-    'Ezin izan da Google Calendar konektatu. Saiatu berriro.',
+  'Al registrarte, confirmas que has leído la política de privacidad': 'Izena ematean, pribatutasun-politika irakurri duzula baieztatzen duzu',
+  'No se pudo conectar Google Calendar. Vuelve a intentarlo.': 'Ezin izan da Google Calendar konektatu. Saiatu berriro.',
   'Guardar sin horas': 'Gorde ordurik gabe',
   'Sin ninguna hora disponible no se te asignarán tareas en el reparto. ¿Guardar igualmente?':
     'Ordu librerik gabe ez zaizu zereginik esleituko banaketan. Gorde hala ere?',
@@ -1037,36 +1036,84 @@ export const EU: TranslationTable = {
   'Tarea atrasada': 'Zeregin atzeratua',
 
   // ── Política de privacidad ────────────────────────────────────────────────────────────────
-  'Última actualización: diciembre de 2026': 'Azken eguneraketa: 2026ko abendua',
-  'Qué datos guardamos': 'Zer datu gordetzen ditugun',
-  'Tu cuenta: nombre, correo, la contraseña cifrada (nunca en claro) y, si la pones, tu foto.':
-    'Zure kontua: izena, posta, pasahitz zifratua (inoiz ez testu argian) eta, jartzen baduzu, zure argazkia.',
-  'Tu casa: su nombre, su dirección y quién vive en ella.':
-    'Zure etxea: haren izena, helbidea eta bertan nor bizi den.',
-  'Lo que haces en la app: tareas, turnos y puntos, gastos y pagos, documentos y notas que subes, tu disponibilidad y tus preferencias de tareas.':
-    'Aplikazioan egiten duzuna: zereginak, txandak eta puntuak, gastuak eta ordainketak, igotzen dituzun dokumentuak eta oharrak, zure erabilgarritasuna eta zereginen hobespenak.',
-  'Si conectas Google Calendar, las horas en las que estás ocupado, para no darte tareas a esas horas.':
-    'Google Calendar konektatzen baduzu, lanpetuta zauden orduak, ordu horietan zereginik ez emateko.',
-  'Los avisos que te mandamos y, en el móvil, el identificador para enviarte notificaciones.':
-    'Bidaltzen dizkizugun abisuak eta, mugikorrean, jakinarazpenak bidaltzeko identifikatzailea.',
-  'Para qué los usamos': 'Zertarako erabiltzen ditugun',
-  'Solo para que la app funcione: repartir las tareas, calcular quién debe a quién, guardar los documentos de la casa y avisarte de lo que te toca.':
-    'Aplikazioak funtziona dezan bakarrik: zereginak banatzeko, nork nori zor dion kalkulatzeko, etxeko dokumentuak gordetzeko eta zer egokitzen zaizun abisatzeko.',
-  'No los usamos para publicidad ni los vendemos.':
-    'Ez ditugu publizitaterako erabiltzen eta ez ditugu saltzen.',
-  'Quién puede verlos': 'Nork ikus ditzakeen',
-  'Las personas de tu casa ven lo que compartes en ella: tu nombre y tu foto, tus tareas, los gastos en los que participas, los documentos y las notas.':
-    'Zure etxeko pertsonek bertan partekatzen duzuna ikusten dute: zure izena eta argazkia, zure zereginak, parte hartzen duzun gastuak, dokumentuak eta oharrak.',
-  'Para funcionar usamos estos servicios: Supabase (base de datos y archivos), Vercel (la versión web), Expo (notificaciones en el móvil), Google (entrar con Google y el calendario, si lo eliges) y Gmail (los correos de la app).':
-    'Funtzionatzeko zerbitzu hauek erabiltzen ditugu: Supabase (datu-basea eta fitxategiak), Vercel (web bertsioa), Expo (mugikorreko jakinarazpenak), Google (Googlerekin sartzea eta egutegia, hala aukeratzen baduzu) eta Gmail (aplikazioaren mezuak).',
-  'Cuánto tiempo': 'Zenbat denbora',
-  'Mientras tengas cuenta. Si sales de una casa, tus gastos y turnos antiguos se quedan en ella, porque forman parte de las cuentas de los demás.':
-    'Kontua duzun bitartean. Etxe batetik irteten bazara, zure gastu eta txanda zaharrak bertan geratzen dira, besteen kontuen parte direlako.',
-  'Tus derechos': 'Zure eskubideak',
-  'Puedes ver y corregir tus datos en Perfil, y cambiar tu correo y tu contraseña.':
-    'Zure datuak Profila atalean ikusi eta zuzendu ditzakezu, eta zure posta eta pasahitza aldatu.',
-  'Puedes eliminar tu cuenta en Perfil → «Eliminar mi cuenta» (antes tienes que salir de tu casa). Se borran tu correo, tu foto, tus sesiones, tus avisos, tu calendario y tus notas; en los gastos y turnos antiguos de la casa saldrás como «Usuario eliminado».':
-    'Zure kontua ezaba dezakezu Profila → «Ezabatu nire kontua» atalean (lehenik zure etxetik irten behar duzu). Zure posta, argazkia, saioak, abisuak, egutegia eta oharrak ezabatzen dira; etxeko gastu eta txanda zaharretan «Ezabatutako erabiltzailea» gisa agertuko zara.',
+  'Última actualización: 16 de diciembre de 2026':
+    'Azken eguneraketa: 2026ko abenduaren 16a',
+  'Esta política informa sobre el tratamiento de los datos personales de quienes utilizan JOMIS, conforme al Reglamento (UE) 2016/679, General de Protección de Datos (RGPD), y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).':
+    'Politika honek JOMIS erabiltzen dutenen datu pertsonalen tratamenduaren berri ematen du, (EB) 2016/679 Erregelamenduaren, Datuak Babesteko Erregelamendu Orokorraren (DBEO), eta Datu Pertsonalak Babesteko eta Eskubide Digitalak Bermatzeko 3/2018 Lege Organikoaren (DBEBLO) arabera.',
+  'Responsable del tratamiento':
+    'Tratamenduaren arduraduna',
+  'El responsable del tratamiento de los datos personales es el equipo de desarrollo de JOMIS.':
+    'Datu pertsonalen tratamenduaren arduraduna JOMISen garapen-taldea da.',
+  'Para cualquier cuestión relacionada con la privacidad o con el ejercicio de sus derechos, el usuario puede escribir a jomis.hogar@gmail.com.':
+    'Pribatutasunari edo bere eskubideak erabiltzeari buruzko edozein gairako, erabiltzaileak jomis.hogar@gmail.com helbidera idatz dezake.',
+  'Datos que se tratan':
+    'Tratatzen diren datuak',
+  'Datos de identificación y contacto: nombre, dirección de correo electrónico, credenciales de acceso, fotografía de perfil si el usuario la añade y, si inicia sesión con Google, el identificador de su cuenta de Google.':
+    'Identifikazio- eta harreman-datuak: izena, helbide elektronikoa, sarbide-kredentzialak, profileko argazkia erabiltzaileak gehitzen badu eta, Googlerekin saioa hasten badu, bere Google kontuaren identifikatzailea.',
+  'Datos del hogar: nombre y dirección del hogar y relación de sus miembros.':
+    'Etxeko datuak: etxearen izena eta helbidea eta kideen zerrenda.',
+  'Datos de uso del servicio: tareas, turnos y puntuaciones; gastos, deudas y pagos; documentos y notas incorporados al hogar; disponibilidad horaria y preferencias de tareas; y notificaciones enviadas.':
+    'Zerbitzuaren erabilera-datuak: zereginak, txandak eta puntuak; gastuak, zorrak eta ordainketak; etxera gehitutako dokumentuak eta oharrak; ordutegi-erabilgarritasuna eta zereginen hobespenak; eta bidalitako jakinarazpenak.',
+  'Datos de Google Calendar, solo si el usuario conecta su calendario: fecha, hora y título de sus eventos. El título solo lo ve el propio usuario; para los demás miembros del hogar, esos intervalos únicamente figuran como no disponibles.':
+    'Google Calendarreko datuak, erabiltzaileak bere egutegia konektatzen badu soilik: bere gertaeren data, ordua eta izenburua. Izenburua erabiltzaileak berak bakarrik ikusten du; etxeko gainerako kideentzat, tarte horiek erabilgarri ez bezala baino ez dira agertzen.',
+  'Imágenes de tiques de compra, solo si el usuario utiliza el escáner: se procesan para extraer los productos y los importes y no se conservan.':
+    'Erosketa-tiketen irudiak, erabiltzaileak eskanerra erabiltzen badu soilik: produktuak eta zenbatekoak ateratzeko prozesatzen dira eta ez dira gordetzen.',
+  'Identificador del dispositivo para el envío de notificaciones, solo si el usuario las autoriza.':
+    'Jakinarazpenak bidaltzeko gailuaren identifikatzailea, erabiltzaileak baimentzen baditu soilik.',
+  'Datos técnicos de conexión, como la dirección IP, que se utilizan de forma temporal para proteger el servicio frente a usos abusivos.':
+    'Konexioaren datu teknikoak, hala nola IP helbidea, zerbitzua gehiegizko erabileretatik babesteko aldi baterako erabiltzen direnak.',
+  'Finalidades y base jurídica':
+    'Helburuak eta oinarri juridikoa',
+  'Prestar el servicio que el usuario solicita al registrarse: gestionar su cuenta y su hogar, organizar el reparto de tareas, calcular los gastos compartidos, conservar los documentos del hogar y enviar las comunicaciones propias del servicio, como la verificación del correo, la recuperación de la contraseña y los avisos de seguridad. La base jurídica es la ejecución del contrato de prestación del servicio (art. 6.1.b del RGPD).':
+    'Erabiltzaileak izena ematean eskatzen duen zerbitzua ematea: bere kontua eta etxea kudeatzea, zereginen banaketa antolatzea, gastu partekatuak kalkulatzea, etxeko dokumentuak gordetzea eta zerbitzuari dagozkion komunikazioak bidaltzea, hala nola posta elektronikoaren egiaztapena, pasahitza berreskuratzea eta segurtasun-oharrak. Oinarri juridikoa zerbitzua emateko kontratuaren betearazpena da (DBEOren 6.1.b art.).',
+  'Ofrecer las funciones opcionales: la conexión con Google Calendar, el escáner de tiques y las notificaciones en el dispositivo. La base jurídica es el consentimiento del usuario (art. 6.1.a del RGPD), que se presta al activar o utilizar cada función y puede retirarse en cualquier momento desconectando el calendario, dejando de utilizar el escáner o revocando el permiso de notificaciones, sin que ello afecte a la licitud del tratamiento previo.':
+    'Aukerako funtzioak eskaintzea: Google Calendarrekiko konexioa, tiketen eskanerra eta gailuko jakinarazpenak. Oinarri juridikoa erabiltzailearen baimena da (DBEOren 6.1.a art.), funtzio bakoitza aktibatzean edo erabiltzean ematen dena; edozein unetan ken daiteke egutegia deskonektatuz, eskanerra erabiltzeari utziz edo jakinarazpenen baimena baliogabetuz, aurretiko tratamenduaren zilegitasunari eragin gabe.',
+  'Garantizar la seguridad del servicio y prevenir usos abusivos. La base jurídica es el interés legítimo del responsable (art. 6.1.f del RGPD).':
+    'Zerbitzuaren segurtasuna bermatzea eta gehiegizko erabilerak saihestea. Oinarri juridikoa arduradunaren interes legitimoa da (DBEOren 6.1.f art.).',
+  'Los datos no se utilizan con fines publicitarios ni se ceden a terceros con fines comerciales.':
+    'Datuak ez dira publizitaterako erabiltzen, ezta helburu komertzialekin hirugarrenei lagatzen ere.',
+  'Destinatarios y encargados del tratamiento':
+    'Hartzaileak eta tratamenduaren eragileak',
+  'Los demás miembros del hogar pueden consultar la información que se comparte en él: nombre y fotografía, tareas y turnos, gastos en los que el usuario participa, documentos y notas.':
+    'Etxeko gainerako kideek bertan partekatzen den informazioa kontsulta dezakete: izena eta argazkia, zereginak eta txandak, erabiltzaileak parte hartzen duen gastuak, dokumentuak eta oharrak.',
+  'Para prestar el servicio, JOMIS recurre a proveedores que tratan los datos por cuenta del responsable, en calidad de encargados del tratamiento: Supabase (base de datos y almacenamiento de archivos), Vercel (alojamiento de la versión web), Expo (envío de notificaciones) y Google (inicio de sesión con Google, Google Calendar y envío de correos electrónicos mediante Gmail).':
+    'Zerbitzua emateko, JOMISek arduradunaren kontura datuak tratatzen dituzten hornitzaileak erabiltzen ditu, tratamenduaren eragile gisa: Supabase (datu-basea eta fitxategien biltegiratzea), Vercel (web bertsioaren ostatatzea), Expo (jakinarazpenen bidalketa) eta Google (Googlerekin saioa hastea, Google Calendar eta Gmail bidez mezu elektronikoak bidaltzea).',
+  'Cuando el usuario utiliza el escáner de tiques, la imagen se envía a Google Gemini para extraer su contenido y, si este servicio no está disponible, a OpenRouter, que la remite a un proveedor de modelos de inteligencia artificial.':
+    'Erabiltzaileak tiketen eskanerra erabiltzen duenean, irudia Google Geminira bidaltzen da edukia ateratzeko eta, zerbitzu hori erabilgarri ez badago, OpenRouterrera, eta honek adimen artifizialeko eredu-hornitzaile batera bidaltzen du.',
+  'Fuera de estos supuestos, los datos solo se comunicarán a terceros cuando exista una obligación legal.':
+    'Kasu horietatik kanpo, datuak legezko betebeharra dagoenean bakarrik jakinaraziko zaizkie hirugarrenei.',
+  'Transferencias internacionales':
+    'Nazioarteko transferentziak',
+  'Algunos de estos proveedores tienen su sede en Estados Unidos o pueden tratar los datos fuera del Espacio Económico Europeo. Estas transferencias se realizan con las garantías previstas en el RGPD: la adhesión del proveedor al Marco de Privacidad de Datos UE-EE. UU. o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea.':
+    'Hornitzaile horietako batzuek Estatu Batuetan dute egoitza edo Europako Esparru Ekonomikotik kanpo trata ditzakete datuak. Transferentzia horiek DBEOk aurreikusitako bermeekin egiten dira: hornitzailea EB eta AEB arteko Datuen Pribatutasun Esparrura atxikita egotea edo, bestela, Europako Batzordeak onartutako kontratu-klausula tipoak.',
+  'Plazo de conservación':
+    'Gordetzeko epea',
+  'Los datos se conservan mientras la cuenta del usuario permanezca activa.':
+    'Datuak erabiltzailearen kontuak aktibo dirauen bitartean gordetzen dira.',
+  'Cuando el usuario abandona un hogar, los gastos, pagos y turnos en los que participó, así como los documentos que incorporó, se mantienen en él, ya que forman parte de la gestión común de los demás miembros.':
+    'Erabiltzaileak etxe bat uzten duenean, parte hartu zuen gastuak, ordainketak eta txandak, bai eta gehitu zituen dokumentuak ere, bertan geratzen dira, gainerako kideen kudeaketa komunaren parte direlako.',
+  'Cuando el usuario elimina su cuenta, se suprimen su correo electrónico, su fotografía, sus sesiones, la conexión con su calendario, su disponibilidad, sus preferencias, sus notificaciones y sus notas. Sus gastos, pagos y turnos anteriores se conservan sin su nombre ni su correo, con la mención «Usuario eliminado», para no alterar las cuentas de los demás miembros del hogar.':
+    'Erabiltzaileak bere kontua ezabatzen duenean, bere helbide elektronikoa, argazkia, saioak, egutegiarekiko konexioa, erabilgarritasuna, hobespenak, jakinarazpenak eta oharrak ezabatzen dira. Bere aurreko gastuak, ordainketak eta txandak bere izenik eta helbide elektronikorik gabe gordetzen dira, «Erabiltzaile ezabatua» aipamenarekin, etxeko gainerako kideen kontuak ez aldatzeko.',
+  'Derechos del usuario':
+    'Erabiltzailearen eskubideak',
+  'El usuario puede ejercer en cualquier momento los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad de sus datos, así como retirar el consentimiento prestado.':
+    'Erabiltzaileak edozein unetan erabil ditzake bere datuak eskuratzeko, zuzentzeko, ezabatzeko, aurka egiteko, tratamendua mugatzeko eta eramangarritasunerako eskubideak, bai eta emandako baimena kentzekoa ere.',
+  'Desde el apartado Perfil de la aplicación puede consultar y rectificar sus datos y eliminar su cuenta. Para ejercer cualquier otro derecho, puede escribir a jomis.hogar@gmail.com indicando el derecho que desea ejercer.':
+    'Aplikazioaren Profila ataletik bere datuak kontsultatu eta zuzendu ditzake eta bere kontua ezabatu. Beste edozein eskubide erabiltzeko, jomis.hogar@gmail.com helbidera idatz dezake, erabili nahi duen eskubidea adieraziz.',
+  'Si considera que el tratamiento de sus datos no se ajusta a la normativa, puede presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).':
+    'Bere datuen tratamendua araudira egokitzen ez dela uste badu, erreklamazioa aurkez dezake Datuak Babesteko Espainiako Agentzian (www.aepd.es).',
+  'Edad mínima':
+    'Gutxieneko adina',
+  'Para registrarse en JOMIS es necesario tener al menos 14 años, conforme al artículo 7 de la LOPDGDD. Los menores de esa edad solo pueden utilizar el servicio con el consentimiento de quien ejerza su patria potestad o tutela.':
+    'JOMISen izena emateko gutxienez 14 urte izan behar dira, DBEBLOren 7. artikuluaren arabera. Adin horretatik beherakoek guraso-ahala edo tutoretza dutenen baimenarekin bakarrik erabil dezakete zerbitzua.',
+  'Seguridad':
+    'Segurtasuna',
+  'JOMIS aplica las medidas técnicas y organizativas adecuadas para proteger los datos personales frente a su pérdida, uso indebido o acceso no autorizado.':
+    'JOMISek neurri tekniko eta antolakuntzazko egokiak aplikatzen ditu datu pertsonalak galeratik, erabilera desegokitik edo baimenik gabeko sarbidetik babesteko.',
+  'Cambios en esta política':
+    'Politika honen aldaketak',
+  'Esta política puede actualizarse para reflejar cambios en el servicio o en la normativa aplicable. La fecha de la última actualización figura al principio de este documento.':
+    'Politika hau egunera daiteke zerbitzuan edo aplikatu beharreko araudian izandako aldaketak islatzeko. Azken eguneraketaren data dokumentu honen hasieran agertzen da.',
 
   // ── Mensajes de error del backend en español ──────────────────────────────────────────────
   'No puedes abandonar la casa con deudas pendientes':
@@ -1245,20 +1292,15 @@ export const EU: TranslationTable = {
   'El total del ticket no puede pasar de 10.000,00 €':
     'Tiketaren guztizkoak ezin ditu 10.000,00 € gainditu',
   'No se ha encontrado el gasto': 'Ez da gastua aurkitu',
-  'Los pagos de deudas no se pueden editar ni borrar desde aquí':
-    'Zor-ordainketak ezin dira hemendik editatu edo ezabatu',
-  'Todas las personas del gasto tienen que vivir en la casa':
-    'Gastuko pertsona guztiek etxean bizi behar dute',
-  'Solo puedes apuntar gastos que hayas pagado tú':
-    'Zuk ordaindutako gastuak bakarrik idatz ditzakezu',
-  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas':
-    'Aukeratu gutxienez beste pertsona bat: zurea bakarrik den gastu batek ez du zorrik sortzen',
-  'Elige al menos a una persona que deba el gasto':
-    'Aukeratu gastua zor duen gutxienez pertsona bat',
-  'El total del ticket tiene que ser mayor que 0':
-    'Tiketaren guztizkoak 0 baino handiagoa izan behar du',
-  'Elige al menos a una persona para repartir el ticket':
-    'Aukeratu gutxienez pertsona bat tiketa banatzeko',
+  'Los pagos de deudas no se pueden editar ni borrar desde aquí': 'Zor-ordainketak ezin dira hemendik editatu edo ezabatu',
+  'Todas las personas del gasto tienen que vivir en la casa': 'Gastuko pertsona guztiek etxean bizi behar dute',
+  'En este gasto hay alguien que ya no vive en la casa: no se puede eliminar ni cambiar el importe o las personas':
+    'Gastu honetan dagoeneko etxean bizi ez den norbait dago: ezin da ezabatu, ezta zenbatekoa edo pertsonak aldatu ere',
+  'Solo puedes apuntar gastos que hayas pagado tú': 'Zuk ordaindutako gastuak bakarrik idatz ditzakezu',
+  'Elige al menos a otra persona: un gasto solo tuyo no genera deudas': 'Aukeratu gutxienez beste pertsona bat: zurea bakarrik den gastu batek ez du zorrik sortzen',
+  'Elige al menos a una persona que deba el gasto': 'Aukeratu gastua zor duen gutxienez pertsona bat',
+  'El total del ticket tiene que ser mayor que 0': 'Tiketaren guztizkoak 0 baino handiagoa izan behar du',
+  'Elige al menos a una persona para repartir el ticket': 'Aukeratu gutxienez pertsona bat tiketa banatzeko',
   'No se ha encontrado el movimiento': 'Ez da mugimendua aurkitu',
   'No se ha encontrado la casa o la persona': 'Ez da etxea edo pertsona aurkitu',
   'Ya has avisado de este pago; falta que lo confirme':

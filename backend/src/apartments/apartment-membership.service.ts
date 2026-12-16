@@ -61,7 +61,7 @@ export class ApartmentMembershipService {
       if (personas > 1) {
         throw new ConflictException(ANTES_DA_EL_ROL);
       }
-      await this.eliminarCasa(apartmentId);
+      await this.eliminarCasa(apartmentId, userId);
       return { apartment_id: apartmentId, deleted: true };
     }
 
@@ -233,9 +233,22 @@ export class ApartmentMembershipService {
     });
   }
 
-  // La última persona sale de la casa: se borra entera (ver eliminarCasaEntera)
-  private async eliminarCasa(apartmentId: string) {
-    await eliminarCasaEntera(this.prisma, this.documentsStorage, this.logger, apartmentId);
+  // La última persona sale de la casa: se borra entera (ver eliminarCasaEntera). Solo si sigue
+  // sola: la condición va en el propio borrado, porque si alguien se unía entre el recuento de
+  // leave y el borrado, la casa se borraba con esa persona dentro (auditoría del 16-12)
+  private async eliminarCasa(apartmentId: string, userId: string) {
+    try {
+      await eliminarCasaEntera(
+        this.prisma,
+        this.documentsStorage,
+        this.logger,
+        apartmentId,
+        userId,
+      );
+    } catch (error) {
+      if (error instanceof ConflictException) throw new ConflictException(ANTES_DA_EL_ROL);
+      throw error;
+    }
   }
 
   // PA-1017.05: el administrador da su rol a otro miembro y pasa a ser un miembro más
