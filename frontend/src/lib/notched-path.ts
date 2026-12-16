@@ -1,4 +1,4 @@
-// Contorno de la tarjeta con muesca de «Estado JOMIS». Sin dependencias de React Native, para
+// Contorno de la tarjeta con muesca de «Estado JOM». Sin dependencias de React Native, para
 // poder probarlo y dibujarlo fuera de la app.
 
 export const CARD_RADIUS = 28;

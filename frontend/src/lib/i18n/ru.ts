@@ -104,8 +104,8 @@ export const RU: TranslationTable = {
   'Tu hogar, en buenas manos': 'Ваш дом в надёжных руках',
   'HOLA DE NUEVO': 'С ВОЗВРАЩЕНИЕМ',
   REGISTRO: 'РЕГИСТРАЦИЯ',
-  'Te damos la bienvenida a JOMIS': 'Добро пожаловать в JOMIS',
-  'Inicia sesión para volver a JOMIS': 'Войдите, чтобы вернуться в JOMIS',
+  'Te damos la bienvenida a tu JOM': 'Добро пожаловать в ваш JOM',
+  'Inicia sesión para volver a tu JOM': 'Войдите, чтобы вернуться в свой JOM',
   'Inicia sesión': 'Войти',
   'Iniciar sesión': 'Войти',
   Entrar: 'Войти',
@@ -135,8 +135,8 @@ export const RU: TranslationTable = {
   'Tu sesión ha caducado. Vuelve a iniciar sesión': 'Сессия истекла. Войдите снова',
   'Contraseña restablecida. Inicia sesión con tu nueva contraseña.':
     'Пароль сброшен. Войдите с новым паролем.',
-  'Email verificado correctamente. Ya puedes entrar en JOMIS.':
-    'Почта подтверждена. Теперь вы можете войти в JOMIS.',
+  'Email verificado correctamente. Ya puedes entrar en tu JOM.':
+    'Почта подтверждена. Теперь вы можете войти в свой JOM.',
   'La conexión con Google se ha cancelado.': 'Вход через Google отменён.',
   'No se pudo conectar con Google.': 'Не удалось подключиться к Google.',
   'Google no devolvió una sesión válida.': 'Google не вернул корректную сессию.',
@@ -194,12 +194,14 @@ export const RU: TranslationTable = {
   'Configuremos tu hogar': 'Настроим ваш дом',
   'Crea un hogar nuevo o únete a uno que ya haya creado tu compañero de piso.':
     'Создайте новый дом или присоединитесь к уже созданному соседом.',
-  'Crea JOMIS': 'Создайте JOMIS',
-  'Únete a JOMIS': 'Присоединиться к JOMIS',
+  'Crea tu JOM': 'Создайте свой JOM',
+  'Crea una JOM': 'Создать JOM',
+  'Únete a tu JOM': 'Войти в свой JOM',
+  'Únete a una JOM': 'Присоединиться к JOM',
   'Crear nuevo': 'Создать новый',
   'Unirme a un hogar': 'Присоединиться к дому',
   'Unirme a este hogar': 'Присоединиться к этому дому',
-  'Nombre de tu JOMIS': 'Название вашего JOMIS',
+  'Nombre de tu JOM': 'Название вашего JOM',
   'Nombre del hogar': 'Название дома',
   Dirección: 'Адрес',
   'p. ej. Piso Centro': 'напр. Квартира в центре',
@@ -217,8 +219,8 @@ export const RU: TranslationTable = {
   'No hemos encontrado una casa con ese enlace o código. Comprueba los datos e inténtalo de nuevo.':
     'Дом по этой ссылке или коду не найден. Проверьте данные и попробуйте снова.',
   'Usa entre 3 y 50 letras o números.': 'Используйте от 3 до 50 букв или цифр.',
-  'se creará tu JOMIS': 'будет создан JOMIS',
-  'te unirás a JOMIS con ese código': 'вы присоединитесь к JOMIS по этому коду',
+  'se creará tu JOM': 'будет создан ваш JOM',
+  'te unirás a la JOM con ese código': 'вы присоединитесь к JOM по этому коду',
   'Organiza tu casa.': 'Организуйте свой дом.',
   'Lleva el control de gastos, tareas, compras y calendarios en un mismo lugar.':
     'Управляйте расходами, задачами, покупками и календарём в одном месте.',
@@ -228,7 +230,7 @@ export const RU: TranslationTable = {
   'Tareas sin discusiones.': 'Задачи без споров.',
   'Reparte las tareas de casa según la disponibilidad de cada uno.':
     'Распределяйте домашние дела с учётом свободного времени каждого.',
-  'Empieza a compartir JOMIS': 'Начните пользоваться JOMIS',
+  'Empieza a compartir tu JOM': 'Начните делиться своим JOM',
   'Tu hogar de un vistazo: aquí empiezas cada vez que abres la app.':
     'Ваш дом как на ладони: отсюда всё начинается при открытии приложения.',
   'Marca cuándo estás disponible y reparte las tareas de casa: quién hace qué y cuándo.':
@@ -327,7 +329,7 @@ export const RU: TranslationTable = {
   TAREAS: 'ЗАДАЧИ',
   'Revisa las labores pendientes': 'Проверьте текущие дела',
   'Personaliza las tareas necesarias en el hogar': 'Настройте домашние обязанности',
-  'ESTADO JOMIS': 'СТАТУС JOMIS',
+  'ESTADO JOM': 'СТАТУС JOM',
   CONFIGURACIÓN: 'НАСТРОЙКИ',
   'Te toca a ti': 'Ваша очередь',
   'Solicitudes recibidas': 'Входящие запросы',
@@ -567,7 +569,7 @@ export const RU: TranslationTable = {
   TICKET: 'ЧЕК',
   'PARA TI': 'ДЛЯ ВАС',
   BALANCE: 'БАЛАНС',
-  'BALANCE JOMIS': 'БАЛАНС JOMIS',
+  'BALANCE JOM': 'БАЛАНС JOM',
   'Consulta los movimientos': 'Просмотр операций',
   MOVIMIENTOS: 'ОПЕРАЦИИ',
   'Comprueba las transacciones detalladas': 'Подробная история операций',
@@ -655,7 +657,7 @@ export const RU: TranslationTable = {
   RECIBES: 'ПОЛУЧАЕТЕ',
   RECIBISTE: 'ПОЛУЧИЛИ',
   'Digitaliza y divide tickets': 'Сканируйте и делите чеки',
-  'Divide los gastos entre tus JOMIS y tú': 'Делите расходы между вами и JOMIS',
+  'Divide los gastos entre tus JOMIS y tú': 'Делите расходы между вами и соседями',
   'Encuadra el ticket completo': 'Поместите чек целиком в кадр',
   'Colócalo plano y con buena luz para leer todos los precios con precisión.':
     'Положите ровно при хорошем освещении, чтобы точно распознать цены.',
@@ -757,7 +759,7 @@ export const RU: TranslationTable = {
   'No se ha encontrado ningún hogar asociado a tu cuenta.':
     'Дом, связанный с вашим аккаунтом, не найден.',
   JOMIS: 'JOMIS',
-  JOMIES: 'JOMIS',
+  JOMIES: 'JOMIES',
   'Anota con quién compartes casa': 'Ваши соседи по дому',
   '¿Con quién vives?': 'С кем вы живёте?',
   'Cargando JOMIS': 'Загрузка JOMIS',

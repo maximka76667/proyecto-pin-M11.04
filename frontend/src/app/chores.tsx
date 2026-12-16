@@ -856,7 +856,7 @@ function StatusCard({
       {({ width, lowerWidth }) => (
         <>
           <Text style={[styles.statusLabel, { marginTop: STATUS_TOP, marginLeft: STATUS_INSET }]}>
-            ESTADO JOMIS
+            ESTADO JOM
           </Text>
           <Text style={[styles.statusPercent, { right: STATUS_INSET }]}>
             {loading ? '–' : `${percent}%`}

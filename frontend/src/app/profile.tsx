@@ -52,7 +52,7 @@ import { BottomNavSpacer } from '@/components/bottom-nav';
 
 const FONT = 'Aspekta';
 
-// Tarjeta «TU JOMIS»: botón «Ver JOMIS» en la muesca de abajo a la derecha
+// Tarjeta «TU JOM»: botón «Ver JOMIS» en la muesca de abajo a la derecha
 const JOM_BUTTON_WIDTH = 175;
 const JOM_BUTTON_HEIGHT = 35;
 const JOM_CORNER = 20;
