@@ -40,11 +40,24 @@
 
   /* Marca de JOMIS a la izquierda del móvil: el logo de la casa (el mismo del login, HouseLogo en
      frontend/src/app/auth.tsx), el nombre en Aspekta y el lima de la app (#E7FE54, Theme.lime).
-     Se oculta sola si no cabe al lado del móvil */
+     Si no cabe entera al lado del móvil, se hace pequeña y se va a la esquina de arriba a la
+     izquierda (solo el icono y el nombre), y solo se oculta si ni así cabe (ver colocarMarca) */
   @font-face { font-family: 'Aspekta'; src: url('/demo-assets/AspektaVF.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
-  #marca { position: fixed; left: max(28px, 5.5vw); top: max(28px, 8vh); z-index: 5; pointer-events: none;
+  #marca { position: fixed; left: var(--margen); top: var(--margen); z-index: 5;
+           --margen: clamp(56px, 5vw, 88px); pointer-events: none;
+           width: max-content; transform-origin: top left;
            font-family: 'Aspekta', system-ui, sans-serif; color: #fff; transition: opacity .4s ease; }
+  #marca.lista { transition: opacity .4s ease, transform .35s ease, left .35s ease, top .35s ease; }
   #marca.oculta { opacity: 0; }
+  /* En la esquina: solo el icono y el nombre, uno encima del otro o en fila (el JS escoge la que
+     quede más grande en el hueco que deja el móvil, y la escala para que quepa) */
+  #marca.compacta { left: 20px; top: 20px; }
+  #marca.compacta .lema-corto, #marca.compacta .lema { display: none; }
+  #marca.compacta .icono { width: 72px; }
+  #marca.compacta h1 { margin-top: 14px; font-size: 72px; }
+  #marca.compacta.fila { display: flex; align-items: center; gap: 18px; }
+  #marca.compacta.fila .icono { width: 60px; }
+  #marca.compacta.fila h1 { margin-top: 0; font-size: 64px; }
   #marca .halo { position: absolute; left: -30%; top: -40%; width: 170%; height: 190%; z-index: -1;
                  background: radial-gradient(closest-side, rgba(231,254,84,.16), rgba(231,254,84,0));
                  filter: blur(10px); animation: flotar 9s ease-in-out infinite alternate; }
@@ -125,10 +138,44 @@ function escalar(pct) {
   $('pct').textContent = Math.round(pct) + ' %';
   requestAnimationFrame(colocarMarca);
 }
-// La marca solo se ve si cabe a la izquierda del móvil sin tocarlo
+// La marca va entera arriba a la izquierda si cabe al lado del móvil (o encima) sin tocarlo, aunque
+// sea un poco más pequeña. Si no, pasa a la esquina en pequeño (icono y nombre) y se escala con el
+// hueco que quede, a la izquierda o encima del móvil. Solo se oculta si el nombre quedaría ilegible
+const SEPARACION = 24, BORDE = 20;
+const FORMAS = [
+  // maximo: cuánto puede crecer si sobra sitio (con el móvil pequeño la marca entera se agranda, sin pasarse)
+  { clase: '', letra: 1, minimo: 0.8, maximo: 1.35 },          // entera, con los dos lemas
+  { clase: 'compacta', letra: 72, minimo: 0, maximo: 1 },      // icono encima del nombre
+  { clase: 'compacta fila', letra: 64, minimo: 0, maximo: 1 }, // icono al lado del nombre
+];
 function colocarMarca() {
-  const marca = $('marca').getBoundingClientRect(), movil = $('hueco').getBoundingClientRect();
-  $('marca').classList.toggle('oculta', marca.right + 24 > movil.left);
+  const m = $('marca'), movil = $('hueco').getBoundingClientRect();
+  const antes = m.className;
+  let mejor = null;
+  for (const f of FORMAS) {
+    m.className = f.clase;
+    const w = m.offsetWidth, h = m.offsetHeight;
+    // Entera va en la esquina con el mismo margen por arriba y por la izquierda (--margen en el CSS)
+    const x = f.clase ? BORDE : Math.min(88, Math.max(56, innerWidth * .05)), y = x;
+    // Hueco a la izquierda del móvil y hueco encima: vale el que deje la marca más grande. Por
+    // abajo y por la derecha deja el mismo margen que por arriba y por la izquierda
+    const s = Math.min(f.maximo, Math.max(
+      Math.min((movil.left - SEPARACION - x) / w, (innerHeight - 2 * y) / h),
+      Math.min((innerWidth - 2 * x) / w, (movil.top - SEPARACION - y) / h)));
+    if (s < f.minimo) continue;
+    if (!f.clase) { mejor = { f, s }; break; }
+    if (!mejor || s * f.letra > mejor.s * mejor.f.letra) mejor = { f, s };
+  }
+  m.className = antes;
+  // Por debajo de 20 px de letra el nombre ya no se lee: mejor no ponerlo
+  const visible = mejor && (!mejor.f.clase || mejor.s * mejor.f.letra >= 20);
+  if (visible) {
+    m.className = mejor.f.clase;
+    m.style.transform = mejor.s !== 1 ? `scale(${mejor.s})` : '';
+  }
+  m.classList.toggle('oculta', !visible);
+  if (antes.includes('lista')) m.classList.add('lista');
+  else requestAnimationFrame(() => m.classList.add('lista'));
 }
 function ajustar() {
   manual = false;
@@ -156,6 +203,7 @@ $('completa').onclick = () => document.fullscreenElement ? document.exitFullscre
 $('ocultar').onclick = () => panel(false);
 $('abrir').onclick = () => panel(true);
 addEventListener('resize', () => { if (!manual) ajustar(); else colocarMarca(); });
+addEventListener('scroll', colocarMarca, { passive: true });
 document.fonts.ready.then(colocarMarca);
 addEventListener('keydown', e => {
   if (e.target.id === 'url' || e.ctrlKey) return;
