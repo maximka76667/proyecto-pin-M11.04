@@ -1,0 +1,59 @@
+@startuml cu-cuenta
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Visitante" as V
+actor "Usuario" as U
+actor "Miembro" as M
+
+rectangle "JOMIS" {
+  usecase "CU-01\nRegistrarse" as CU01
+  usecase "CU-02\nIniciar sesión" as CU02
+  usecase "CU-03\nRecuperar la contraseña" as CU03
+  usecase "CU-04\nCerrar sesión" as CU04
+  usecase "CU-05\nEliminar la cuenta" as CU05
+  usecase "CU-06\nEditar el nombre y la foto\ndel perfil" as CU06
+  usecase "CU-07\nCambiar la contraseña" as CU07
+  usecase "CU-08\nCambiar el correo\nde la cuenta" as CU08
+  usecase "CU-09\nElegir el idioma" as CU09
+  usecase "CU-10\nSeguir el tutorial\nde bienvenida" as CU10
+}
+
+rectangle "Google\n(inicio de sesión)" as google <<actor>>
+rectangle "Servicio de correo\nelectrónico" as mail <<actor>>
+
+V -- CU01
+CU01 -- mail
+V -- CU02
+CU02 -- google
+V -- CU03
+CU03 -- mail
+U -- CU04
+U -- CU05
+M -- CU06
+M -- CU07
+CU07 -- mail
+M -- CU08
+CU08 -- mail
+M -- CU09
+M -- CU10
+M -|> U
+@enduml

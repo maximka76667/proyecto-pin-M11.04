@@ -1,0 +1,49 @@
+@startuml cu-casa
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Usuario" as U
+actor "Miembro" as M
+actor "Administrador" as A
+
+rectangle "JOMIS" {
+  usecase "CU-11\nCrear una casa" as CU11
+  usecase "CU-12\nUnirse a una casa" as CU12
+  usecase "CU-13\nInvitar a una persona" as CU13
+  usecase "CU-14\nConsultar los miembros\nde la casa" as CU14
+  usecase "CU-15\nAbandonar la casa" as CU15
+  usecase "CU-16\nCambiar el nombre\nde la casa" as CU16
+  usecase "CU-17\nEliminar a un miembro" as CU17
+  usecase "CU-18\nCeder la administración" as CU18
+}
+
+
+U -- CU11
+U -- CU12
+M -- CU13
+M -- CU14
+M -- CU15
+A -- CU16
+A -- CU17
+A -- CU18
+M -|> U
+A -|> M
+@enduml

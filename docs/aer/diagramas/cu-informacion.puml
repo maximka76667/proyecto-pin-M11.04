@@ -1,0 +1,47 @@
+@startuml cu-informacion
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Miembro" as M
+
+rectangle "JOMIS" {
+  usecase "CU-44\nRecibir avisos" as CU44
+  usecase "CU-45\nActivar o desactivar\nlos recordatorios de tareas" as CU45
+  usecase "CU-46\nPublicar una nota" as CU46
+  usecase "CU-47\nEliminar una nota" as CU47
+  usecase "CU-48\nGuardar un documento" as CU48
+  usecase "CU-49\nConsultar un documento" as CU49
+  usecase "CU-50\nModificar un documento" as CU50
+  usecase "CU-51\nEliminar un documento" as CU51
+}
+
+rectangle "Servicio de\nnotificaciones al móvil" as push <<actor>>
+
+M -- CU44
+CU44 -- push
+M -- CU45
+M -- CU46
+M -- CU47
+M -- CU48
+M -- CU49
+M -- CU50
+M -- CU51
+@enduml

@@ -1,0 +1,64 @@
+@startuml dominio-tareas
+hide circle
+hide methods
+hide empty members
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam nodesep 90
+skinparam ranksep 75
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+class Casa {
+  nombre
+  dirección
+  código de invitación
+}
+class "               Miembro               " as Miembro {
+  nombre
+  correo
+}
+class Tarea {
+  título
+  duración
+  frecuencia
+  puntos
+}
+class Turno {
+  día
+  hora
+  estado
+}
+class "Verificación" as Verificacion {
+  plazo
+  resultado
+  motivo del rechazo
+}
+class Intercambio {
+  estado
+}
+class Disponibilidad {
+  día de la semana
+  hora de inicio
+  hora de fin
+}
+class Preferencia {
+  grado
+}
+
+Casa "1" -- "1..*" Miembro : pertenece a <
+Casa "1" -- "0..*" Tarea
+Miembro "1" -- "0..*" Disponibilidad
+Miembro "1" -- "0..*" Verificacion : es verificador en >
+Miembro "1" -- "0..*" Turno : es responsable de >
+Miembro "1" -- "0..*" Preferencia
+Tarea "1" -- "0..*" Preferencia
+Tarea "1" -- "0..*" Turno
+Turno "1" -- "0..1" Verificacion
+Turno "1" -- "0..*" Intercambio : se ofrece en >
+Turno "1" -- "0..*" Intercambio : se pide en >
+@enduml

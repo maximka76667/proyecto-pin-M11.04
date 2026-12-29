@@ -1,0 +1,58 @@
+@startuml cu-tareas
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Miembro" as M
+
+rectangle "JOMIS" {
+  usecase "CU-27\nCrear una tarea" as CU27
+  usecase "CU-28\nModificar una tarea" as CU28
+  usecase "CU-29\nEliminar una tarea" as CU29
+  usecase "CU-30\nAsignar un turno" as CU30
+  usecase "CU-31\nQuitar un turno" as CU31
+  usecase "CU-32\nRepartir las tareas\nde la semana" as CU32
+  usecase "CU-33\nConsultar los turnos\nde la casa" as CU33
+  usecase "CU-34\nEntregar un turno" as CU34
+  usecase "CU-35\nVerificar un turno" as CU35
+  usecase "CU-36\nSolicitar un\nintercambio" as CU36
+  usecase "CU-37\nResponder a\nun intercambio" as CU37
+  usecase "CU-38\nCancelar un intercambio" as CU38
+}
+
+rectangle "Google Calendar" as cal <<actor>>
+
+M -- CU27
+M -- CU28
+M -- CU29
+M -- CU30
+CU30 -- cal
+M -- CU31
+M -- CU32
+CU32 -- cal
+M -- CU33
+M -- CU34
+M -- CU35
+M -- CU36
+CU36 -- cal
+M -- CU37
+CU37 -- cal
+M -- CU38
+@enduml

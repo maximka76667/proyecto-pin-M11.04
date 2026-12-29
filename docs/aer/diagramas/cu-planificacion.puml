@@ -1,0 +1,42 @@
+@startuml cu-planificacion
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Miembro" as M
+
+rectangle "JOMIS" {
+  usecase "CU-39\nIndicar la disponibilidad\nsemanal" as CU39
+  usecase "CU-40\nConectar Google Calendar" as CU40
+  usecase "CU-41\nConsultar la disponibilidad\nde la casa" as CU41
+  usecase "CU-42\nIndicar las preferencias\nde tareas" as CU42
+  usecase "CU-43\nConsultar los puntos\ny el ranking" as CU43
+}
+
+rectangle "Google Calendar" as cal <<actor>>
+
+M -- CU39
+M -- CU40
+CU40 -- cal
+M -- CU41
+CU41 -- cal
+M -- CU42
+M -- CU43
+@enduml

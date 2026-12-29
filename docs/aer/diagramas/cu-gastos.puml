@@ -1,0 +1,47 @@
+@startuml cu-gastos
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 14
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Miembro" as M
+
+rectangle "JOMIS" {
+  usecase "CU-19\nRegistrar un gasto" as CU19
+  usecase "CU-20\nRegistrar un gasto\ndesde un ticket" as CU20
+  usecase "CU-21\nModificar un gasto" as CU21
+  usecase "CU-22\nEliminar un gasto" as CU22
+  usecase "CU-23\nConsultar el balance\ny las deudas" as CU23
+  usecase "CU-24\nConsultar los\nmovimientos" as CU24
+  usecase "CU-25\nSaldar una deuda" as CU25
+  usecase "CU-26\nConfirmar o rechazar\nun pago" as CU26
+}
+
+rectangle "Servicio de lectura\nde tickets" as tick <<actor>>
+
+M -- CU19
+M -- CU20
+CU20 -- tick
+M -- CU21
+M -- CU22
+M -- CU23
+M -- CU24
+M -- CU25
+M -- CU26
+@enduml

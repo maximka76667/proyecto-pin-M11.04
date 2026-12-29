@@ -1,0 +1,45 @@
+@startuml dominio-casa
+hide circle
+hide methods
+hide empty members
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam nodesep 90
+skinparam ranksep 75
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+class Casa {
+  nombre
+  dirección
+  código de invitación
+}
+class "                    Miembro                    " as Miembro {
+  nombre
+  correo
+}
+class Aviso {
+  texto
+  fecha
+  leído
+}
+class Nota {
+  texto
+  fecha
+}
+class Documento {
+  nombre
+}
+
+Casa "1" -- "1..*" Miembro : pertenece a <
+Casa "0..1" -- "1" Miembro : administra <
+Miembro "1" -- "0..*" Aviso : recibe >
+Miembro "1" -- "0..*" Nota : escribe >
+Miembro "1" -- "0..*" Documento : guarda >
+Casa "1" -- "0..*" Nota
+Casa "1" -- "0..*" Documento
+@enduml

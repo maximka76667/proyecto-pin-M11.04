@@ -1,0 +1,52 @@
+@startuml dominio-gastos
+hide circle
+hide methods
+hide empty members
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam nodesep 90
+skinparam ranksep 75
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+class Casa {
+  nombre
+  dirección
+  código de invitación
+}
+class "                    Miembro                    " as Miembro {
+  nombre
+  correo
+}
+class Gasto {
+  concepto
+  importe
+  fecha
+  categoría
+}
+class Pago {
+  importe
+  fecha
+  estado
+}
+class Ticket
+class Producto {
+  nombre
+  cantidad
+  precio
+}
+
+Casa "1" -- "1..*" Miembro : pertenece a <
+Casa "1" -- "0..*" Gasto
+Miembro "1" -- "0..*" Gasto : paga >
+Miembro "1..*" -- "0..*" Gasto : participa en >
+Miembro "1" -- "0..*" Pago : hace >
+Miembro "1" -- "0..*" Pago : recibe >
+Gasto "1" -- "0..1" Ticket
+Ticket "1" -- "1..*" Producto
+Miembro "0..*" -- "0..*" Producto : comparte >
+@enduml

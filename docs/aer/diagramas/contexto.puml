@@ -1,0 +1,48 @@
+@startuml contexto
+left to right direction
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Arial
+skinparam actorStyle stick
+skinparam nodesep 40
+skinparam ranksep 90
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam usecase {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam actor {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam ArrowColor Black
+
+actor "Visitante" as V
+actor "Usuario" as U
+actor "Miembro" as M
+actor "Administrador" as A
+
+rectangle "\n\n\n\n\n\n\n        <b>JOMIS</b>        \n\n\n\n\n\n\n" as S
+
+rectangle "Google\n(inicio de sesión)" as google <<actor>>
+rectangle "Google Calendar" as cal <<actor>>
+rectangle "Servicio de lectura\nde tickets" as tick <<actor>>
+rectangle "Servicio de correo\nelectrónico" as mail <<actor>>
+rectangle "Servicio de\nnotificaciones al móvil" as push <<actor>>
+
+V -- S
+U -- S
+M -- S
+A -- S
+S -- google
+S -- cal
+S -- tick
+S -- mail
+S -- push
+
+M -|> U
+A -|> M
+@enduml
